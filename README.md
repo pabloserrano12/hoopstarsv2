@@ -1,0 +1,97 @@
+# HoopStars V2 🏀
+
+Baloncesto callejero 1v1 para el navegador, inspirado en el estilo de los juegos de Poki, con **partidas online (un jugador por ordenador)**, **parties con código**, **retos amistosos** y **torneos** entre los miembros de la party.
+
+Sin dependencias: solo Node.js (≥ 18). El servidor incluye su propio WebSocket.
+
+## Controles
+
+| Acción | Teclas |
+|---|---|
+| Moverse | `←` `→` (o `A` `D`) |
+| Saltar / tirar | `↑` (o `W`) |
+| Amagar / bloquear | `↓` (o `S`) |
+| Robar el balón | `X` (o `L`) |
+| Supertirada | `Z` (o `K`) |
+| Correr (dash) | pulsar dos veces `←` o `→` |
+| Pausa / menú | `Esc` |
+
+En móvil y tablet aparecen botones táctiles (doble toque en ◀ ▶ para correr).
+
+## Reglas
+
+- 60 s por partido (en las parties se puede elegir 30, 60, 90 o 120 s).
+- Canasta de **2 puntos** dentro de la línea discontinua y de **3** desde detrás.
+- Gana quien tenga más puntos al acabar el tiempo. Si hay empate, **prórroga a muerte súbita**.
+- Un tiro en el aire cuando suena el final cuenta si entra.
+- **Tiro**: `↑` con balón salta y suelta el balón en lo alto del salto. Cuanto más lejos y más cerca esté el defensor, menos probable es que entre.
+- **Bloqueo**: salta justo cuando el rival salta a tirar. `↓` en el aire amplía el alcance de tus brazos.
+- **Amago** (`↓` con balón): finge el tiro para que el defensor salte.
+- **Robo** (`X`): cerca del que tiene el balón; si fallas, te quedas un momento descolocado.
+- **Supertirada** (`Z`): la barra SUPER se llena anotando, robando y bloqueando. Con la barra llena, el tiro entra seguro salvo que te lo bloqueen.
+- Los personajes tienen estadísticas distintas (velocidad, salto, tiro, robo, bloqueo) y puedes elegir equipo (color de camiseta).
+
+## Modos
+
+**Online**
+- *Partida rápida 1v1*: te empareja con otro jugador que esté buscando. Tras la partida, revancha.
+- *Crear party*: te da un código de 4 letras y un enlace para invitar (hasta 8 jugadores).
+  - *Retar* a un miembro para un 1v1 amistoso.
+  - *Torneo*: **eliminatoria** (con pase directo si el número es impar) o **liga** todos contra todos con tabla de clasificación.
+  - Los que no juegan pueden **ver en directo** los partidos de la party.
+  - Chat de party.
+
+**Un jugador**
+- Partida rápida vs CPU (fácil, normal, difícil).
+- Torneo vs CPU (eliminatoria de 8).
+- Entrenamiento (maniquí, tiempo infinito y supertirada siempre lista; `R` reinicia).
+
+## Ejecutar en local
+
+```bash
+npm start
+# abre http://localhost:3000
+```
+
+Para probar online en tu propio equipo, abre dos pestañas (o dos navegadores) en `http://localhost:3000`.
+
+## Subir a GitHub
+
+```bash
+git init
+git add .
+git commit -m "HoopStars V2"
+git branch -M main
+git remote add origin https://github.com/TU_USUARIO/hoopstarsv2.git
+git push -u origin main
+```
+
+## Desplegar en Render
+
+1. En [render.com](https://render.com): **New → Web Service** y conecta tu repositorio de GitHub.
+   - *Alternativa*: **New → Blueprint** y Render leerá el `render.yaml` incluido.
+2. Configuración (si no usas el blueprint):
+   - **Runtime**: Node
+   - **Build command**: `npm install`
+   - **Start command**: `npm start`
+   - **Health check path**: `/healthz`
+3. Despliega. Render te dará una URL `https://…onrender.com`; los WebSockets funcionan sobre ella sin configuración extra.
+
+Notas:
+- En el plan gratuito de Render el servicio se duerme tras ~15 min sin tráfico; la primera visita tarda unos segundos en despertarlo.
+- El servidor es autoritativo (la simulación corre en el servidor a 60 Hz y envía estados a 30 Hz), así que el juego es justo para ambos jugadores. Con mucha latencia notarás algo de retardo en los controles; lo ideal es desplegar en la región más cercana a tus jugadores.
+- El estado de parties y torneos vive en memoria: si el servicio se reinicia, las parties se pierden.
+
+## Estructura
+
+```
+server.js          Servidor HTTP + WebSocket, colas, parties, torneos
+public/sim.js      Simulación del juego (compartida servidor/navegador) + IA
+public/render.js   Dibujo en canvas, efectos y sonido
+public/client.js   Menús, red, controles y bucle de juego
+public/index.html  Interfaz
+public/style.css   Estilos
+render.yaml        Configuración para Render
+```
+
+Todo el arte y los sonidos se generan por código; no se usa ningún recurso del juego original.

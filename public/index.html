@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#0e1230">
+<title>HoopStars V2</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ============ MENÚ ============ -->
+<section id="menu" class="screen">
+  <div class="menu-wrap">
+    <h1 class="logo">HOOP<span>STARS</span><small>V2</small></h1>
+
+    <div class="card profile">
+      <div class="prev"><canvas id="prevCv" width="140" height="150"></canvas></div>
+      <div class="pf">
+        <label>Tu nombre <input id="nameIn" maxlength="14" placeholder="Jugador" autocomplete="off"></label>
+        <div class="row">
+          <button class="mini" data-act="char-" aria-label="Personaje anterior">◀</button>
+          <div class="charinfo"><b id="charName">Rex</b><span id="charDesc"></span></div>
+          <button class="mini" data-act="char+" aria-label="Personaje siguiente">▶</button>
+        </div>
+        <div class="stats" id="charStats"></div>
+        <div class="teams" id="teamChips"></div>
+        <div class="tname" id="teamName"></div>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h3>🌐 Online</h3>
+        <button class="btn primary" data-act="quick-online">Partida rápida 1v1</button>
+        <button class="btn" data-act="party-create">Crear party</button>
+        <div class="joinrow">
+          <input id="codeIn" maxlength="4" placeholder="CÓDIGO" autocomplete="off">
+          <button class="btn" data-act="party-join">Unirse</button>
+        </div>
+        <div class="status" id="netStatus"></div>
+      </div>
+      <div class="card">
+        <h3>🎮 Un jugador</h3>
+        <div class="row diffrow">Dificultad
+          <select id="diffSel"><option value="1">Fácil</option><option value="2" selected>Normal</option><option value="3">Difícil</option></select>
+        </div>
+        <button class="btn" data-act="quick-cpu">Partida rápida vs CPU</button>
+        <button class="btn" data-act="tourney-cpu">Torneo vs CPU</button>
+        <button class="btn" data-act="training">Entrenamiento</button>
+      </div>
+    </div>
+    <div class="foot">
+      <button class="btn ghost" data-act="controls">⌨️ Controles</button>
+      <button class="btn ghost" data-act="mute" id="muteBtn">🔊 Sonido</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ PARTY ============ -->
+<section id="party" class="screen hidden">
+  <div class="party-wrap">
+    <div class="party-head">
+      <div><span class="dim">PARTY</span> <b id="pCode" class="code">----</b></div>
+      <div class="phead-btns">
+        <button class="btn small" data-act="party-copy">🔗 Copiar enlace</button>
+        <button class="btn small danger" data-act="party-leave">Salir</button>
+      </div>
+    </div>
+    <div class="pgrid">
+      <div class="card">
+        <h3>Jugadores <span class="dim" id="pCount"></span></h3>
+        <div id="pMembers"></div>
+        <p class="hint">Pulsa <b>Retar</b> junto a un amigo para jugar un 1v1 amistoso.</p>
+      </div>
+      <div class="card">
+        <h3>Ajustes del torneo</h3>
+        <label class="setrow">Duración de cada partido
+          <select id="pDur"><option value="30">30 s</option><option value="60">60 s</option><option value="90">90 s</option><option value="120">120 s</option></select>
+        </label>
+        <label class="setrow">Formato
+          <select id="pFmt"><option value="elim">Eliminatoria</option><option value="liga">Liga (todos contra todos)</option></select>
+        </label>
+        <div id="pHostBtns">
+          <button class="btn primary" id="pStart" data-act="tourney-start">🏆 Empezar torneo</button>
+          <button class="btn danger" id="pStop" data-act="tourney-stop">Cancelar torneo</button>
+        </div>
+        <div class="hint" id="pHostHint"></div>
+      </div>
+      <div class="card wide" id="pTourneyCard">
+        <h3>Torneo</h3>
+        <div id="pTourney"></div>
+      </div>
+      <div class="card" id="pLiveCard">
+        <h3>Partidos en directo</h3>
+        <div id="pLive"></div>
+      </div>
+      <div class="card chat">
+        <h3>Chat</h3>
+        <div id="chatLog"></div>
+        <form id="chatForm"><input id="chatIn" maxlength="140" placeholder="Escribe un mensaje…" autocomplete="off"><button class="btn small">Enviar</button></form>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ JUEGO ============ -->
+<section id="game" class="screen hidden">
+  <div id="stage">
+    <canvas id="cv" width="960" height="540"></canvas>
+    <div id="overlay" class="hidden"></div>
+    <div id="hud-top">
+      <button id="pauseBtn" class="mini" data-act="pause" aria-label="Menú">☰</button>
+    </div>
+    <div id="touch" class="hidden">
+      <div class="tl">
+        <button data-k="l">◀</button><button data-k="r">▶</button>
+      </div>
+      <div class="tr">
+        <button data-k="z" class="big sup">Z<small>SUPER</small></button>
+        <button data-k="x" class="big">X<small>ROBAR</small></button>
+        <button data-k="d" class="big">↓<small>AMAGO</small></button>
+        <button data-k="u" class="big hot">↑<small>TIRO</small></button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div id="modal" class="hidden"></div>
+<div id="toast" class="hidden"></div>
+
+<script src="sim.js"></script>
+<script src="render.js"></script>
+<script src="client.js"></script>
+</body>
+</html>

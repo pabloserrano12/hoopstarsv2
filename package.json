@@ -1,0 +1,13 @@
+{
+  "name": "hoopstars-v2",
+  "version": "1.0.0",
+  "description": "Baloncesto callejero 1v1 online con parties y torneos",
+  "private": true,
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
