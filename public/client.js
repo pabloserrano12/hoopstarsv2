@@ -95,26 +95,22 @@
     $('#onlineQueueBtn').textContent = +$('#onlineMode').value === 2 ? 'Partida rápida 2v2' : 'Partida rápida 1v1';
     $('#cpuQuickBtn').textContent = +$('#cpuMode').value === 2 ? 'Partida rápida 2v2 vs CPU' : 'Partida rápida vs CPU';
   }
-  const animationLabels = {
-    score2: { confetti: 'Confeti', arcade: 'Pixel party', starburst: 'Estallido de estrellas', rainbow: 'Arcoíris' },
-    score3: { fireworks: 'Fuegos artificiales', lightning: 'Rayo', prism: 'Prisma', comet: 'Cometa' },
-    scoreDunk: { shockwave: 'Onda de choque', comic: '¡BOOM! de cómic', meteor: 'Lluvia de meteoros', inferno: 'Infierno' },
-  };
   const animationIcons = {
     confetti: '🎊', arcade: '🕹️', starburst: '🌟', rainbow: '🌈',
     fireworks: '🎆', lightning: '⚡', prism: '🔮', comet: '☄️',
     shockwave: '💥', comic: '💢', meteor: '🌠', inferno: '🔥',
   };
   function openGarage() {
-    const labels = { score2: 'Canasta de 2', score3: 'Triple', scoreDunk: 'Mate' };
-    const fields = Object.keys(animationLabels).map((key) =>
-      '<section class="fx-category"><h3>' + labels[key] + '</h3><div class="fx-options">' +
-      Sim.ANIMATION_OPTIONS[key].map((value) => '<button type="button" class="fx-choice' + (app.animations[key] === value ? ' selected' : '') +
-        '" data-score-animation="' + key + '" data-score-style="' + value + '" aria-pressed="' + (app.animations[key] === value) +
-        '" title="' + animationLabels[key][value] + '"><span class="fx-icon" aria-hidden="true">' + animationIcons[value] +
-        '</span><span class="fx-name">' + animationLabels[key][value] + '</span></button>').join('') + '</div></section>').join('');
-    showPanel('<div class="panel garage"><h2>🎆 Garage de celebraciones</h2><p>Elige iconos para cada canasta. En online, ambos ven la animación que eligió quien anota.</p>' +
-      fields + '<button class="btn primary" data-act="close-modal">Guardar y volver</button></div>');
+    const cards = Sim.ANIMATION_PACKS.map((pack) => {
+      const styles = [...new Set(Object.keys(pack.effects).reduce((all, key) => all.concat(pack.effects[key]), []))];
+      return '<button type="button" class="pack-card' + (app.animations.pack === pack.id ? ' selected' : '') +
+        '" data-animation-pack="' + pack.id + '" aria-pressed="' + (app.animations.pack === pack.id) + '">' +
+        '<span class="pack-icon">' + pack.icon + '</span><b>' + pack.name + '</b><small>' + pack.desc + '</small>' +
+        '<span class="pack-preview">' + styles.map((style) => '<i title="' + style + '">' + animationIcons[style] + '</i>').join('') + '</span>' +
+        '<span class="pack-scope">2 PTS · 3 PTS · MATE · TAPÓN</span></button>';
+    }).join('');
+    showPanel('<div class="panel garage"><h2>🎆 Garage de animation packs</h2><p>Cada pack mezcla efectos para todo. Se barajan y no se repiten hasta completar la ronda; en online se usa el pack de quien anota o bloquea.</p>' +
+      '<div class="pack-grid">' + cards + '</div><button class="btn primary" data-act="close-modal">Listo</button></div>');
   }
   function adjustBuild(stat, delta) {
     if (!Sim.BUILD_STATS.includes(stat)) return;
@@ -125,11 +121,10 @@
     saveProfile(); renderMenu();
   }
   $('#modal').addEventListener('click', (e) => {
-    const choice = e.target.closest('[data-score-animation][data-score-style]');
+    const choice = e.target.closest('[data-animation-pack]');
     if (!choice) return;
-    const key = choice.dataset.scoreAnimation;
-    app.animations = Sim.normalizeAnimations(Object.assign({}, app.animations, { [key]: choice.dataset.scoreStyle }));
-    for (const button of $$('#modal [data-score-animation="' + key + '"]')) {
+    app.animations = Sim.normalizeAnimations(Object.assign({}, app.animations, { pack: choice.dataset.animationPack }));
+    for (const button of $$('#modal [data-animation-pack]')) {
       const selected = button === choice;
       button.classList.toggle('selected', selected); button.setAttribute('aria-pressed', String(selected));
     }
@@ -232,9 +227,9 @@
     return { color: (side) => {
       const index = info.length === 4 ? side * 2 : side;
       return TEAMS[info[index].team % TEAMS.length].c1;
-    }, animation: (player, key) => {
+    }, animation: (player, kind, index) => {
       const profile = info[player];
-      return profile && profile.animations ? profile.animations[key] : null;
+      return profile && profile.animations ? Sim.packAnimation(profile.animations.pack, kind, index, player) : null;
     } };
   }
   function currentInfo() {
