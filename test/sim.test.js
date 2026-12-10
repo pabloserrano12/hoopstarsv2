@@ -45,11 +45,23 @@ test('dunk input scores two points for either attacking side', () => {
 });
 
 test('normalizes and applies supported animation selections', () => {
-  const animations = Sim.normalizeAnimations({ general: 'flow', dunk: 'windmill', shoot: 'invalid' });
+  const animations = Sim.normalizeAnimations({ general: 'flow', dunk: 'windmill', score2: 'rainbow', score3: 'invalid', shoot: 'invalid' });
   assert.equal(animations.general, 'flow');
   assert.equal(animations.dunk, 'windmill');
+  assert.equal(animations.score2, 'rainbow');
+  assert.equal(animations.score3, Sim.DEFAULT_ANIMATIONS.score3);
   assert.equal(animations.shoot, Sim.DEFAULT_ANIMATIONS.shoot);
   assert.equal(Sim.createGame({ players: [{ animations }, {}] }).players[0].animations.dunk, 'windmill');
+});
+
+test('custom builds respect the point cap and drive player attributes', () => {
+  const build = { speed: 9, jump: 1, shoot: 5, steal: 5, block: 5 };
+  assert.deepEqual(Sim.normalizeBuild(build), build);
+  assert.deepEqual(Sim.normalizeBuild({ speed: 9, jump: 9, shoot: 9, steal: 9, block: 9 }), Sim.DEFAULT_BUILD);
+  const game = Sim.createGame({ players: [{ customBuild: true, build }, {}] });
+  assert.equal(game.players[0].stats.speed, 1.2);
+  assert.equal(game.players[0].stats.jump, 0.8);
+  assert.equal(game.players[1].stats.speed, Sim.CHARS[0].speed);
 });
 
 test('rejects unsupported roster sizes', () => {

@@ -19,15 +19,19 @@
       <div class="prev"><canvas id="prevCv" width="140" height="150"></canvas></div>
       <div class="pf">
         <label>Tu nombre <input id="nameIn" maxlength="14" placeholder="Jugador" autocomplete="off"></label>
+        <label class="build-mode">Tipo de jugador
+          <select id="buildMode"><option value="preset">Jugador predefinido</option><option value="custom">Crear mi build</option></select>
+        </label>
         <div class="row">
           <button class="mini" data-act="char-" aria-label="Personaje anterior">◀</button>
           <div class="charinfo"><b id="charName">Rex</b><span id="charDesc"></span></div>
           <button class="mini" data-act="char+" aria-label="Personaje siguiente">▶</button>
         </div>
         <div class="stats" id="charStats"></div>
+        <div class="build-editor hidden" id="buildEditor"></div>
         <div class="teams" id="teamChips"></div>
         <div class="tname" id="teamName"></div>
-        <div class="score-fx-note">✨ SHOWTIME EN CADA CANASTA</div>
+        <button class="btn small garage-open" data-act="garage">🎆 Garage de celebraciones</button>
       </div>
     </div>
 

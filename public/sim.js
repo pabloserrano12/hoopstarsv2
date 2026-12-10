@@ -15,8 +15,14 @@
     jump: ['tuck', 'scissor', 'float'],
     shoot: ['set', 'onehand', 'fade'],
     dunk: ['onehand', 'twohand', 'windmill'],
+    score2: ['confetti', 'arcade', 'starburst', 'rainbow'],
+    score3: ['fireworks', 'lightning', 'prism', 'comet'],
+    scoreDunk: ['shockwave', 'comic', 'meteor', 'inferno'],
   };
-  const DEFAULT_ANIMATIONS = { general: 'classic', run: 'stride', dribble: 'steady', jump: 'tuck', shoot: 'set', dunk: 'onehand' };
+  const DEFAULT_ANIMATIONS = {
+    general: 'classic', run: 'stride', dribble: 'steady', jump: 'tuck', shoot: 'set', dunk: 'onehand',
+    score2: 'confetti', score3: 'fireworks', scoreDunk: 'shockwave',
+  };
   const normalizeAnimations = (value) => {
     const result = {};
     for (const key of Object.keys(ANIMATION_OPTIONS)) {
@@ -25,6 +31,25 @@
     }
     return result;
   };
+  const BUILD_STATS = ['speed', 'jump', 'shoot', 'steal', 'block'];
+  const BUILD_POINTS = 25, BUILD_MIN = 1, BUILD_MAX = 9;
+  const DEFAULT_BUILD = { speed: 5, jump: 5, shoot: 5, steal: 5, block: 5 };
+  function normalizeBuild(value) {
+    if (!value || typeof value !== 'object') return Object.assign({}, DEFAULT_BUILD);
+    const build = {};
+    let total = 0;
+    for (const key of BUILD_STATS) {
+      const points = value[key];
+      if (!Number.isInteger(points) || points < BUILD_MIN || points > BUILD_MAX) return Object.assign({}, DEFAULT_BUILD);
+      build[key] = points; total += points;
+    }
+    return total <= BUILD_POINTS ? build : Object.assign({}, DEFAULT_BUILD);
+  }
+  function buildStats(value) {
+    const build = normalizeBuild(value), stats = {};
+    for (const key of BUILD_STATS) stats[key] = 0.75 + build[key] * 0.05;
+    return stats;
+  }
 
   const CHARS = [
     { name: 'Rex',    skin: '#f1c27d', hair: '#2b1b0e', speed: 1.00, jump: 1.00, shoot: 1.00, steal: 1.00, block: 1.00, desc: 'Equilibrado' },
@@ -59,10 +84,11 @@
   function mkPlayer(i, cfg, side) {
     cfg = cfg || {};
     const char = (cfg.char | 0) % CHARS.length;
+    const customBuild = !!cfg.customBuild, build = normalizeBuild(cfg.build);
     return {
       i, side, char, team: (cfg.team | 0) % TEAMS.length, name: cfg.name || 'J' + (i + 1),
-      animations: normalizeAnimations(cfg.animations),
-      stats: CHARS[char],
+      animations: normalizeAnimations(cfg.animations), customBuild, build,
+      stats: customBuild ? buildStats(build) : CHARS[char],
       x: i === 0 ? 330 : 630, y: FLOOR, vx: 0, vy: 0, face: i === 0 ? 1 : -1, ground: true,
       ball: false, shoot: null, fakeT: 0, dashT: 0, dashDir: 1, dashCd: 0,
       dunkT: 0, dunkResolved: false,
@@ -627,7 +653,9 @@
   }
 
   return {
-    W, H, FLOOR, PH, G, BR, HOOP_Y, THREE, DT, CHARS, TEAMS, HOOPS, ANIMATION_OPTIONS, DEFAULT_ANIMATIONS, normalizeAnimations,
+    W, H, FLOOR, PH, G, BR, HOOP_Y, THREE, DT, CHARS, TEAMS, HOOPS,
+    ANIMATION_OPTIONS, DEFAULT_ANIMATIONS, normalizeAnimations,
+    BUILD_STATS, BUILD_POINTS, BUILD_MIN, BUILD_MAX, DEFAULT_BUILD, normalizeBuild, buildStats,
     createGame, step, snapshot, setInput, newAI, aiStep,
   };
 });

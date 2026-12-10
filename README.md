@@ -1,6 +1,6 @@
 # HoopStars V2 🏀
 
-Baloncesto callejero 1v1 y 2v2 para el navegador, con **partidas online (un jugador por ordenador)**, **parties con código**, **retos amistosos**, **torneos** y celebraciones audiovisuales al anotar.
+Baloncesto callejero 1v1 y 2v2 para el navegador, con **partidas online (un jugador por ordenador)**, **parties con código**, **retos amistosos**, **torneos**, builds personalizables y un garaje de celebraciones.
 
 Sin dependencias: solo Node.js (≥ 18). El servidor incluye su propio WebSocket.
 
@@ -22,7 +22,8 @@ En móvil y tablet aparecen botones táctiles (doble toque en ◀ ▶ para corre
 
 - **Mate**: pulsa `↑` con el balón cerca del aro para intentar una entrada aérea de 2 puntos; un rival cercano puede bloquearla.
 - **2v2**: elige el formato en el menú para partidos normales y torneos. En partidas individuales controlas a tu jugador y la CPU completa ambas parejas; online se emparejan cuatro jugadores.
-- **Celebraciones**: cada canasta activa su propio sonido y un estallido de colores; los triples y mates tienen efectos especiales.
+- **Garage de celebraciones**: elige un efecto distinto para canastas de 2, triples y mates. En online, ambos jugadores ven el efecto elegido por quien anota; triples y mates también reciben comentarios de voz sintetizados.
+- **Builds**: escoge un personaje predefinido o crea uno con 25 puntos para repartir entre velocidad, salto, tiro, robo y bloqueo. Cada atributo admite de 1 a 9 puntos; los no gastados se conservan.
 - 60 s por partido (en las parties se puede elegir 30, 60, 90 o 120 s).
 - Canasta de **2 puntos** dentro de la línea discontinua y de **3** desde detrás.
 - Gana quien tenga más puntos al acabar el tiempo. Si hay empate, **prórroga a muerte súbita**.
