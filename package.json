@@ -1,7 +1,7 @@
 {
   "name": "hoopstars-v2",
   "version": "1.0.0",
-  "description": "Baloncesto callejero 1v1 y 2v2 online con parties, torneos y garaje de animaciones",
+  "description": "Baloncesto callejero 1v1 y 2v2 online con parties, torneos y efectos audiovisuales al anotar",
   "private": true,
   "main": "server.js",
   "scripts": {

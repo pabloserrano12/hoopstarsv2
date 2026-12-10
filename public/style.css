@@ -109,11 +109,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
 .panel .score { font-size: 46px; font-weight: 900; margin: 6px 0 10px; letter-spacing: 2px; }
 .panel p { margin: 6px 0; color: var(--dim); }
 .panel .btn { margin: 8px 0; }
-.garage { text-align: left; }
-.garage h2, .garage > p { text-align: center; }
-.garage canvas { display: block; margin: 0 auto 10px; border-radius: 12px; background: radial-gradient(circle at 50% 80%, #3a43a8, #1b2150); }
-.garage-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 8px 0; color: var(--dim); }
-.garage-row select { width: 52%; }
+.score-fx-note { margin-top: 10px; padding: 7px 10px; border: 1px solid rgba(255,211,77,.45); border-radius: 10px; background: linear-gradient(100deg, rgba(255,79,139,.14), rgba(93,214,255,.14), rgba(255,211,77,.14)); color: var(--accent2); text-align: center; font-size: 11px; font-weight: 900; letter-spacing: .08em; }
 .keys { text-align: left; font-size: 14px; border-collapse: collapse; width: 100%; }
 .keys td { padding: 5px 6px; border-bottom: 1px solid var(--line); }
 .keys td:first-child { color: var(--accent2); font-weight: 800; white-space: nowrap; }
