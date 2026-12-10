@@ -89,7 +89,8 @@
           '<b>' + app.build[key] + '</b>' +
           '<button class="stat-step" data-act="build-point" data-stat="' + key + '" data-delta="1" aria-label="Añadir punto a ' + labels[key] + '"' + (spent >= Sim.BUILD_POINTS || app.build[key] >= Sim.BUILD_MAX ? ' disabled' : '') + '>+</button></div>').join('');
     }
-    $('#teamChips').innerHTML = TEAMS.map((t, i) => '<button class="chip' + (i === app.team ? ' sel' : '') + '" data-act="team" data-i="' + i + '" title="' + t.name + '" style="background:linear-gradient(135deg,' + t.c1 + ' 60%,' + t.c2 + ' 60%)"></button>').join('');
+    const accent = Sim.animationPack(app.animations.pack).accent;
+    $('#teamChips').innerHTML = TEAMS.map((t, i) => '<button class="chip' + (i === app.team ? ' sel' : '') + '" data-act="team" data-i="' + i + '" title="' + t.name + '" style="background:linear-gradient(135deg,' + t.c1 + ' 60%,' + accent + ' 60%)"></button>').join('');
     $('#teamName').textContent = 'Equipo: ' + TEAMS[app.team].name;
     $('#muteBtn').textContent = app.muted ? '🔇 Sonido' : '🔊 Sonido';
     $('#onlineQueueBtn').textContent = +$('#onlineMode').value === 2 ? 'Partida rápida 2v2' : 'Partida rápida 1v1';
@@ -104,12 +105,13 @@
     const cards = Sim.ANIMATION_PACKS.map((pack) => {
       const styles = [...new Set(Object.keys(pack.effects).reduce((all, key) => all.concat(pack.effects[key]), []))];
       return '<button type="button" class="pack-card' + (app.animations.pack === pack.id ? ' selected' : '') +
-        '" data-animation-pack="' + pack.id + '" aria-pressed="' + (app.animations.pack === pack.id) + '">' +
+        '" style="--pack-accent:' + pack.accent + '" data-animation-pack="' + pack.id + '" aria-pressed="' + (app.animations.pack === pack.id) + '">' +
         '<span class="pack-icon">' + pack.icon + '</span><b>' + pack.name + '</b><small>' + pack.desc + '</small>' +
+        '<span class="pack-color" aria-label="Color secundario"><i></i>COLOR SECUNDARIO</span>' +
         '<span class="pack-preview">' + styles.map((style) => '<i title="' + style + '">' + animationIcons[style] + '</i>').join('') + '</span>' +
         '<span class="pack-scope">2 PTS · 3 PTS · MATE · TAPÓN</span></button>';
     }).join('');
-    showPanel('<div class="panel garage"><h2>🎆 Garage de animation packs</h2><p>Cada pack mezcla efectos para todo. Se barajan y no se repiten hasta completar la ronda; en online se usa el pack de quien anota o bloquea.</p>' +
+    showPanel('<div class="panel garage"><h2>🎨 Garage de packs de color</h2><p>Cada color añade 10 jugadas aleatorias por tipo y un acento en tu equipación. En online, todos ven la misma animación.</p>' +
       '<div class="pack-grid">' + cards + '</div><button class="btn primary" data-act="close-modal">Listo</button></div>');
   }
   function adjustBuild(stat, delta) {
@@ -224,12 +226,23 @@
 
   function fxCtx() {
     const info = currentInfo();
+    const profile = (player) => info[player];
+    const packFor = (player) => Sim.animationPack(profile(player) && profile(player).animations && profile(player).animations.pack);
     return { color: (side) => {
       const index = info.length === 4 ? side * 2 : side;
       return TEAMS[info[index].team % TEAMS.length].c1;
     }, animation: (player, kind, index) => {
-      const profile = info[player];
-      return profile && profile.animations ? Sim.packAnimation(profile.animations.pack, kind, index, player) : null;
+      const owner = profile(player);
+      return owner && owner.animations ? Sim.packAnimation(owner.animations.pack, kind, index, player) : null;
+    }, moment: (player, kind, index) => {
+      const owner = profile(player);
+      return owner && owner.animations ? Sim.packMoment(owner.animations.pack, kind, index, player) : 0;
+    }, accent: (player) => {
+      const owner = profile(player);
+      return packFor(player).accent;
+    }, teamMark: (player) => {
+      const owner = profile(player);
+      return owner ? TEAMS[owner.team % TEAMS.length].name.slice(0, 1) : '★';
     } };
   }
   function currentInfo() {
