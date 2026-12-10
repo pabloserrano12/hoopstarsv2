@@ -74,34 +74,6 @@
     $('#onlineQueueBtn').textContent = +$('#onlineMode').value === 2 ? 'Partida rápida 2v2' : 'Partida rápida 1v1';
     $('#cpuQuickBtn').textContent = +$('#cpuMode').value === 2 ? 'Partida rápida 2v2 vs CPU' : 'Partida rápida vs CPU';
   }
-  const animationLabels = {
-    general: { classic: 'Clásico', arcade: 'Arcade', flow: 'Fluido' },
-    run: { stride: 'Zancada', bounce: 'Rebote', glide: 'Deslizamiento' },
-    dribble: { steady: 'Controlado', crossover: 'Cruce', low: 'Bajo' },
-    jump: { tuck: 'Recogido', scissor: 'Tijera', float: 'Flotado' },
-    shoot: { set: 'Elevación', onehand: 'Una mano', fade: 'En suspensión' },
-    dunk: { onehand: 'Una mano', twohand: 'Dos manos', windmill: 'Molino' },
-  };
-  function openGarage() {
-    const labels = { general: 'Estilo general', run: 'Carrera', dribble: 'Bote', jump: 'Salto', shoot: 'Tiro', dunk: 'Mate' };
-    const fields = Object.keys(Sim.ANIMATION_OPTIONS).map((key) =>
-      '<label class="garage-row">' + labels[key] + '<select data-animation="' + key + '">' +
-      Sim.ANIMATION_OPTIONS[key].map((value) => '<option value="' + value + '">' + animationLabels[key][value] + '</option>').join('') +
-      '</select></label>').join('');
-    showPanel('<div class="panel garage"><h2>Garage de animaciones</h2><p>Personaliza tus movimientos. Son visuales y no cambian tus estadísticas.</p>' +
-      '<canvas id="garagePreview" width="140" height="150"></canvas>' + fields +
-      '<button class="btn primary" data-act="close-modal">Guardar y volver</button></div>');
-    for (const select of $$('#modal [data-animation]')) select.value = app.animations[select.dataset.animation];
-    R.drawPreview($('#garagePreview'), app.char, app.team, performance.now() / 1000, app.animations);
-  }
-  $('#modal').addEventListener('change', (e) => {
-    const select = e.target.closest('[data-animation]');
-    if (!select) return;
-    const key = select.dataset.animation;
-    app.animations = Sim.normalizeAnimations(Object.assign({}, app.animations, { [key]: select.value }));
-    saveProfile(); renderMenu();
-    R.drawPreview($('#garagePreview'), app.char, app.team, performance.now() / 1000, app.animations);
-  });
   $('#nameIn').addEventListener('input', (e) => { app.name = e.target.value.slice(0, 14); saveProfile(); });
   $('#onlineMode').addEventListener('change', renderMenu);
   $('#cpuMode').addEventListener('change', renderMenu);
@@ -635,7 +607,6 @@
       case 'local-rematch': startLocal(app.local ? app.local.opts : { kind: 'quick', diff: 2 }); break;
       case 'exit-local': exitToMenu(); break;
       case 'tourney-cpu': ltStart(); break;
-      case 'garage': openGarage(); break;
       case 'lt-play': ltPlay(); break;
       case 'lt-exit': app.lt = null; hidePanel(); showScreen('menu'); break;
       default: break;

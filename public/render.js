@@ -40,6 +40,18 @@
       case 'board': tone(220, 0.1, 'square', 0.1, 160); break;
       case 'swish': noise(0.3, 0.25, 3500); tone(880, 0.12, 'sine', 0.06, 1200); break;
       case 'score': noise(0.3, 0.25, 3500); tone(660, 0.12, 'sine', 0.12); setTimeout(() => tone(880, 0.18, 'sine', 0.12), 90); break;
+      case 'score-two':
+        tone(115, 0.22, 'triangle', 0.22, 58); noise(0.09, 0.1, 950);
+        [523, 659].forEach((freq, i) => setTimeout(() => tone(freq, 0.2, 'sine', 0.11), i * 95));
+        break;
+      case 'score-three':
+        noise(0.16, 0.12, 4200);
+        [659, 784, 988, 1318].forEach((freq, i) => setTimeout(() => tone(freq, 0.23, 'triangle', 0.12), i * 75));
+        break;
+      case 'score-dunk':
+        tone(105, 0.32, 'sawtooth', 0.25, 42); noise(0.22, 0.25, 1050);
+        setTimeout(() => { tone(392, 0.16, 'triangle', 0.13); tone(587, 0.2, 'sine', 0.1); }, 75);
+        break;
       case 'block': tone(180, 0.15, 'square', 0.2, 60); noise(0.1, 0.2, 800); break;
       case 'steal': tone(500, 0.08, 'square', 0.1, 900); break;
       case 'super': tone(220, 0.5, 'sawtooth', 0.12, 880); break;
@@ -59,13 +71,46 @@
   };
 
   // ---------------------------------------------------------- efectos
-  R.fx = { texts: [], shake: 0, flash: 0, flashCol: '#fff', netT: [0, 0], trail: [] };
+  R.fx = { texts: [], particles: [], celebration: null, shake: 0, flash: 0, flashCol: '#fff', netT: [0, 0], trail: [] };
   R.addText = (x, y, txt, col, size) => R.fx.texts.push({ x, y, t: 0, txt, col: col || '#fff', size: size || 28 });
-  R.resetFx = () => { R.fx.texts = []; R.fx.shake = 0; R.fx.flash = 0; R.fx.netT = [0, 0]; R.fx.trail = []; };
+  R.resetFx = () => { R.fx.texts = []; R.fx.particles = []; R.fx.celebration = null; R.fx.shake = 0; R.fx.flash = 0; R.fx.netT = [0, 0]; R.fx.trail = []; };
+  const scoreStyles = {
+    two: { title: '¡CANASTA!', points: '+2 PUNTOS', sound: 'score-two', colors: ['#ffe34d', '#ff8a1a', '#fff', '#5dd6ff'], particles: 38 },
+    three: { title: '¡TRIPLE!', points: '+3 PUNTOS', sound: 'score-three', colors: ['#5dd6ff', '#b37bff', '#ff5fa2', '#fff'], particles: 64 },
+    dunk: { title: '¡BOOM!', points: 'MATE · +2', sound: 'score-dunk', colors: ['#ff4f8b', '#ffe34d', '#ff8a1a', '#fff'], particles: 72 },
+  };
+  R.scoreStyles = scoreStyles;
+  function launchScoreCelebration(f, e, kind) {
+    const style = scoreStyles[kind], hoop = HOOPS[e.p];
+    f.celebration = { kind, title: style.title, points: style.points, t: 0, x: hoop.cx, y: HOOP_Y, colors: style.colors };
+    for (let i = 0; i < style.particles; i++) {
+      const angle = Math.random() * TAU, speed = 110 + Math.random() * (kind === 'dunk' ? 270 : 210);
+      f.particles.push({
+        x: hoop.cx, y: HOOP_Y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed - (kind === 'dunk' ? 85 : 35),
+        age: 0, life: 0.8 + Math.random() * 0.55, size: 4 + Math.random() * 7,
+        color: style.colors[i % style.colors.length], spin: (Math.random() - 0.5) * 12,
+        rotation: Math.random() * TAU, star: i % 4 === 0,
+      });
+    }
+    R.sfx(style.sound);
+    f.shake = kind === 'dunk' ? 15 : kind === 'three' ? 8 : 5;
+    f.flash = kind === 'dunk' ? 0.32 : 0.2;
+    f.flashCol = kind === 'dunk' ? '#ff4f8b' : kind === 'three' ? '#5dd6ff' : '#ffe34d';
+    f.netT[e.p] = 0.9;
+  }
   R.updateFx = (dt) => {
     const f = R.fx;
     for (const t of f.texts) t.t += dt;
     f.texts = f.texts.filter((t) => t.t < 1.3);
+    for (const p of f.particles) {
+      p.age += dt; p.x += p.vx * dt; p.y += p.vy * dt;
+      p.vy += 330 * dt; p.vx *= Math.max(0, 1 - dt * 0.35); p.rotation += p.spin * dt;
+    }
+    f.particles = f.particles.filter((p) => p.age < p.life);
+    if (f.celebration) {
+      f.celebration.t += dt;
+      if (f.celebration.t > 1.55) f.celebration = null;
+    }
     f.shake = Math.max(0, f.shake - dt * 30);
     f.flash = Math.max(0, f.flash - dt * 2.5);
     f.netT[0] = Math.max(0, f.netT[0] - dt); f.netT[1] = Math.max(0, f.netT[1] - dt);
@@ -76,12 +121,9 @@
     const f = R.fx;
     switch (e.e) {
       case 'score': {
-        R.sfx('score');
-        f.shake = 8; f.flash = 0.35; f.flashCol = ctx.color(e.p);
-        f.netT[e.p] = 0.9;
+        const kind = e.dunk ? 'dunk' : e.three ? 'three' : 'two';
+        launchScoreCelebration(f, e, kind);
         R.addText(e.x + HOOPS[e.p].dir * 120, 210, e.three ? '+3' : '+2', ctx.color(e.p), 54);
-        if (e.dunk) R.addText(e.x + HOOPS[e.p].dir * 120, 170, '¡MATE!', '#ffd34d', 30);
-        else if (e.three) R.addText(e.x + HOOPS[e.p].dir * 120, 170, '¡TRIPLE!', '#ffd34d', 30);
         break;
       }
       case 'block': R.sfx('block'); R.addText(e.x, e.y, '¡BLOQUEO!', '#ff5d5d', 30); f.shake = 5; break;
@@ -95,7 +137,7 @@
       case 'shot': R.sfx('shot'); break;
       case 'fake': R.sfx('fake'); break;
       case 'pick': R.sfx('pick'); break;
-      case 'dunk': R.sfx('dunk'); break;
+      case 'dunk': break;
       case 'dunk_block': R.sfx('block'); R.addText(e.x, e.y, '¡TAPÓN!', '#ff5d5d', 30); f.shake = 6; break;
       case 'dunk_miss': break;
       case 'buzz': R.sfx('buzz'); break;
@@ -378,7 +420,47 @@
   };
 
   R.drawFx = function (ctx) {
-    ctx.save(); ctx.textAlign = 'center';
+    ctx.save();
+    for (const p of R.fx.particles) {
+      ctx.save(); ctx.globalAlpha = Math.max(0, 1 - p.age / p.life);
+      ctx.translate(p.x, p.y); ctx.rotate(p.rotation); ctx.fillStyle = p.color;
+      if (p.star) {
+        ctx.beginPath();
+        for (let i = 0; i < 10; i++) {
+          const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? p.size * 0.42 : p.size;
+          if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+          else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+        }
+        ctx.closePath(); ctx.fill();
+      } else {
+        rr(ctx, -p.size / 2, -p.size / 2, p.size, p.size * 0.62, 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+    const c = R.fx.celebration;
+    if (c) {
+      const intro = Math.min(1, c.t / 0.14), fade = Math.min(1, (1.55 - c.t) / 0.25);
+      ctx.save(); ctx.globalAlpha = Math.max(0, fade);
+      for (let i = 0; i < 2; i++) {
+        const progress = Math.min(1, c.t / 0.72 + i * 0.18), radius = 20 + progress * 155;
+        ctx.globalAlpha = Math.max(0, 1 - progress) * fade;
+        ctx.strokeStyle = c.colors[i]; ctx.lineWidth = i ? 3 : 6;
+        ctx.beginPath(); ctx.arc(c.x, c.y, radius, 0, TAU); ctx.stroke();
+      }
+      ctx.globalAlpha = Math.max(0, fade);
+      ctx.translate(W / 2, 174); ctx.scale(0.82 + intro * 0.18, 0.82 + intro * 0.18);
+      ctx.shadowColor = c.colors[0]; ctx.shadowBlur = 22;
+      const gradient = ctx.createLinearGradient(-174, 0, 174, 0);
+      gradient.addColorStop(0, c.colors[1]); gradient.addColorStop(0.5, c.colors[0]); gradient.addColorStop(1, c.colors[2]);
+      rr(ctx, -174, -44, 348, 88, 20); ctx.fillStyle = 'rgba(12, 15, 42, .94)'; ctx.fill();
+      ctx.lineWidth = 4; ctx.strokeStyle = gradient; ctx.stroke();
+      ctx.shadowBlur = 0; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = '900 35px "Arial Black", Arial'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.strokeText(c.title, 0, -8);
+      ctx.fillStyle = gradient; ctx.fillText(c.title, 0, -8);
+      ctx.font = '900 15px Arial'; ctx.fillStyle = '#fff'; ctx.fillText(c.points, 0, 23);
+      ctx.restore();
+    }
+    ctx.textAlign = 'center';
     for (const t of R.fx.texts) {
       const a = Math.max(0, 1 - t.t / 1.3), y = t.y - t.t * 40;
       ctx.globalAlpha = a; ctx.font = '900 ' + t.size + 'px "Arial Black", Arial';
@@ -416,8 +498,6 @@
     if (s.ph === 'countdown') {
       if (s.tp && s.pt > 0.01) R.bigText(ctx, String(Math.max(1, Math.ceil(s.pt))), v.cdSub || '¡Prepárate!', '#ffd34d');
       else if (!s.tp && s.pt < 0.6 && s.pt > 0) R.bigText(ctx, '¡YA!', '', '#7be3a1');
-    } else if (s.ph === 'scored') {
-      R.bigText(ctx, '¡CANASTA!', '', '#fff');
     } else if (s.ph === 'over') {
       const wn = v.info[s.w];
       R.bigText(ctx, '¡FINAL!', wn ? wn.name + ' gana' : '', '#ffd34d');
