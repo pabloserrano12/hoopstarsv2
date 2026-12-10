@@ -122,8 +122,14 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
 .garage-open { margin-top: 10px !important; }
 .garage { text-align: left; }
 .garage h2, .garage > p { text-align: center; }
-.garage-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 12px 0; color: var(--dim); }
-.garage-row select { width: 56%; }
+.fx-category { margin: 14px 0; }
+.fx-category h3 { margin: 0 0 7px; color: var(--accent2); font-size: 15px; }
+.fx-options { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; }
+.fx-choice { min-width: 0; min-height: 82px; padding: 7px 3px; border: 2px solid var(--line); border-radius: 12px; background: linear-gradient(150deg, #242b67, #111633); color: var(--text); }
+.fx-choice:hover { border-color: var(--accent); transform: translateY(-2px); }
+.fx-choice.selected { border-color: var(--accent2); background: linear-gradient(150deg, #3c326b, #1a204c); box-shadow: 0 0 14px rgba(255,211,77,.36), inset 0 0 12px rgba(255,211,77,.12); }
+.fx-icon { display: block; font-size: 29px; line-height: 1.15; }
+.fx-name { display: block; margin-top: 5px; font-size: 10px; font-weight: 800; line-height: 1.15; }
 .keys { text-align: left; font-size: 14px; border-collapse: collapse; width: 100%; }
 .keys td { padding: 5px 6px; border-bottom: 1px solid var(--line); }
 .keys td:first-child { color: var(--accent2); font-weight: 800; white-space: nowrap; }

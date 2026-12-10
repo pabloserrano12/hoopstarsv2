@@ -22,7 +22,7 @@ En móvil y tablet aparecen botones táctiles (doble toque en ◀ ▶ para corre
 
 - **Mate**: pulsa `↑` con el balón cerca del aro para intentar una entrada aérea de 2 puntos; un rival cercano puede bloquearla.
 - **2v2**: elige el formato en el menú para partidos normales y torneos. En partidas individuales controlas a tu jugador y la CPU completa ambas parejas; online se emparejan cuatro jugadores.
-- **Garage de celebraciones**: elige un efecto distinto para canastas de 2, triples y mates. En online, ambos jugadores ven el efecto elegido por quien anota; triples y mates también reciben comentarios de voz sintetizados.
+- **Garage de celebraciones**: elige entre iconos para canastas de 2, triples y mates. Los efectos incluyen animaciones de pantalla completa, con fuegos, rayos, meteoros y llamas; en online todos ven el estilo que eligió quien anota. Un narrador sintetizado con voz masculina preferida grita frases en canastas, triples, mates y bloqueos.
 - **Builds**: escoge un personaje predefinido o crea uno con 25 puntos para repartir entre velocidad, salto, tiro, robo y bloqueo. Cada atributo admite de 1 a 9 puntos; los no gastados se conservan.
 - 60 s por partido (en las parties se puede elegir 30, 60, 90 o 120 s).
 - Canasta de **2 puntos** dentro de la línea discontinua y de **3** desde detrás.

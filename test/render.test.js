@@ -37,20 +37,37 @@ test('score celebration particles and banner expire cleanly', () => {
   assert.equal(R.fx.particles.length, 0);
 });
 
-test('dunks and 3-pointers get a synthesized narrator line while 2-pointers stay silent', () => {
+test('blocks trigger a separate impact burst and then clear', () => {
+  R.resetFx();
+  R.onEvent({ e: 'block', x: 400, y: 200 }, {});
+  assert.deepEqual(R.fx.block, { t: 0, x: 400, y: 200 });
+  assert.equal(R.fx.particles.length, 36);
+  R.updateFx(0.8);
+  assert.equal(R.fx.block, null);
+  assert.equal(R.fx.particles.length, 0);
+});
+
+test('score and block narration prefers an English male voice with emphatic delivery', () => {
   const spoken = [];
+  const maleVoice = { name: 'Microsoft David - English (United States)', lang: 'en-US' };
   const previous = {
     utterance: global.window.SpeechSynthesisUtterance,
     synthesis: global.window.speechSynthesis,
+    random: Math.random,
   };
   global.window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
-  global.window.speechSynthesis = { cancel() {}, speak(utterance) { spoken.push(utterance.text); } };
-  R.setMuted(false);
-  R.narrate('two');
-  R.narrate('three');
-  R.narrate('dunk');
-  assert.equal(spoken.length, 2);
-  assert.ok(spoken.every((line) => /From downtown|Nothing but net|Splash|In your face|Posterized|Straight through the rim/.test(line)));
-  global.window.SpeechSynthesisUtterance = previous.utterance;
-  global.window.speechSynthesis = previous.synthesis;
+  global.window.speechSynthesis = { getVoices: () => [{ name: 'English Voice', lang: 'en-US' }, maleVoice], cancel() {}, speak(utterance) { spoken.push(utterance); } };
+  try {
+    Math.random = () => 0;
+    R.setMuted(false);
+    for (const kind of ['two', 'three', 'dunk', 'block']) R.narrate(kind);
+    assert.equal(spoken.length, 4);
+    assert.ok(spoken.every((utterance) => utterance.voice === maleVoice && utterance.volume === 1 && utterance.pitch > 0.9 && utterance.rate > 1));
+    assert.ok(spoken.some((utterance) => utterance.text === 'IN YOUR FACE!!!'));
+    assert.ok(spoken.some((utterance) => utterance.text === 'REJECTED!!!'));
+  } finally {
+    global.window.SpeechSynthesisUtterance = previous.utterance;
+    global.window.speechSynthesis = previous.synthesis;
+    Math.random = previous.random;
+  }
 });

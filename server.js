@@ -134,7 +134,7 @@ function profile(c, m) {
   c.char = ((m.char | 0) % Sim.CHARS.length + Sim.CHARS.length) % Sim.CHARS.length;
   c.team = ((m.team | 0) % Sim.TEAMS.length + Sim.TEAMS.length) % Sim.TEAMS.length;
   c.animations = Sim.normalizeAnimations(m.animations);
-  c.customBuild = !!m.customBuild;
+  c.customBuild = m.customBuild === true;
   c.build = Sim.normalizeBuild(m.build);
 }
 

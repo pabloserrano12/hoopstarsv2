@@ -70,22 +70,29 @@
     }
   };
   const narratorLines = {
-    three: ['From downtown!', 'Nothing but net!', 'Splash! What a shot!'],
-    dunk: ['In your face!', 'Posterized!', 'Straight through the rim!'],
+    two: ['BUCKET!', 'CASH MONEY!', 'COUNT IT!', 'NICE FINISH!'],
+    three: ['FROM DOWNTOWN!', 'BANG! FROM DEEP!', 'NOTHING BUT NET!', 'THAT IS A THREE!', 'SPLASH!', 'LIGHTS OUT!'],
+    dunk: ['IN YOUR FACE!', 'POSTERIZED!', 'THROW IT DOWN!', 'RIM ROCKER!', 'WHAT A SLAM!', 'BRING THE HOUSE DOWN!'],
+    block: ['REJECTED!', 'GET THAT OUTTA HERE!', 'NOT IN MY HOUSE!', 'DENIED!'],
   };
   R.narrate = (kind) => {
     if (muted || !narratorLines[kind] || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
     const line = narratorLines[kind][Math.floor(Math.random() * narratorLines[kind].length)];
-    const utterance = new window.SpeechSynthesisUtterance(line);
-    utterance.lang = 'en-US'; utterance.rate = 1.08; utterance.pitch = 1.12; utterance.volume = 0.9;
+    const utterance = new window.SpeechSynthesisUtterance(line.replace(/!+$/, '!!!'));
+    const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+    const english = voices.filter((voice) => /^en([_-]|$)/i.test(voice.lang));
+    const maleVoice = english.find((voice) => voice.gender === 'male' || /\b(male|david|daniel|alex|fred|guy|tom|james|lee|george|matthew|aaron|mark)\b/i.test(voice.name));
+    utterance.voice = maleVoice || english[0] || voices[0] || null;
+    utterance.lang = utterance.voice && utterance.voice.lang ? utterance.voice.lang : 'en-US';
+    utterance.rate = 1.2; utterance.pitch = 1; utterance.volume = 1;
     window.speechSynthesis.cancel();
     window.speechSynthesis.speak(utterance);
   };
 
   // ---------------------------------------------------------- efectos
-  R.fx = { texts: [], particles: [], celebration: null, shake: 0, flash: 0, flashCol: '#fff', netT: [0, 0], trail: [] };
+  R.fx = { texts: [], particles: [], celebration: null, block: null, shake: 0, flash: 0, flashCol: '#fff', netT: [0, 0], trail: [] };
   R.addText = (x, y, txt, col, size) => R.fx.texts.push({ x, y, t: 0, txt, col: col || '#fff', size: size || 28 });
-  R.resetFx = () => { R.fx.texts = []; R.fx.particles = []; R.fx.celebration = null; R.fx.shake = 0; R.fx.flash = 0; R.fx.netT = [0, 0]; R.fx.trail = []; };
+  R.resetFx = () => { R.fx.texts = []; R.fx.particles = []; R.fx.celebration = null; R.fx.block = null; R.fx.shake = 0; R.fx.flash = 0; R.fx.netT = [0, 0]; R.fx.trail = []; };
   const scoreStyles = {
     two: { title: '¡CANASTA!', points: '+2 PUNTOS', sound: 'score-two', colors: ['#ffe34d', '#ff8a1a', '#fff', '#5dd6ff'], particles: 38 },
     three: { title: '¡TRIPLE!', points: '+3 PUNTOS', sound: 'score-three', colors: ['#5dd6ff', '#b37bff', '#ff5fa2', '#fff'], particles: 64 },
@@ -128,6 +135,22 @@
     f.flashCol = kind === 'dunk' ? '#ff4f8b' : kind === 'three' ? '#5dd6ff' : '#ffe34d';
     f.netT[e.p] = 0.9;
   }
+  function launchBlockEffect(f, e) {
+    f.block = { t: 0, x: e.x == null ? W / 2 : e.x, y: e.y == null ? 250 : e.y };
+    const colors = ['#e8fdff', '#5dd6ff', '#577dff', '#fff'];
+    for (let i = 0; i < 36; i++) {
+      const angle = Math.random() * TAU, speed = 140 + Math.random() * 260;
+      f.particles.push({
+        x: f.block.x, y: f.block.y, px: f.block.x, py: f.block.y,
+        vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+        age: 0, life: 0.35 + Math.random() * 0.35, size: 4 + Math.random() * 8,
+        color: colors[i % colors.length], spin: (Math.random() - 0.5) * 14,
+        rotation: Math.random() * TAU, shape: i % 2 ? 'bolt' : 'star',
+      });
+    }
+    R.sfx('block'); R.narrate('block');
+    f.shake = 11; f.flash = 0.24; f.flashCol = '#74e9ff';
+  }
   R.updateFx = (dt) => {
     const f = R.fx;
     for (const t of f.texts) t.t += dt;
@@ -142,10 +165,164 @@
       f.celebration.t += dt;
       if (f.celebration.t > 1.55) f.celebration = null;
     }
+    if (f.block) {
+      f.block.t += dt;
+      if (f.block.t > 0.75) f.block = null;
+    }
     f.shake = Math.max(0, f.shake - dt * 30);
     f.flash = Math.max(0, f.flash - dt * 2.5);
     f.netT[0] = Math.max(0, f.netT[0] - dt); f.netT[1] = Math.max(0, f.netT[1] - dt);
   };
+
+  function starPath(ctx, x, y, outer, inner, points) {
+    ctx.beginPath();
+    for (let i = 0; i < points * 2; i++) {
+      const a = -Math.PI / 2 + i * Math.PI / points, radius = i % 2 ? inner : outer;
+      if (i === 0) ctx.moveTo(x + Math.cos(a) * radius, y + Math.sin(a) * radius);
+      else ctx.lineTo(x + Math.cos(a) * radius, y + Math.sin(a) * radius);
+    }
+    ctx.closePath();
+  }
+  function drawScreenEffect(ctx, c) {
+    const fade = Math.max(0, Math.min(1, c.t * 8, (1.55 - c.t) * 4));
+    ctx.save();
+    switch (c.animation) {
+      case 'confetti':
+        ctx.globalAlpha = fade * 0.68;
+        for (let i = 0; i < 62; i++) {
+          const x = (i * 157 + Math.sin(c.t * 3 + i) * 24 + W) % W;
+          const y = (i * 83 + c.t * (110 + i % 5 * 28)) % H;
+          ctx.save(); ctx.translate(x, y); ctx.rotate(c.t * 4 + i);
+          ctx.fillStyle = c.colors[i % c.colors.length]; ctx.fillRect(-3, -7, 6, 14); ctx.restore();
+        }
+        break;
+      case 'arcade':
+        ctx.globalAlpha = fade * 0.18; ctx.fillStyle = '#171044'; ctx.fillRect(0, 0, W, H);
+        ctx.globalAlpha = fade * 0.48; ctx.strokeStyle = '#00f5ff'; ctx.lineWidth = 2;
+        for (let x = 0; x < W; x += 48) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+        for (let y = 0; y < H; y += 42) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+        ctx.globalAlpha = fade * 0.35; ctx.fillStyle = '#ff3cf7'; ctx.fillRect(0, (c.t * 380) % H, W, 9);
+        break;
+      case 'starburst':
+        ctx.globalAlpha = fade * 0.55; ctx.strokeStyle = '#ffe34d'; ctx.lineWidth = 4;
+        for (let i = 0; i < 30; i++) {
+          const a = i * TAU / 30 + c.t * 0.25;
+          ctx.beginPath(); ctx.moveTo(W / 2 + Math.cos(a) * 100, H / 2 + Math.sin(a) * 70);
+          ctx.lineTo(W / 2 + Math.cos(a) * 720, H / 2 + Math.sin(a) * 520); ctx.stroke();
+        }
+        break;
+      case 'rainbow': {
+        ctx.globalAlpha = fade * 0.27;
+        const gradient = ctx.createLinearGradient(0, 0, W, H);
+        c.colors.forEach((color, i) => gradient.addColorStop(i / (c.colors.length - 1), color));
+        ctx.fillStyle = gradient; ctx.fillRect(0, 0, W, H);
+        ctx.globalAlpha = fade * 0.72; ctx.lineWidth = 18;
+        for (let i = 0; i < c.colors.length; i++) {
+          ctx.strokeStyle = c.colors[i]; ctx.beginPath();
+          ctx.arc(W / 2, H + 110, 180 + i * 27, Math.PI * 1.12, Math.PI * 1.88); ctx.stroke();
+        }
+        break;
+      }
+      case 'fireworks':
+        for (let burst = 0; burst < 3; burst++) {
+          const x = W * (0.18 + burst * 0.32), y = H * (0.23 + (burst % 2) * 0.2);
+          const radius = 30 + ((c.t * 320 + burst * 95) % 180);
+          ctx.globalAlpha = fade * (1 - (radius - 30) / 180) * 0.8;
+          ctx.strokeStyle = c.colors[burst % c.colors.length]; ctx.lineWidth = 4;
+          for (let ray = 0; ray < 14; ray++) {
+            const a = ray * TAU / 14;
+            ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * radius * 0.38, y + Math.sin(a) * radius * 0.38);
+            ctx.lineTo(x + Math.cos(a) * radius, y + Math.sin(a) * radius); ctx.stroke();
+          }
+        }
+        break;
+      case 'lightning':
+        ctx.globalAlpha = fade * 0.13; ctx.fillStyle = '#3979ff'; ctx.fillRect(0, 0, W, H);
+        ctx.globalAlpha = fade * 0.86; ctx.strokeStyle = '#e8fdff'; ctx.lineWidth = 8; ctx.lineJoin = 'round';
+        ctx.shadowColor = '#5dd6ff'; ctx.shadowBlur = 26;
+        for (let bolt = 0; bolt < 3; bolt++) {
+          ctx.beginPath(); ctx.moveTo(W * (0.12 + bolt * 0.37), -20);
+          for (let i = 1; i <= 8; i++) {
+            const x = W * (0.12 + bolt * 0.37) + Math.sin(c.t * 35 + bolt * 2 + i * 4) * 70;
+            ctx.lineTo(x, i * (H + 40) / 8);
+          }
+          ctx.stroke();
+        }
+        ctx.shadowBlur = 0;
+        break;
+      case 'prism':
+        ctx.globalAlpha = fade * 0.24;
+        for (let i = -4; i < 12; i++) {
+          ctx.fillStyle = c.colors[(i + 4) % c.colors.length];
+          const offset = (c.t * 170) % 130;
+          ctx.beginPath(); ctx.moveTo(i * 120 + offset, 0); ctx.lineTo(i * 120 + 65 + offset, 0);
+          ctx.lineTo(i * 120 - 200 + 65 + offset, H); ctx.lineTo(i * 120 - 200 + offset, H); ctx.closePath(); ctx.fill();
+        }
+        break;
+      case 'comet': {
+        ctx.globalAlpha = fade * 0.25; ctx.fillStyle = '#08233f'; ctx.fillRect(0, 0, W, H);
+        const x = -220 + (c.t / 1.55) * (W + 440), y = H * 0.35 + Math.sin(c.t * 4) * 35;
+        const gradient = ctx.createLinearGradient(x - 300, y + 100, x + 20, y - 10);
+        gradient.addColorStop(0, 'rgba(69,167,255,0)'); gradient.addColorStop(0.7, '#45a7ff'); gradient.addColorStop(1, '#fff');
+        ctx.globalAlpha = fade * 0.82; ctx.fillStyle = gradient; ctx.beginPath();
+        ctx.moveTo(x - 350, y + 85); ctx.lineTo(x + 24, y - 12); ctx.lineTo(x - 12, y + 22); ctx.closePath(); ctx.fill();
+        break;
+      }
+      case 'shockwave':
+        ctx.globalAlpha = fade * 0.14; ctx.fillStyle = '#a21c3d'; ctx.fillRect(0, 0, W, H);
+        for (let i = 0; i < 4; i++) {
+          const progress = (c.t / 0.9 + i * 0.24) % 1;
+          ctx.globalAlpha = fade * (1 - progress) * 0.86; ctx.strokeStyle = c.colors[i % c.colors.length]; ctx.lineWidth = 9 - progress * 6;
+          ctx.beginPath(); ctx.arc(W / 2, H / 2, 45 + progress * 680, 0, TAU); ctx.stroke();
+        }
+        break;
+      case 'comic':
+        ctx.globalAlpha = fade * 0.38; ctx.fillStyle = '#ffe34d'; ctx.fillRect(0, 0, W, H);
+        ctx.globalAlpha = fade * 0.72; ctx.fillStyle = '#ff4f8b';
+        starPath(ctx, W / 2, H / 2, 410, 250, 20); ctx.fill();
+        ctx.globalAlpha = fade * 0.88; ctx.strokeStyle = '#fff'; ctx.lineWidth = 7; ctx.stroke();
+        break;
+      case 'meteor':
+        ctx.globalAlpha = fade * 0.14; ctx.fillStyle = '#4d102a'; ctx.fillRect(0, 0, W, H);
+        ctx.lineWidth = 8; ctx.lineCap = 'round';
+        for (let i = 0; i < 15; i++) {
+          const x = (i * 137 + c.t * 420) % (W + 200) - 100, y = (i * 71 + c.t * 210) % (H + 100) - 50;
+          ctx.globalAlpha = fade * (0.35 + (i % 3) * 0.18); ctx.strokeStyle = c.colors[i % c.colors.length];
+          ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 105, y - 75); ctx.stroke();
+        }
+        break;
+      case 'inferno': {
+        ctx.globalAlpha = fade; const wash = ctx.createLinearGradient(0, H, 0, 0);
+        wash.addColorStop(0, 'rgba(255,45,0,.64)'); wash.addColorStop(0.42, 'rgba(255,105,0,.22)'); wash.addColorStop(1, 'rgba(255,205,20,.04)');
+        ctx.fillStyle = wash; ctx.fillRect(0, 0, W, H);
+        for (let i = 0; i < 32; i++) {
+          const x = (i + 0.5) * W / 32, flicker = Math.sin(c.t * 17 + i * 2.2);
+          const height = 50 + (0.5 + 0.5 * flicker) * 150, width = W / 32 + 13;
+          const fire = ctx.createLinearGradient(0, H, 0, H - height);
+          fire.addColorStop(0, '#ff351b'); fire.addColorStop(0.52, '#ff8b22'); fire.addColorStop(1, '#fff29a');
+          ctx.globalAlpha = fade * (0.58 + 0.2 * flicker); ctx.fillStyle = fire; ctx.beginPath();
+          ctx.moveTo(x - width / 2, H); ctx.quadraticCurveTo(x - width * 0.28, H - height * 0.34, x - width * 0.16, H - height * 0.72);
+          ctx.lineTo(x, H - height); ctx.lineTo(x + width * 0.18, H - height * 0.62);
+          ctx.quadraticCurveTo(x + width * 0.53, H - height * 0.35, x + width / 2, H); ctx.closePath(); ctx.fill();
+        }
+        break;
+      }
+      default: break;
+    }
+    ctx.restore();
+  }
+  function drawBlockEffect(ctx, block) {
+    const progress = Math.min(1, block.t / 0.75), alpha = Math.max(0, 1 - progress);
+    ctx.save();
+    ctx.globalAlpha = alpha * 0.18; ctx.fillStyle = '#46dfff'; ctx.fillRect(0, 0, W, H);
+    ctx.globalAlpha = alpha * 0.88; ctx.strokeStyle = '#e8fdff'; ctx.lineWidth = 10 - progress * 6;
+    ctx.shadowColor = '#5dd6ff'; ctx.shadowBlur = 28;
+    ctx.beginPath(); ctx.arc(block.x, block.y, 25 + progress * 760, 0, TAU); ctx.stroke();
+    ctx.globalAlpha = alpha * (1 - Math.min(1, block.t / 0.18));
+    ctx.translate(W / 2, H / 2); ctx.rotate(-0.15); ctx.fillStyle = '#74e9ff';
+    ctx.fillRect(-W, -9, W * 2, 18);
+    ctx.restore();
+  }
 
   // handler común de eventos (los de la simulación)
   R.onEvent = (e, ctx) => {
@@ -160,7 +337,7 @@
         R.addText(e.x + HOOPS[e.p].dir * 120, 210, e.three ? '+3' : '+2', ctx.color(e.p), 54);
         break;
       }
-      case 'block': R.sfx('block'); R.addText(e.x, e.y, '¡BLOQUEO!', '#ff5d5d', 30); f.shake = 5; break;
+      case 'block': launchBlockEffect(f, e); R.addText(e.x, e.y - 20, '¡TAPÓN!', '#74e9ff', 34); break;
       case 'steal': R.sfx('steal'); R.addText(e.x, e.y, '¡ROBO!', '#5dd6ff', 30); break;
       case 'super': R.sfx('super'); R.addText(e.x, e.y, '¡SUPERTIRADA!', '#ffb02e', 32); f.flash = 0.25; f.flashCol = '#ffb02e'; break;
       case 'bounce': R.sfx('bounce', e.v); break;
@@ -172,7 +349,7 @@
       case 'fake': R.sfx('fake'); break;
       case 'pick': R.sfx('pick'); break;
       case 'dunk': break;
-      case 'dunk_block': R.sfx('block'); R.addText(e.x, e.y, '¡TAPÓN!', '#ff5d5d', 30); f.shake = 6; break;
+      case 'dunk_block': launchBlockEffect(f, e); R.addText(e.x, e.y - 20, '¡TAPÓN!', '#74e9ff', 34); break;
       case 'dunk_miss': break;
       case 'buzz': R.sfx('buzz'); break;
       case 'tip': R.sfx('go'); break;
@@ -487,6 +664,7 @@
     }
     const c = R.fx.celebration;
     if (c) {
+      drawScreenEffect(ctx, c);
       const intro = Math.min(1, c.t / 0.14), fade = Math.min(1, (1.55 - c.t) / 0.25);
       ctx.save(); ctx.globalAlpha = Math.max(0, fade);
       for (let i = 0; i < c.rings; i++) {
@@ -527,6 +705,7 @@
       ctx.font = '900 15px Arial'; ctx.fillStyle = '#fff'; ctx.fillText(c.points, 0, 23);
       ctx.restore();
     }
+    if (R.fx.block) drawBlockEffect(ctx, R.fx.block);
     ctx.textAlign = 'center';
     for (const t of R.fx.texts) {
       const a = Math.max(0, 1 - t.t / 1.3), y = t.y - t.t * 40;
