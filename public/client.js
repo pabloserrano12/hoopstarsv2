@@ -9,7 +9,8 @@
 
   // ---------------------------------------------------------------- estado
   const app = {
-    name: '', char: 0, team: 0, animations: Sim.normalizeAnimations(), ws: null, myId: null, party: null, screen: 'menu', mode: null,
+    name: '', char: 0, team: 0, buildMode: 'preset', build: Sim.normalizeBuild(), animations: Sim.normalizeAnimations(),
+    ws: null, myId: null, party: null, screen: 'menu', mode: null,
     match: null, you: -1, snap: null, disp: null, local: null, lt: null, paused: false, ended: false,
     lastIn: '', lastCd: null, muted: false,
   };
@@ -20,6 +21,8 @@
       app.name = (p.name || '').slice(0, 14);
       app.char = (p.char | 0) % CHARS.length;
       app.team = (p.team | 0) % TEAMS.length;
+      app.buildMode = p.buildMode === 'custom' ? 'custom' : 'preset';
+      app.build = Sim.normalizeBuild(p.build);
       app.animations = Sim.normalizeAnimations(p.animations);
       app.muted = !!p.muted;
     } catch (e) { /* ignore */ }
@@ -27,10 +30,11 @@
     R.setMuted(app.muted);
   }
   function saveProfile() {
-    try { localStorage.setItem('hoopstars.profile', JSON.stringify({ name: app.name, char: app.char, team: app.team, animations: app.animations, muted: app.muted })); } catch (e) { /* ignore */ }
-    send({ t: 'profile', name: app.name, char: app.char, team: app.team, animations: app.animations });
+    const customBuild = app.buildMode === 'custom';
+    try { localStorage.setItem('hoopstars.profile', JSON.stringify({ name: app.name, char: app.char, team: app.team, buildMode: app.buildMode, build: app.build, animations: app.animations, muted: app.muted })); } catch (e) { /* ignore */ }
+    send({ t: 'profile', name: app.name, char: app.char, team: app.team, customBuild, build: app.build, animations: app.animations });
   }
-  const myInfo = () => ({ name: app.name || 'Jugador', char: app.char, team: app.team, animations: app.animations });
+  const myInfo = () => ({ name: app.name || 'Jugador', char: app.char, team: app.team, customBuild: app.buildMode === 'custom', build: app.build, animations: app.animations });
 
   // -------------------------------------------------------------- pantallas
   function showScreen(name) {
@@ -65,16 +69,63 @@
   function renderMenu() {
     $('#nameIn').value = app.name;
     const c = CHARS[app.char];
-    $('#charName').textContent = c.name; $('#charDesc').textContent = c.desc;
-    const st = [['Velocidad', c.speed], ['Salto', c.jump], ['Tiro', c.shoot], ['Robo', c.steal], ['Bloqueo', c.block]];
-    $('#charStats').innerHTML = st.map(([n, v]) => '<div>' + n + '<i style="width:' + Math.round((v - 0.8) / 0.4 * 60) + 'px"></i></div>').join('');
+    const isCustom = app.buildMode === 'custom';
+    $('#buildMode').value = app.buildMode;
+    $('#charName').textContent = c.name;
+    $('#charDesc').textContent = isCustom ? 'Build personalizado' : c.desc;
+    const labels = { speed: 'Velocidad', jump: 'Salto', shoot: 'Tiro', steal: 'Robo', block: 'Bloqueo' };
+    const values = isCustom ? app.build : c;
+    $('#charStats').innerHTML = Sim.BUILD_STATS.map((key) => {
+      const points = isCustom ? values[key] : Math.round((values[key] - 0.8) / 0.05);
+      return '<div>' + labels[key] + '<i style="width:' + Math.round((isCustom ? points / Sim.BUILD_MAX : (values[key] - 0.8) / 0.4) * 60) + 'px"></i>' +
+        (isCustom ? '<b>' + points + '</b>' : '') + '</div>';
+    }).join('');
+    $('#buildEditor').classList.toggle('hidden', !isCustom);
+    if (isCustom) {
+      const spent = Object.values(app.build).reduce((sum, points) => sum + points, 0);
+      $('#buildEditor').innerHTML = '<div class="build-budget">Puntos usados <b>' + spent + ' / ' + Sim.BUILD_POINTS + '</b> · libres <b>' + (Sim.BUILD_POINTS - spent) + '</b></div>' +
+        Sim.BUILD_STATS.map((key) => '<div class="build-row"><span>' + labels[key] + '</span>' +
+          '<button class="stat-step" data-act="build-point" data-stat="' + key + '" data-delta="-1" aria-label="Quitar punto de ' + labels[key] + '"' + (app.build[key] <= Sim.BUILD_MIN ? ' disabled' : '') + '>−</button>' +
+          '<b>' + app.build[key] + '</b>' +
+          '<button class="stat-step" data-act="build-point" data-stat="' + key + '" data-delta="1" aria-label="Añadir punto a ' + labels[key] + '"' + (spent >= Sim.BUILD_POINTS || app.build[key] >= Sim.BUILD_MAX ? ' disabled' : '') + '>+</button></div>').join('');
+    }
     $('#teamChips').innerHTML = TEAMS.map((t, i) => '<button class="chip' + (i === app.team ? ' sel' : '') + '" data-act="team" data-i="' + i + '" title="' + t.name + '" style="background:linear-gradient(135deg,' + t.c1 + ' 60%,' + t.c2 + ' 60%)"></button>').join('');
     $('#teamName').textContent = 'Equipo: ' + TEAMS[app.team].name;
     $('#muteBtn').textContent = app.muted ? '🔇 Sonido' : '🔊 Sonido';
     $('#onlineQueueBtn').textContent = +$('#onlineMode').value === 2 ? 'Partida rápida 2v2' : 'Partida rápida 1v1';
     $('#cpuQuickBtn').textContent = +$('#cpuMode').value === 2 ? 'Partida rápida 2v2 vs CPU' : 'Partida rápida vs CPU';
   }
+  const animationLabels = {
+    score2: { confetti: 'Confeti', arcade: 'Pixel party', starburst: 'Estallido de estrellas', rainbow: 'Arcoíris' },
+    score3: { fireworks: 'Fuegos artificiales', lightning: 'Rayo', prism: 'Prisma', comet: 'Cometa' },
+    scoreDunk: { shockwave: 'Onda de choque', comic: '¡BOOM! de cómic', meteor: 'Lluvia de meteoros', inferno: 'Infierno' },
+  };
+  function openGarage() {
+    const labels = { score2: 'Canasta de 2', score3: 'Triple', scoreDunk: 'Mate' };
+    const fields = Object.keys(animationLabels).map((key) =>
+      '<label class="garage-row"><span>' + labels[key] + '</span><select data-score-animation="' + key + '">' +
+      Sim.ANIMATION_OPTIONS[key].map((value) => '<option value="' + value + '">' + animationLabels[key][value] + '</option>').join('') +
+      '</select></label>').join('');
+    showPanel('<div class="panel garage"><h2>🎆 Garage de celebraciones</h2><p>Elige el show de cada anotación. En online, ambos ven la animación que eligió quien anota.</p>' +
+      fields + '<button class="btn primary" data-act="close-modal">Guardar y volver</button></div>');
+    for (const select of $$('#modal [data-score-animation]')) select.value = app.animations[select.dataset.scoreAnimation];
+  }
+  function adjustBuild(stat, delta) {
+    if (!Sim.BUILD_STATS.includes(stat)) return;
+    const spent = Object.values(app.build).reduce((sum, points) => sum + points, 0);
+    if (delta > 0 && (spent >= Sim.BUILD_POINTS || app.build[stat] >= Sim.BUILD_MAX)) return;
+    if (delta < 0 && app.build[stat] <= Sim.BUILD_MIN) return;
+    app.build[stat] += delta;
+    saveProfile(); renderMenu();
+  }
+  $('#modal').addEventListener('change', (e) => {
+    const select = e.target.closest('[data-score-animation]');
+    if (!select) return;
+    app.animations = Sim.normalizeAnimations(Object.assign({}, app.animations, { [select.dataset.scoreAnimation]: select.value }));
+    saveProfile(); renderMenu();
+  });
   $('#nameIn').addEventListener('input', (e) => { app.name = e.target.value.slice(0, 14); saveProfile(); });
+  $('#buildMode').addEventListener('change', (e) => { app.buildMode = e.target.value === 'custom' ? 'custom' : 'preset'; saveProfile(); renderMenu(); });
   $('#onlineMode').addEventListener('change', renderMenu);
   $('#cpuMode').addEventListener('change', renderMenu);
   $('#codeIn').addEventListener('input', (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, ''); });
@@ -93,7 +144,7 @@
       let opened = false;
       ws.onopen = () => {
         opened = true; app.ws = ws; connP = null;
-        send({ t: 'hello', name: app.name, char: app.char, team: app.team, animations: app.animations });
+        send({ t: 'hello', name: app.name, char: app.char, team: app.team, customBuild: app.buildMode === 'custom', build: app.build, animations: app.animations });
         setStatus('Conectado');
         clearInterval(pingT); pingT = setInterval(() => send({ t: 'ping' }), 20000);
         res();
@@ -166,9 +217,13 @@
   }
 
   function fxCtx() {
+    const info = currentInfo();
     return { color: (side) => {
-      const inf = currentInfo(), index = inf.length === 4 ? side * 2 : side;
-      return TEAMS[inf[index].team % TEAMS.length].c1;
+      const index = info.length === 4 ? side * 2 : side;
+      return TEAMS[info[index].team % TEAMS.length].c1;
+    }, animation: (player, key) => {
+      const profile = info[player];
+      return profile && profile.animations ? profile.animations[key] : null;
     } };
   }
   function currentInfo() {
@@ -563,6 +618,8 @@
       case 'char-': app.char = (app.char + CHARS.length - 1) % CHARS.length; saveProfile(); renderMenu(); break;
       case 'char+': app.char = (app.char + 1) % CHARS.length; saveProfile(); renderMenu(); break;
       case 'team': app.team = +el.dataset.i; saveProfile(); renderMenu(); break;
+      case 'build-point': adjustBuild(el.dataset.stat, +el.dataset.delta); break;
+      case 'garage': openGarage(); break;
       case 'mute': app.muted = !app.muted; R.setMuted(app.muted); saveProfile(); renderMenu(); if (app.screen === 'game' && !$('#overlay').classList.contains('hidden')) openPause(); break;
       case 'controls': showPanel(controlsHTML('close-modal')); break;
       case 'controls-game': showPanel(controlsHTML('pause-open')); break;

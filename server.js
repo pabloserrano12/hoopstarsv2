@@ -48,6 +48,7 @@ class Conn {
     this.socket = socket; this.buf = Buffer.alloc(0); this.frag = []; this.alive = true;
     this.id = nextConn++;
     this.name = 'Jugador'; this.char = 0; this.team = 0; this.animations = Sim.normalizeAnimations();
+    this.customBuild = false; this.build = Sim.normalizeBuild();
     this.party = null; this.match = null; this.slot = -1; this.spec = null; this.queued = false;
     this.msgCount = 0; this.msgWin = Date.now();
     conns.set(this.id, this);
@@ -133,6 +134,8 @@ function profile(c, m) {
   c.char = ((m.char | 0) % Sim.CHARS.length + Sim.CHARS.length) % Sim.CHARS.length;
   c.team = ((m.team | 0) % Sim.TEAMS.length + Sim.TEAMS.length) % Sim.TEAMS.length;
   c.animations = Sim.normalizeAnimations(m.animations);
+  c.customBuild = !!m.customBuild;
+  c.build = Sim.normalizeBuild(m.build);
 }
 
 // ----------------------------------------------------------------- manejo
@@ -303,7 +306,8 @@ function startMatch(a, b, o) {
   if (conns.some((c) => !c || !c.alive || c.match || c.spec)) throw new Error('All match players must be available.');
   const teamSize = conns.length / 2;
   const info = conns.map((c, i) => ({
-    name: c.name, char: c.char, team: c.team, animations: c.animations, side: i < teamSize ? 0 : 1,
+    name: c.name, char: c.char, team: c.team, animations: c.animations,
+    customBuild: c.customBuild, build: c.build, side: i < teamSize ? 0 : 1,
   }));
   for (let side = 0; side < 2; side++) {
     const sideInfo = info.filter((player) => player.side === side);

@@ -69,6 +69,18 @@
       default: break;
     }
   };
+  const narratorLines = {
+    three: ['From downtown!', 'Nothing but net!', 'Splash! What a shot!'],
+    dunk: ['In your face!', 'Posterized!', 'Straight through the rim!'],
+  };
+  R.narrate = (kind) => {
+    if (muted || !narratorLines[kind] || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
+    const line = narratorLines[kind][Math.floor(Math.random() * narratorLines[kind].length)];
+    const utterance = new window.SpeechSynthesisUtterance(line);
+    utterance.lang = 'en-US'; utterance.rate = 1.08; utterance.pitch = 1.12; utterance.volume = 0.9;
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(utterance);
+  };
 
   // ---------------------------------------------------------- efectos
   R.fx = { texts: [], particles: [], celebration: null, shake: 0, flash: 0, flashCol: '#fff', netT: [0, 0], trail: [] };
@@ -79,20 +91,38 @@
     three: { title: '¡TRIPLE!', points: '+3 PUNTOS', sound: 'score-three', colors: ['#5dd6ff', '#b37bff', '#ff5fa2', '#fff'], particles: 64 },
     dunk: { title: '¡BOOM!', points: 'MATE · +2', sound: 'score-dunk', colors: ['#ff4f8b', '#ffe34d', '#ff8a1a', '#fff'], particles: 72 },
   };
+  const scoreLooks = {
+    confetti: { colors: ['#ffe34d', '#ff8a1a', '#fff', '#5dd6ff'], shape: 'confetti', rings: 1, particles: 42 },
+    arcade: { colors: ['#00f5ff', '#ff3cf7', '#ffe600', '#fff'], shape: 'pixel', rings: 2, particles: 48 },
+    starburst: { colors: ['#fff', '#ffe34d', '#ff8a1a', '#5dd6ff'], shape: 'star', rings: 3, particles: 54 },
+    rainbow: { colors: ['#ff4664', '#ffb52e', '#f7ec4a', '#47e58b', '#42d4ff', '#b568ff'], shape: 'diamond', rings: 5, particles: 58 },
+    fireworks: { colors: ['#5dd6ff', '#b37bff', '#ff5fa2', '#ffe34d', '#fff'], shape: 'star', rings: 4, particles: 74 },
+    lightning: { colors: ['#dffaff', '#5dd6ff', '#477bff', '#fff'], shape: 'bolt', rings: 2, particles: 52 },
+    prism: { colors: ['#ff5fa2', '#b37bff', '#5dd6ff', '#7be3a1', '#fff'], shape: 'diamond', rings: 5, particles: 68 },
+    comet: { colors: ['#fff', '#8cf5ff', '#45a7ff', '#b37bff'], shape: 'streak', rings: 2, particles: 58 },
+    shockwave: { colors: ['#ff4f8b', '#ffe34d', '#ff8a1a', '#fff'], shape: 'pixel', rings: 5, particles: 76 },
+    comic: { colors: ['#ffe34d', '#ff4f8b', '#5dd6ff', '#fff'], shape: 'burst', rings: 2, particles: 60 },
+    meteor: { colors: ['#fff', '#ff8a1a', '#ff4f8b', '#ffe34d'], shape: 'streak', rings: 3, particles: 72 },
+    inferno: { colors: ['#fff49b', '#ffbd35', '#ff622e', '#e92765'], shape: 'flame', rings: 3, particles: 78 },
+  };
   R.scoreStyles = scoreStyles;
-  function launchScoreCelebration(f, e, kind) {
-    const style = scoreStyles[kind], hoop = HOOPS[e.p];
-    f.celebration = { kind, title: style.title, points: style.points, t: 0, x: hoop.cx, y: HOOP_Y, colors: style.colors };
-    for (let i = 0; i < style.particles; i++) {
+  R.scoreLooks = scoreLooks;
+  function launchScoreCelebration(f, e, kind, animation) {
+    const style = scoreStyles[kind], look = scoreLooks[animation] || scoreLooks[kind === 'dunk' ? 'shockwave' : kind === 'three' ? 'fireworks' : 'confetti'];
+    const hoop = HOOPS[e.p], colors = look.colors;
+    f.celebration = { kind, animation, title: style.title, points: style.points, t: 0, x: hoop.cx, y: HOOP_Y, colors, rings: look.rings };
+    for (let i = 0; i < look.particles; i++) {
       const angle = Math.random() * TAU, speed = 110 + Math.random() * (kind === 'dunk' ? 270 : 210);
+      const sourceX = animation === 'fireworks' || animation === 'rainbow' ? hoop.cx + (Math.random() - 0.5) * 70 : hoop.cx;
       f.particles.push({
-        x: hoop.cx, y: HOOP_Y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed - (kind === 'dunk' ? 85 : 35),
+        x: sourceX, y: HOOP_Y, px: sourceX, py: HOOP_Y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed - (kind === 'dunk' ? 85 : 35),
         age: 0, life: 0.8 + Math.random() * 0.55, size: 4 + Math.random() * 7,
-        color: style.colors[i % style.colors.length], spin: (Math.random() - 0.5) * 12,
-        rotation: Math.random() * TAU, star: i % 4 === 0,
+        color: colors[i % colors.length], spin: (Math.random() - 0.5) * 12,
+        rotation: Math.random() * TAU, shape: look.shape,
       });
     }
     R.sfx(style.sound);
+    R.narrate(kind);
     f.shake = kind === 'dunk' ? 15 : kind === 'three' ? 8 : 5;
     f.flash = kind === 'dunk' ? 0.32 : 0.2;
     f.flashCol = kind === 'dunk' ? '#ff4f8b' : kind === 'three' ? '#5dd6ff' : '#ffe34d';
@@ -103,6 +133,7 @@
     for (const t of f.texts) t.t += dt;
     f.texts = f.texts.filter((t) => t.t < 1.3);
     for (const p of f.particles) {
+      p.px = p.x; p.py = p.y;
       p.age += dt; p.x += p.vx * dt; p.y += p.vy * dt;
       p.vy += 330 * dt; p.vx *= Math.max(0, 1 - dt * 0.35); p.rotation += p.spin * dt;
     }
@@ -122,7 +153,10 @@
     switch (e.e) {
       case 'score': {
         const kind = e.dunk ? 'dunk' : e.three ? 'three' : 'two';
-        launchScoreCelebration(f, e, kind);
+        const key = kind === 'dunk' ? 'scoreDunk' : kind === 'three' ? 'score3' : 'score2';
+        const scorer = Number.isInteger(e.scorer) ? e.scorer : e.p;
+        const animation = ctx.animation ? ctx.animation(scorer, key) : null;
+        launchScoreCelebration(f, e, kind, animation);
         R.addText(e.x + HOOPS[e.p].dir * 120, 210, e.three ? '+3' : '+2', ctx.color(e.p), 54);
         break;
       }
@@ -424,14 +458,28 @@
     for (const p of R.fx.particles) {
       ctx.save(); ctx.globalAlpha = Math.max(0, 1 - p.age / p.life);
       ctx.translate(p.x, p.y); ctx.rotate(p.rotation); ctx.fillStyle = p.color;
-      if (p.star) {
+      if (p.shape === 'bolt') {
+        ctx.strokeStyle = p.color; ctx.lineWidth = Math.max(2, p.size * 0.45); ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(-p.size, -p.size);
+        for (let i = 1; i < 5; i++) ctx.lineTo((i % 2 ? 1 : -1) * p.size * 0.55, -p.size + i * p.size * 0.5);
+        ctx.lineTo(p.size, p.size); ctx.stroke();
+      } else if (p.shape === 'streak') {
+        ctx.strokeStyle = p.color; ctx.lineWidth = Math.max(2, p.size * 0.55); ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-p.vx * 0.055, -p.vy * 0.055); ctx.stroke();
+      } else if (p.shape === 'flame') {
+        ctx.scale(0.7, 1.4); ctx.beginPath(); ctx.arc(0, 0, p.size * 0.65, 0, TAU); ctx.fill();
+      } else if (p.shape === 'star' || p.shape === 'burst') {
+        const points = p.shape === 'burst' ? 16 : 10;
         ctx.beginPath();
-        for (let i = 0; i < 10; i++) {
-          const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? p.size * 0.42 : p.size;
+        for (let i = 0; i < points; i++) {
+          const a = -Math.PI / 2 + i * Math.PI / (points / 2);
+          const r = i % 2 ? p.size * (p.shape === 'burst' ? 0.72 : 0.42) : p.size;
           if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
           else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
         }
         ctx.closePath(); ctx.fill();
+      } else if (p.shape === 'pixel' || p.shape === 'diamond') {
+        ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size);
       } else {
         rr(ctx, -p.size / 2, -p.size / 2, p.size, p.size * 0.62, 2); ctx.fill();
       }
@@ -441,13 +489,32 @@
     if (c) {
       const intro = Math.min(1, c.t / 0.14), fade = Math.min(1, (1.55 - c.t) / 0.25);
       ctx.save(); ctx.globalAlpha = Math.max(0, fade);
-      for (let i = 0; i < 2; i++) {
-        const progress = Math.min(1, c.t / 0.72 + i * 0.18), radius = 20 + progress * 155;
+      for (let i = 0; i < c.rings; i++) {
+        const progress = (c.t / 0.85 + i / c.rings) % 1, radius = 20 + progress * 175;
         ctx.globalAlpha = Math.max(0, 1 - progress) * fade;
         ctx.strokeStyle = c.colors[i]; ctx.lineWidth = i ? 3 : 6;
         ctx.beginPath(); ctx.arc(c.x, c.y, radius, 0, TAU); ctx.stroke();
       }
       ctx.globalAlpha = Math.max(0, fade);
+      if (c.animation === 'lightning') {
+        ctx.save(); ctx.strokeStyle = '#e8fdff'; ctx.lineWidth = 7; ctx.lineJoin = 'round'; ctx.shadowColor = '#5dd6ff'; ctx.shadowBlur = 20;
+        ctx.beginPath(); ctx.moveTo(c.x, c.y);
+        for (let i = 1; i <= 7; i++) {
+          const x = c.x + (W / 2 - c.x) * i / 7 + Math.sin(c.t * 25 + i * 2.4) * 22;
+          const y = c.y + (150 - c.y) * i / 7;
+          ctx.lineTo(x, y);
+        }
+        ctx.stroke(); ctx.restore();
+      } else if (c.animation === 'comic') {
+        ctx.save(); ctx.translate(W / 2, 174); ctx.fillStyle = 'rgba(255, 227, 77, .72)';
+        ctx.beginPath();
+        for (let i = 0; i < 24; i++) {
+          const a = -Math.PI / 2 + i * Math.PI / 12, r = i % 2 ? 145 : 208;
+          if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+          else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+        }
+        ctx.closePath(); ctx.fill(); ctx.restore();
+      }
       ctx.translate(W / 2, 174); ctx.scale(0.82 + intro * 0.18, 0.82 + intro * 0.18);
       ctx.shadowColor = c.colors[0]; ctx.shadowBlur = 22;
       const gradient = ctx.createLinearGradient(-174, 0, 174, 0);
