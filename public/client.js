@@ -100,15 +100,21 @@
     score3: { fireworks: 'Fuegos artificiales', lightning: 'Rayo', prism: 'Prisma', comet: 'Cometa' },
     scoreDunk: { shockwave: 'Onda de choque', comic: '¡BOOM! de cómic', meteor: 'Lluvia de meteoros', inferno: 'Infierno' },
   };
+  const animationIcons = {
+    confetti: '🎊', arcade: '🕹️', starburst: '🌟', rainbow: '🌈',
+    fireworks: '🎆', lightning: '⚡', prism: '🔮', comet: '☄️',
+    shockwave: '💥', comic: '💢', meteor: '🌠', inferno: '🔥',
+  };
   function openGarage() {
     const labels = { score2: 'Canasta de 2', score3: 'Triple', scoreDunk: 'Mate' };
     const fields = Object.keys(animationLabels).map((key) =>
-      '<label class="garage-row"><span>' + labels[key] + '</span><select data-score-animation="' + key + '">' +
-      Sim.ANIMATION_OPTIONS[key].map((value) => '<option value="' + value + '">' + animationLabels[key][value] + '</option>').join('') +
-      '</select></label>').join('');
-    showPanel('<div class="panel garage"><h2>🎆 Garage de celebraciones</h2><p>Elige el show de cada anotación. En online, ambos ven la animación que eligió quien anota.</p>' +
+      '<section class="fx-category"><h3>' + labels[key] + '</h3><div class="fx-options">' +
+      Sim.ANIMATION_OPTIONS[key].map((value) => '<button type="button" class="fx-choice' + (app.animations[key] === value ? ' selected' : '') +
+        '" data-score-animation="' + key + '" data-score-style="' + value + '" aria-pressed="' + (app.animations[key] === value) +
+        '" title="' + animationLabels[key][value] + '"><span class="fx-icon" aria-hidden="true">' + animationIcons[value] +
+        '</span><span class="fx-name">' + animationLabels[key][value] + '</span></button>').join('') + '</div></section>').join('');
+    showPanel('<div class="panel garage"><h2>🎆 Garage de celebraciones</h2><p>Elige iconos para cada canasta. En online, ambos ven la animación que eligió quien anota.</p>' +
       fields + '<button class="btn primary" data-act="close-modal">Guardar y volver</button></div>');
-    for (const select of $$('#modal [data-score-animation]')) select.value = app.animations[select.dataset.scoreAnimation];
   }
   function adjustBuild(stat, delta) {
     if (!Sim.BUILD_STATS.includes(stat)) return;
@@ -118,10 +124,15 @@
     app.build[stat] += delta;
     saveProfile(); renderMenu();
   }
-  $('#modal').addEventListener('change', (e) => {
-    const select = e.target.closest('[data-score-animation]');
-    if (!select) return;
-    app.animations = Sim.normalizeAnimations(Object.assign({}, app.animations, { [select.dataset.scoreAnimation]: select.value }));
+  $('#modal').addEventListener('click', (e) => {
+    const choice = e.target.closest('[data-score-animation][data-score-style]');
+    if (!choice) return;
+    const key = choice.dataset.scoreAnimation;
+    app.animations = Sim.normalizeAnimations(Object.assign({}, app.animations, { [key]: choice.dataset.scoreStyle }));
+    for (const button of $$('#modal [data-score-animation="' + key + '"]')) {
+      const selected = button === choice;
+      button.classList.toggle('selected', selected); button.setAttribute('aria-pressed', String(selected));
+    }
     saveProfile(); renderMenu();
   });
   $('#nameIn').addEventListener('input', (e) => { app.name = e.target.value.slice(0, 14); saveProfile(); });
