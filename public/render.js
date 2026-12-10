@@ -47,6 +47,7 @@
       case 'jump': tone(300, 0.08, 'sine', 0.05, 420); break;
       case 'shot': tone(420, 0.1, 'sine', 0.06, 560); break;
       case 'fake': tone(350, 0.07, 'triangle', 0.06, 280); break;
+      case 'dunk': tone(150, 0.18, 'triangle', 0.2, 65); noise(0.12, 0.18, 900); break;
       case 'buzz': tone(180, 0.9, 'square', 0.18); break;
       case 'beep': tone(660, 0.12, 'square', 0.1); break;
       case 'go': tone(990, 0.3, 'square', 0.12); break;
@@ -79,7 +80,8 @@
         f.shake = 8; f.flash = 0.35; f.flashCol = ctx.color(e.p);
         f.netT[e.p] = 0.9;
         R.addText(e.x + HOOPS[e.p].dir * 120, 210, e.three ? '+3' : '+2', ctx.color(e.p), 54);
-        if (e.three) R.addText(e.x + HOOPS[e.p].dir * 120, 170, '¡TRIPLE!', '#ffd34d', 30);
+        if (e.dunk) R.addText(e.x + HOOPS[e.p].dir * 120, 170, '¡MATE!', '#ffd34d', 30);
+        else if (e.three) R.addText(e.x + HOOPS[e.p].dir * 120, 170, '¡TRIPLE!', '#ffd34d', 30);
         break;
       }
       case 'block': R.sfx('block'); R.addText(e.x, e.y, '¡BLOQUEO!', '#ff5d5d', 30); f.shake = 5; break;
@@ -93,6 +95,9 @@
       case 'shot': R.sfx('shot'); break;
       case 'fake': R.sfx('fake'); break;
       case 'pick': R.sfx('pick'); break;
+      case 'dunk': R.sfx('dunk'); break;
+      case 'dunk_block': R.sfx('block'); R.addText(e.x, e.y, '¡TAPÓN!', '#ff5d5d', 30); f.shake = 6; break;
+      case 'dunk_miss': break;
       case 'buzz': R.sfx('buzz'); break;
       case 'tip': R.sfx('go'); break;
       case 'ot': R.addText(W / 2, 200, '¡PRÓRROGA!', '#ffd34d', 54); R.sfx('buzz'); break;
@@ -210,6 +215,7 @@
   R.drawPlayer = function (ctx, p, info, t, opt) {
     opt = opt || {};
     const ch = CHARS[info.char % CHARS.length], tm = TEAMS[info.team % TEAMS.length];
+    const anim = Sim.normalizeAnimations(info.animations);
     const air = p.y < FLOOR - 6;
     const sh = Math.max(0.4, 1 - (FLOOR - p.y) / 240);
     ctx.save();
@@ -217,15 +223,23 @@
     ctx.beginPath(); ctx.ellipse(p.x, FLOOR + 7, 24 * sh, 6 * sh, 0, 0, TAU); ctx.fill();
     ctx.translate(p.x, p.y); ctx.scale(p.f < 0 ? -1 : 1, 1);
     const moving = !air && Math.abs(p.vx) > 25;
-    const ph = t * (p.dh ? 22 : 13) + info.char;
-    let lean = p.dh ? 0.28 : moving ? 0.1 : 0;
+    const runRate = anim.general === 'flow' ? 10 : anim.general === 'arcade' ? 16 : 13;
+    const runAmp = anim.run === 'bounce' ? 1.15 : anim.run === 'glide' ? 0.55 : 0.8;
+    const ph = t * (p.dh ? 22 : runRate) + info.char;
+    let lean = p.dh ? 0.28 : moving ? (anim.run === 'glide' ? 0.04 : 0.1) : 0;
     if (p.sn) lean = -0.12;
+    if (p.du && anim.dunk === 'windmill') lean = 0.18;
     ctx.rotate(lean);
 
     // piernas
     let a1, a2;
-    if (air) { a1 = 0.55; a2 = -0.25; if (p.sh) { a1 = 0.15; a2 = -0.1; } }
-    else if (moving) { a1 = Math.sin(ph) * 0.8; a2 = -a1; } else { a1 = 0.08; a2 = -0.08; }
+    if (p.du) { a1 = anim.dunk === 'windmill' ? Math.sin(t * 18) * 0.75 : 0.75; a2 = -0.4; }
+    else if (air) {
+      a1 = anim.jump === 'scissor' ? 0.9 : anim.jump === 'float' ? 0.2 : 0.55;
+      a2 = anim.jump === 'scissor' ? -0.8 : -0.25;
+      if (p.sh) { a1 = 0.15; a2 = -0.1; }
+    }
+    else if (moving) { a1 = Math.sin(ph) * runAmp; a2 = -a1; } else { a1 = 0.08; a2 = -0.08; }
     const leg = (a, hx, shade) => {
       const fx = hx + Math.sin(a) * 26, fy = -4 - (1 - Math.cos(a)) * 12;
       limb(ctx, hx, -38, fx, fy, 8, shade ? ch.skin : ch.skin);
@@ -238,10 +252,17 @@
     const sx = 0, sy = -66;
     let nh, fh;
     const bx = opt.ball ? (opt.ball.x - p.x) * (p.f < 0 ? -1 : 1) : 16;
-    const by = opt.ball ? opt.ball.y - p.y : -30;
-    if (p.sh) {
+    let by = opt.ball ? opt.ball.y - p.y : -30;
+    if (p.b && !air && anim.dribble === 'low') by += 14;
+    if (p.du) {
+      const swing = anim.dunk === 'windmill' ? Math.sin(t * 20) * 18 : 0;
+      if (anim.dunk === 'twohand') { nh = [9, -122]; fh = [-8, -122]; }
+      else { nh = [20 + swing, -126]; fh = [-5, -93]; }
+    } else if (p.sh) {
       const wob = Math.sin((p.st || 0) * 18) * 2;
-      if (p.b) { nh = [12, -108 + wob]; fh = [4, -106]; } else { nh = [20, -110]; fh = [14, -104]; }
+      if (anim.shoot === 'onehand') { nh = [20, -116 + wob]; fh = [2, -96]; }
+      else if (anim.shoot === 'fade') { nh = [18, -108 + wob]; fh = [-8, -103]; }
+      else if (p.b) { nh = [12, -108 + wob]; fh = [4, -106]; } else { nh = [20, -110]; fh = [14, -104]; }
     } else if (p.sa) { nh = [6, -112]; fh = [-4, -108]; }
     else if (p.fk) { nh = [18, -80]; fh = [10, -84]; }
     else if (p.sl) { nh = [46, -64]; fh = [-14, -52]; }
@@ -322,7 +343,7 @@
   // ------------------------------------------------------------------ HUD
   R.drawHUD = function (ctx, s, info, opt) {
     opt = opt || {};
-    const t0 = TEAMS[info[0].team % TEAMS.length], t1 = TEAMS[info[1].team % TEAMS.length];
+    const t0 = TEAMS[info[0].team % TEAMS.length], t1 = TEAMS[(info.length === 4 ? info[2] : info[1]).team % TEAMS.length];
     ctx.save();
     // marcador central
     ctx.fillStyle = 'rgba(8,10,28,.82)'; rr(ctx, W / 2 - 150, 8, 300, 56, 14); ctx.fill();
@@ -336,8 +357,10 @@
     ctx.fillStyle = (!s.ot && !s.tr && s.t <= 10) ? '#ff6b6b' : '#ffd34d';
     ctx.fillText(label, W / 2, 46);
     // nombres
-    ctx.font = '700 15px Arial'; ctx.textAlign = 'left'; ctx.fillStyle = '#fff';
-    ctx.fillText(info[0].name, 18, 28); ctx.textAlign = 'right'; ctx.fillText(info[1].name, W - 18, 28);
+    ctx.font = '700 14px Arial'; ctx.textAlign = 'left'; ctx.fillStyle = '#fff';
+    const name0 = info.length === 4 ? info[0].name + ' / ' + info[1].name : info[0].name;
+    const name1 = info.length === 4 ? info[2].name + ' / ' + info[3].name : info[1].name;
+    ctx.fillText(name0, 18, 28, 180); ctx.textAlign = 'right'; ctx.fillText(name1, W - 18, 28, 180);
     ctx.font = '12px Arial'; ctx.fillStyle = 'rgba(255,255,255,.7)';
     ctx.textAlign = 'left'; ctx.fillText(t0.name, 18, 45); ctx.textAlign = 'right'; ctx.fillText(t1.name, W - 18, 45);
     // barras de supertirada
@@ -350,7 +373,7 @@
       ctx.font = '700 9px Arial'; ctx.fillStyle = '#fff'; ctx.textAlign = 'center';
       ctx.fillText(full ? 'SUPER  (Z)' : 'SUPER', x + w / 2, 63);
     };
-    bar(18, 150, s.p[0].m, '#ff8a1a', 'l'); bar(W - 168, 150, s.p[1].m, '#ff8a1a', 'r');
+    bar(18, 150, s.p[0].m, '#ff8a1a', 'l'); bar(W - 168, 150, s.p[info.length === 4 ? 2 : 1].m, '#ff8a1a', 'r');
     ctx.restore();
   };
 
@@ -382,7 +405,7 @@
     if (f.shake > 0) ctx.translate((Math.random() - 0.5) * f.shake, (Math.random() - 0.5) * f.shake);
     R.drawCourt(ctx, v.t);
     R.drawHoopBack(ctx, 0); R.drawHoopBack(ctx, 1);
-    const order = s.p[0].y > s.p[1].y ? [1, 0] : [0, 1];
+    const order = s.p.map((p, i) => i).sort((a, b) => s.p[b].y - s.p[a].y);
     for (const i of order) R.drawPlayer(ctx, s.p[i], v.info[i], v.t, { you: v.you === i, ball: s.b });
     R.drawBall(ctx, s.b, v.t);
     R.drawHoopFront(ctx, 0, f.netT[0]); R.drawHoopFront(ctx, 1, f.netT[1]);
@@ -401,18 +424,18 @@
     }
   };
 
-  R.drawPreview = function (cv, charIdx, teamIdx, t) {
+  R.drawPreview = function (cv, charIdx, teamIdx, t, animations) {
     const ctx = cv.getContext('2d');
     ctx.clearRect(0, 0, cv.width, cv.height);
     ctx.save();
     ctx.translate(cv.width / 2 - 8, cv.height - 14); ctx.scale(1.15, 1.15);
     ctx.translate(-0, 0);
     // dibujar con coordenadas relativas: emular FLOOR
-    const p = { x: 0, y: 0, vx: 0, vy: 0, f: 1, b: 0, sh: 0, st: 0, fk: 0, dh: 0, sl: 0, sn: 0, sa: 0, m: 0 };
+    const p = { x: 0, y: 0, vx: 80, vy: 0, f: 1, b: 0, sh: 0, st: 0, du: 1, fk: 0, dh: 0, sl: 0, sn: 0, sa: 0, m: 0 };
     // drawPlayer usa FLOOR como referencia del suelo: desplazamos el origen
     ctx.translate(0, -FLOOR);
     p.x = 0; p.y = FLOOR;
-    R.drawPlayer(ctx, p, { char: charIdx, team: teamIdx, name: '' }, t, { noTag: true });
+    R.drawPlayer(ctx, p, { char: charIdx, team: teamIdx, name: '', animations }, t, { noTag: true });
     ctx.restore();
   };
 

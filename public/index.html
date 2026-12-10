@@ -27,13 +27,17 @@
         <div class="stats" id="charStats"></div>
         <div class="teams" id="teamChips"></div>
         <div class="tname" id="teamName"></div>
+        <button class="btn small" data-act="garage">Garage de animaciones</button>
       </div>
     </div>
 
     <div class="grid">
       <div class="card">
         <h3>🌐 Online</h3>
-        <button class="btn primary" data-act="quick-online">Partida rápida 1v1</button>
+        <label class="setrow">Formato
+          <select id="onlineMode"><option value="1">1v1</option><option value="2">2v2</option></select>
+        </label>
+        <button id="onlineQueueBtn" class="btn primary" data-act="quick-online">Partida rápida 1v1</button>
         <button class="btn" data-act="party-create">Crear party</button>
         <div class="joinrow">
           <input id="codeIn" maxlength="4" placeholder="CÓDIGO" autocomplete="off">
@@ -43,10 +47,13 @@
       </div>
       <div class="card">
         <h3>🎮 Un jugador</h3>
+        <label class="setrow">Formato
+          <select id="cpuMode"><option value="1">1v1</option><option value="2">2v2</option></select>
+        </label>
         <div class="row diffrow">Dificultad
           <select id="diffSel"><option value="1">Fácil</option><option value="2" selected>Normal</option><option value="3">Difícil</option></select>
         </div>
-        <button class="btn" data-act="quick-cpu">Partida rápida vs CPU</button>
+        <button id="cpuQuickBtn" class="btn" data-act="quick-cpu">Partida rápida vs CPU</button>
         <button class="btn" data-act="tourney-cpu">Torneo vs CPU</button>
         <button class="btn" data-act="training">Entrenamiento</button>
       </div>
@@ -73,6 +80,7 @@
         <h3>Jugadores <span class="dim" id="pCount"></span></h3>
         <div id="pMembers"></div>
         <p class="hint">Pulsa <b>Retar</b> junto a un amigo para jugar un 1v1 amistoso.</p>
+        <button id="pParty2v2" class="btn" data-act="party-2v2">Partida amistosa 2v2 (4 jugadores)</button>
       </div>
       <div class="card">
         <h3>Ajustes del torneo</h3>
@@ -81,6 +89,9 @@
         </label>
         <label class="setrow">Formato
           <select id="pFmt"><option value="elim">Eliminatoria</option><option value="liga">Liga (todos contra todos)</option></select>
+        </label>
+        <label class="setrow">Modo
+          <select id="pMode"><option value="1">1v1</option><option value="2">2v2</option></select>
         </label>
         <div id="pHostBtns">
           <button class="btn primary" id="pStart" data-act="tourney-start">🏆 Empezar torneo</button>

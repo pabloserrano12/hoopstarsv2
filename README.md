@@ -1,6 +1,6 @@
 # HoopStars V2 🏀
 
-Baloncesto callejero 1v1 para el navegador, inspirado en el estilo de los juegos de Poki, con **partidas online (un jugador por ordenador)**, **parties con código**, **retos amistosos** y **torneos** entre los miembros de la party.
+Baloncesto callejero 1v1 y 2v2 para el navegador, con **partidas online (un jugador por ordenador)**, **parties con código**, **retos amistosos**, **torneos** y un garaje de animaciones.
 
 Sin dependencias: solo Node.js (≥ 18). El servidor incluye su propio WebSocket.
 
@@ -20,6 +20,9 @@ En móvil y tablet aparecen botones táctiles (doble toque en ◀ ▶ para corre
 
 ## Reglas
 
+- **Mate**: pulsa `↑` con el balón cerca del aro para intentar una entrada aérea de 2 puntos; un rival cercano puede bloquearla.
+- **2v2**: elige el formato en el menú para partidos normales y torneos. En partidas individuales controlas a tu jugador y la CPU completa ambas parejas; online se emparejan cuatro jugadores.
+- **Garage**: selecciona estilos generales y animaciones de carrera, bote, salto, tiro y mate. Son cosméticos y se guardan en tu perfil local.
 - 60 s por partido (en las parties se puede elegir 30, 60, 90 o 120 s).
 - Canasta de **2 puntos** dentro de la línea discontinua y de **3** desde detrás.
 - Gana quien tenga más puntos al acabar el tiempo. Si hay empate, **prórroga a muerte súbita**.
@@ -34,16 +37,17 @@ En móvil y tablet aparecen botones táctiles (doble toque en ◀ ▶ para corre
 ## Modos
 
 **Online**
-- *Partida rápida 1v1*: te empareja con otro jugador que esté buscando. Tras la partida, revancha.
+- *Partida rápida 1v1 o 2v2*: te empareja con otro jugador o con otros tres jugadores. Tras la partida 1v1, revancha.
 - *Crear party*: te da un código de 4 letras y un enlace para invitar (hasta 8 jugadores).
   - *Retar* a un miembro para un 1v1 amistoso.
-  - *Torneo*: **eliminatoria** (con pase directo si el número es impar) o **liga** todos contra todos con tabla de clasificación.
+  - *Partida amistosa 2v2*: inicia una partida con cuatro miembros disponibles.
+  - *Torneo*: selecciona 1v1 o 2v2, y **eliminatoria** (con pase directo si el número es impar) o **liga** todos contra todos con tabla de clasificación. Los torneos 2v2 agrupan a los miembros en parejas; si sobra una persona sin pareja, no participa en ese torneo.
   - Los que no juegan pueden **ver en directo** los partidos de la party.
   - Chat de party.
 
 **Un jugador**
-- Partida rápida vs CPU (fácil, normal, difícil).
-- Torneo vs CPU (eliminatoria de 8).
+- Partida rápida 1v1 o 2v2 vs CPU (fácil, normal, difícil).
+- Torneo 1v1 vs CPU (eliminatoria de 8) o torneo 2v2 (cuatro parejas).
 - Entrenamiento (maniquí, tiempo infinito y supertirada siempre lista; `R` reinicia).
 
 ## Ejecutar en local
@@ -52,6 +56,8 @@ En móvil y tablet aparecen botones táctiles (doble toque en ◀ ▶ para corre
 npm start
 # abre http://localhost:3000
 ```
+
+Ejecuta `npm test` para verificar la simulación.
 
 Para probar online en tu propio equipo, abre dos pestañas (o dos navegadores) en `http://localhost:3000`.
 

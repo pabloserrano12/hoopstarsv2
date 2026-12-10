@@ -47,7 +47,7 @@ class Conn {
   constructor(socket) {
     this.socket = socket; this.buf = Buffer.alloc(0); this.frag = []; this.alive = true;
     this.id = nextConn++;
-    this.name = 'Jugador'; this.char = 0; this.team = 0;
+    this.name = 'Jugador'; this.char = 0; this.team = 0; this.animations = Sim.normalizeAnimations();
     this.party = null; this.match = null; this.slot = -1; this.spec = null; this.queued = false;
     this.msgCount = 0; this.msgWin = Date.now();
     conns.set(this.id, this);
@@ -132,10 +132,11 @@ function profile(c, m) {
   c.name = clean(m.name, 14) || 'Jugador';
   c.char = ((m.char | 0) % Sim.CHARS.length + Sim.CHARS.length) % Sim.CHARS.length;
   c.team = ((m.team | 0) % Sim.TEAMS.length + Sim.TEAMS.length) % Sim.TEAMS.length;
+  c.animations = Sim.normalizeAnimations(m.animations);
 }
 
 // ----------------------------------------------------------------- manejo
-const queue = [];
+const queues = new Map([[2, []], [4, []]]);
 const parties = new Map();
 const matches = new Map();
 let nextMatch = 1;
@@ -154,10 +155,13 @@ function handle(c, m) {
     }
     case 'queue': {
       if (c.match || c.party || c.spec) return c.send({ t: 'error', msg: 'Sal primero de la partida o party actual.' });
-      if (!queue.includes(c)) queue.push(c);
+      const size = m.size === 4 ? 4 : 2;
+      const queue = queues.get(size);
+      leaveQueue(c);
+      queue.push(c);
       c.queued = true;
-      c.send({ t: 'queue', state: 'waiting' });
-      tryPair();
+      c.send({ t: 'queue', state: 'waiting', size });
+      tryPair(size);
       break;
     }
     case 'unqueue': leaveQueue(c); c.send({ t: 'queue', state: 'idle' }); break;
@@ -186,7 +190,17 @@ function handle(c, m) {
       if (!p || p.host !== c.id || (p.t && p.t.status === 'running')) return;
       if (DURS.includes(m.dur | 0)) p.settings.dur = m.dur | 0;
       if (m.fmt === 'elim' || m.fmt === 'liga') p.settings.fmt = m.fmt;
+      if (m.mode === 1 || m.mode === 2) p.settings.mode = m.mode;
       broadcastParty(p);
+      break;
+    }
+    case 'party_match': {
+      const p = c.party;
+      if (!p || (p.t && p.t.status === 'running')) return;
+      const available = [...p.members.values()].filter((member) => !member.match && !member.spec && member.alive);
+      if (available.length < 4) return c.send({ t: 'error', msg: 'Hacen falta 4 jugadores disponibles para el 2v2.' });
+      const players = shuffle(available).slice(0, 4);
+      startMatch(players, null, { kind: 'friendly', label: 'Partido amistoso 2v2', dur: durOf(p.settings.dur), party: p });
       break;
     }
     case 'party_challenge': {
@@ -213,7 +227,7 @@ function handle(c, m) {
     case 'party_tourney': {
       const p = c.party;
       if (!p || p.host !== c.id || (p.t && p.t.status === 'running')) return;
-      if (p.members.size < 2) return c.send({ t: 'error', msg: 'Hacen falta al menos 2 jugadores.' });
+      if (p.members.size < (p.settings.mode === 2 ? 4 : 2)) return c.send({ t: 'error', msg: p.settings.mode === 2 ? 'Hacen falta al menos 4 jugadores para el torneo 2v2.' : 'Hacen falta al menos 2 jugadores.' });
       for (const mem of p.members.values()) if (mem.match || mem.spec) return c.send({ t: 'error', msg: 'Alguien está en una partida. Espera a que termine.' });
       startTourney(p);
       break;
@@ -243,7 +257,7 @@ function handle(c, m) {
     case 'unspectate': stopSpectating(c); if (c.party) sendParty(c.party, c); break;
     case 'rematch': {
       const mt = c.match;
-      if (!mt || !mt.ended || mt.kind !== 'quick') return;
+      if (!mt || !mt.ended || mt.kind !== 'quick' || mt.conns.length !== 2) return;
       mt.rematch.add(c.id);
       const other = mt.conns[1 - c.slot];
       if (!other || other.match !== mt || !other.alive) return c.send({ t: 'opp_left' });
@@ -262,33 +276,53 @@ function handle(c, m) {
 
 // ----------------------------------------------------------------- cola
 function leaveQueue(c) {
-  const i = queue.indexOf(c);
-  if (i >= 0) queue.splice(i, 1);
+  for (const queue of queues.values()) {
+    const i = queue.indexOf(c);
+    if (i >= 0) queue.splice(i, 1);
+  }
   c.queued = false;
 }
 
-function tryPair() {
-  while (queue.length >= 2) {
-    let a = queue.shift(), b = queue.shift();
-    a.queued = b.queued = false;
-    if (Math.random() < 0.5) [a, b] = [b, a];
-    startMatch(a, b, { kind: 'quick', label: 'Partida rápida', dur: durOf(60) });
+function tryPair(size) {
+  const queue = queues.get(size);
+  while (queue.length >= size) {
+    const players = shuffle(queue.splice(0, size));
+    for (const c of players) c.queued = false;
+    startMatch(players, null, { kind: 'quick', label: size === 4 ? 'Partida rápida 2v2' : 'Partida rápida', dur: durOf(60) });
   }
 }
 
 // -------------------------------------------------------------- partidos
+function matchTeamName(match, side) {
+  return match.info.filter((player) => player.side === side).map((player) => player.name).join(' / ');
+}
+
 function startMatch(a, b, o) {
+  const conns = Array.isArray(a) ? a : [a, b];
+  if (conns.length !== 2 && conns.length !== 4) throw new RangeError('A match needs two or four players.');
+  if (conns.some((c) => !c || !c.alive || c.match || c.spec)) throw new Error('All match players must be available.');
+  const teamSize = conns.length / 2;
+  const info = conns.map((c, i) => ({
+    name: c.name, char: c.char, team: c.team, animations: c.animations, side: i < teamSize ? 0 : 1,
+  }));
+  for (let side = 0; side < 2; side++) {
+    const sideInfo = info.filter((player) => player.side === side);
+    if (sideInfo.length > 1) sideInfo.slice(1).forEach((player) => { player.team = sideInfo[0].team; });
+  }
+  if (info[1].team === info[0].team && teamSize === 1) info[1].team = (info[0].team + 1) % Sim.TEAMS.length;
+  if (info[teamSize].team === info[0].team && teamSize === 2) {
+    info.filter((player) => player.side === 1).forEach((player) => { player.team = (info[0].team + 1) % Sim.TEAMS.length; });
+  }
   const m = {
     id: nextMatch++, kind: o.kind, label: o.label, dur: o.dur, party: o.party || null, onEnd: o.onEnd || null,
-    conns: [a, b], specs: new Set(), ended: false, endSent: false, rematch: new Set(),
-    info: [a, b].map((c) => ({ name: c.name, char: c.char, team: c.team })),
+    conns, specs: new Set(), ended: false, endSent: false, rematch: new Set(), teamSize,
+    info,
   };
-  if (m.info[1].team === m.info[0].team) m.info[1].team = (m.info[0].team + 1) % Sim.TEAMS.length;
   m.g = Sim.createGame({ duration: o.dur, countdown: 3, players: m.info });
   matches.set(m.id, m);
-  a.match = m; a.slot = 0; b.match = m; b.slot = 1;
-  stopSpectating(a); stopSpectating(b);
-  for (const c of [a, b]) c.send({ t: 'match_start', mid: m.id, you: c.slot, players: m.info, dur: m.dur, kind: m.kind, label: m.label, spectator: false });
+  conns.forEach((c, i) => { c.match = m; c.slot = i; });
+  conns.forEach(stopSpectating);
+  for (const c of conns) c.send({ t: 'match_start', mid: m.id, you: c.slot, players: m.info, dur: m.dur, kind: m.kind, label: m.label, spectator: false });
   if (m.party) { broadcastParty(m.party); }
   return m;
 }
@@ -296,7 +330,7 @@ function startMatch(a, b, o) {
 function endMatch(m, winSlot, forfeit) {
   if (m.ended) return;
   m.ended = true;
-  const sc = [m.g.players[0].score, m.g.players[1].score];
+  const sc = m.g.scores.slice();
   const msg = { t: 'match_end', mid: m.id, winner: winSlot, sc, forfeit: !!forfeit, kind: m.kind, label: m.label, players: m.info };
   for (const c of m.conns) if (c && c.alive && c.match === m) c.send(msg);
   for (const c of m.specs) { c.send(msg); c.spec = null; }
@@ -313,11 +347,14 @@ function leaveMatch(c) {
   const m = c.match;
   if (m) {
     const slot = c.slot;
-    if (!m.ended) endMatch(m, 1 - slot, true);
+    const side = m.g.players[slot].side;
+    if (!m.ended) endMatch(m, 1 - side, true);
     if (m.kind === 'quick') {
       c.match = null; c.slot = -1;
-      const other = m.conns[1 - slot];
-      if (other && other.alive && other.match === m) other.send({ t: 'opp_left' });
+      if (m.conns.length === 2) {
+        const other = m.conns[1 - slot];
+        if (other && other.alive && other.match === m) other.send({ t: 'opp_left' });
+      }
       if (!m.conns.some((x) => x && x.alive && x.match === m)) matches.delete(m.id);
     }
     c.match = null; c.slot = -1;
@@ -376,7 +413,7 @@ function genCode() {
 }
 
 function createParty(c) {
-  const p = { code: genCode(), host: c.id, members: new Map(), settings: { dur: 60, fmt: 'elim' }, t: null, chal: null, timers: [] };
+  const p = { code: genCode(), host: c.id, members: new Map(), settings: { dur: 60, fmt: 'elim', mode: 1 }, t: null, chal: null, timers: [] };
   p.members.set(c.id, c); c.party = p;
   parties.set(p.code, p);
   broadcastParty(p);
@@ -413,7 +450,7 @@ function partyState(p) {
     const slotOut = (s) => {
       const o = { a: s.a, b: s.b, w: s.w, sc: s.sc, bye: s.b == null ? 1 : 0 };
       const mt = s.mid && matches.get(s.mid);
-      if (mt && !mt.ended) { o.live = 1; o.mid = mt.id; o.sc = [mt.g.players[0].score, mt.g.players[1].score]; }
+      if (mt && !mt.ended) { o.live = 1; o.mid = mt.id; o.sc = mt.g.scores.slice(); }
       return o;
     };
     tr = {
@@ -425,7 +462,7 @@ function partyState(p) {
   }
   const live = [];
   for (const m of matches.values()) if (m.party === p && !m.ended) {
-    live.push({ mid: m.id, a: m.info[0].name, b: m.info[1].name, sc: [m.g.players[0].score, m.g.players[1].score], label: m.label });
+    live.push({ mid: m.id, a: matchTeamName(m, 0), b: matchTeamName(m, 1), sc: m.g.scores.slice(), label: m.label });
   }
   return {
     t: 'party', code: p.code, host: p.host, settings: p.settings,
@@ -469,17 +506,30 @@ function pairUp(list) {
 }
 
 function startTourney(p) {
-  const ids = shuffle([...p.members.keys()]);
-  const t = { fmt: p.settings.fmt, status: 'running', names: {}, rounds: [], round: -1, champion: null, dur: durOf(p.settings.dur), table: null, nextAt: 0 };
-  for (const id of ids) t.names[id] = p.members.get(id).name;
-  if (t.fmt === 'elim') t.rounds.push(pairUp(ids));
+  const members = shuffle([...p.members.values()]);
+  const mode = p.settings.mode === 2 ? 2 : 1;
+  const entries = [];
+  const teams = {};
+  const t = { fmt: p.settings.fmt, mode, teams, status: 'running', names: {}, rounds: [], round: -1, champion: null, dur: durOf(p.settings.dur), table: null, nextAt: 0 };
+  if (mode === 2) {
+    for (let i = 0; i + 1 < members.length; i += 2) {
+      const id = entries.length;
+      teams[id] = [members[i].id, members[i + 1].id];
+      t.names[id] = members[i].name + ' / ' + members[i + 1].name;
+      entries.push(id);
+    }
+    if (members.length % 2) sys(p, members[members.length - 1].name + ' queda fuera del torneo 2v2 por falta de pareja.');
+  } else {
+    for (const member of members) { t.names[member.id] = member.name; entries.push(member.id); }
+  }
+  if (t.fmt === 'elim') t.rounds.push(pairUp(entries));
   else {
     t.table = {};
-    for (const id of ids) t.table[id] = { id, name: t.names[id], pj: 0, pg: 0, pp: 0, pf: 0, pc: 0, pts: 0 };
-    t.rounds = roundRobin(ids).map((r) => r.map(([x, y]) => (x == null ? mkSlot(y, null) : mkSlot(x, y))));
+    for (const id of entries) t.table[id] = { id, name: t.names[id], pj: 0, pg: 0, pp: 0, pf: 0, pc: 0, pts: 0 };
+    t.rounds = roundRobin(entries).map((r) => r.map(([x, y]) => (x == null ? mkSlot(y, null) : mkSlot(x, y))));
   }
   p.t = t;
-  sys(p, '¡Empieza el torneo! (' + (t.fmt === 'elim' ? 'eliminatoria' : 'liga') + ')');
+  sys(p, '¡Empieza el torneo ' + (mode === 2 ? '2v2' : '1v1') + '! (' + (t.fmt === 'elim' ? 'eliminatoria' : 'liga') + ')');
   runRound(p, 0);
 }
 
@@ -487,7 +537,7 @@ function stopTourney(p) {
   for (const tm of p.timers) clearTimeout(tm);
   p.timers = [];
   for (const m of [...matches.values()]) {
-    if (m.party === p && !m.ended) { m.onEnd = null; endMatch(m, m.g.players[0].score >= m.g.players[1].score ? 0 : 1, true); }
+    if (m.party === p && !m.ended) { m.onEnd = null; endMatch(m, m.g.scores[0] >= m.g.scores[1] ? 0 : 1, true); }
   }
   if (p.t) p.t.status = 'cancelled';
   p.t.nextAt = 0;
@@ -515,12 +565,15 @@ function runRound(p, idx) {
   sys(p, (t.fmt === 'elim' ? 'Ronda ' : 'Jornada ') + (idx + 1) + ' (' + slots.filter((s) => s.b != null).length + ' partidos)');
   for (const slot of slots) {
     if (slot.b == null) { slot.w = slot.a; continue; }
-    const ca = p.members.get(slot.a), cb = p.members.get(slot.b);
-    if (!ca || !cb || !ca.alive || !cb.alive) {
-      recordResult(p, t, slot, ca && ca.alive ? 0 : 1, [0, 0]);
+    const sideA = tournamentPlayers(p, t, slot.a), sideB = tournamentPlayers(p, t, slot.b);
+    const teamSize = t.mode === 2 ? 2 : 1;
+    const readyA = sideA.length === teamSize && sideA.every((player) => player.alive);
+    const readyB = sideB.length === teamSize && sideB.every((player) => player.alive);
+    if (!readyA || !readyB) {
+      recordResult(p, t, slot, readyA ? 0 : readyB ? 1 : (Math.random() < 0.5 ? 0 : 1), [0, 0]);
       continue;
     }
-    const m = startMatch(ca, cb, {
+    const m = startMatch([...sideA, ...sideB], null, {
       kind: 'tourney', party: p, dur: t.dur,
       label: (t.fmt === 'elim' ? 'Ronda ' : 'Jornada ') + (idx + 1),
       onEnd: (winSlot, sc) => { recordResult(p, t, slot, winSlot, sc); roundCheck(p, idx); },
@@ -528,6 +581,11 @@ function runRound(p, idx) {
     slot.mid = m.id;
   }
   roundCheck(p, idx);
+}
+
+function tournamentPlayers(p, t, entry) {
+  const ids = t.mode === 2 ? (t.teams[entry] || []) : [entry];
+  return ids.map((id) => p.members.get(id)).filter(Boolean);
 }
 
 function roundCheck(p, idx) {
