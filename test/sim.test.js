@@ -64,6 +64,16 @@ test('animation packs shuffle each event type without repeating inside a round',
   }
 });
 
+test('commentary moments are random-looking, stable across viewers, and cycle through all ten', () => {
+  for (const pack of Sim.ANIMATION_PACKS) {
+    const round = Array.from({ length: 10 }, (_, index) => Sim.packMoment(pack.id, 'dunk', index, 1));
+    assert.equal(new Set(round).size, 10);
+    assert.deepEqual(round, Array.from({ length: 10 }, (_, index) => Sim.packMoment(pack.id, 'dunk', index, 1)));
+    assert.ok(round.every((index) => index >= 0 && index < 10));
+  }
+  assert.notEqual(Sim.animationPack('neon').accent, Sim.animationPack('inferno').accent);
+});
+
 test('custom builds respect the point cap and drive player attributes', () => {
   const build = { speed: 9, jump: 1, shoot: 5, steal: 5, block: 5 };
   assert.deepEqual(Sim.normalizeBuild(build), build);

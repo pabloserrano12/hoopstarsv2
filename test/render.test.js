@@ -18,23 +18,38 @@ test('every animation pack references a supported full-screen effect', () => {
   }
 });
 
-test('2-point, 3-point, and dunk scores trigger distinct celebrations', () => {
+test('2-point, 3-point, and dunk scores trigger the selected commentary moment', () => {
   const cases = [
-    { event: { e: 'score', p: 0, scorer: 2, fxIndex: 1 }, kind: 'two', title: '¡CANASTA!', animation: 'arcade' },
-    { event: { e: 'score', p: 1, scorer: 3, three: 1, fxIndex: 2 }, kind: 'three', title: '¡TRIPLE!', animation: 'lightning' },
-    { event: { e: 'score', p: 0, scorer: 2, dunk: 1, fxIndex: 0 }, kind: 'dunk', title: '¡BOOM!', animation: 'meteor' },
+    { event: { e: 'score', p: 0, scorer: 2, fxIndex: 1 }, kind: 'two', animation: 'arcade' },
+    { event: { e: 'score', p: 1, scorer: 3, three: 1, fxIndex: 2 }, kind: 'three', animation: 'lightning' },
+    { event: { e: 'score', p: 0, scorer: 2, dunk: 1, fxIndex: 0 }, kind: 'dunk', animation: 'meteor' },
   ];
 
-  for (const { event, kind, title, animation } of cases) {
+  for (const { event, kind, animation } of cases) {
     R.resetFx();
     let selectedFor = null;
-    R.onEvent(event, { color: () => '#fff', animation: (player, category, index) => { selectedFor = [player, category, index]; return animation; } });
+    R.onEvent(event, {
+      color: () => '#fff',
+      animation: (player, category, index) => { selectedFor = [player, category, index]; return animation; },
+      moment: () => 0,
+      accent: () => '#36c9ff',
+    });
     assert.equal(R.fx.celebration.kind, kind);
-    assert.equal(R.fx.celebration.title, title);
+    assert.equal(R.fx.celebration.title, R.narratorMoments[kind][0].line);
+    assert.equal(R.fx.celebration.accent, '#36c9ff');
     assert.deepEqual(selectedFor, [event.scorer, kind, event.fxIndex]);
     assert.equal(R.fx.celebration.animation, animation);
     assert.equal(R.fx.particles.length, R.scoreLooks[animation].particles);
-    assert.ok(R.fx.particles.every((particle) => R.scoreLooks[animation].colors.includes(particle.color)));
+    assert.ok(R.fx.particles.every((particle) => R.fx.celebration.colors.includes(particle.color)));
+  }
+});
+
+test('all supplied commentary lines map to distinct visual moments', () => {
+  assert.deepEqual(Object.keys(R.narratorMoments).sort(), ['dunk', 'three', 'two']);
+  for (const moments of Object.values(R.narratorMoments)) {
+    assert.equal(moments.length, 10);
+    assert.equal(new Set(moments.map((moment) => moment.line)).size, 10);
+    assert.equal(new Set(moments.map((moment) => moment.visual)).size, 10);
   }
 });
 
@@ -82,11 +97,11 @@ test('score and block narration prefers an English male voice with emphatic deli
   try {
     Math.random = () => 0;
     R.setMuted(false);
-    for (const kind of ['two', 'three', 'dunk', 'block']) R.narrate(kind);
+    for (const kind of ['two', 'three', 'dunk', 'block']) R.narrate(kind, 0);
     assert.equal(spoken.length, 4);
     assert.ok(spoken.every((utterance) => utterance.voice === maleVoice && utterance.volume === 1 && utterance.pitch > 0.9 && utterance.rate > 1));
-    assert.ok(spoken.some((utterance) => utterance.text === 'IN YOUR FACE!!!'));
-    assert.ok(spoken.some((utterance) => utterance.text === 'REJECTED!!!'));
+    assert.ok(spoken.some((utterance) => utterance.text === 'POSTERIZED!!'));
+    assert.ok(spoken.some((utterance) => utterance.text === 'REJECTED!'));
   } finally {
     global.window.SpeechSynthesisUtterance = previous.utterance;
     global.window.speechSynthesis = previous.synthesis;
