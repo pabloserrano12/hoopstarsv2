@@ -8,6 +8,12 @@
   const W = 960, H = 540, FLOOR = 470, G = 1800, BR = 11, PH = 90;
   const HOOP_Y = 260, THREE = 300, DT = 1 / 60;
   const SHOT_V = 620, JUMP_V = 640;
+  const ANIMATION_PACKS = [
+    { id: 'neon', name: 'Neon Rush', icon: '⚡', desc: 'Rayos, pixels y energía', effects: { two: ['arcade', 'prism', 'comet'], three: ['lightning', 'prism', 'fireworks'], dunk: ['shockwave', 'comic', 'lightning'], block: ['lightning', 'arcade', 'shockwave'] } },
+    { id: 'inferno', name: 'Inferno', icon: '🔥', desc: 'Llamas y meteoros', effects: { two: ['inferno', 'meteor', 'confetti'], three: ['inferno', 'comet', 'fireworks'], dunk: ['inferno', 'meteor', 'shockwave'], block: ['inferno', 'shockwave', 'comic'] } },
+    { id: 'cosmic', name: 'Cosmic', icon: '🌌', desc: 'Estrellas y prismas', effects: { two: ['starburst', 'comet', 'rainbow'], three: ['fireworks', 'prism', 'comet'], dunk: ['meteor', 'starburst', 'shockwave'], block: ['lightning', 'prism', 'comic'] } },
+    { id: 'party', name: 'Color Rush', icon: '🎉', desc: 'Confeti y arcoíris', effects: { two: ['confetti', 'rainbow', 'starburst'], three: ['fireworks', 'rainbow', 'prism'], dunk: ['comic', 'rainbow', 'fireworks'], block: ['comic', 'starburst', 'shockwave'] } },
+  ];
   const ANIMATION_OPTIONS = {
     general: ['classic', 'arcade', 'flow'],
     run: ['stride', 'bounce', 'glide'],
@@ -15,13 +21,11 @@
     jump: ['tuck', 'scissor', 'float'],
     shoot: ['set', 'onehand', 'fade'],
     dunk: ['onehand', 'twohand', 'windmill'],
-    score2: ['confetti', 'arcade', 'starburst', 'rainbow'],
-    score3: ['fireworks', 'lightning', 'prism', 'comet'],
-    scoreDunk: ['shockwave', 'comic', 'meteor', 'inferno'],
+    pack: ANIMATION_PACKS.map((pack) => pack.id),
   };
   const DEFAULT_ANIMATIONS = {
     general: 'classic', run: 'stride', dribble: 'steady', jump: 'tuck', shoot: 'set', dunk: 'onehand',
-    score2: 'confetti', score3: 'fireworks', scoreDunk: 'shockwave',
+    pack: 'neon',
   };
   const normalizeAnimations = (value) => {
     const result = {};
@@ -31,6 +35,21 @@
     }
     return result;
   };
+  function packAnimation(packId, kind, index, player) {
+    const pack = ANIMATION_PACKS.find((item) => item.id === packId) || ANIMATION_PACKS[0];
+    const styles = pack.effects[kind];
+    if (!styles || !styles.length) return 'lightning';
+    const turn = Math.max(0, Number.isInteger(index) ? index : 0), cycle = Math.floor(turn / styles.length);
+    let seed = 2166136261;
+    for (const char of (pack.id + ':' + kind + ':' + player + ':' + cycle)) seed = Math.imul(seed ^ char.charCodeAt(0), 16777619) >>> 0;
+    const shuffled = styles.slice();
+    for (let i = shuffled.length - 1; i > 0; i--) {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      const j = seed % (i + 1);
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    return shuffled[turn % styles.length];
+  }
   const BUILD_STATS = ['speed', 'jump', 'shoot', 'steal', 'block'];
   const BUILD_POINTS = 25, BUILD_MIN = 1, BUILD_MAX = 9;
   const DEFAULT_BUILD = { speed: 5, jump: 5, shoot: 5, steal: 5, block: 5 };
@@ -113,6 +132,7 @@
       ot: false, buzz: false, buzzT: 0, winner: -1, overT: 0, last: -1,
       training: !!opts.training, tip: true,
       scores: [0, 0],
+      fxCounters: {},
       players: pl.map((cfg, i) => mkPlayer(i, cfg, pl.length === 4 ? (i < 2 ? 0 : 1) : i)), ball: mkBall(), ev: [],
     };
     placeStart(g);
@@ -202,13 +222,20 @@
     const b = g.ball;
     const p = g.players[i];
     const pts = !dunk && b.shotThree ? 3 : 2;
+    const kind = dunk ? 'dunk' : b.shotThree ? 'three' : 'two';
     p.score += pts;
     g.scores[p.side] += pts;
     p.meter = Math.min(100, p.meter + 20);
     g.last = p.side;
     g.phase = 'scored'; g.phaseT = 1.7;
     b.live = false; b.vx *= 0.25; b.vy = Math.max(b.vy * 0.6, 150);
-    g.ev.push({ e: 'score', p: p.side, scorer: i, pts, three: !dunk && b.shotThree ? 1 : 0, dunk: dunk ? 1 : 0, x: HOOPS[p.side].cx, y: HOOP_Y });
+    g.ev.push({ e: 'score', p: p.side, scorer: i, pts, three: !dunk && b.shotThree ? 1 : 0, dunk: dunk ? 1 : 0, fxIndex: nextFxIndex(g, i, kind), x: HOOPS[p.side].cx, y: HOOP_Y });
+  }
+
+  function nextFxIndex(g, player, kind) {
+    const key = player + ':' + kind, index = g.fxCounters[key] || 0;
+    g.fxCounters[key] = index + 1;
+    return index;
   }
 
   const hoopFor = (p) => HOOPS[p.side];
@@ -237,7 +264,7 @@
       b.vx = -p.face * 180; b.vy = -260; b.flight = false; b.live = false; b.shotBy = -1; b.sup = false;
       b.noPickT = 0.32; b.noPickPlayer = p.i;
       blocker.meter = Math.min(100, blocker.meter + 25);
-      g.ev.push({ e: 'dunk_block', p: p.i, x: blocker.x, y: blocker.y - PH });
+      g.ev.push({ e: 'dunk_block', p: p.i, blocker: blocker.i, fxIndex: nextFxIndex(g, blocker.i, 'block'), x: blocker.x, y: blocker.y - PH });
       return;
     }
     p.ball = false; b.held = -1; b.x = hoop.cx; b.y = HOOP_Y; b.py = HOOP_Y;
@@ -293,7 +320,7 @@
         b.noPickT = 0.3; b.noPickPlayer = -2;
         p.stunT = 0.35;
         o.meter = Math.min(100, o.meter + 25);
-        g.ev.push({ e: 'block', p: o.i, x: o.x, y: o.y - 90 });
+        g.ev.push({ e: 'block', p: o.i, fxIndex: nextFxIndex(g, o.i, 'block'), x: o.x, y: o.y - 90 });
         return;
       }
     }
@@ -654,7 +681,7 @@
 
   return {
     W, H, FLOOR, PH, G, BR, HOOP_Y, THREE, DT, CHARS, TEAMS, HOOPS,
-    ANIMATION_OPTIONS, DEFAULT_ANIMATIONS, normalizeAnimations,
+    ANIMATION_PACKS, ANIMATION_OPTIONS, DEFAULT_ANIMATIONS, normalizeAnimations, packAnimation,
     BUILD_STATS, BUILD_POINTS, BUILD_MIN, BUILD_MAX, DEFAULT_BUILD, normalizeBuild, buildStats,
     createGame, step, snapshot, setInput, newAI, aiStep,
   };

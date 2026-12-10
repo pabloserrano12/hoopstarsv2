@@ -135,9 +135,10 @@
     f.flashCol = kind === 'dunk' ? '#ff4f8b' : kind === 'three' ? '#5dd6ff' : '#ffe34d';
     f.netT[e.p] = 0.9;
   }
-  function launchBlockEffect(f, e) {
-    f.block = { t: 0, x: e.x == null ? W / 2 : e.x, y: e.y == null ? 250 : e.y };
-    const colors = ['#e8fdff', '#5dd6ff', '#577dff', '#fff'];
+  function launchBlockEffect(f, e, animation) {
+    animation = scoreLooks[animation] ? animation : 'lightning';
+    const look = scoreLooks[animation], colors = look.colors;
+    f.block = { t: 0, x: e.x == null ? W / 2 : e.x, y: e.y == null ? 250 : e.y, animation, colors };
     for (let i = 0; i < 36; i++) {
       const angle = Math.random() * TAU, speed = 140 + Math.random() * 260;
       f.particles.push({
@@ -145,11 +146,11 @@
         vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
         age: 0, life: 0.35 + Math.random() * 0.35, size: 4 + Math.random() * 8,
         color: colors[i % colors.length], spin: (Math.random() - 0.5) * 14,
-        rotation: Math.random() * TAU, shape: i % 2 ? 'bolt' : 'star',
+        rotation: Math.random() * TAU, shape: i % 2 ? 'bolt' : look.shape,
       });
     }
     R.sfx('block'); R.narrate('block');
-    f.shake = 11; f.flash = 0.24; f.flashCol = '#74e9ff';
+    f.shake = 11; f.flash = 0.24; f.flashCol = colors[0];
   }
   R.updateFx = (dt) => {
     const f = R.fx;
@@ -184,7 +185,8 @@
     ctx.closePath();
   }
   function drawScreenEffect(ctx, c) {
-    const fade = Math.max(0, Math.min(1, c.t * 8, (1.55 - c.t) * 4));
+    const duration = c.duration || 1.55;
+    const fade = Math.max(0, Math.min(1, c.t * 8, (duration - c.t) * 4));
     ctx.save();
     switch (c.animation) {
       case 'confetti':
@@ -314,12 +316,12 @@
   function drawBlockEffect(ctx, block) {
     const progress = Math.min(1, block.t / 0.75), alpha = Math.max(0, 1 - progress);
     ctx.save();
-    ctx.globalAlpha = alpha * 0.18; ctx.fillStyle = '#46dfff'; ctx.fillRect(0, 0, W, H);
-    ctx.globalAlpha = alpha * 0.88; ctx.strokeStyle = '#e8fdff'; ctx.lineWidth = 10 - progress * 6;
-    ctx.shadowColor = '#5dd6ff'; ctx.shadowBlur = 28;
+    ctx.globalAlpha = alpha * 0.18; ctx.fillStyle = block.colors[0]; ctx.fillRect(0, 0, W, H);
+    ctx.globalAlpha = alpha * 0.88; ctx.strokeStyle = block.colors[1]; ctx.lineWidth = 10 - progress * 6;
+    ctx.shadowColor = block.colors[0]; ctx.shadowBlur = 28;
     ctx.beginPath(); ctx.arc(block.x, block.y, 25 + progress * 760, 0, TAU); ctx.stroke();
     ctx.globalAlpha = alpha * (1 - Math.min(1, block.t / 0.18));
-    ctx.translate(W / 2, H / 2); ctx.rotate(-0.15); ctx.fillStyle = '#74e9ff';
+    ctx.translate(W / 2, H / 2); ctx.rotate(-0.15); ctx.fillStyle = block.colors[0];
     ctx.fillRect(-W, -9, W * 2, 18);
     ctx.restore();
   }
@@ -330,14 +332,16 @@
     switch (e.e) {
       case 'score': {
         const kind = e.dunk ? 'dunk' : e.three ? 'three' : 'two';
-        const key = kind === 'dunk' ? 'scoreDunk' : kind === 'three' ? 'score3' : 'score2';
         const scorer = Number.isInteger(e.scorer) ? e.scorer : e.p;
-        const animation = ctx.animation ? ctx.animation(scorer, key) : null;
+        const animation = ctx.animation ? ctx.animation(scorer, kind, e.fxIndex) : null;
         launchScoreCelebration(f, e, kind, animation);
         R.addText(e.x + HOOPS[e.p].dir * 120, 210, e.three ? '+3' : '+2', ctx.color(e.p), 54);
         break;
       }
-      case 'block': launchBlockEffect(f, e); R.addText(e.x, e.y - 20, '¡TAPÓN!', '#74e9ff', 34); break;
+      case 'block': {
+        const animation = ctx.animation ? ctx.animation(e.p, 'block', e.fxIndex) : null;
+        launchBlockEffect(f, e, animation); R.addText(e.x, e.y - 20, '¡TAPÓN!', '#74e9ff', 34); break;
+      }
       case 'steal': R.sfx('steal'); R.addText(e.x, e.y, '¡ROBO!', '#5dd6ff', 30); break;
       case 'super': R.sfx('super'); R.addText(e.x, e.y, '¡SUPERTIRADA!', '#ffb02e', 32); f.flash = 0.25; f.flashCol = '#ffb02e'; break;
       case 'bounce': R.sfx('bounce', e.v); break;
@@ -349,7 +353,11 @@
       case 'fake': R.sfx('fake'); break;
       case 'pick': R.sfx('pick'); break;
       case 'dunk': break;
-      case 'dunk_block': launchBlockEffect(f, e); R.addText(e.x, e.y - 20, '¡TAPÓN!', '#74e9ff', 34); break;
+      case 'dunk_block': {
+        const blocker = Number.isInteger(e.blocker) ? e.blocker : e.p;
+        const animation = ctx.animation ? ctx.animation(blocker, 'block', e.fxIndex) : null;
+        launchBlockEffect(f, e, animation); R.addText(e.x, e.y - 20, '¡TAPÓN!', '#74e9ff', 34); break;
+      }
       case 'dunk_miss': break;
       case 'buzz': R.sfx('buzz'); break;
       case 'tip': R.sfx('go'); break;
@@ -705,7 +713,10 @@
       ctx.font = '900 15px Arial'; ctx.fillStyle = '#fff'; ctx.fillText(c.points, 0, 23);
       ctx.restore();
     }
-    if (R.fx.block) drawBlockEffect(ctx, R.fx.block);
+    if (R.fx.block) {
+      drawScreenEffect(ctx, Object.assign({ duration: 0.75 }, R.fx.block));
+      drawBlockEffect(ctx, R.fx.block);
+    }
     ctx.textAlign = 'center';
     for (const t of R.fx.texts) {
       const a = Math.max(0, 1 - t.t / 1.3), y = t.y - t.t * 40;

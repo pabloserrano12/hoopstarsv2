@@ -45,13 +45,23 @@ test('dunk input scores two points for either attacking side', () => {
 });
 
 test('normalizes and applies supported animation selections', () => {
-  const animations = Sim.normalizeAnimations({ general: 'flow', dunk: 'windmill', score2: 'rainbow', score3: 'invalid', shoot: 'invalid' });
+  const animations = Sim.normalizeAnimations({ general: 'flow', dunk: 'windmill', pack: 'inferno', shoot: 'invalid' });
   assert.equal(animations.general, 'flow');
   assert.equal(animations.dunk, 'windmill');
-  assert.equal(animations.score2, 'rainbow');
-  assert.equal(animations.score3, Sim.DEFAULT_ANIMATIONS.score3);
+  assert.equal(animations.pack, 'inferno');
   assert.equal(animations.shoot, Sim.DEFAULT_ANIMATIONS.shoot);
   assert.equal(Sim.createGame({ players: [{ animations }, {}] }).players[0].animations.dunk, 'windmill');
+});
+
+test('animation packs shuffle each event type without repeating inside a round', () => {
+  for (const pack of Sim.ANIMATION_PACKS) {
+    for (const kind of ['two', 'three', 'dunk', 'block']) {
+      const options = pack.effects[kind];
+      const round = options.map((_, index) => Sim.packAnimation(pack.id, kind, index, 2));
+      assert.equal(new Set(round).size, options.length);
+      assert.deepEqual(round, options.map((_, index) => Sim.packAnimation(pack.id, kind, index, 2)));
+    }
+  }
 });
 
 test('custom builds respect the point cap and drive player attributes', () => {

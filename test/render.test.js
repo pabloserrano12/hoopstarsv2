@@ -9,20 +9,29 @@ global.window = {};
 require('../public/render.js');
 const R = global.window.R;
 
+test('every animation pack references a supported full-screen effect', () => {
+  for (const pack of Sim.ANIMATION_PACKS) {
+    for (const styles of Object.values(pack.effects)) {
+      assert.ok(styles.length > 0);
+      assert.ok(styles.every((style) => R.scoreLooks[style]), pack.id);
+    }
+  }
+});
+
 test('2-point, 3-point, and dunk scores trigger distinct celebrations', () => {
   const cases = [
-    { event: { e: 'score', p: 0, scorer: 2 }, kind: 'two', title: '¡CANASTA!', key: 'score2', animation: 'arcade' },
-    { event: { e: 'score', p: 1, scorer: 3, three: 1 }, kind: 'three', title: '¡TRIPLE!', key: 'score3', animation: 'lightning' },
-    { event: { e: 'score', p: 0, scorer: 2, dunk: 1 }, kind: 'dunk', title: '¡BOOM!', key: 'scoreDunk', animation: 'meteor' },
+    { event: { e: 'score', p: 0, scorer: 2, fxIndex: 1 }, kind: 'two', title: '¡CANASTA!', animation: 'arcade' },
+    { event: { e: 'score', p: 1, scorer: 3, three: 1, fxIndex: 2 }, kind: 'three', title: '¡TRIPLE!', animation: 'lightning' },
+    { event: { e: 'score', p: 0, scorer: 2, dunk: 1, fxIndex: 0 }, kind: 'dunk', title: '¡BOOM!', animation: 'meteor' },
   ];
 
-  for (const { event, kind, title, key, animation } of cases) {
+  for (const { event, kind, title, animation } of cases) {
     R.resetFx();
     let selectedFor = null;
-    R.onEvent(event, { color: () => '#fff', animation: (player, category) => { selectedFor = [player, category]; return animation; } });
+    R.onEvent(event, { color: () => '#fff', animation: (player, category, index) => { selectedFor = [player, category, index]; return animation; } });
     assert.equal(R.fx.celebration.kind, kind);
     assert.equal(R.fx.celebration.title, title);
-    assert.deepEqual(selectedFor, [event.scorer, key]);
+    assert.deepEqual(selectedFor, [event.scorer, kind, event.fxIndex]);
     assert.equal(R.fx.celebration.animation, animation);
     assert.equal(R.fx.particles.length, R.scoreLooks[animation].particles);
     assert.ok(R.fx.particles.every((particle) => R.scoreLooks[animation].colors.includes(particle.color)));
@@ -40,11 +49,24 @@ test('score celebration particles and banner expire cleanly', () => {
 test('blocks trigger a separate impact burst and then clear', () => {
   R.resetFx();
   R.onEvent({ e: 'block', x: 400, y: 200 }, {});
-  assert.deepEqual(R.fx.block, { t: 0, x: 400, y: 200 });
+  assert.equal(R.fx.block.t, 0);
+  assert.equal(R.fx.block.x, 400);
+  assert.equal(R.fx.block.y, 200);
+  assert.equal(R.fx.block.animation, 'lightning');
   assert.equal(R.fx.particles.length, 36);
   R.updateFx(0.8);
   assert.equal(R.fx.block, null);
   assert.equal(R.fx.particles.length, 0);
+});
+
+test('dunk blocks use the defender animation pack', () => {
+  R.resetFx();
+  let selectedFor = null;
+  R.onEvent({ e: 'dunk_block', p: 0, blocker: 1, fxIndex: 2, x: 400, y: 200 }, {
+    animation: (player, kind, index) => { selectedFor = [player, kind, index]; return 'inferno'; },
+  });
+  assert.deepEqual(selectedFor, [1, 'block', 2]);
+  assert.equal(R.fx.block.animation, 'inferno');
 });
 
 test('score and block narration prefers an English male voice with emphatic delivery', () => {
