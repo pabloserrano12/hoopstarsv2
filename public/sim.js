@@ -8,6 +8,23 @@
   const W = 960, H = 540, FLOOR = 470, G = 1800, BR = 11, PH = 90;
   const HOOP_Y = 260, THREE = 300, DT = 1 / 60;
   const SHOT_V = 620, JUMP_V = 640;
+  const ANIMATION_OPTIONS = {
+    general: ['classic', 'arcade', 'flow'],
+    run: ['stride', 'bounce', 'glide'],
+    dribble: ['steady', 'crossover', 'low'],
+    jump: ['tuck', 'scissor', 'float'],
+    shoot: ['set', 'onehand', 'fade'],
+    dunk: ['onehand', 'twohand', 'windmill'],
+  };
+  const DEFAULT_ANIMATIONS = { general: 'classic', run: 'stride', dribble: 'steady', jump: 'tuck', shoot: 'set', dunk: 'onehand' };
+  const normalizeAnimations = (value) => {
+    const result = {};
+    for (const key of Object.keys(ANIMATION_OPTIONS)) {
+      const selected = value && value[key];
+      result[key] = ANIMATION_OPTIONS[key].includes(selected) ? selected : DEFAULT_ANIMATIONS[key];
+    }
+    return result;
+  };
 
   const CHARS = [
     { name: 'Rex',    skin: '#f1c27d', hair: '#2b1b0e', speed: 1.00, jump: 1.00, shoot: 1.00, steal: 1.00, block: 1.00, desc: 'Equilibrado' },
@@ -39,14 +56,16 @@
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   const rnd = Math.random;
 
-  function mkPlayer(i, cfg) {
+  function mkPlayer(i, cfg, side) {
     cfg = cfg || {};
     const char = (cfg.char | 0) % CHARS.length;
     return {
-      i, char, team: (cfg.team | 0) % TEAMS.length, name: cfg.name || 'J' + (i + 1),
+      i, side, char, team: (cfg.team | 0) % TEAMS.length, name: cfg.name || 'J' + (i + 1),
+      animations: normalizeAnimations(cfg.animations),
       stats: CHARS[char],
       x: i === 0 ? 330 : 630, y: FLOOR, vx: 0, vy: 0, face: i === 0 ? 1 : -1, ground: true,
       ball: false, shoot: null, fakeT: 0, dashT: 0, dashDir: 1, dashCd: 0,
+      dunkT: 0, dunkResolved: false,
       stealT: 0, stealCd: 0, stunT: 0, stanceT: 0, stanceCd: 0,
       bufU: 0, bufD: 0, bufX: 0, bufZ: 0, meter: 0, score: 0,
       inp: { l: false, r: false, u: false, d: false, x: false, z: false, pu: false, pd: false, px: false, pz: false, dash: 0 },
@@ -61,12 +80,14 @@
   function createGame(opts) {
     opts = opts || {};
     const pl = opts.players || [{}, {}];
+    if (!Array.isArray(pl) || (pl.length !== 2 && pl.length !== 4)) throw new RangeError('A game needs two or four players.');
     const dur = opts.duration || 60;
     const g = {
       t: 0, time: dur, dur, phase: 'countdown', phaseT: opts.countdown != null ? opts.countdown : 3,
       ot: false, buzz: false, buzzT: 0, winner: -1, overT: 0, last: -1,
       training: !!opts.training, tip: true,
-      players: [mkPlayer(0, pl[0]), mkPlayer(1, pl[1])], ball: mkBall(), ev: [],
+      scores: [0, 0],
+      players: pl.map((cfg, i) => mkPlayer(i, cfg, pl.length === 4 ? (i < 2 ? 0 : 1) : i)), ball: mkBall(), ev: [],
     };
     placeStart(g);
     if (g.training) { g.tip = false; giveBall(g, 0); }
@@ -75,8 +96,12 @@
 
   function placeStart(g) {
     g.players.forEach((p, i) => {
-      p.x = i === 0 ? 330 : 630; p.y = FLOOR; p.vx = 0; p.vy = 0; p.face = i === 0 ? 1 : -1; p.ground = true;
-      p.shoot = null; p.fakeT = p.dashT = p.stealT = p.stunT = p.stanceT = 0; p.ball = false;
+      const firstOnSide = g.players.findIndex((other) => other.side === p.side);
+      const slot = i === firstOnSide ? 0 : 1;
+      p.x = p.side === 0 ? (slot === 0 ? 330 : 420) : (slot === 0 ? 630 : 540);
+      p.y = FLOOR; p.vx = 0; p.vy = 0; p.face = p.side === 0 ? 1 : -1; p.ground = true;
+      p.shoot = null; p.dunkT = 0; p.dunkResolved = false;
+      p.fakeT = p.dashT = p.stealT = p.stunT = p.stanceT = 0; p.ball = false;
       p.bufU = p.bufD = p.bufX = p.bufZ = 0;
     });
     const b = g.ball;
@@ -88,7 +113,7 @@
     const b = g.ball;
     g.players.forEach((p) => { p.ball = false; });
     const p = g.players[i];
-    p.ball = true; p.shoot = null; p.fakeT = 0;
+    p.ball = true; p.shoot = null; p.dunkT = 0; p.dunkResolved = false; p.fakeT = 0;
     b.held = i; b.flight = false; b.live = false; b.shotBy = -1; b.sup = false; b.vx = 0; b.vy = 0;
   }
 
@@ -121,7 +146,7 @@
   }
 
   function finishRegulation(g) {
-    const a = g.players[0].score, b = g.players[1].score;
+    const a = g.scores[0], b = g.scores[1];
     if (a === b) {
       g.ot = true; g.buzz = false; g.time = 0; g.tip = true;
       placeStart(g);
@@ -140,19 +165,59 @@
       return;
     }
     if (g.buzz) { finishRegulation(g); return; }
-    restart(g, 1 - g.last);
+    restart(g, firstPlayerOnSide(g, 1 - g.last).i);
   }
 
-  function scored(g, i) {
+  function firstPlayerOnSide(g, side) {
+    return g.players.find((p) => p.side === side);
+  }
+
+  function scored(g, i, dunk) {
     const b = g.ball;
-    const pts = b.shotThree ? 3 : 2;
     const p = g.players[i];
+    const pts = !dunk && b.shotThree ? 3 : 2;
     p.score += pts;
+    g.scores[p.side] += pts;
     p.meter = Math.min(100, p.meter + 20);
-    g.last = i;
+    g.last = p.side;
     g.phase = 'scored'; g.phaseT = 1.7;
     b.live = false; b.vx *= 0.25; b.vy = Math.max(b.vy * 0.6, 150);
-    g.ev.push({ e: 'score', p: i, pts, three: b.shotThree ? 1 : 0, x: HOOPS[i].cx, y: HOOP_Y });
+    g.ev.push({ e: 'score', p: p.side, scorer: i, pts, three: !dunk && b.shotThree ? 1 : 0, dunk: dunk ? 1 : 0, x: HOOPS[p.side].cx, y: HOOP_Y });
+  }
+
+  const hoopFor = (p) => HOOPS[p.side];
+  const otherPlayers = (g, p) => g.players.filter((other) => other.side !== p.side);
+
+  function startDunk(p) {
+    const hoop = hoopFor(p);
+    if (!p.ball || !p.ground || p.shoot || Math.abs(hoop.cx - p.x) > 165) return false;
+    p.dunkT = 0.42; p.dunkResolved = false;
+    p.vy = -JUMP_V * p.stats.jump * 1.14;
+    p.vx = -hoop.dir * 260;
+    p.ground = false; p.fakeT = 0; p.dashT = 0; p.face = -hoop.dir;
+    return true;
+  }
+
+  function resolveDunk(g, p, defenders) {
+    if (p.dunkResolved || !p.ball) return;
+    p.dunkResolved = true;
+    const hoop = hoopFor(p), b = g.ball;
+    const atRim = Math.abs(hoop.cx - p.x) < 108 && p.y < FLOOR - 72;
+    if (!atRim) { g.ev.push({ e: 'dunk_miss', p: p.i }); return; }
+    const blocker = defenders.find((o) => Math.abs(o.x - p.x) < 72 && (o.y < FLOOR - 22 || o.stanceT > 0) && o.stunT <= 0);
+    if (blocker && rnd() < 0.55) {
+      p.ball = false; p.stunT = 0.4;
+      b.held = -1; b.x = p.x + p.face * 12; b.y = p.y - PH - 4; b.py = b.y;
+      b.vx = -p.face * 180; b.vy = -260; b.flight = false; b.live = false; b.shotBy = -1; b.sup = false;
+      b.noPickT = 0.32; b.noPickPlayer = p.i;
+      blocker.meter = Math.min(100, blocker.meter + 25);
+      g.ev.push({ e: 'dunk_block', p: p.i, x: blocker.x, y: blocker.y - PH });
+      return;
+    }
+    p.ball = false; b.held = -1; b.x = hoop.cx; b.y = HOOP_Y; b.py = HOOP_Y;
+    b.vx = 0; b.vy = 180; b.flight = false; b.live = false; b.shotBy = p.i; b.shotThree = false; b.sup = false;
+    g.ev.push({ e: 'dunk', p: p.i, x: hoop.cx, y: HOOP_Y });
+    scored(g, p.i, true);
   }
 
   // ------------------------------------------------------------ jugadores
@@ -177,24 +242,24 @@
     p.shoot = { t: 0, sup: !!sup, fromX: p.x, rel: false };
     p.vy = -(sup ? SHOT_V * 1.08 : SHOT_V) * p.stats.jump;
     p.vx *= 0.4; p.ground = false; p.fakeT = 0; p.dashT = 0;
-    p.face = -HOOPS[p.i].dir;
+    p.face = -hoopFor(p).dir;
     if (sup) p.meter = 0;
   }
 
-  function release(g, p, o) {
-    const sh = p.shoot, b = g.ball, hoop = HOOPS[p.i];
+  function release(g, p, defenders) {
+    const sh = p.shoot, b = g.ball, hoop = hoopFor(p);
     sh.rel = true;
     const rx = p.x + p.face * 12, ry = p.y - PH - 8;
     const dist = Math.abs(hoop.cx - sh.fromX);
 
     // bloqueo
-    const airborne = o.y < FLOOR - 16;
-    if (o.stunT <= 0 && airborne) {
+    const airborne = defenders.some((o) => o.y < FLOOR - 16);
+    for (const o of defenders) {
       const bonus = o.stanceT > 0 ? 1.25 : 1;
       const reach = (sh.sup ? 42 : 62) * (0.9 + 0.1 * o.stats.block) * bonus;
       const handY = o.y - PH - 22 * o.stats.block - (o.stanceT > 0 ? 18 : 0);
       const front = (o.x - p.x) * p.face > -14;
-      if (Math.abs(o.x - rx) < reach && front && handY <= ry + 16) {
+      if (o.stunT <= 0 && o.y < FLOOR - 16 && Math.abs(o.x - rx) < reach && front && handY <= ry + 16) {
         p.shoot = null; p.ball = false;
         b.held = -1; b.x = rx; b.y = ry; b.py = ry;
         b.vx = -p.face * (240 + rnd() * 120); b.vy = -120 - rnd() * 100;
@@ -214,11 +279,13 @@
       prob = 0.95 - dist * 0.0008;
       if (dist >= THREE) prob -= 0.1;
       prob *= p.stats.shoot;
-      const ddist = Math.abs(o.x - p.x);
-      const front = (o.x - p.x) * p.face > -14;
-      const range = o.stanceT > 0 ? 140 : 105;
-      if (ddist < range && front) {
-        prob -= (o.stanceT > 0 ? 0.34 : 0.26) * (1 - ddist / range) + (airborne ? 0.12 : 0);
+      for (const o of defenders) {
+        const ddist = Math.abs(o.x - p.x);
+        const front = (o.x - p.x) * p.face > -14;
+        const range = o.stanceT > 0 ? 140 : 105;
+        if (ddist < range && front) {
+          prob -= (o.stanceT > 0 ? 0.34 : 0.26) * (1 - ddist / range) + (airborne ? 0.12 : 0);
+        }
       }
       prob = clamp(prob, 0.08, 0.96);
     }
@@ -238,8 +305,8 @@
     g.ev.push({ e: 'shot', p: p.i, three: b.shotThree ? 1 : 0, sup: sh.sup ? 1 : 0 });
   }
 
-  function updatePlayer(g, p, o, dt, canAct) {
-    const inp = p.inp, S = p.stats, hoop = HOOPS[p.i];
+  function updatePlayer(g, p, defenders, dt, canAct) {
+    const inp = p.inp, S = p.stats, hoop = hoopFor(p);
     const pu = inp.pu, pd = inp.pd, px = inp.px, pz = inp.pz;
     inp.pu = inp.pd = inp.px = inp.pz = false;
     const dashReq = inp.dash; inp.dash = 0;
@@ -248,6 +315,7 @@
     p.stanceCd = Math.max(0, p.stanceCd - dt); p.fakeT = Math.max(0, p.fakeT - dt);
     p.stealT = Math.max(0, p.stealT - dt); p.stunT = Math.max(0, p.stunT - dt);
     p.stanceT = Math.max(0, p.stanceT - dt);
+    if (p.dunkT > 0) p.dunkT = Math.max(0, p.dunkT - dt);
     p.bufU = Math.max(0, p.bufU - dt); p.bufD = Math.max(0, p.bufD - dt);
     p.bufX = Math.max(0, p.bufX - dt); p.bufZ = Math.max(0, p.bufZ - dt);
 
@@ -266,11 +334,15 @@
         p.dashT = 0.2; p.dashDir = dashReq; p.dashCd = 1.1; p.face = dashReq;
         g.ev.push({ e: 'dash', p: p.i });
       }
-      if (p.bufZ > 0 && p.ball && p.ground && !p.shoot && p.meter >= 100) {
+      if (p.dunkT > 0) {
+        p.bufU = 0;
+      } else if (p.bufZ > 0 && p.ball && p.ground && !p.shoot && p.meter >= 100) {
         startShot(p, true); p.bufZ = 0; p.bufU = 0;
         g.ev.push({ e: 'super', p: p.i, x: p.x, y: p.y - 100 });
       } else if (p.bufU > 0 && p.ground && !p.shoot) {
-        if (p.ball) startShot(p, false);
+        if (p.ball) {
+          if (!startDunk(p)) startShot(p, false);
+        }
         else { p.vy = -JUMP_V * S.jump; p.ground = false; g.ev.push({ e: 'jump', p: p.i }); }
         p.bufU = 0;
       }
@@ -283,7 +355,10 @@
         p.bufD = 0;
       }
       if (p.bufX > 0) {
-        if (!p.ball && p.stealCd <= 0 && !p.shoot) doSteal(g, p, o);
+        if (!p.ball && p.stealCd <= 0 && !p.shoot && defenders.length) {
+          const target = defenders.reduce((nearest, other) => Math.abs(other.x - p.x) < Math.abs(nearest.x - p.x) ? other : nearest);
+          doSteal(g, p, target);
+        }
         p.bufX = 0;
       }
     }
@@ -291,7 +366,9 @@
     // movimiento
     const spMul = (p.ball ? 0.93 : 1) * (p.fakeT > 0 ? 0.3 : 1) * (p.stealT > 0 ? 0.5 : 1) * (p.stanceT > 0 ? 0.65 : 1);
     const sp = 235 * S.speed * spMul;
-    if (p.dashT > 0) {
+    if (p.dunkT > 0 && !p.dunkResolved) {
+      p.vx = -hoop.dir * 260;
+    } else if (p.dashT > 0) {
       p.dashT -= dt;
       p.vx = p.dashDir * 560 * Math.max(0.9, S.speed);
     } else {
@@ -300,9 +377,12 @@
       const acc = (air ? 1200 : 3400) * dt;
       p.vx += clamp(tgt - p.vx, -acc, acc);
     }
-    if (p.shoot) p.face = -hoop.dir;
+    if (p.shoot || p.dunkT > 0) p.face = -hoop.dir;
     else if (dirIn !== 0 && p.dashT <= 0) p.face = dirIn;
-    else if (can && p.dashT <= 0) p.face = p.ball ? -hoop.dir : (o.x >= p.x ? 1 : -1);
+    else if (can && p.dashT <= 0) {
+      const nearest = defenders.reduce((a, b) => Math.abs(a.x - p.x) < Math.abs(b.x - p.x) ? a : b);
+      p.face = p.ball ? -hoop.dir : (nearest.x >= p.x ? 1 : -1);
+    }
 
     p.vy += G * dt;
     p.y += p.vy * dt;
@@ -310,10 +390,11 @@
     if (p.y >= FLOOR) { p.y = FLOOR; p.vy = 0; p.ground = true; } else p.ground = false;
     p.x = clamp(p.x, 26, W - 26);
 
+    if (p.dunkT > 0 && !p.dunkResolved && p.dunkT <= 0.2) resolveDunk(g, p, defenders);
     if (p.shoot) {
       p.shoot.t += dt;
       if (!p.shoot.rel) {
-        if (p.vy >= -80 || p.shoot.t > 0.45) release(g, p, o);
+        if (p.vy >= -80 || p.shoot.t > 0.45) release(g, p, defenders);
       } else if (p.ground) p.shoot = null;
       if (p.shoot && !p.shoot.rel && p.ground && p.shoot.t > 0.1) p.shoot = null;
     }
@@ -362,6 +443,7 @@
       const p = g.players[b.held];
       let hy;
       if (p.shoot) hy = p.y - PH - 6;
+      else if (p.dunkT > 0) hy = p.y - PH - 24;
       else if (p.fakeT > 0) hy = p.y - PH + 8;
       else hy = p.y - 26 - Math.abs(Math.sin(g.t * 9)) * 20;
       b.x = p.x + p.face * 16; b.y = hy; b.py = hy; b.vx = 0; b.vy = 0;
@@ -398,7 +480,7 @@
           const hp = HOOPS[k];
           const lo = Math.min(hp.ex, hp.ix) + 4, hi = Math.max(hp.ex, hp.ix) - 4;
           if (b.py < HOOP_Y && b.y >= HOOP_Y && b.vy > 0 && b.x > lo && b.x < hi) {
-            if (b.shotBy === k) { scored(g, k); break; }
+            if (b.shotBy >= 0 && g.players[b.shotBy].side === k) { scored(g, b.shotBy); break; }
           }
         }
       }
@@ -421,7 +503,6 @@
   // ----------------------------------------------------------------- paso
   function step(g, dt) {
     g.t += dt;
-    const a = g.players[0], b = g.players[1];
     const ph = g.phase;
     if (ph === 'countdown') {
       g.phaseT -= dt;
@@ -437,8 +518,8 @@
         g.otT = (g.otT || 0) + dt;
         if (g.otT > 45) {
           g.phase = 'over'; g.overT = 0; g.ev.push({ e: 'end' });
-          g.winner = a.ball ? 0 : b.ball ? 1 : (rnd() < 0.5 ? 0 : 1);
-          g.players[g.winner].score += 1;
+          g.winner = g.ball.held >= 0 ? g.players[g.ball.held].side : (rnd() < 0.5 ? 0 : 1);
+          g.scores[g.winner] += 1;
         }
       }
     } else if (ph === 'scored') {
@@ -447,15 +528,16 @@
     } else if (ph === 'over') g.overT += dt;
 
     const canAct = g.phase === 'play';
-    updatePlayer(g, a, b, dt, canAct);
-    updatePlayer(g, b, a, dt, canAct);
-    separate(a, b);
+    for (const p of g.players) updatePlayer(g, p, otherPlayers(g, p), dt, canAct);
+    for (let i = 0; i < g.players.length; i++) {
+      for (let j = i + 1; j < g.players.length; j++) separate(g.players[i], g.players[j]);
+    }
     updateBall(g, dt);
     if (g.phase === 'play') {
       tryPickup(g);
       if (g.buzz) {
         g.buzzT += dt;
-        const shooting = (a.shoot && !a.shoot.rel) || (b.shoot && !b.shoot.rel);
+        const shooting = g.players.some((p) => (p.shoot && !p.shoot.rel) || (p.dunkT > 0 && !p.dunkResolved));
         if ((!g.ball.live && !shooting) || g.buzzT > 4) finishRegulation(g);
       }
     }
@@ -466,10 +548,10 @@
     const s = {
       t: Math.round(g.time * 10) / 10, ph: g.phase, pt: Math.round(g.phaseT * 100) / 100,
       ot: g.ot ? 1 : 0, w: g.winner, tr: g.training ? 1 : 0, tp: g.tip ? 1 : 0,
-      sc: [g.players[0].score, g.players[1].score],
+      sc: g.scores.slice(),
       p: g.players.map((p) => ({
         x: r1(p.x), y: r1(p.y), vx: Math.round(p.vx), vy: Math.round(p.vy), f: p.face, b: p.ball ? 1 : 0,
-        sh: p.shoot ? (p.shoot.sup ? 2 : 1) : 0, st: p.shoot ? Math.round(p.shoot.t * 100) / 100 : 0,
+        sh: p.shoot ? (p.shoot.sup ? 2 : 1) : 0, st: p.shoot ? Math.round(p.shoot.t * 100) / 100 : 0, du: p.dunkT > 0 ? 1 : 0,
         fk: p.fakeT > 0 ? 1 : 0, dh: p.dashT > 0 ? 1 : 0, sl: p.stealT > 0 ? 1 : 0,
         sn: p.stunT > 0 ? 1 : 0, sa: p.stanceT > 0 ? 1 : 0, m: Math.round(p.meter),
       })),
@@ -495,12 +577,18 @@
   }
 
   function aiStep(g, i, ai, dt) {
-    const p = g.players[i], o = g.players[1 - i], P = ai.P;
+    const p = g.players[i], P = ai.P;
+    if (!p) return;
     if (g.phase !== 'play' || ai.lvl === 0) { setInput(p.inp, {}); return; }
+    const holder = g.ball.held >= 0 ? g.players[g.ball.held] : null;
+    const o = holder && holder.side !== p.side
+      ? holder
+      : g.players.filter((other) => other.side !== p.side).reduce((nearest, other) =>
+        Math.abs(other.x - p.x) < Math.abs(nearest.x - p.x) ? other : nearest);
     ai.timer -= dt;
     if (ai.timer > 0) return;
     ai.timer = P.react * (0.7 + rnd() * 0.6);
-    const my = HOOPS[i], their = HOOPS[1 - i];
+    const my = HOOPS[p.side], their = HOOPS[o.side];
     const s = {};
     const go = (tx) => { const d = tx - p.x; if (Math.abs(d) < 12) return; if (d > 0) s.r = true; else s.l = true; };
 
@@ -517,13 +605,18 @@
         else if (near && rnd() < P.pF) s.d = true;
         else if (!near || rnd() < 0.5) { s.u = true; ai.range = null; }
       }
-    } else if (o.ball) {
+    } else if (holder && holder.side === p.side) {
       ai.range = null;
-      const front = their.cx > o.x ? 1 : -1;
+      const tx = my.cx + my.dir * 115;
+      go(tx);
+      if (Math.abs(tx - p.x) > 250 && p.dashCd <= 0 && rnd() < 0.2) s.dash = tx > p.x ? 1 : -1;
+    } else if (holder) {
+      ai.range = null;
+      const front = their.cx > holder.x ? 1 : -1;
       go(o.x + front * 55);
-      const d = Math.abs(o.x - p.x);
+      const d = Math.abs(holder.x - p.x);
       if (d < 75 && p.stealCd <= 0 && rnd() < P.pS * 0.35) s.x = true;
-      if (o.shoot && !o.shoot.rel && o.shoot.t < 0.2 && d < 120 && p.ground && rnd() < P.pB) { s.u = true; s.d = true; }
+      if (holder.shoot && !holder.shoot.rel && holder.shoot.t < 0.2 && d < 120 && p.ground && rnd() < P.pB) { s.u = true; s.d = true; }
     } else {
       const b = g.ball;
       go(b.x);
@@ -534,7 +627,7 @@
   }
 
   return {
-    W, H, FLOOR, PH, G, BR, HOOP_Y, THREE, DT, CHARS, TEAMS, HOOPS,
+    W, H, FLOOR, PH, G, BR, HOOP_Y, THREE, DT, CHARS, TEAMS, HOOPS, ANIMATION_OPTIONS, DEFAULT_ANIMATIONS, normalizeAnimations,
     createGame, step, snapshot, setInput, newAI, aiStep,
   };
 });
