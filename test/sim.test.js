@@ -48,6 +48,13 @@ function playSpecial(kind, side) {
   return { game, events, path };
 }
 
+test('training mode fills every player super meter without throwing', () => {
+  const game = Sim.createGame({ training: true, players: [{}, {}, {}, {}] });
+  game.phase = 'play';
+  Sim.step(game, Sim.DT);
+  assert.deepEqual(game.players.map((player) => player.meter), [100, 100, 100, 100]);
+});
+
 test('keeps 1v1 games and snapshots at two players', () => {
   const game = Sim.createGame();
   assert.equal(game.players.length, 2);
@@ -95,7 +102,7 @@ test('shop catalog starts with basic items and covers every customization catego
   assert.deepEqual(Sim.SHOP_CATALOG.specials.map((skill) => skill.id), ['stick', 'bird', 'catapult-bomb']);
   assert.equal(Sim.normalizeCustomization({ special: 'bird' }).special, 'bird');
   assert.equal(Sim.normalizeCustomization({ special: 'not-a-skill' }).special, Sim.DEFAULT_CUSTOMIZATION.special);
-  assert.equal(Sim.SHOP_CATALOG.calls.length, 34);
+  assert.equal(Sim.SHOP_CATALOG.calls.length, 35);
   assert.deepEqual(Sim.COMMENTARY_CALLS, {
     two: Sim.SHOP_CATALOG.calls.filter((item) => item.callKind === 'two').map((item) => item.name),
     three: Sim.SHOP_CATALOG.calls.filter((item) => item.callKind === 'three').map((item) => item.name),

@@ -65,7 +65,7 @@ test('2-point, 3-point, and dunk scores trigger the selected commentary moment',
 
 test('all supplied commentary lines map to distinct visual moments', () => {
   assert.deepEqual(Object.keys(R.narratorMoments).sort(), ['dunk', 'three', 'two']);
-  assert.deepEqual(Sim.COMMENTARY_CALLS.block, ['REJECTED!', 'GET THAT OUTTA HERE!', 'NOT IN MY HOUSE!', 'DENIED!']);
+  assert.deepEqual(Sim.COMMENTARY_CALLS.block, ['REJECTED!', 'GET THAT OUTTA HERE!', 'NOT IN MY HOUSE!', 'DENIED!', 'GIMME THAT SHIT!']);
   for (const moments of Object.values(R.narratorMoments)) {
     assert.equal(moments.length, 10);
     assert.equal(new Set(moments.map((moment) => moment.line)).size, 10);

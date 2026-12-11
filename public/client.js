@@ -340,7 +340,7 @@
     if (category === 'hair') return id === 'afro' ? s.wins >= 3 : id === 'mohawk' ? s.wins >= 5 : id === 'curls' ? s.wins >= 8 : s.wins >= 12;
     if (category === 'faces') return id === 'shades' ? s.threes >= 5 : id === 'paint' ? s.wins >= 8 : id === 'beard' ? s.wins >= 10 : s.wins >= 15;
     if (category === 'skin') return s.wins >= ({ 'skin-sand': 2, 'skin-copper': 4, 'skin-umber': 6, 'skin-deep': 10 }[id] || 0);
-    if (category === 'crowd') return id === 'ultras' ? s.wins >= 25 : s.wins >= 50;
+    if (category === 'crowd') return ({ ultras: 25, mascots: 50, packed: 75, superfans: 100 }[id] || 0) <= s.wins;
     if (category === 'shorts') return id === 'striped' ? s.wins >= 5 : s.wins >= 12;
     if (category === 'calls') {
       const stat = { two: 'wins', three: 'threes', dunk: 'dunks', block: 'blocks' }[item.callKind];
