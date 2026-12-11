@@ -62,10 +62,19 @@ test('renamed shop packs replace legacy ids and keep the neon free pack', () => 
 });
 
 test('shop catalog starts with basic items and covers every customization category', () => {
-  assert.ok(Sim.SHOP_CATALOG.packs.length >= 6);
-  for (const category of ['uniforms', 'shorts', 'colors', 'characters', 'shoes', 'commentators', 'hair', 'faces', 'skin', 'crowd']) {
+  assert.equal(Sim.SHOP_CATALOG.packs, undefined);
+  for (const category of ['uniforms', 'shorts', 'colors', 'characters', 'shoes', 'calls', 'hair', 'faces', 'skin', 'crowd']) {
     assert.ok(Sim.SHOP_CATALOG[category].length >= 3, category);
   }
+  assert.equal(Sim.SHOP_CATALOG.calls.length, 34);
+  assert.deepEqual(Sim.COMMENTARY_CALLS, {
+    two: Sim.SHOP_CATALOG.calls.filter((item) => item.callKind === 'two').map((item) => item.name),
+    three: Sim.SHOP_CATALOG.calls.filter((item) => item.callKind === 'three').map((item) => item.name),
+    dunk: Sim.SHOP_CATALOG.calls.filter((item) => item.callKind === 'dunk').map((item) => item.name),
+    block: Sim.SHOP_CATALOG.calls.filter((item) => item.callKind === 'block').map((item) => item.name),
+  });
+  assert.deepEqual(Sim.normalizeCustomization({ calls: { two: 3, three: 99, dunk: 2, block: -1 }, commentator: 'street' }).calls,
+    { two: 3, three: 0, dunk: 2, block: 0 });
   assert.equal(Sim.SHOP_CATALOG.builds.length, 1);
   assert.equal(Sim.SHOP_CATALOG.builds[0].id, 'my-build');
   assert.equal(Sim.normalizeCustomization({ skin: 'bad', hair: '#123456' }).skin, Sim.DEFAULT_CUSTOMIZATION.skin);

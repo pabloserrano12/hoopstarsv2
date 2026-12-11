@@ -13,9 +13,9 @@
     ws: null, myId: null, party: null, screen: 'menu', mode: null,
     match: null, you: -1, snap: null, disp: null, local: null, lt: null, paused: false, ended: false,
     lastIn: '', lastCd: null, muted: false, account: null, accountToken: '',
-    shop: { coins: 0, owned: ['neon', 'uniforms:classic', 'colors:team', 'shoes:court', 'characters:char-0', 'commentators:classic', 'hair:fade', 'faces:clean', 'skin:skin-light', 'crowd:colors', 'shorts:classic'], stats: { matches: 0, wins: 0, threes: 0, dunks: 0, blocks: 0 } },
+    shop: { coins: 0, owned: ['uniforms:classic', 'colors:team', 'shoes:court', 'characters:char-0', 'hair:fade', 'faces:clean', 'skin:skin-light', 'crowd:colors', 'shorts:classic', 'calls:two-0', 'calls:three-0', 'calls:dunk-0', 'calls:block-0'], stats: { matches: 0, wins: 0, threes: 0, dunks: 0, blocks: 0 } },
     customization: Sim.normalizeCustomization(),
-    shopCategory: 'packs',
+    shopCategory: 'uniforms', shopCallKind: 'two',
     rewardGuard: null,
   };
 
@@ -26,12 +26,11 @@
     const normalizedStats = {};
     for (const key of keys) normalizedStats[key] = Math.max(0, Math.floor(Number(stats[key]) || 0));
     const owned = Array.isArray(value.owned) ? value.owned.filter((id) => typeof id === 'string').slice(0, 500) : [];
-    if (!owned.includes('neon')) owned.unshift('neon');
-    for (const basic of ['uniforms:classic', 'colors:team', 'shoes:court', 'characters:char-0', 'commentators:classic', 'hair:fade', 'faces:clean', 'skin:skin-light', 'crowd:colors', 'shorts:classic']) if (!owned.includes(basic)) owned.push(basic);
+    for (const basic of ['uniforms:classic', 'colors:team', 'shoes:court', 'characters:char-0', 'hair:fade', 'faces:clean', 'skin:skin-light', 'crowd:colors', 'shorts:classic', 'calls:two-0', 'calls:three-0', 'calls:dunk-0', 'calls:block-0']) if (!owned.includes(basic)) owned.push(basic);
     if (value.unlockAll === true) {
-      for (const category of ['packs', 'uniforms', 'shorts', 'colors', 'shoes', 'characters', 'commentators', 'hair', 'faces', 'skin', 'crowd', 'builds']) {
+      for (const category of ['uniforms', 'shorts', 'colors', 'shoes', 'characters', 'hair', 'faces', 'skin', 'crowd', 'builds', 'calls']) {
         for (const item of Sim.SHOP_CATALOG[category]) {
-          const key = category === 'packs' ? item.id : category + ':' + item.id;
+          const key = category + ':' + item.id;
           if (!owned.includes(key)) owned.push(key);
         }
       }
@@ -64,7 +63,7 @@
       app.team = (p.team | 0) % TEAMS.length;
       app.buildMode = p.buildMode === 'custom' ? 'custom' : 'preset';
       app.build = Sim.normalizeBuild(p.build);
-      app.animations = Sim.normalizeAnimations(p.animations);
+      app.animations = Sim.normalizeAnimations(Object.assign({}, p.animations, { pack: 'neon' }));
       app.muted = !!p.muted;
       app.customization = Sim.normalizeCustomization(p.customization);
       app.shop = normalizeShop(p.shop);
@@ -108,7 +107,7 @@
     app.team = ((profile.team | 0) % TEAMS.length + TEAMS.length) % TEAMS.length;
     app.buildMode = profile.buildMode === 'custom' ? 'custom' : 'preset';
     app.build = Sim.normalizeBuild(profile.build);
-    app.animations = Sim.normalizeAnimations(profile.animations);
+    app.animations = Sim.normalizeAnimations(Object.assign({}, profile.animations, { pack: 'neon' }));
     app.muted = !!profile.muted;
     app.shop = normalizeShop(profile.shop);
     if (app.buildMode === 'custom' && !app.shop.owned.includes('builds:my-build')) app.buildMode = 'preset';
@@ -246,37 +245,68 @@
           '<b>' + app.build[key] + '</b>' +
           '<button class="stat-step" data-act="build-point" data-stat="' + key + '" data-delta="1" aria-label="Añadir punto a ' + labels[key] + '"' + (spent >= Sim.BUILD_POINTS || app.build[key] >= Sim.BUILD_MAX ? ' disabled' : '') + '>+</button></div>').join('');
     }
-    const accent = Sim.animationPack(app.animations.pack).accent;
-    $('#teamChips').innerHTML = TEAMS.map((t, i) => '<button class="chip' + (i === app.team ? ' sel' : '') + '" data-act="team" data-i="' + i + '" title="' + t.name + '" style="background:linear-gradient(135deg,' + t.c1 + ' 60%,' + accent + ' 60%)"></button>').join('');
-    $('#teamName').textContent = 'Equipo: ' + TEAMS[app.team].name;
-    if ($('#shopMenuBtn')) $('#shopMenuBtn').innerHTML = '🏪 <span>TIENDA DE PERSONALIZACIÓN</span><b>🪙 ' + app.shop.coins + '</b><small>Equipaciones · aspecto · público · narradores</small>';
+    $('#teamSelect').innerHTML = TEAMS.map((team, index) => '<option value="' + index + '">' + esc(team.name) + '</option>').join('');
+    $('#teamSelect').value = String(app.team);
+    if ($('#shopMenuBtn')) $('#shopMenuBtn').innerHTML =
+      '<svg class="shop-bag" viewBox="0 0 32 32" aria-hidden="true"><path d="M5 11h22l-2 17H7L5 11Z" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M11 12V9a5 5 0 0 1 10 0v3" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M11 17h10" stroke="currentColor" stroke-width="2"/></svg>' +
+      '<span>TIENDA DE PERSONALIZACIÓN</span><b><svg class="currency-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M14.8 8.3c-.6-.7-1.6-1.1-2.8-1.1-1.5 0-2.5.7-2.5 1.8 0 2.8 5.2 1.1 5.2 4.1 0 1.2-1.1 2-2.8 2-1.3 0-2.4-.5-3.1-1.3M12 5.5v13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg> ' + app.shop.coins + '</b><small>Uniformes · colores · frases · público</small>';
     $('#muteBtn').textContent = app.muted ? '🔇 Sonido' : '🔊 Sonido';
     $('#onlineQueueBtn').textContent = +$('#onlineMode').value === 2 ? 'Partida rápida 2v2' : 'Partida rápida 1v1';
     $('#cpuQuickBtn').textContent = +$('#cpuMode').value === 2 ? 'Partida rápida 2v2 vs CPU' : 'Partida rápida vs CPU';
   }
-  const animationIcons = {
-    confetti: '🎊', arcade: '🕹️', starburst: '🌟', rainbow: '🌈',
-    fireworks: '🎆', lightning: '⚡', prism: '🔮', comet: '☄️',
-    shockwave: '💥', comic: '💢', meteor: '🌠', inferno: '🔥',
-    coinrain: '🪙', golden: '✨', arctic: '❄️', bang: '💥',
-  };
-  function shopRequirementMet(pack) {
-    const s = app.shop.stats;
-    if (pack.id === 'ruby') return s.wins >= 5;
-    if (pack.id === 'violet') return s.threes >= 10;
-    if (pack.id === 'volt') return s.dunks >= 8;
-    if (pack.id === 'gold') return s.wins >= 20;
-    if (pack.id === 'ice') return s.blocks >= 25;
-    return true;
+  function shopArtwork(category, item) {
+    const color = /^#[\da-f]{6}$/i.test(item.accent) ? item.accent : '#9fb2da';
+    const svg = (art) => '<svg class="shop-art" viewBox="0 0 100 76" aria-hidden="true">' + art + '</svg>';
+    if (category === 'uniforms') return svg(
+      '<path d="m34 8 10 6h12l10-6 21 12-10 18-11-6v35H34V32l-11 6-10-18L34 8Z" fill="' + color + '" stroke="#f4f6ff" stroke-width="2.4" stroke-linejoin="round"/>' +
+      '<path d="m43 14 7 8 7-8M35 31l9 5m21-5-9 5M37 43h26M37 48h4m18 0h4" fill="none" stroke="#f4f6ff" stroke-width="2.2" stroke-linecap="round"/>' +
+      '<path d="M46 26h8l-4 5-4-5Z" fill="#141b3f"/><path d="M47 54h6" stroke="#141b3f" stroke-width="2"/>'
+    );
+    if (category === 'shorts') return svg(
+      '<path d="M26 8h48l-4 59H52l-2-26-3 26H30L26 8Z" fill="' + color + '" stroke="#f4f6ff" stroke-width="2.5" stroke-linejoin="round"/>' +
+      '<path d="M27 17h46M50 18v23M33 53h12m10 0h12" fill="none" stroke="#f4f6ff" stroke-width="2.3" stroke-linecap="round"/>' +
+      '<path d="M32 13h8m20 0h8M32 60h10m16 0h9" stroke="#141b3f" stroke-width="2.5" stroke-linecap="round"/>'
+    );
+    if (category === 'shoes') return svg(
+      '<path d="M18 45c8 0 14-7 18-18l8 3c4 11 11 16 24 19l11 3c5 2 7 5 7 10v4H19c-6 0-9-3-9-8s3-13 8-13Z" fill="' + color + '" stroke="#f4f6ff" stroke-width="2.5" stroke-linejoin="round"/>' +
+      '<path d="M10 61c9 3 22 2 38 1 14-1 27 0 38 2v4H18c-5 0-8-2-8-7Z" fill="#eaf0ff" stroke="#1b2449" stroke-width="1.6"/>' +
+      '<path d="m34 35 15 6m-17-1 14 6m-17-1 13 6m-6-15 5-4m3 8 5-4m2 8 5-4" stroke="#182044" stroke-width="2.5" stroke-linecap="round"/>' +
+      '<path d="M18 53h12m31 1 7 3" stroke="#fff" stroke-width="2" stroke-linecap="round"/>'
+    );
+    if (category === 'colors') return svg(
+      '<circle cx="50" cy="38" r="29" fill="#171d42" stroke="#e8edff" stroke-width="2"/>' +
+      '<path d="M50 9a29 29 0 0 1 0 58V9Z" fill="' + color + '"/><path d="M50 9a29 29 0 0 0 0 58V9Z" fill="#fff" opacity=".92"/>' +
+      '<circle cx="50" cy="38" r="7" fill="#141a3b"/><path d="M20 70h60" stroke="' + color + '" stroke-width="3" stroke-linecap="round"/>'
+    );
+    if (category === 'calls') return svg(
+      '<path d="M15 12h70a6 6 0 0 1 6 6v34a6 6 0 0 1-6 6H49L32 69V58H15a6 6 0 0 1-6-6V18a6 6 0 0 1 6-6Z" fill="#131a3c" stroke="' + color + '" stroke-width="3" stroke-linejoin="round"/>' +
+      '<path d="M24 39h5m5-9v18m7-24v30m7-18h5m7-9v18m7-24v30m7-18h5" stroke="' + color + '" stroke-width="3" stroke-linecap="round"/>'
+    );
+    if (category === 'characters' || category === 'hair' || category === 'faces' || category === 'skin') return svg(
+      '<path d="M20 70c2-16 13-25 30-25s28 9 30 25" fill="' + (category === 'skin' ? color : '#25315e') + '" stroke="#f4f6ff" stroke-width="2"/>' +
+      '<ellipse cx="50" cy="31" rx="20" ry="23" fill="' + (category === 'characters' || category === 'skin' ? color : '#d69d72') + '" stroke="#f4f6ff" stroke-width="2"/>' +
+      '<path d="M30 29c1-16 10-24 21-24 13 0 19 10 19 23-5-5-9-8-18-8-8 0-14 3-22 9Z" fill="#22203a"/>' +
+      '<path d="M40 33h3m14 0h3m-16 10q6 5 12 0" fill="none" stroke="#1b203a" stroke-width="2.4" stroke-linecap="round"/>' +
+      '<path d="M32 67q18-12 36 0" fill="none" stroke="' + color + '" stroke-width="4"/>'
+    );
+    if (category === 'crowd') return svg(
+      '<path d="M11 67c1-13 8-20 18-20s17 7 18 20M53 67c1-13 8-20 18-20s17 7 18 20" fill="' + color + '" stroke="#f4f6ff" stroke-width="2"/>' +
+      '<circle cx="29" cy="32" r="11" fill="#d69d72" stroke="#f4f6ff" stroke-width="2"/><circle cx="71" cy="32" r="11" fill="#e7b98b" stroke="#f4f6ff" stroke-width="2"/>' +
+      '<path d="M20 28 29 16l9 12m24 0 9-12 9 12" fill="none" stroke="' + color + '" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>' +
+      '<path d="M45 20v32m-6-5 6 6 6-6" fill="none" stroke="#f4f6ff" stroke-width="2.5" stroke-linecap="round"/>'
+    );
+    return svg(
+      '<path d="M50 8 73 21v34L50 68 27 55V21L50 8Z" fill="#1e2851" stroke="' + color + '" stroke-width="3"/>' +
+      '<path d="M39 25c15 0 15 26 0 26m22-26c-15 0-15 26 0 26m-22-13h22m-19-9h16m-16 18h16" fill="none" stroke="' + color + '" stroke-width="2.5" stroke-linecap="round"/>'
+    );
   }
-  function isShopItemEquipped(category, id) {
-    if (category === 'packs') return app.animations.pack === id;
+  function isShopItemEquipped(category, id, item) {
     if (category === 'uniforms') return app.customization.jersey === id;
     if (category === 'shorts') return app.customization.shorts === id;
     if (category === 'colors') return app.customization.accent === (Sim.SHOP_CATALOG.colors.find((item) => item.id === id) || {}).accent;
     if (category === 'shoes') return app.customization.shoes === id;
     if (category === 'characters') return app.char === Number(id.replace('char-', '') || 0);
-    if (category === 'commentators') return app.customization.commentator === id;
+    if (category === 'calls') return app.customization.calls[item.callKind] === item.callIndex;
     if (category === 'hair') return app.customization.hairStyle === id;
     if (category === 'faces') return app.customization.face === id;
     if (category === 'skin') return app.customization.skin === (Sim.SHOP_CATALOG.skin.find((item) => item.id === id) || {}).value;
@@ -287,42 +317,50 @@
   function shopItemRequirementMet(category, item) {
     if (item.price === 0 || item.requirement === 'Incluido') return true;
     const s = app.shop.stats, id = item.id;
-    if (category === 'packs') return shopRequirementMet(item);
     if (category === 'uniforms') return id === 'striped' ? s.threes >= 0 : id === 'split' ? s.wins >= 5 : id === 'galaxy' ? s.dunks >= 10 : s.wins >= 20;
     if (category === 'colors') return id === 'cyan' ? s.wins >= 3 : id === 'pink' ? s.threes >= 5 : id === 'lime' ? s.blocks >= 8 : s.wins >= 15;
     if (category === 'shoes') return id === 'sky' ? s.dunks >= 5 : id === 'fire' ? s.wins >= 8 : s.dunks >= 12;
     if (category === 'characters') return id === 'char-0' || s.wins >= (Number(id.replace('char-', '') || 0) < 4 ? 3 : 12);
-    if (category === 'commentators') return id === 'street' ? s.threes >= 6 : id === 'arena' ? s.wins >= 10 : s.dunks >= 12;
     if (category === 'hair') return id === 'afro' ? s.wins >= 3 : id === 'mohawk' ? s.wins >= 5 : id === 'curls' ? s.wins >= 8 : s.wins >= 12;
     if (category === 'faces') return id === 'shades' ? s.threes >= 5 : id === 'paint' ? s.wins >= 8 : id === 'beard' ? s.wins >= 10 : s.wins >= 15;
     if (category === 'skin') return s.wins >= ({ 'skin-sand': 2, 'skin-copper': 4, 'skin-umber': 6, 'skin-deep': 10 }[id] || 0);
     if (category === 'crowd') return id === 'ultras' ? s.wins >= 25 : s.wins >= 50;
     if (category === 'shorts') return id === 'striped' ? s.wins >= 5 : s.wins >= 12;
+    if (category === 'calls') {
+      const stat = { two: 'wins', three: 'threes', dunk: 'dunks', block: 'blocks' }[item.callKind];
+      return !!stat && s[stat] >= item.callIndex * 2;
+    }
     if (category === 'builds') return s.wins >= 60;
     return true;
   }
   function openShop() {
     const labels = {
-      packs: 'Packs', uniforms: 'Camisetas', shorts: 'Shorts', colors: 'Colores', shoes: 'Zapatillas',
-      characters: 'Personajes', hair: 'Pelo', faces: 'Cara', skin: 'Piel', commentators: 'Narrador',
+      uniforms: 'Camisetas', shorts: 'Pantalones', colors: 'Colores', shoes: 'Zapatillas',
+      calls: 'Frases', characters: 'Personajes', hair: 'Pelo', faces: 'Cara', skin: 'Piel',
       crowd: 'Público', builds: 'Mi build',
     };
     const tabs = Object.keys(labels).map((key) => '<button type="button" class="shop-tab' + (app.shopCategory === key ? ' active' : '') + '" data-shop-category="' + key + '">' + labels[key] + '</button>').join('');
-    const items = app.shopCategory === 'packs' ? Sim.SHOP_CATALOG.packs : Sim.SHOP_CATALOG[app.shopCategory] || [];
+    const items = Sim.SHOP_CATALOG[app.shopCategory] || [];
+    const callKinds = { two: '2 puntos', three: 'Triples', dunk: 'Mates', block: 'Tapones' };
+    const callTabs = app.shopCategory === 'calls'
+      ? '<div class="call-tabs">' + Object.entries(callKinds).map(([kind, label]) =>
+        '<button type="button" class="call-tab' + (app.shopCallKind === kind ? ' active' : '') + '" data-shop-call-kind="' + kind + '">' + label + '</button>'
+      ).join('') + '</div>'
+      : '';
     const cards = items.map((item) => {
-      const ownedKey = app.shopCategory === 'packs' ? item.id : app.shopCategory + ':' + item.id;
+      if (app.shopCategory === 'calls' && item.callKind !== app.shopCallKind) return '';
+      const ownedKey = app.shopCategory + ':' + item.id;
       const owned = app.shop.owned.includes(ownedKey);
-      const equipped = isShopItemEquipped(app.shopCategory, item.id);
+      const equipped = isShopItemEquipped(app.shopCategory, item.id, item);
       const ready = shopItemRequirementMet(app.shopCategory, item);
-      const status = owned ? (equipped ? 'Equipado' : 'Equipar') : (ready ? item.price + ' monedas' : item.requirement);
-      return '<button type="button" class="pack-card shop-card' + (equipped ? ' selected' : '') + (owned ? '' : ' locked') +
-        '" style="--pack-accent:' + item.accent + '" data-shop-category="' + app.shopCategory + '" data-shop-item="' + item.id + '">' +
-        '<span class="pack-icon">' + item.icon + '</span><b>' + item.name + '</b>' +
-        '<span class="pack-rarity" style="color:' + item.accent + '">' + (app.shopCategory === 'packs' ? 'ANIMACIÓN · PACK' : labels[app.shopCategory].toUpperCase()) + '</span>' +
-        '<span class="pack-price">' + (owned ? '✓ ' : ready ? '🪙 ' : '🔒 ') + status + '</span></button>';
+      return '<button type="button" class="shop-card' + (equipped ? ' selected' : '') + (owned ? '' : ' locked') +
+        '" style="--shop-accent:' + item.accent + '" data-shop-category="' + app.shopCategory + '" data-shop-item="' + item.id + '">' +
+        '<span class="shop-art-wrap">' + shopArtwork(app.shopCategory, item) + '</span><b>' + esc(item.name) + '</b>' +
+        '<span class="shop-type" style="color:' + item.accent + '">' + labels[app.shopCategory].toUpperCase() + '</span>' +
+        '<span class="shop-price">' + (owned ? (equipped ? 'Seleccionado' : 'Elegir') : ready ? item.price + ' monedas' : esc(item.requirement)) + '</span></button>';
     }).join('');
-    showPanel('<div class="panel shop"><h2>🏪 Tienda Hoops</h2><p class="shop-wallet">🪙 <b>' + app.shop.coins + '</b> monedas</p>' +
-      '<div class="shop-tabs">' + tabs + '</div><div class="pack-grid shop-grid">' + cards + '</div>' +
+    showPanel('<div class="panel shop"><h2>Tienda Hoops</h2><p class="shop-wallet"><svg class="currency-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M14.8 8.3c-.6-.7-1.6-1.1-2.8-1.1-1.5 0-2.5.7-2.5 1.8 0 2.8 5.2 1.1 5.2 4.1 0 1.2-1.1 2-2.8 2-1.3 0-2.4-.5-3.1-1.3M12 5.5v13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg> <b>' + app.shop.coins + '</b> monedas</p>' +
+      '<div class="shop-tabs">' + tabs + '</div>' + callTabs + '<div class="shop-items shop-grid">' + cards + '</div>' +
       '<div class="shop-code"><label>Código de tienda<input id="shopCode" maxlength="12" autocomplete="off" placeholder="Escribe un código"></label><button class="btn small" data-act="shop-code">Aplicar</button></div>' +
       '<div class="shop-stats">Victorias: <b>' + app.shop.stats.wins + '</b> · Triples: <b>' + app.shop.stats.threes + '</b> · Mates: <b>' + app.shop.stats.dunks + '</b> · Bloqueos: <b>' + app.shop.stats.blocks + '</b></div>' +
       '<button class="btn primary" data-act="close-modal">Cerrar</button></div>');
@@ -334,7 +372,7 @@
       app.shop.unlockAll = false;
       app.shop.coins = 0;
       app.shop.stats = { matches: 0, wins: 0, threes: 0, dunks: 0, blocks: 0 };
-      app.shop.owned = ['neon', 'uniforms:classic', 'colors:team', 'shoes:court', 'characters:char-0', 'commentators:classic', 'hair:fade', 'faces:clean', 'skin:skin-light', 'crowd:colors', 'shorts:classic'];
+      app.shop.owned = ['uniforms:classic', 'colors:team', 'shoes:court', 'characters:char-0', 'hair:fade', 'faces:clean', 'skin:skin-light', 'crowd:colors', 'shorts:classic', 'calls:two-0', 'calls:three-0', 'calls:dunk-0', 'calls:block-0'];
       app.animations = Sim.normalizeAnimations({ pack: 'neon' });
       app.char = 0;
       app.buildMode = 'preset';
@@ -344,8 +382,8 @@
       app.shop.unlockAll = true;
       app.shop.coins = 99999;
       app.shop.owned = ['neon'];
-      for (const category of ['packs', 'uniforms', 'shorts', 'colors', 'shoes', 'characters', 'commentators', 'hair', 'faces', 'skin', 'crowd', 'builds']) {
-        for (const item of Sim.SHOP_CATALOG[category]) app.shop.owned.push(category === 'packs' ? item.id : category + ':' + item.id);
+      for (const category of ['uniforms', 'shorts', 'colors', 'shoes', 'characters', 'calls', 'hair', 'faces', 'skin', 'crowd', 'builds']) {
+        for (const item of Sim.SHOP_CATALOG[category]) app.shop.owned.push(category + ':' + item.id);
       }
       toast('¡Todo desbloqueado!');
     }
@@ -363,44 +401,37 @@
   $('#modal').addEventListener('click', (e) => {
     const tab = e.target.closest('[data-shop-category][data-shop-category]:not([data-shop-item])');
     if (tab) { app.shopCategory = tab.dataset.shopCategory; openShop(); return; }
+    const callTab = e.target.closest('[data-shop-call-kind]');
+    if (callTab) { app.shopCallKind = callTab.dataset.shopCallKind; openShop(); return; }
     const choice = e.target.closest('[data-shop-item]');
     if (!choice) return;
     const category = choice.dataset.shopCategory, id = choice.dataset.shopItem;
-    const item = (category === 'packs' ? Sim.SHOP_CATALOG.packs : Sim.SHOP_CATALOG[category] || []).find((entry) => entry.id === id);
+    const item = (Sim.SHOP_CATALOG[category] || []).find((entry) => entry.id === id);
     if (!item) return;
-    const ownedKey = category === 'packs' ? id : category + ':' + id;
+    const ownedKey = category + ':' + id;
     const owned = app.shop.owned.includes(ownedKey);
-    if (owned) {
-      if (category === 'packs') app.animations = Sim.normalizeAnimations(Object.assign({}, app.animations, { pack: id }));
+    const equip = () => {
       if (category === 'uniforms') app.customization.jersey = id;
       if (category === 'shorts') app.customization.shorts = id;
       if (category === 'colors') app.customization.accent = item.accent;
       if (category === 'shoes') app.customization.shoes = id;
-      if (category === 'characters') { app.char = Number(id.replace('char-', '') || 0); }
-      if (category === 'commentators') app.customization.commentator = id;
+      if (category === 'characters') app.char = Number(id.replace('char-', '') || 0);
+      if (category === 'calls') app.customization.calls[item.callKind] = item.callIndex;
       if (category === 'hair') { app.customization.hairStyle = id; app.customization.hair = item.accent; }
       if (category === 'faces') app.customization.face = id;
       if (category === 'skin') app.customization.skin = item.value;
       if (category === 'crowd') app.customization.crowd = id;
       if (category === 'builds') app.buildMode = 'custom';
+    };
+    if (owned) {
+      equip();
       saveProfile(); renderMenu(); openShop(); return;
     }
     if (!shopItemRequirementMet(category, item)) { toast('Aún no cumples el requisito: ' + item.requirement + '.'); return; }
     if (app.shop.coins < item.price) { toast('Necesitas ' + (item.price - app.shop.coins) + ' monedas más.'); return; }
     app.shop.coins -= item.price;
     app.shop.owned.push(ownedKey);
-    if (category === 'packs') app.animations = Sim.normalizeAnimations(Object.assign({}, app.animations, { pack: id }));
-    if (category === 'uniforms') app.customization.jersey = id;
-    if (category === 'shorts') app.customization.shorts = id;
-    if (category === 'colors') app.customization.accent = item.accent;
-    if (category === 'shoes') app.customization.shoes = id;
-    if (category === 'characters') app.char = Number(id.replace('char-', '') || 0);
-    if (category === 'commentators') app.customization.commentator = id;
-    if (category === 'hair') { app.customization.hairStyle = id; app.customization.hair = item.accent; }
-    if (category === 'faces') app.customization.face = id;
-    if (category === 'skin') app.customization.skin = item.value;
-    if (category === 'crowd') app.customization.crowd = id;
-    if (category === 'builds') app.buildMode = 'custom';
+    equip();
     saveProfile(); renderMenu();
     toast(item.name + ' desbloqueado y equipado.');
     openShop();
@@ -416,6 +447,10 @@
   });
   $('#onlineMode').addEventListener('change', renderMenu);
   $('#cpuMode').addEventListener('change', renderMenu);
+  $('#teamSelect').addEventListener('change', (event) => {
+    app.team = Number(event.target.value) || 0;
+    saveProfile();
+  });
   $('#codeIn').addEventListener('input', (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, ''); });
 
   // -------------------------------------------------------------------- red
@@ -514,18 +549,17 @@
     }, animation: (player, kind, index) => {
       const owner = profile(player);
       return owner && owner.animations ? Sim.packAnimation(owner.animations.pack, kind, index, player) : null;
-    }, moment: (player, kind, index) => {
-      const owner = profile(player);
-      return owner && owner.animations ? Sim.packMoment(owner.animations.pack, kind, index, player) : 0;
     }, accent: (player) => {
       const owner = profile(player);
-      return packFor(player).accent;
+      const selected = owner && owner.customization && owner.customization.accent;
+      return selected && selected !== '#ffffff' ? selected : packFor(player).accent;
     }, teamMark: (player) => {
       const owner = profile(player);
       return owner ? TEAMS[owner.team % TEAMS.length].name.slice(0, 1) : '★';
-    }, commentator: (player) => {
+    }, moment: (player, kind) => {
       const owner = profile(player);
-      return owner && owner.customization ? owner.customization.commentator : 'classic';
+      return owner && owner.customization && owner.customization.calls
+        ? owner.customization.calls[kind] : 0;
     } };
   }
   function currentInfo() {
@@ -926,7 +960,6 @@
     switch (a) {
       case 'char-': app.char = (app.char + CHARS.length - 1) % CHARS.length; saveProfile(); renderMenu(); break;
       case 'char+': app.char = (app.char + 1) % CHARS.length; saveProfile(); renderMenu(); break;
-      case 'team': app.team = +el.dataset.i; saveProfile(); renderMenu(); break;
       case 'build-point': adjustBuild(el.dataset.stat, +el.dataset.delta); break;
       case 'shop': openShop(); break;
       case 'shop-code': toggleUnlockCode(); break;
