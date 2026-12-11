@@ -4,33 +4,6 @@
   const { W, H, FLOOR, PH, HOOPS, THREE, HOOP_Y, CHARS, TEAMS } = Sim;
   const R = {};
   const TAU = Math.PI * 2;
-  const commentatorStyles = {
-    classic: {
-      rate: 1.2, pitch: 0.98,
-      lines: { two: ['BUCKET!', 'TOO EASY!', 'BUTTER!', 'MID-RANGE MAGIC!', 'CASH!', "HE'S COOKING!", 'WHAT A FINISH!', 'TOUCH OF GOLD!', 'SILKY SMOOTH!', 'COUNT IT!'],
-        three: ['FROM DOWNTOWN!', 'BANG!', 'NOTHING BUT NET!', 'LOGO THREE!', 'DEEP!', 'SPLASH!', 'ARE YOU KIDDING ME?!', 'AUTOMATIC!', 'ICE IN HIS VEINS!', 'GOOD NIGHT!'],
-        dunk: ['POSTERIZED!!', 'HE JUST FLEW!', 'BOOMSHAKALAKA!', 'GET OUTTA HERE!', 'RIM WRECKER!', 'TOO HIGH!', 'GIVE THIS MAN A MAP!', 'DISRESPECTFUL!', 'HE BROKE THE RIM!', 'WELCOME TO THE HIGHLIGHT REEL!'], block: ['REJECTED!', 'GET THAT OUTTA HERE!', 'NOT IN MY HOUSE!', 'DENIED!'] },
-    },
-    street: {
-      rate: 1.38, pitch: 1.02,
-      lines: { two: ['THAT’S A CLEAN BUCKET!', 'TOO EASY, TOO COLD!', 'BUTTER ON THE HANDLE!', 'MID-RANGE, NO MERCY!', 'CASH IT, LET’S GO!', 'HE’S COOKING UP A STORM!', 'WHAT A FINISH, FAM!', 'GOLDEN TOUCH!', 'SILKY WITH IT!', 'COUNT THAT MONEY!'],
-        three: ['WAY OUT THERE!', 'BANG-BANG!', 'CLEAN NET, NO DOUBT!', 'LOGO RANGE, NO FEAR!', 'DEEP DEEP!', 'SPLASH CITY!', 'YOU CANNOT BE SERIOUS!', 'AUTOMATIC FROM DEEP!', 'ICE COLD, BABY!', 'LIGHTS OUT!'],
-        dunk: ['PUT HIM ON A POSTER!', 'HE TOOK OFF!', 'BOOM, THAT’S A STATEMENT!', 'MOVE OUT THE WAY!', 'RIM GOT WORKED!', 'UP ABOVE THE CLOUDS!', 'HE LOST HIM COMPLETELY!', 'THAT WAS PERSONAL!', 'THE RIM IS SHOOK!', 'INSTANT HIGHLIGHT!'], block: ['GET THAT WEAK STUFF OUT!', 'NOT TODAY!', 'DENIED AT THE DOOR!', 'THAT’S MY PAINT!'] },
-    },
-    arena: {
-      rate: 0.94, pitch: 0.72,
-      lines: { two: ['A CLINICAL TWO!', 'HE MAKES IT LOOK EASY!', 'PERFECT TOUCH!', 'A MASTERCLASS FROM THE ELBOW!', 'HE CASHES IN!', 'THE SCORER IS IN RHYTHM!', 'A BEAUTIFUL FINISH!', 'PURE CLASS!', 'EFFORTLESS AND ELEGANT!', 'THE OFFICIAL COUNTS IT!'],
-        three: ['FROM WAY BEYOND THE ARC!', 'A THUNDEROUS THREE!', 'NOTHING BUT NET!', 'A THREE FROM THE LOGO!', 'THAT IS DEEP!', 'A HUGE SPLASH!', 'WHAT A SHOT!', 'ICE IN HIS VEINS!', 'A PERFECTLY TIMED THREE!', 'THE ARENA IS ON ITS FEET!'],
-        dunk: ['A POSTER MOMENT!', 'HE SOARS ABOVE THE RIM!', 'A MASSIVE FINISH!', 'THE DEFENDER CAN ONLY WATCH!', 'HE ATTACKS THE RIM!', 'A FLIGHT TO REMEMBER!', 'A BRUTAL FINISH!', 'HE BRINGS THE HOUSE DOWN!', 'THE RIM TAKES A HIT!', 'A MOMENT FOR THE HIGHLIGHT REEL!'], block: ['A HUGE REJECTION!', 'THE SHOT IS ERASED!', 'THAT IS ELITE DEFENSE!', 'A PERFECTLY TIMED BLOCK!'] },
-    },
-    comedy: {
-      rate: 1.28, pitch: 1.22,
-      lines: { two: ['THE HOOP JUST GOT SNACKED!', 'DEFENSE? NEVER HEARD OF IT!', 'SMOOTHER THAN A BANANA PEEL!', 'MID-RANGE WIZARDRY!', 'KA-CHING, REF!', 'SOMEONE CHECK THAT FRYING PAN!', 'THE RIM NEEDS A HUG!', 'GOLD-MEDAL TOUCH!', 'SLIDING IN LIKE A SOAPY PENGUIN!', 'THE REF HAS TWO ARMS AND A DREAM!'],
-        three: ['HE SHOT THAT FROM THE PARKING LOT!', 'THE NET NEEDS A MINUTE!', 'THE BALL TOOK THE SCENIC ROUTE!', 'LOGO RANGE? ABSOLUTELY BONKERS!', 'THAT BALL HAD A COMMUTER PASS!', 'SPLASH! SOMEBODY GET A TOWEL!', 'THE DEFENDER FORGOT HOW NUMBERS WORK!', 'AUTOMATIC—NO BATTERIES NEEDED!', 'COLDER THAN LEFTOVER PIZZA!', 'GOOD NIGHT, SWEET BACKBOARD!'],
-        dunk: ['SOMEONE PRINT THAT POSTER!', 'HE HAS A FLIGHT LICENSE!', 'THE RIM JUST SAW ITS LIFE FLASH BY!', 'DEFENDER, PLEASE EXIT STAGE LEFT!', 'THE RIM IS MAKING THAT FACE AGAIN!', 'HE TOOK THE EXPRESS ELEVATOR!', 'THE DEFENDER NEEDS A MAP AND A SNACK!', 'THAT WAS RUDE—AND HILARIOUS!', 'THE RIM WOULD LIKE TO SPEAK TO MANAGEMENT!', 'ROLL CREDITS, THAT WAS SILLY!'], block: ['THE BALL HAS BEEN GROUNDED!', 'ABSOLUTELY NOT, SAYS THE HAND!', 'THE SHOT GOT A TIMEOUT!', 'SWATTED INTO NEXT WEEK!'] },
-    },
-  };
-
   // ------------------------------------------------------------- sonido
   let actx = null, muted = false;
   R.setMuted = (m) => { muted = m; };
@@ -95,50 +68,19 @@
       default: break;
     }
   };
-  const narratorMoments = {
-    two: [
-      { line: 'BUCKET!', visual: 'bucket' },
-      { line: 'TOO EASY!', visual: 'easy' },
-      { line: 'BUTTER!', visual: 'butter' },
-      { line: 'MID-RANGE MAGIC!', visual: 'magic' },
-      { line: 'CASH!', visual: 'cash' },
-      { line: "HE'S COOKING!", visual: 'cooking' },
-      { line: 'WHAT A FINISH!', visual: 'crown' },
-      { line: 'TOUCH OF GOLD!', visual: 'gold' },
-      { line: 'SILKY SMOOTH!', visual: 'carpet' },
-      { line: 'COUNT IT!', visual: 'referee' },
-    ],
-    three: [
-      { line: 'FROM DOWNTOWN!', visual: 'downtown' },
-      { line: 'BANG!', visual: 'bang' },
-      { line: 'NOTHING BUT NET!', visual: 'web' },
-      { line: 'LOGO THREE!', visual: 'logo' },
-      { line: 'DEEP!', visual: 'meteor' },
-      { line: 'SPLASH!', visual: 'splash' },
-      { line: 'ARE YOU KIDDING ME?!', visual: 'commentator' },
-      { line: 'AUTOMATIC!', visual: 'robot' },
-      { line: 'ICE IN HIS VEINS!', visual: 'ice' },
-      { line: 'GOOD NIGHT!', visual: 'lights-out' },
-    ],
-    dunk: [
-      { line: 'POSTERIZED!!', visual: 'poster' },
-      { line: 'HE JUST FLEW!', visual: 'wings' },
-      { line: 'BOOMSHAKALAKA!', visual: 'boom' },
-      { line: 'GET OUTTA HERE!', visual: 'eject' },
-      { line: 'RIM WRECKER!', visual: 'rubber-rim' },
-      { line: 'TOO HIGH!', visual: 'clouds' },
-      { line: 'GIVE THIS MAN A MAP!', visual: 'map' },
-      { line: 'DISRESPECTFUL!', visual: 'shoe-wipe' },
-      { line: 'HE BROKE THE RIM!', visual: 'rim-crack' },
-      { line: 'WELCOME TO THE HIGHLIGHT REEL!', visual: 'replay' },
-    ],
+  const momentVisuals = {
+    two: ['bucket', 'easy', 'butter', 'magic', 'cash', 'cooking', 'crown', 'gold', 'carpet', 'referee'],
+    three: ['downtown', 'bang', 'web', 'logo', 'meteor', 'splash', 'commentator', 'robot', 'ice', 'lights-out'],
+    dunk: ['poster', 'wings', 'boom', 'eject', 'rubber-rim', 'clouds', 'map', 'shoe-wipe', 'rim-crack', 'replay'],
   };
-  const narratorLines = { block: ['REJECTED!', 'GET THAT OUTTA HERE!', 'NOT IN MY HOUSE!', 'DENIED!'] };
+  const narratorMoments = Object.fromEntries(Object.entries(momentVisuals).map(([kind, visuals]) => [
+    kind, visuals.map((visual, index) => ({ line: Sim.COMMENTARY_CALLS[kind][index], visual })),
+  ]));
+  const narratorLines = { block: Sim.COMMENTARY_CALLS.block };
   R.narratorMoments = narratorMoments;
-  R.narrate = (kind, momentIndex, commentator) => {
+  R.narrate = (kind, momentIndex) => {
     if (muted || (!narratorMoments[kind] && !narratorLines[kind]) || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
-    const style = commentatorStyles[commentator] || commentatorStyles.classic;
-    const lines = style.lines[kind] || (narratorMoments[kind] ? narratorMoments[kind].map((moment) => moment.line) : narratorLines[kind]);
+    const lines = narratorMoments[kind] ? narratorMoments[kind].map((moment) => moment.line) : narratorLines[kind];
     const index = Number.isInteger(momentIndex) ? Math.abs(momentIndex) % lines.length : Math.floor(Math.random() * lines.length);
     const utterance = new window.SpeechSynthesisUtterance(lines[index]);
     const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
@@ -146,8 +88,8 @@
     const maleVoice = english.find((voice) => voice.gender === 'male' || /\b(male|david|daniel|alex|fred|guy|tom|james|lee|george|matthew|aaron|mark)\b/i.test(voice.name));
     utterance.voice = maleVoice || english[0] || voices[0] || null;
     utterance.lang = utterance.voice && utterance.voice.lang ? utterance.voice.lang : 'en-US';
-    utterance.rate = style.rate;
-    utterance.pitch = style.pitch;
+    utterance.rate = 1.2;
+    utterance.pitch = 0.98;
     utterance.volume = 1;
     window.speechSynthesis.cancel();
     window.speechSynthesis.speak(utterance);
@@ -182,13 +124,13 @@
   };
   R.scoreStyles = scoreStyles;
   R.scoreLooks = scoreLooks;
-  function launchScoreCelebration(f, e, kind, animation, momentIndex, accent, teamMark, commentator) {
+  function launchScoreCelebration(f, e, kind, animation, momentIndex, accent, teamMark) {
     const style = scoreStyles[kind], look = scoreLooks[animation] || scoreLooks[kind === 'dunk' ? 'shockwave' : kind === 'three' ? 'fireworks' : 'confetti'];
     const hoop = HOOPS[e.p], colors = accent ? [look.colors[0], accent].concat(look.colors.slice(1)) : look.colors;
     const moments = narratorMoments[kind], selected = Number.isInteger(momentIndex) ? Math.abs(momentIndex) % moments.length : Math.floor(Math.random() * moments.length);
     const moment = moments[selected];
     f.celebration = {
-      kind, animation, moment: moment.visual, momentIndex: selected, title: (commentatorStyles[commentator] || commentatorStyles.classic).lines[kind][selected], points: style.points, t: 0,
+      kind, animation, moment: moment.visual, momentIndex: selected, title: moment.line, points: style.points, t: 0,
       x: hoop.cx, y: HOOP_Y, colors, rings: look.rings, accent: accent || colors[1],
       scorer: e.scorer, defender: e.defender, scorerX: e.scorerX, scorerY: e.scorerY,
       targetX: e.targetX, targetY: e.targetY, teamMark,
@@ -196,7 +138,7 @@
     if (e.cinematic) f.cinematic = {
       kind: e.cinematic, t: 0, accent: accent || colors[1], x: e.targetX || W / 2, y: e.targetY || H / 2,
       scorer: e.scorer, defender: e.defender, scorerX: e.scorerX, scorerY: e.scorerY,
-      title: (commentatorStyles[commentator] || commentatorStyles.classic).lines[kind][selected], points: style.points,
+      title: moment.line, points: style.points,
     };
     for (let i = 0; i < look.particles; i++) {
       const angle = Math.random() * TAU, speed = 110 + Math.random() * (kind === 'dunk' ? 270 : 210);
@@ -209,13 +151,13 @@
       });
     }
     R.sfx(style.sound);
-    R.narrate(kind, selected, commentator);
+    R.narrate(kind, selected);
     f.shake = kind === 'dunk' ? 15 : kind === 'three' ? 8 : 5;
     f.flash = kind === 'dunk' ? 0.32 : 0.2;
     f.flashCol = kind === 'dunk' ? '#ff4f8b' : kind === 'three' ? '#5dd6ff' : '#ffe34d';
     f.netT[e.p] = 0.9;
   }
-  function launchBlockEffect(f, e, animation, accent) {
+  function launchBlockEffect(f, e, animation, accent, momentIndex) {
     animation = scoreLooks[animation] ? animation : 'lightning';
     const look = scoreLooks[animation], colors = accent ? [look.colors[0], accent].concat(look.colors.slice(1)) : look.colors;
     f.block = { t: 0, x: e.x == null ? W / 2 : e.x, y: e.y == null ? 250 : e.y, animation, colors, accent: accent || colors[1] };
@@ -229,7 +171,7 @@
         rotation: Math.random() * TAU, shape: i % 2 ? 'bolt' : look.shape,
       });
     }
-    R.sfx('block'); R.narrate('block');
+    R.sfx('block'); R.narrate('block', momentIndex);
     f.shake = 11; f.flash = 0.24; f.flashCol = colors[0];
   }
   R.updateFx = (dt) => {
@@ -673,15 +615,15 @@
         const moment = ctx.moment ? ctx.moment(scorer, kind, e.fxIndex) : null;
         const accent = ctx.accent ? ctx.accent(scorer) : null;
         const teamMark = ctx.teamMark ? ctx.teamMark(scorer) : null;
-        const commentator = ctx.commentator ? ctx.commentator(scorer) : 'classic';
-        launchScoreCelebration(f, e, kind, animation, moment, accent, teamMark, commentator);
+        launchScoreCelebration(f, e, kind, animation, moment, accent, teamMark);
         R.addText(e.x + HOOPS[e.p].dir * 120, 210, e.three ? '+3' : '+2', ctx.color(e.p), 54);
         break;
       }
       case 'block': {
         const animation = ctx.animation ? ctx.animation(e.p, 'block', e.fxIndex) : null;
         const accent = ctx.accent ? ctx.accent(e.p) : null;
-        launchBlockEffect(f, e, animation, accent); R.addText(e.x, e.y - 20, '¡TAPÓN!', '#74e9ff', 34); break;
+        const moment = ctx.moment ? ctx.moment(e.p, 'block', e.fxIndex) : 0;
+        launchBlockEffect(f, e, animation, accent, moment); R.addText(e.x, e.y - 20, '¡TAPÓN!', '#74e9ff', 34); break;
       }
       case 'steal': R.sfx('steal'); R.addText(e.x, e.y, '¡ROBO!', '#5dd6ff', 30); break;
       case 'super': R.sfx('super'); R.addText(e.x, e.y, '¡SUPERTIRADA!', '#ffb02e', 32); f.flash = 0.25; f.flashCol = '#ffb02e'; break;
@@ -698,7 +640,8 @@
         const blocker = Number.isInteger(e.blocker) ? e.blocker : e.p;
         const animation = ctx.animation ? ctx.animation(blocker, 'block', e.fxIndex) : null;
         const accent = ctx.accent ? ctx.accent(blocker) : null;
-        launchBlockEffect(f, e, animation, accent); R.addText(e.x, e.y - 20, '¡TAPÓN!', '#74e9ff', 34); break;
+        const moment = ctx.moment ? ctx.moment(blocker, 'block', e.fxIndex) : 0;
+        launchBlockEffect(f, e, animation, accent, moment); R.addText(e.x, e.y - 20, '¡TAPÓN!', '#74e9ff', 34); break;
       }
       case 'dunk_miss': break;
       case 'buzz': R.sfx('buzz'); break;
@@ -888,9 +831,24 @@
     const leg = (a, hx, shade) => {
       const fx = hx + Math.sin(a) * 26, fy = -4 - (1 - Math.cos(a)) * 12;
       limb(ctx, hx, -38, fx, fy, 8, shade ? ch.skin : ch.skin);
-      ctx.fillStyle = '#f4f4f4'; ctx.beginPath(); ctx.ellipse(fx + 4, fy + 1, 9, 5, 0, 0, TAU); ctx.fill();
-      ctx.fillStyle = customization.shoes === 'sky' ? '#36c9ff' : customization.shoes === 'fire' ? '#ff6a38' : customization.shoes === 'void' ? '#b67cff' : accent;
-      ctx.fillRect(fx - 3, fy - 3, 8, 3);
+      const shoe = customization.shoes === 'sky' ? '#36c9ff' : customization.shoes === 'fire' ? '#ff6a38' : customization.shoes === 'void' ? '#b67cff' : accent;
+      ctx.fillStyle = '#18203e'; ctx.beginPath();
+      ctx.moveTo(fx - 7, fy + 2); ctx.quadraticCurveTo(fx - 4, fy - 6, fx + 2, fy - 5);
+      ctx.lineTo(fx + 13, fy - 3); ctx.quadraticCurveTo(fx + 17, fy, fx + 15, fy + 4);
+      ctx.lineTo(fx - 5, fy + 5); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#f5f6ff'; ctx.beginPath();
+      ctx.moveTo(fx - 5, fy + 1); ctx.quadraticCurveTo(fx - 2, fy - 4, fx + 3, fy - 4);
+      ctx.lineTo(fx + 11, fy - 2); ctx.quadraticCurveTo(fx + 15, fy + 1, fx + 12, fy + 3);
+      ctx.lineTo(fx - 4, fy + 3); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = shoe; ctx.beginPath();
+      ctx.moveTo(fx - 2, fy - 4); ctx.lineTo(fx + 4, fy - 5); ctx.lineTo(fx + 12, fy - 2);
+      ctx.lineTo(fx + 10, fy + 1); ctx.lineTo(fx - 2, fy); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#303858'; ctx.lineWidth = 1.4; ctx.lineCap = 'round';
+      for (let lace = 0; lace < 3; lace++) {
+        ctx.beginPath(); ctx.moveTo(fx + lace * 3, fy - 3); ctx.lineTo(fx + 2 + lace * 3, fy - 1); ctx.stroke();
+      }
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(fx - 5, fy + 3); ctx.lineTo(fx + 13, fy + 3); ctx.stroke();
     };
     leg(a2, -3, true); leg(a1, 3, false);
 
@@ -921,7 +879,22 @@
 
     // cuerpo
     const shortColor = customization.shorts === 'chrome' ? '#dfeaff' : customization.shorts === 'striped' ? tm.c1 : accent;
-    ctx.fillStyle = shortColor; rr(ctx, -12, -46, 24, 14, 3); ctx.fill();
+    ctx.fillStyle = shortColor;
+    ctx.beginPath(); ctx.moveTo(-12, -47); ctx.lineTo(12, -47); ctx.lineTo(11, -32);
+    ctx.lineTo(3, -32); ctx.lineTo(1, -42); ctx.lineTo(-2, -32); ctx.lineTo(-11, -32); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.82)'; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.moveTo(-11, -35); ctx.lineTo(-3, -35); ctx.moveTo(4, -35); ctx.lineTo(10, -35); ctx.stroke();
+    ctx.strokeStyle = 'rgba(16,24,54,.72)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(1, -46); ctx.lineTo(1, -39); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,.82)'; ctx.fillRect(-10, -45, 20, 2);
+    if (customization.shorts === 'striped') {
+      ctx.fillStyle = tm.c2; ctx.fillRect(-10, -44, 3, 8); ctx.fillRect(6, -44, 3, 8);
+      ctx.fillStyle = tm.c2; ctx.fillRect(-10, -34, 7, 2); ctx.fillRect(4, -34, 7, 2);
+    } else if (customization.shorts === 'chrome') {
+      ctx.fillStyle = 'rgba(255,255,255,.65)'; ctx.fillRect(-8, -42, 2, 6); ctx.fillRect(6, -42, 2, 6);
+    } else {
+      ctx.fillStyle = tm.c2; ctx.fillRect(-11, -37, 3, 2); ctx.fillRect(8, -37, 3, 2);
+    }
     const jerseyFill = customization.jersey === 'chrome'
       ? ctx.createLinearGradient(-13, 0, 13, 0)
       : customization.jersey === 'galaxy' ? '#10153a' : tm.c1;
@@ -929,50 +902,66 @@
       jerseyFill.addColorStop(0, '#9ca7b2'); jerseyFill.addColorStop(0.5, '#fff'); jerseyFill.addColorStop(1, '#8e9ba8');
     }
     ctx.fillStyle = jerseyFill;
-    rr(ctx, -13, -72, 26, 32, 6); ctx.fill();
-    ctx.fillStyle = accent; ctx.fillRect(-13, -72, 26, 4); ctx.fillRect(-13, -68, 4, 24);
+    ctx.beginPath(); ctx.moveTo(-12, -71); ctx.lineTo(-7, -75); ctx.lineTo(-2, -72);
+    ctx.lineTo(6, -73); ctx.lineTo(13, -69); ctx.lineTo(12, -42); ctx.quadraticCurveTo(0, -37, -12, -42); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.76)'; ctx.lineWidth = 1.3;
+    ctx.beginPath(); ctx.moveTo(-7, -73); ctx.lineTo(-10, -68); ctx.moveTo(7, -72); ctx.lineTo(10, -67); ctx.stroke();
+    ctx.fillStyle = accent; ctx.fillRect(-12, -71, 24, 3); ctx.fillRect(-12, -68, 3, 24);
+    ctx.fillStyle = tm.c2; ctx.fillRect(9, -66, 3, 20);
+    ctx.fillStyle = '#111a3b'; ctx.beginPath(); ctx.moveTo(-2, -72); ctx.lineTo(2, -67); ctx.lineTo(6, -72); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.42)'; ctx.lineWidth = 0.8;
+    for (let seam = 0; seam < 4; seam++) {
+      ctx.beginPath(); ctx.moveTo(-9 + seam * 5, -63); ctx.lineTo(-9 + seam * 5, -58); ctx.stroke();
+    }
     if (customization.jersey === 'striped') {
-      ctx.fillStyle = tm.c2; ctx.fillRect(-13, -65, 26, 3); ctx.fillRect(-13, -55, 26, 3);
+      ctx.fillStyle = tm.c2; ctx.fillRect(-9, -65, 20, 3); ctx.fillRect(-9, -54, 20, 3);
+      ctx.fillStyle = accent; ctx.fillRect(-11, -62, 2, 7); ctx.fillRect(9, -62, 2, 7);
     } else if (customization.jersey === 'split') {
-      ctx.fillStyle = tm.c2; ctx.fillRect(-13, -68, 13, 28);
+      ctx.fillStyle = tm.c2; ctx.beginPath(); ctx.moveTo(0, -68); ctx.lineTo(10, -67); ctx.lineTo(9, -42); ctx.lineTo(0, -40); ctx.closePath(); ctx.fill();
     } else if (customization.jersey === 'galaxy') {
-      ctx.fillStyle = customization.accent; for (let i = 0; i < 5; i++) ctx.fillRect(-9 + i * 5, -64 + (i % 2) * 12, 2, 2);
+      ctx.fillStyle = customization.accent;
+      for (let i = 0; i < 8; i++) { ctx.beginPath(); ctx.arc(-8 + i % 4 * 5, -63 + Math.floor(i / 4) * 8, i % 3 === 0 ? 1.4 : 0.8, 0, TAU); ctx.fill(); }
+      ctx.strokeStyle = '#b67cff'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(-8, -50); ctx.lineTo(6, -57); ctx.stroke();
     } else if (customization.jersey === 'chrome') {
-      ctx.fillStyle = 'rgba(255,255,255,.62)'; ctx.fillRect(-8, -64, 3, 17); ctx.fillRect(5, -64, 3, 17);
+      ctx.fillStyle = 'rgba(255,255,255,.62)'; ctx.fillRect(-8, -64, 2, 17); ctx.fillRect(6, -64, 2, 17);
+      ctx.fillStyle = '#70809b'; ctx.fillRect(-11, -47, 21, 2);
     }
-    if (customization.shorts === 'striped') {
-      ctx.fillStyle = tm.c2; ctx.fillRect(-12, -41, 24, 3);
-    }
-    ctx.fillStyle = accent; ctx.font = '900 14px Arial'; ctx.textAlign = 'center';
-    ctx.fillText(String(info.char + 1), 0, -50);
+    ctx.fillStyle = '#fff'; ctx.font = '900 12px Arial'; ctx.textAlign = 'center';
+    ctx.fillText(String(info.char + 1), 1, -51);
+    ctx.fillStyle = accent; ctx.beginPath(); ctx.arc(-6, -48, 1.7, 0, TAU); ctx.fill();
 
     // cabeza
-    ctx.fillStyle = ch.skin; ctx.beginPath(); ctx.arc(3, -84, 11, 0, TAU); ctx.fill();
+    ctx.fillStyle = ch.skin; ctx.beginPath(); ctx.ellipse(1, -84, 11, 12, 0.08, 0, TAU); ctx.fill();
     ctx.fillStyle = ch.hair;
     if (customization.hairStyle === 'afro') {
-      ctx.beginPath(); ctx.arc(3, -89, 15, Math.PI, TAU); ctx.lineTo(17, -83); ctx.lineTo(-11, -83); ctx.closePath(); ctx.fill();
-      for (let i = 0; i < 7; i++) { ctx.beginPath(); ctx.arc(-8 + i * 3.7, -96 + (i % 2) * 2, 4.5, 0, TAU); ctx.fill(); }
+      ctx.beginPath(); ctx.arc(1, -89, 15, Math.PI, TAU); ctx.lineTo(15, -83); ctx.lineTo(-13, -83); ctx.closePath(); ctx.fill();
+      for (let i = 0; i < 7; i++) { ctx.beginPath(); ctx.arc(-10 + i * 3.7, -96 + (i % 2) * 2, 4.5, 0, TAU); ctx.fill(); }
     } else if (customization.hairStyle === 'mohawk') {
-      ctx.beginPath(); ctx.arc(3, -86, 11.5, Math.PI * 1.02, Math.PI * 2.05); ctx.fill();
-      ctx.beginPath(); ctx.moveTo(-2, -86); ctx.lineTo(0, -104); ctx.lineTo(5, -109); ctx.lineTo(9, -86); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.arc(1, -86, 11.5, Math.PI * 1.02, Math.PI * 2.05); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(-4, -86); ctx.lineTo(-2, -104); ctx.lineTo(3, -109); ctx.lineTo(7, -86); ctx.closePath(); ctx.fill();
     } else if (customization.hairStyle === 'curls') {
-      ctx.beginPath(); ctx.arc(3, -86, 11.5, Math.PI * 1.02, Math.PI * 2.05); ctx.fill();
-      for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.arc(-7 + i * 5, -94 - (i % 2) * 3, 4, 0, TAU); ctx.fill(); }
+      ctx.beginPath(); ctx.arc(1, -86, 11.5, Math.PI * 1.02, Math.PI * 2.05); ctx.fill();
+      for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.arc(-9 + i * 5, -94 - (i % 2) * 3, 4, 0, TAU); ctx.fill(); }
     } else if (customization.hairStyle === 'braids') {
-      ctx.beginPath(); ctx.arc(3, -86, 11.5, Math.PI * 1.02, Math.PI * 2.05); ctx.fill();
+      ctx.beginPath(); ctx.arc(1, -86, 11.5, Math.PI * 1.02, Math.PI * 2.05); ctx.fill();
       for (let i = 0; i < 3; i++) { ctx.strokeStyle = ch.hair; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(12 + i * 2, -87); ctx.lineTo(13 + i * 2, -72 + i * 2); ctx.stroke(); }
     } else if (customization.hairStyle !== 'shaved') {
-      ctx.beginPath(); ctx.arc(3, -86, 11.5, Math.PI * 1.02, Math.PI * 2.05); ctx.fill();
+      ctx.beginPath(); ctx.arc(1, -86, 11.5, Math.PI * 1.02, Math.PI * 2.05); ctx.fill();
     }
     if (customization.face === 'bandana') { ctx.fillStyle = accent; ctx.fillRect(-8, -91, 22, 4); }
     else if (customization.hairStyle !== 'shaved') { ctx.fillStyle = accent; ctx.fillRect(-8, -88, 22, 3); }
     const eyeY = opt.expression === 'shocked' ? -84 : -83;
     ctx.fillStyle = '#fff';
     if (opt.expression === 'shocked') {
-      ctx.beginPath(); ctx.ellipse(8, eyeY, 3.8, 4.6, 0, 0, TAU); ctx.fill();
-      ctx.beginPath(); ctx.ellipse(15, eyeY, 3.8, 4.6, 0, 0, TAU); ctx.fill();
-    } else { ctx.beginPath(); ctx.arc(9, eyeY, 2.6, 0, TAU); ctx.fill(); }
-    ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(10, eyeY, 1.3, 0, TAU); ctx.arc(16, eyeY, 1.3, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(4, eyeY, 3.5, 4.5, 0, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(11, eyeY, 3.1, 4.2, 0, 0, TAU); ctx.fill();
+    } else {
+      ctx.beginPath(); ctx.ellipse(4, eyeY, 2.5, 2.9, 0, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(11, eyeY, 2.3, 2.7, 0, 0, TAU); ctx.fill();
+    }
+    ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(4.8, eyeY, 1.2, 0, TAU); ctx.arc(11.6, eyeY, 1.15, 0, TAU); ctx.fill();
+    ctx.strokeStyle = 'rgba(77,42,37,.9)'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(12, -82); ctx.lineTo(15, -79); ctx.lineTo(12, -78); ctx.stroke();
     if (customization.face === 'shades') {
       ctx.fillStyle = '#172234'; rr(ctx, 5, -88, 15, 7, 2); ctx.fill();
       ctx.strokeStyle = '#baf7ff'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(7, -86); ctx.lineTo(12, -86); ctx.stroke();

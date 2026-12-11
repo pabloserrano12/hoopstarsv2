@@ -17,8 +17,13 @@
     { id: 'gold', name: 'Golden Hour', icon: '🏆', accent: '#ffd34d', price: 1200, requirement: '20 victorias', rarity: 'MYTHIC', desc: 'Oro, cámaras y éxitos', effects: { two: ['starburst', 'confetti', 'coinrain'], three: ['fireworks', 'comet', 'golden'], dunk: ['meteor', 'shockwave', 'coinrain'], block: ['comic', 'shockwave', 'golden'] } },
     { id: 'ice', name: 'Icebreak League', icon: '❄️', accent: '#78ecff', price: 950, requirement: '25 bloques', rarity: 'ÉPICO', desc: 'Hielo, niebla y auroras', effects: { two: ['prism', 'rainbow', 'arctic'], three: ['comet', 'lightning', 'arctic'], dunk: ['meteor', 'starburst', 'arctic'], block: ['lightning', 'prism', 'arctic'] } },
   ];
+  const COMMENTARY_CALLS = {
+    two: ['BUCKET!', 'TOO EASY!', 'BUTTER!', 'MID-RANGE MAGIC!', 'CASH!', "HE'S COOKING!", 'WHAT A FINISH!', 'TOUCH OF GOLD!', 'SILKY SMOOTH!', 'COUNT IT!'],
+    three: ['FROM DOWNTOWN!', 'BANG!', 'NOTHING BUT NET!', 'LOGO THREE!', 'DEEP!', 'SPLASH!', 'ARE YOU KIDDING ME?!', 'AUTOMATIC!', 'ICE IN HIS VEINS!', 'GOOD NIGHT!'],
+    dunk: ['POSTERIZED!!', 'HE JUST FLEW!', 'BOOMSHAKALAKA!', 'GET OUTTA HERE!', 'RIM WRECKER!', 'TOO HIGH!', 'GIVE THIS MAN A MAP!', 'DISRESPECTFUL!', 'HE BROKE THE RIM!', 'WELCOME TO THE HIGHLIGHT REEL!'],
+    block: ['REJECTED!', 'GET THAT OUTTA HERE!', 'NOT IN MY HOUSE!', 'DENIED!'],
+  };
   const SHOP_CATALOG = {
-    packs: ANIMATION_PACKS.map((pack) => ({ id: pack.id, name: pack.name, price: pack.price, requirement: pack.requirement, category: 'packs', accent: pack.accent, icon: pack.icon })),
     uniforms: [
       { id: 'classic', name: 'Clásica', price: 0, requirement: 'Incluido', category: 'uniforms', icon: '👕', accent: '#ffffff' },
       { id: 'striped', name: 'Rayas calle', price: 220, requirement: '10 puntos', category: 'uniforms', icon: '🏀', accent: '#ffb52e' },
@@ -38,12 +43,6 @@
       { id: 'sky', name: 'Sky Dunks', price: 300, requirement: '5 mates', category: 'shoes', icon: '👟', accent: '#36c9ff' },
       { id: 'fire', name: 'Firecourt', price: 520, requirement: '8 victorias', category: 'shoes', icon: '🔥', accent: '#ff6a38' },
       { id: 'void', name: 'Void Leapers', price: 850, requirement: '12 mates', category: 'shoes', icon: '🪐', accent: '#b67cff' },
-    ],
-    commentators: [
-      { id: 'classic', name: 'Clásico', price: 0, requirement: 'Incluido', category: 'commentators', icon: '🎙️', accent: '#ffd34d' },
-      { id: 'street', name: 'Street Hype', price: 280, requirement: '6 triples', category: 'commentators', icon: '📢', accent: '#ff5268' },
-      { id: 'arena', name: 'Arena Legend', price: 540, requirement: '10 victorias', category: 'commentators', icon: '🏟️', accent: '#36c9ff' },
-      { id: 'comedy', name: 'Comedy Crew', price: 620, requirement: '12 mates', category: 'commentators', icon: '🤡', accent: '#b8ee4b' },
     ],
     hair: [
       { id: 'fade', name: 'Fade limpio', price: 0, requirement: 'Incluido', category: 'hair', icon: '💈', accent: '#2b1b0e' },
@@ -79,6 +78,18 @@
     builds: [
       { id: 'my-build', name: 'Mi build', price: 5000, requirement: '60 victorias · última mejora', category: 'builds', icon: '🧬', accent: '#ff8a1a' },
     ],
+    calls: Object.entries(COMMENTARY_CALLS).flatMap(([kind, lines]) => lines.map((name, callIndex) => {
+      const target = callIndex * 2;
+      const requirement = callIndex === 0 ? 'Incluido' :
+        kind === 'two' ? target + ' victorias' :
+          kind === 'three' ? target + ' triples' :
+            kind === 'dunk' ? target + ' mates' : target + ' tapones';
+      return {
+        id: kind + '-' + callIndex, name, category: 'calls', callKind: kind, callIndex,
+        price: callIndex === 0 ? 0 : 100 + callIndex * 45, requirement,
+        accent: kind === 'two' ? '#ffd34d' : kind === 'three' ? '#36c9ff' : kind === 'dunk' ? '#ff5268' : '#b8ee4b',
+      };
+    })),
   };
   const ANIMATION_OPTIONS = {
     general: ['classic', 'arcade', 'flow'],
@@ -155,7 +166,7 @@
   }
   const DEFAULT_CUSTOMIZATION = {
     skin: '#f1c27d', hair: '#2b1b0e', jersey: 'classic', shorts: 'classic',
-    shoes: 'court', accent: '#ffffff', commentator: 'classic',
+    shoes: 'court', accent: '#ffffff', calls: { two: 0, three: 0, dunk: 0, block: 0 },
     hairStyle: 'fade', face: 'clean', crowd: 'colors',
   };
   function normalizeCustomization(value) {
@@ -167,7 +178,10 @@
       shorts: String(value.shorts || 'classic').slice(0, 24),
       shoes: String(value.shoes || 'court').slice(0, 24),
       accent: /^#[0-9a-f]{6}$/i.test(value.accent) ? value.accent : DEFAULT_CUSTOMIZATION.accent,
-      commentator: String(value.commentator || 'classic').slice(0, 24),
+      calls: Object.fromEntries(Object.entries(COMMENTARY_CALLS).map(([kind, lines]) => {
+        const selected = value.calls && value.calls[kind];
+        return [kind, Number.isInteger(selected) && selected >= 0 && selected < lines.length ? selected : 0];
+      })),
       hairStyle: ['fade', 'afro', 'mohawk', 'curls', 'braids'].includes(value.hairStyle) ? value.hairStyle : DEFAULT_CUSTOMIZATION.hairStyle,
       face: ['clean', 'shades', 'paint', 'beard', 'bandana'].includes(value.face) ? value.face : DEFAULT_CUSTOMIZATION.face,
       crowd: ['colors', 'ultras', 'mascots'].includes(value.crowd) ? value.crowd : DEFAULT_CUSTOMIZATION.crowd,
@@ -803,7 +817,7 @@
 
   return {
     W, H, FLOOR, PH, G, BR, HOOP_Y, THREE, DT, CHARS, TEAMS, HOOPS, FIT_ENTRY_SECONDS, FIT_PLAYER_SECONDS,
-    ANIMATION_PACKS, SHOP_CATALOG, ANIMATION_OPTIONS, DEFAULT_ANIMATIONS, normalizeAnimations, animationPack, packAnimation, packMoment,
+    ANIMATION_PACKS, COMMENTARY_CALLS, SHOP_CATALOG, ANIMATION_OPTIONS, DEFAULT_ANIMATIONS, normalizeAnimations, animationPack, packAnimation, packMoment,
     BUILD_STATS, BUILD_POINTS, BUILD_MIN, BUILD_MAX, DEFAULT_BUILD, normalizeBuild, buildStats,
     DEFAULT_CUSTOMIZATION, normalizeCustomization,
     createGame, step, snapshot, setInput, newAI, aiStep,

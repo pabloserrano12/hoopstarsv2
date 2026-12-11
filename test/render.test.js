@@ -65,6 +65,7 @@ test('2-point, 3-point, and dunk scores trigger the selected commentary moment',
 
 test('all supplied commentary lines map to distinct visual moments', () => {
   assert.deepEqual(Object.keys(R.narratorMoments).sort(), ['dunk', 'three', 'two']);
+  assert.deepEqual(Sim.COMMENTARY_CALLS.block, ['REJECTED!', 'GET THAT OUTTA HERE!', 'NOT IN MY HOUSE!', 'DENIED!']);
   for (const moments of Object.values(R.narratorMoments)) {
     assert.equal(moments.length, 10);
     assert.equal(new Set(moments.map((moment) => moment.line)).size, 10);
@@ -140,7 +141,7 @@ test('score and block narration prefers an English male voice with emphatic deli
   }
 });
 
-test('commentator personas use visibly different calls and vocal cadences', () => {
+test('garage-selected commentary is used for each scoring and block event', () => {
   const spoken = [];
   const previous = {
     utterance: global.window.SpeechSynthesisUtterance,
@@ -150,10 +151,11 @@ test('commentator personas use visibly different calls and vocal cadences', () =
   global.window.speechSynthesis = { getVoices: () => [{ name: 'Microsoft David', lang: 'en-US' }], cancel() {}, speak(utterance) { spoken.push(utterance); } };
   try {
     R.setMuted(false);
-    for (const style of ['classic', 'street', 'arena', 'comedy']) R.narrate('two', 0, style);
-    assert.equal(new Set(spoken.map((utterance) => utterance.text)).size, 4);
-    assert.equal(new Set(spoken.map((utterance) => utterance.rate)).size, 4);
-    assert.equal(new Set(spoken.map((utterance) => utterance.pitch)).size, 4);
+    for (const [kind, index] of [['two', 3], ['three', 6], ['dunk', 8], ['block', 2]]) R.narrate(kind, index);
+    assert.deepEqual(spoken.map((utterance) => utterance.text), [
+      Sim.COMMENTARY_CALLS.two[3], Sim.COMMENTARY_CALLS.three[6],
+      Sim.COMMENTARY_CALLS.dunk[8], Sim.COMMENTARY_CALLS.block[2],
+    ]);
   } finally {
     global.window.SpeechSynthesisUtterance = previous.utterance;
     global.window.speechSynthesis = previous.synthesis;

@@ -22,10 +22,10 @@ En móvil y tablet aparecen botones táctiles (doble toque en ◀ ▶ para corre
 
 - **Mate**: pulsa `↑` con el balón cerca del aro para intentar una entrada aérea de 2 puntos; un rival cercano puede bloquearla.
 - **2v2**: elige el formato en el menú para partidos normales y torneos. En partidas individuales controlas a tu jugador y la CPU completa ambas parejas; online se emparejan cuatro jugadores.
-- **Tienda Hoops**: personaliza packs de celebración, camiseta, shorts, zapatillas, colores, personaje, pelo, cara, tono de piel, comentarista y público por equipo. Ganas monedas y desbloqueas objetos por progreso. Las gradas se dividen por equipo; los niveles superiores añaden ultras, banderas y una mascota por cada diez aficionados. El jugador empieza con solo lo básico. El código `pppp` desbloquea temporalmente todo; volver a introducirlo restaura la configuración básica.
+- **Tienda Hoops**: elige por separado camiseta, pantalones, zapatillas, color, personaje, pelo, cara, tono de piel, público y frase del comentarista para cada tipo de jugada. Ganas monedas y desbloqueas objetos por progreso. Las gradas se dividen por equipo; los niveles superiores añaden ultras, banderas y mascotas. El jugador empieza con solo lo básico. El código `pppp` desbloquea temporalmente todo; volver a introducirlo restaura la configuración básica.
 - **Builds**: escoge un personaje predefinido o desbloquea **Mi build** al final de la tienda (60 victorias) para repartir 25 puntos entre velocidad, salto, tiro, robo y bloqueo.
 - **Presentación y repeticiones**: cada jugador tiene cinco segundos para mostrar su equipación antes del partido. Algunos triples y mates paran la acción y activan una escena exagerada a cámara lenta con zoom, expresiones, polvo o petrificación.
-- **Comentaristas**: cada perfil tiene frases y cadencia de voz propias; la voz masculina disponible depende de las voces instaladas en el navegador o sistema.
+- **Comentarista**: selecciona manualmente una frase para canastas de 2, triples, mates y tapones. La voz masculina disponible depende de las voces instaladas en el navegador o sistema.
 - **Cuenta opcional**: crea una cuenta con nombre de usuario y contraseña, sin correo ni Google. La contraseña se cifra en el servidor y el perfil se sincroniza al iniciar sesión desde otro dispositivo. Si olvidas la contraseña no existe recuperación sin correo.
 - 60 s por partido (en las parties se puede elegir 30, 60, 90 o 120 s).
 - Canasta de **2 puntos** dentro de la línea discontinua y de **3** desde detrás.
@@ -36,7 +36,7 @@ En móvil y tablet aparecen botones táctiles (doble toque en ◀ ▶ para corre
 - **Amago** (`↓` con balón): finge el tiro para que el defensor salte.
 - **Robo** (`X`): cerca del que tiene el balón; si fallas, te quedas un momento descolocado.
 - **Supertirada** (`Z`): la barra SUPER se llena anotando, robando y bloqueando. Con la barra llena, el tiro entra seguro salvo que te lo bloqueen.
-- Los personajes tienen estadísticas distintas (velocidad, salto, tiro, robo, bloqueo) y puedes elegir equipo (color de camiseta).
+- Los personajes tienen estadísticas distintas (velocidad, salto, tiro, robo, bloqueo); el equipo y los colores de la equipación se personalizan desde el menú y la tienda, respectivamente.
 
 ## Modos
 
