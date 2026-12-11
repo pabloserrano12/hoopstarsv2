@@ -23,6 +23,11 @@
     dunk: ['POSTERIZED!!', 'HE JUST FLEW!', 'BOOMSHAKALAKA!', 'GET OUTTA HERE!', 'RIM WRECKER!', 'TOO HIGH!', 'GIVE THIS MAN A MAP!', 'DISRESPECTFUL!', 'HE BROKE THE RIM!', 'WELCOME TO THE HIGHLIGHT REEL!'],
     block: ['REJECTED!', 'GET THAT OUTTA HERE!', 'NOT IN MY HOUSE!', 'DENIED!'],
   };
+  const SPECIAL_SKILLS = [
+    { id: 'stick', name: 'STICK', accent: '#7cff86', price: 0, requirement: 'Incluida', desc: 'Salto de rama y tiro casi horizontal' },
+    { id: 'bird', name: 'BIRD', accent: '#78ecff', price: 0, requirement: 'Incluida', desc: 'Respira, apunta y lanza a las nubes' },
+    { id: 'catapult-bomb', name: 'CATAPULT BOMB', accent: '#ff8a32', price: 0, requirement: 'Incluida', desc: 'Catapulta, impacto y tablero de cristal' },
+  ];
   const SHOP_CATALOG = {
     uniforms: [
       { id: 'classic', name: 'Clásica', price: 0, requirement: 'Incluido', category: 'uniforms', icon: '👕', accent: '#ffffff' },
@@ -78,6 +83,7 @@
     builds: [
       { id: 'my-build', name: 'Mi build', price: 5000, requirement: '60 victorias · última mejora', category: 'builds', icon: '🧬', accent: '#ff8a1a' },
     ],
+    specials: SPECIAL_SKILLS.map((skill) => Object.assign({ category: 'specials' }, skill)),
     calls: Object.entries(COMMENTARY_CALLS).flatMap(([kind, lines]) => lines.map((name, callIndex) => {
       const target = callIndex * 2;
       const requirement = callIndex === 0 ? 'Incluido' :
@@ -166,7 +172,7 @@
   }
   const DEFAULT_CUSTOMIZATION = {
     skin: '#f1c27d', hair: '#2b1b0e', jersey: 'classic', shorts: 'classic',
-    shoes: 'court', accent: '#ffffff', calls: { two: 0, three: 0, dunk: 0, block: 0 },
+    shoes: 'court', accent: '#ffffff', special: 'stick', calls: { two: 0, three: 0, dunk: 0, block: 0 },
     hairStyle: 'fade', face: 'clean', crowd: 'colors',
   };
   function normalizeCustomization(value) {
@@ -178,6 +184,7 @@
       shorts: String(value.shorts || 'classic').slice(0, 24),
       shoes: String(value.shoes || 'court').slice(0, 24),
       accent: /^#[0-9a-f]{6}$/i.test(value.accent) ? value.accent : DEFAULT_CUSTOMIZATION.accent,
+      special: SPECIAL_SKILLS.some((skill) => skill.id === value.special) ? value.special : DEFAULT_CUSTOMIZATION.special,
       calls: Object.fromEntries(Object.entries(COMMENTARY_CALLS).map(([kind, lines]) => {
         const selected = value.calls && value.calls[kind];
         return [kind, Number.isInteger(selected) && selected >= 0 && selected < lines.length ? selected : 0];
@@ -227,9 +234,11 @@
     cfg = cfg || {};
     const char = (cfg.char | 0) % CHARS.length;
     const customBuild = !!cfg.customBuild, build = normalizeBuild(cfg.build);
+    const customization = normalizeCustomization(cfg.customization);
     return {
       i, side, char, team: (cfg.team | 0) % TEAMS.length, name: cfg.name || 'J' + (i + 1),
       animations: normalizeAnimations(cfg.animations), customBuild, build,
+      skill: customization.special, special: null,
       stats: customBuild ? buildStats(build) : CHARS[char],
       x: i === 0 ? 330 : 630, y: FLOOR, vx: 0, vy: 0, face: i === 0 ? 1 : -1, ground: true,
       ball: false, shoot: null, fakeT: 0, dashT: 0, dashDir: 1, dashCd: 0,
@@ -242,7 +251,8 @@
 
   function mkBall() {
     return { x: W / 2, y: 250, py: 250, vx: 0, vy: 0, held: -1, flight: false, live: false, shotBy: -1,
-      shotThree: false, sup: false, noPickT: 0, noPickPlayer: -2 };
+      shotThree: false, sup: false, gravityScale: 1, specialKind: '', specialPhase: '',
+      noPickT: 0, noPickPlayer: -2 };
   }
 
   function createGame(opts) {
@@ -255,6 +265,7 @@
       intro: opts.intro === true, ot: false, buzz: false, buzzT: 0, winner: -1, overT: 0, last: -1,
       training: !!opts.training, tip: true,
       scores: [0, 0],
+      special: null, specialSeq: 0,
       fxCounters: {},
       players: pl.map((cfg, i) => mkPlayer(i, cfg, pl.length === 4 ? (i < 2 ? 0 : 1) : i)), ball: mkBall(), ev: [],
     };
@@ -270,12 +281,15 @@
       p.x = p.side === 0 ? (slot === 0 ? 330 : 420) : (slot === 0 ? 630 : 540);
       p.y = FLOOR; p.vx = 0; p.vy = 0; p.face = p.side === 0 ? 1 : -1; p.ground = true;
       p.shoot = null; p.dunkT = 0; p.dunkResolved = false;
+      p.special = null;
       p.fakeT = p.dashT = p.stealT = p.stunT = p.stanceT = 0; p.ball = false;
       p.bufU = p.bufD = p.bufX = p.bufZ = 0;
     });
     const b = g.ball;
     b.held = -1; b.x = W / 2; b.y = 250; b.py = 250; b.vx = 0; b.vy = 0; b.flight = false; b.live = false;
     b.shotBy = -1; b.sup = false; b.noPickT = 0;
+    b.gravityScale = 1; b.specialKind = ''; b.specialPhase = '';
+    g.special = null;
   }
 
   function giveBall(g, i) {
@@ -284,6 +298,7 @@
     const p = g.players[i];
     p.ball = true; p.shoot = null; p.dunkT = 0; p.dunkResolved = false; p.fakeT = 0;
     b.held = i; b.flight = false; b.live = false; b.shotBy = -1; b.sup = false; b.vx = 0; b.vy = 0;
+    b.gravityScale = 1; b.specialKind = ''; b.specialPhase = '';
   }
 
   function setInput(inp, s) {
@@ -342,6 +357,17 @@
     return g.players.find((p) => p.side === side);
   }
 
+  function beginSpecialRecovery(g, p) {
+    if (p && p.special && p.special.phase !== 'recover') {
+      p.special.phase = 'recover';
+      p.special.t = 0;
+    }
+    if (g.special && (!p || g.special.player === p.i) && g.special.phase !== 'recover') {
+      g.special.phase = 'recover';
+      g.special.t = 0;
+    }
+  }
+
   function scored(g, i, dunk) {
     const b = g.ball;
     const p = g.players[i];
@@ -356,13 +382,14 @@
     g.last = p.side;
     g.phase = 'scored'; g.phaseT = 1.7;
     b.live = false; b.vx *= 0.25; b.vy = Math.max(b.vy * 0.6, 150);
-    const cinematic = (dunk || b.shotThree) && rnd() < 0.12 ? (dunk ? 'poster' : 'downtown') : '';
-    if (cinematic) g.phaseT = 4.2;
+    const special = g.special && g.special.player === i ? g.special.kind : '';
+    if (special) beginSpecialRecovery(g, p);
+    b.gravityScale = 1; b.specialKind = ''; b.specialPhase = '';
     g.ev.push({
       e: 'score', p: p.side, scorer: i, defender: defender ? defender.i : -1,
       pts, three: !dunk && b.shotThree ? 1 : 0, dunk: dunk ? 1 : 0,
       fxIndex: nextFxIndex(g, i, kind), x: HOOPS[p.side].cx, y: HOOP_Y,
-      cinematic,
+      special,
       scorerX: p.x, scorerY: p.y - PH, targetX: defender ? defender.x : HOOPS[p.side].cx, targetY: defender ? defender.y - PH : HOOP_Y,
     });
   }
@@ -426,16 +453,64 @@
     p.stunT = Math.max(p.stunT, 0.3);
   }
 
-  function startShot(p, sup) {
-    p.shoot = { t: 0, sup: !!sup, fromX: p.x, rel: false };
-    p.vy = -(sup ? SHOT_V * 1.08 : SHOT_V) * p.stats.jump;
+  function startShot(p) {
+    p.shoot = { t: 0, sup: false, fromX: p.x, rel: false };
+    p.vy = -SHOT_V * p.stats.jump;
     p.vx *= 0.4; p.ground = false; p.fakeT = 0; p.dashT = 0;
     p.face = -hoopFor(p).dir;
-    if (sup) p.meter = 0;
+  }
+
+  function activateSpecial(g, p) {
+    if (g.special || p.special || !p.ball || !p.ground || p.shoot || p.meter < 100) return false;
+    const kind = p.skill;
+    p.special = { kind, phase: kind === 'bird' ? 'inhale' : 'transform', t: 0 };
+    g.special = { kind, player: p.i, side: p.side, phase: p.special.phase, t: 0, id: ++g.specialSeq };
+    p.meter = 0; p.vx = 0; p.dashT = 0; p.fakeT = 0; p.bufU = p.bufD = p.bufX = p.bufZ = 0;
+    p.face = -hoopFor(p).dir;
+    g.ev.push({ e: 'special_start', p: p.i, kind, id: g.special.id, x: p.x, y: p.y - PH });
+    return true;
+  }
+
+  function launchSpecialShot(g, p) {
+    const kind = p.special.kind;
+    p.special.phase = 'launch'; p.special.t = 0;
+    g.special.phase = 'launch'; g.special.t = 0;
+    p.shoot = { t: 0, sup: true, fromX: p.x, rel: false, special: kind };
+    p.vx = 0; p.fakeT = 0; p.dashT = 0; p.face = -hoopFor(p).dir;
+    if (kind === 'stick') { p.vy = -JUMP_V * 1.12; p.ground = false; }
+  }
+
+  function advanceSpecialPlayer(g, p, dt) {
+    const action = p.special;
+    if (!action) return;
+    action.t += dt;
+    if (action.phase === 'transform' && action.t >= (action.kind === 'stick' ? 0.2 : 0.48)) {
+      launchSpecialShot(g, p);
+    } else if (action.phase === 'inhale' && action.t >= 0.62) {
+      action.phase = 'exhale'; action.t = 0;
+      g.special.phase = 'exhale'; g.special.t = 0;
+    } else if (action.phase === 'exhale' && action.t >= 0.62) {
+      launchSpecialShot(g, p);
+    } else if (action.phase === 'flight' && action.t >= 0.58) {
+      action.phase = 'recover'; action.t = 0;
+    } else if (action.phase === 'recover' && action.t >= 0.38) {
+      p.special = null;
+    }
+  }
+
+  function advanceGameSpecial(g, dt) {
+    const special = g.special;
+    if (!special) return;
+    special.t += dt;
+    if (special.phase === 'impact' && special.t >= 0.34) {
+      special.phase = 'flight'; special.t = 0;
+    } else if (special.phase === 'recover' && special.t >= 0.9) {
+      g.special = null;
+    }
   }
 
   function release(g, p, defenders) {
-    const sh = p.shoot, b = g.ball, hoop = hoopFor(p);
+    const sh = p.shoot, b = g.ball, hoop = hoopFor(p), special = sh.special || '';
     sh.rel = true;
     const rx = p.x + p.face * 12, ry = p.y - PH - 8;
     const dist = Math.abs(hoop.cx - sh.fromX);
@@ -452,8 +527,10 @@
         b.held = -1; b.x = rx; b.y = ry; b.py = ry;
         b.vx = -p.face * (240 + rnd() * 120); b.vy = -120 - rnd() * 100;
         b.flight = false; b.live = false; b.shotBy = -1; b.sup = false;
+        b.gravityScale = 1; b.specialKind = ''; b.specialPhase = '';
         b.noPickT = 0.3; b.noPickPlayer = -2;
         p.stunT = 0.35;
+        if (special) beginSpecialRecovery(g, p);
         o.meter = Math.min(100, o.meter + 25);
         g.ev.push({ e: 'block', p: o.i, fxIndex: nextFxIndex(g, o.i, 'block'), x: o.x, y: o.y - 90 });
         return;
@@ -479,18 +556,35 @@
     }
     const made = rnd() < prob;
 
-    // lanzamiento: se resuelve la parábola hacia el aro
-    let tx = hoop.cx + (rnd() - 0.5) * 8;
-    if (!made) tx = hoop.cx + (rnd() < 0.5 ? -1 : 1) * (28 + rnd() * 14);
-    const T = 0.72 + dist / 2300 + (dist < 150 ? 0.1 : 0);
-    const dx = tx - rx, dy = HOOP_Y - ry;
+    let tx, ty, T, gravityScale = 1;
+    if (special === 'catapult-bomb') {
+      tx = hoop.dir < 0 ? hoop.bx0 - BR : hoop.bx1 + BR;
+      ty = 220;
+      T = clamp(Math.abs(tx - rx) / 1250, 0.14, 0.65);
+      b.specialPhase = 'to-board';
+    } else {
+      tx = hoop.cx + (special ? 0 : (rnd() - 0.5) * 8);
+      if (!made) tx = hoop.cx + (rnd() < 0.5 ? -1 : 1) * (28 + rnd() * 14);
+      ty = HOOP_Y;
+      if (special === 'stick') {
+        T = Math.max(0.55, dist / 820);
+        gravityScale = 1.2;
+      } else if (special === 'bird') T = Math.max(1.15, dist / 520);
+      else T = 0.72 + dist / 2300 + (dist < 150 ? 0.1 : 0);
+    }
+    const dx = tx - rx, dy = ty - ry;
     b.held = -1; p.ball = false;
     b.x = rx; b.y = ry; b.py = ry;
     b.vx = dx / T;
-    b.vy = (dy - 0.5 * G * T * T) / T;
+    b.vy = (dy - 0.5 * G * gravityScale * T * T) / T;
     b.flight = true; b.live = true; b.shotBy = p.i; b.shotThree = dist >= THREE; b.sup = sh.sup;
+    b.gravityScale = gravityScale; b.specialKind = special; b.specialPhase = special === 'catapult-bomb' ? 'to-board' : '';
     b.noPickT = 0.45; b.noPickPlayer = p.i;
-    g.ev.push({ e: 'shot', p: p.i, three: b.shotThree ? 1 : 0, sup: sh.sup ? 1 : 0 });
+    if (special) {
+      p.special.phase = 'flight'; p.special.t = 0;
+      g.special.phase = 'flight'; g.special.t = 0;
+    }
+    g.ev.push({ e: 'shot', p: p.i, three: b.shotThree ? 1 : 0, sup: sh.sup ? 1 : 0, special });
   }
 
   function updatePlayer(g, p, defenders, dt, canAct) {
@@ -515,9 +609,7 @@
     } else { p.bufU = p.bufD = p.bufX = p.bufZ = 0; }
 
     const can = canAct && p.stunT <= 0;
-    const dirIn = can ? ((inp.r ? 1 : 0) - (inp.l ? 1 : 0)) : 0;
-
-    if (can) {
+    if (can && !p.special) {
       if (dashReq && p.dashCd <= 0 && p.ground && !p.shoot) {
         p.dashT = 0.2; p.dashDir = dashReq; p.dashCd = 1.1; p.face = dashReq;
         g.ev.push({ e: 'dash', p: p.i });
@@ -525,11 +617,10 @@
       if (p.dunkT > 0) {
         p.bufU = 0;
       } else if (p.bufZ > 0 && p.ball && p.ground && !p.shoot && p.meter >= 100) {
-        startShot(p, true); p.bufZ = 0; p.bufU = 0;
-        g.ev.push({ e: 'super', p: p.i, x: p.x, y: p.y - 100 });
+        activateSpecial(g, p);
       } else if (p.bufU > 0 && p.ground && !p.shoot) {
         if (p.ball) {
-          if (!startDunk(p)) startShot(p, false);
+          if (!startDunk(p)) startShot(p);
         }
         else { p.vy = -JUMP_V * S.jump; p.ground = false; g.ev.push({ e: 'jump', p: p.i }); }
         p.bufU = 0;
@@ -550,11 +641,19 @@
         p.bufX = 0;
       }
     }
+    if (p.special) {
+      p.bufU = p.bufD = p.bufX = p.bufZ = 0;
+      advanceSpecialPlayer(g, p, dt);
+    }
+    const specialLocked = p.special && p.special.phase !== 'flight' && p.special.phase !== 'recover';
+    const dirIn = can && !specialLocked ? ((inp.r ? 1 : 0) - (inp.l ? 1 : 0)) : 0;
 
     // movimiento
     const spMul = (p.ball ? 0.93 : 1) * (p.fakeT > 0 ? 0.3 : 1) * (p.stealT > 0 ? 0.5 : 1) * (p.stanceT > 0 ? 0.65 : 1);
     const sp = 235 * S.speed * spMul;
-    if (p.dunkT > 0 && !p.dunkResolved) {
+    if (specialLocked) {
+      p.vx = 0;
+    } else if (p.dunkT > 0 && !p.dunkResolved) {
       p.vx = -hoop.dir * 260;
     } else if (p.dashT > 0) {
       p.dashT -= dt;
@@ -565,7 +664,7 @@
       const acc = (air ? 1200 : 3400) * dt;
       p.vx += clamp(tgt - p.vx, -acc, acc);
     }
-    if (p.shoot || p.dunkT > 0) p.face = -hoop.dir;
+    if (p.shoot || p.dunkT > 0 || p.special) p.face = -hoop.dir;
     else if (dirIn !== 0 && p.dashT <= 0) p.face = dirIn;
     else if (can && p.dashT <= 0) {
       const nearest = defenders.reduce((a, b) => Math.abs(a.x - p.x) < Math.abs(b.x - p.x) ? a : b);
@@ -582,9 +681,10 @@
     if (p.shoot) {
       p.shoot.t += dt;
       if (!p.shoot.rel) {
-        if (p.vy >= -80 || p.shoot.t > 0.45) release(g, p, defenders);
+        const specialRelease = { stick: 0.16, bird: 0.18, 'catapult-bomb': 0.14 };
+        if (p.shoot.special ? p.shoot.t >= specialRelease[p.shoot.special] : (p.vy >= -80 || p.shoot.t > 0.45)) release(g, p, defenders);
       } else if (p.ground) p.shoot = null;
-      if (p.shoot && !p.shoot.rel && p.ground && p.shoot.t > 0.1) p.shoot = null;
+      if (p.shoot && !p.shoot.rel && !p.shoot.special && p.ground && p.shoot.t > 0.1) p.shoot = null;
     }
   }
 
@@ -641,7 +741,7 @@
     const N = 3, h = dt / N, fy = FLOOR + 8 - BR;
     for (let s = 0; s < N; s++) {
       b.py = b.y;
-      b.vy += G * h; b.x += b.vx * h; b.y += b.vy * h;
+      b.vy += G * b.gravityScale * h; b.x += b.vx * h; b.y += b.vy * h;
       if (b.y > fy) {
         b.y = fy;
         if (b.vy > 160) g.ev.push({ e: 'bounce', v: Math.min(1, b.vy / 900), x: b.x });
@@ -649,13 +749,26 @@
         if (Math.abs(b.vy) < 120) b.vy = 0;
         b.vx *= 0.94;
         b.flight = false; b.live = false; b.sup = false;
+        b.gravityScale = 1; b.specialKind = ''; b.specialPhase = '';
       }
       if (b.y >= fy - 0.5) b.vx *= (1 - 1.2 * h);
       if (b.x < BR) { b.x = BR; b.vx = Math.abs(b.vx) * 0.6; }
       if (b.x > W - BR) { b.x = W - BR; b.vx = -Math.abs(b.vx) * 0.6; }
       for (let k = 0; k < 2; k++) {
         const hp = HOOPS[k];
+        const incoming = b.vx * -hp.dir > 0;
         let hit = ballRect(b, hp.bx0, 170, hp.bx1, 300, 0.6);
+        if (b.specialKind === 'catapult-bomb' && b.specialPhase === 'to-board' &&
+            g.special && g.special.side === k && incoming && hit > 0.1) {
+          const reboundTime = 0.36;
+          b.specialPhase = 'to-hoop';
+          b.vx = (hp.cx - b.x) / reboundTime;
+          b.vy = (HOOP_Y - b.y - 0.5 * G * reboundTime * reboundTime) / reboundTime;
+          b.gravityScale = 1; b.flight = true; b.live = true;
+          g.special.phase = 'impact'; g.special.t = 0;
+          g.ev.push({ e: 'board_break', p: b.shotBy, side: k, id: g.special.id, x: b.x, y: b.y });
+          continue;
+        }
         if (hit > 150) g.ev.push({ e: 'board', x: b.x, y: b.y });
         if (hit) b.flight = false;
         hit = ballCirc(b, hp.ex, HOOP_Y, 4, 0.55);
@@ -691,6 +804,7 @@
   // ----------------------------------------------------------------- paso
   function step(g, dt) {
     g.t += dt;
+    advanceGameSpecial(g, dt);
     const ph = g.phase;
     if (ph === 'countdown') {
       g.phaseT -= dt;
@@ -700,7 +814,7 @@
         g.time -= dt;
         if (g.time <= 0) { g.time = 0; g.buzz = true; g.buzzT = 0; g.ev.push({ e: 'buzz' }); }
       }
-      if (g.training) a.meter = 100;
+      if (g.training) for (const p of g.players) p.meter = 100;
       if (g.ot) {
         // tope de prórroga: si nadie anota en 45 s, gana el que tenga el balón (o al azar)
         g.otT = (g.otT || 0) + dt;
@@ -722,6 +836,10 @@
       for (let j = i + 1; j < g.players.length; j++) separate(g.players[i], g.players[j]);
     }
     updateBall(g, dt);
+    if (g.special && g.special.phase === 'flight' &&
+        (g.ball.held >= 0 || (!g.ball.flight && !g.ball.live))) {
+      beginSpecialRecovery(g, g.players[g.special.player]);
+    }
     if (g.phase === 'play') {
       tryPickup(g);
       if (g.buzz) {
@@ -738,14 +856,16 @@
       t: Math.round(g.time * 10) / 10, ph: g.phase, pt: Math.round(g.phaseT * 100) / 100,
       ot: g.ot ? 1 : 0, w: g.winner, tr: g.training ? 1 : 0, tp: g.tip ? 1 : 0, intro: g.intro ? 1 : 0,
       sc: g.scores.slice(),
+      sp: g.special ? { k: g.special.kind, p: g.special.player, side: g.special.side, ph: g.special.phase, t: r1(g.special.t), id: g.special.id } : null,
       p: g.players.map((p) => ({
         x: r1(p.x), y: r1(p.y), vx: Math.round(p.vx), vy: Math.round(p.vy), f: p.face, b: p.ball ? 1 : 0,
         sh: p.shoot ? (p.shoot.sup ? 2 : 1) : 0, st: p.shoot ? Math.round(p.shoot.t * 100) / 100 : 0, du: p.dunkT > 0 ? 1 : 0,
         fk: p.fakeT > 0 ? 1 : 0, dh: p.dashT > 0 ? 1 : 0, sl: p.stealT > 0 ? 1 : 0,
         sn: p.stunT > 0 ? 1 : 0, sa: p.stanceT > 0 ? 1 : 0, m: Math.round(p.meter),
+        ss: p.special ? { k: p.special.kind, ph: p.special.phase, t: r1(p.special.t) } : null,
       })),
       b: { x: r1(g.ball.x), y: r1(g.ball.y), h: g.ball.held, fl: g.ball.flight ? 1 : 0, sp: g.ball.sup ? 1 : 0,
-        vx: Math.round(g.ball.vx), vy: Math.round(g.ball.vy) },
+        vx: Math.round(g.ball.vx), vy: Math.round(g.ball.vy), sk: g.ball.specialKind, sf: g.ball.specialPhase },
       ev: g.ev,
     };
     g.ev = [];
