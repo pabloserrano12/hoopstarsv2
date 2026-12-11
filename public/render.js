@@ -1349,7 +1349,6 @@
     if (s.ph === 'countdown') {
       if (s.intro && v.info && v.info.length) R.drawFitCheck(ctx, s, v.info, v.t);
       else if (s.tp && s.pt > 0.01) R.bigText(ctx, String(Math.max(1, Math.ceil(s.pt))), v.cdSub || '¡Prepárate!', '#ffd34d');
-      else if (!s.tp && s.pt < 0.6 && s.pt > 0) R.bigText(ctx, '¡YA!', '', '#7be3a1');
     } else if (s.ph === 'over') {
       const wn = v.info[s.w];
       R.bigText(ctx, '¡FINAL!', wn ? wn.name + ' gana' : '', '#ffd34d');

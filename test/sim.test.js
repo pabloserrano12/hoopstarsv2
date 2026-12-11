@@ -22,6 +22,13 @@ function prepareDunk(side) {
   return game;
 }
 
+test('training mode fills every player super meter without throwing', () => {
+  const game = Sim.createGame({ training: true, players: [{}, {}, {}, {}] });
+  game.phase = 'play';
+  Sim.step(game, Sim.DT);
+  assert.deepEqual(game.players.map((player) => player.meter), [100, 100, 100, 100]);
+});
+
 test('keeps 1v1 games and snapshots at two players', () => {
   const game = Sim.createGame();
   assert.equal(game.players.length, 2);
