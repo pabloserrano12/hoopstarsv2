@@ -24,6 +24,7 @@ En móvil y tablet aparecen botones táctiles (doble toque en ◀ ▶ para corre
 - **2v2**: elige el formato en el menú para partidos normales y torneos. En partidas individuales controlas a tu jugador y la CPU completa ambas parejas; online se emparejan cuatro jugadores.
 - **Garage de packs de color**: elige azul, rojo, violeta o verde. Cada color suma un acento visible a la equipación y a los efectos; canastas de 2, triples y mates tienen diez llamadas y animaciones que salen en orden aleatorio sin repetirse hasta completar el ciclo. En online, todos ven y oyen el mismo momento. Los bloqueos mantienen sus efectos y narración.
 - **Builds**: escoge un personaje predefinido o crea uno con 25 puntos para repartir entre velocidad, salto, tiro, robo y bloqueo. Cada atributo admite de 1 a 9 puntos; los no gastados se conservan.
+- **Cuenta opcional**: crea una cuenta con nombre de usuario y contraseña, sin correo ni Google. La contraseña se cifra en el servidor y el perfil se sincroniza al iniciar sesión desde otro dispositivo. Si olvidas la contraseña no existe recuperación sin correo.
 - 60 s por partido (en las parties se puede elegir 30, 60, 90 o 120 s).
 - Canasta de **2 puntos** dentro de la línea discontinua y de **3** desde detrás.
 - Gana quien tenga más puntos al acabar el tiempo. Si hay empate, **prórroga a muerte súbita**.
