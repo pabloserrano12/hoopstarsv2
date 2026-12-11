@@ -9,10 +9,12 @@
   const HOOP_Y = 260, THREE = 300, DT = 1 / 60;
   const SHOT_V = 620, JUMP_V = 640;
   const ANIMATION_PACKS = [
-    { id: 'neon', name: 'Blue Surge', icon: '🔵', accent: '#36c9ff', desc: 'Azul eléctrico', effects: { two: ['arcade', 'prism', 'comet'], three: ['lightning', 'prism', 'fireworks'], dunk: ['shockwave', 'comic', 'lightning'], block: ['lightning', 'arcade', 'shockwave'] } },
-    { id: 'inferno', name: 'Crimson Heat', icon: '🔴', accent: '#ff5268', desc: 'Rojo intenso', effects: { two: ['inferno', 'meteor', 'confetti'], three: ['inferno', 'comet', 'fireworks'], dunk: ['inferno', 'meteor', 'shockwave'], block: ['inferno', 'shockwave', 'comic'] } },
-    { id: 'cosmic', name: 'Royal Violet', icon: '🟣', accent: '#b67cff', desc: 'Violeta brillante', effects: { two: ['starburst', 'comet', 'rainbow'], three: ['fireworks', 'prism', 'comet'], dunk: ['meteor', 'starburst', 'shockwave'], block: ['lightning', 'prism', 'comic'] } },
-    { id: 'party', name: 'Volt Lime', icon: '🟢', accent: '#b8ee4b', desc: 'Verde neón', effects: { two: ['confetti', 'rainbow', 'starburst'], three: ['fireworks', 'rainbow', 'prism'], dunk: ['comic', 'rainbow', 'fireworks'], block: ['comic', 'starburst', 'shockwave'] } },
+    { id: 'neon', name: 'Neon District', icon: '🌃', accent: '#36c9ff', price: 0, requirement: 'Incluido', rarity: 'FREE', desc: 'Centro urbano neón', effects: { two: ['arcade', 'prism', 'comet'], three: ['lightning', 'prism', 'fireworks'], dunk: ['shockwave', 'comic', 'lightning'], block: ['lightning', 'arcade', 'shockwave'] } },
+    { id: 'ruby', name: 'Ruby Showtime', icon: '💎', accent: '#ff5268', price: 450, requirement: '5 victorias', rarity: 'EPIC', desc: 'Escenario rojo y destellos', effects: { two: ['inferno', 'meteor', 'confetti'], three: ['fireworks', 'comet', 'bang'], dunk: ['shockwave', 'comic', 'meteor'], block: ['inferno', 'shockwave', 'comic'] } },
+    { id: 'violet', name: 'Void Galaxy', icon: '🪐', accent: '#b67cff', price: 650, requirement: '10 triples', rarity: 'LEGENDARIO', desc: 'Espacio profundo y galaxias', effects: { two: ['starburst', 'prism', 'rainbow'], three: ['comet', 'fireworks', 'prism'], dunk: ['meteor', 'starburst', 'shockwave'], block: ['lightning', 'prism', 'comic'] } },
+    { id: 'volt', name: 'Volt Arena', icon: '⚡', accent: '#b8ee4b', price: 800, requirement: '8 mates', rarity: 'LEGENDARIO', desc: 'Rayo verde y marcadores retro', effects: { two: ['arcade', 'confetti', 'lightning'], three: ['lightning', 'fireworks', 'rainbow'], dunk: ['comic', 'shockwave', 'fireworks'], block: ['comic', 'lightning', 'shockwave'] } },
+    { id: 'gold', name: 'Golden Hour', icon: '🏆', accent: '#ffd34d', price: 1200, requirement: '20 victorias', rarity: 'MYTHIC', desc: 'Oro, cámaras y éxitos', effects: { two: ['starburst', 'confetti', 'coinrain'], three: ['fireworks', 'comet', 'golden'], dunk: ['meteor', 'shockwave', 'coinrain'], block: ['comic', 'shockwave', 'golden'] } },
+    { id: 'ice', name: 'Icebreak League', icon: '❄️', accent: '#78ecff', price: 950, requirement: '25 bloques', rarity: 'ÉPICO', desc: 'Hielo, niebla y auroras', effects: { two: ['prism', 'rainbow', 'arctic'], three: ['comet', 'lightning', 'arctic'], dunk: ['meteor', 'starburst', 'arctic'], block: ['lightning', 'prism', 'arctic'] } },
   ];
   const ANIMATION_OPTIONS = {
     general: ['classic', 'arcade', 'flow'],
@@ -31,7 +33,13 @@
     const result = {};
     for (const key of Object.keys(ANIMATION_OPTIONS)) {
       const selected = value && value[key];
-      result[key] = ANIMATION_OPTIONS[key].includes(selected) ? selected : DEFAULT_ANIMATIONS[key];
+      if (key === 'pack') {
+        const aliases = { inferno: 'ruby', cosmic: 'violet', party: 'volt' };
+        const packId = aliases[selected] || selected;
+        result[key] = ANIMATION_OPTIONS[key].includes(packId) ? packId : DEFAULT_ANIMATIONS[key];
+      } else {
+        result[key] = ANIMATION_OPTIONS[key].includes(selected) ? selected : DEFAULT_ANIMATIONS[key];
+      }
     }
     return result;
   };

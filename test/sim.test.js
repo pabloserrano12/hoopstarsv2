@@ -45,12 +45,20 @@ test('dunk input scores two points for either attacking side', () => {
 });
 
 test('normalizes and applies supported animation selections', () => {
-  const animations = Sim.normalizeAnimations({ general: 'flow', dunk: 'windmill', pack: 'inferno', shoot: 'invalid' });
+  const animations = Sim.normalizeAnimations({ general: 'flow', dunk: 'windmill', pack: 'ruby', shoot: 'invalid' });
   assert.equal(animations.general, 'flow');
   assert.equal(animations.dunk, 'windmill');
-  assert.equal(animations.pack, 'inferno');
+  assert.equal(animations.pack, 'ruby');
   assert.equal(animations.shoot, Sim.DEFAULT_ANIMATIONS.shoot);
   assert.equal(Sim.createGame({ players: [{ animations }, {}] }).players[0].animations.dunk, 'windmill');
+});
+
+test('renamed shop packs replace legacy ids and keep the neon free pack', () => {
+  assert.equal(Sim.normalizeAnimations({ pack: 'inferno' }).pack, 'ruby');
+  assert.equal(Sim.normalizeAnimations({ pack: 'cosmic' }).pack, 'violet');
+  assert.equal(Sim.normalizeAnimations({ pack: 'party' }).pack, 'volt');
+  assert.equal(Sim.ANIMATION_PACKS.length, 6);
+  assert.equal(Sim.ANIMATION_PACKS[0].price, 0);
 });
 
 test('animation packs shuffle each event type without repeating inside a round', () => {
@@ -71,7 +79,7 @@ test('commentary moments are random-looking, stable across viewers, and cycle th
     assert.deepEqual(round, Array.from({ length: 10 }, (_, index) => Sim.packMoment(pack.id, 'dunk', index, 1)));
     assert.ok(round.every((index) => index >= 0 && index < 10));
   }
-  assert.notEqual(Sim.animationPack('neon').accent, Sim.animationPack('inferno').accent);
+  assert.notEqual(Sim.animationPack('neon').accent, Sim.animationPack('ruby').accent);
 });
 
 test('custom builds respect the point cap and drive player attributes', () => {

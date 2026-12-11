@@ -141,6 +141,14 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
 .pack-preview { display: flex; gap: 5px; justify-content: center; }
 .pack-preview i { font-style: normal; font-size: 18px; }
 .pack-scope { margin-top: auto; color: var(--accent2); font-size: 9px; font-weight: 900; letter-spacing: .04em; }
+.shop-wallet { text-align: center; color: var(--accent2) !important; font-size: 18px; }
+.shop-wallet b { color: #fff; }
+.shop-card.locked { filter: saturate(.72); }
+.pack-rarity { font-size: 10px; font-weight: 900; letter-spacing: .12em; }
+.pack-price { margin-top: auto; min-height: 24px; display: flex; align-items: center; justify-content: center; color: var(--text); font-size: 12px; font-weight: 900; }
+.shop-stats { margin: 8px 0 12px; text-align: center; color: var(--dim); font-size: 12px; }
+.shop-stats b { color: var(--accent2); }
+.match-reward { color: var(--accent2) !important; font-weight: 900; }
 .keys { text-align: left; font-size: 14px; border-collapse: collapse; width: 100%; }
 .keys td { padding: 5px 6px; border-bottom: 1px solid var(--line); }
 .keys td:first-child { color: var(--accent2); font-weight: 800; white-space: nowrap; }
