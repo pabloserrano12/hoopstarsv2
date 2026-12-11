@@ -146,6 +146,10 @@
     comic: { colors: ['#ffe34d', '#ff4f8b', '#5dd6ff', '#fff'], shape: 'burst', rings: 2, particles: 60 },
     meteor: { colors: ['#fff', '#ff8a1a', '#ff4f8b', '#ffe34d'], shape: 'streak', rings: 3, particles: 72 },
     inferno: { colors: ['#fff49b', '#ffbd35', '#ff622e', '#e92765'], shape: 'flame', rings: 3, particles: 78 },
+    coinrain: { colors: ['#fff49b', '#ffd34d', '#ff9d2e', '#fff'], shape: 'coin', rings: 4, particles: 82 },
+    golden: { colors: ['#fff', '#ffd34d', '#ff9d2e', '#fff49b'], shape: 'star', rings: 5, particles: 88 },
+    arctic: { colors: ['#effcff', '#78ecff', '#58aaff', '#fff'], shape: 'crystal', rings: 3, particles: 70 },
+    bang: { colors: ['#fff', '#ff5268', '#ffd34d', '#5dd6ff'], shape: 'burst', rings: 4, particles: 80 },
   };
   R.scoreStyles = scoreStyles;
   R.scoreLooks = scoreLooks;
@@ -352,6 +356,43 @@
           ctx.quadraticCurveTo(x + width * 0.53, H - height * 0.35, x + width / 2, H); ctx.closePath(); ctx.fill();
         }
         break;
+      }
+      case 'coinrain': {
+        ctx.globalAlpha = fade * 0.8;
+        for (let i = 0; i < 55; i++) {
+          const x = (i * 181 + c.t * 90) % (W + 60) - 30, y = (i * 97 + c.t * (220 + i % 4 * 35)) % (H + 80) - 40;
+          ctx.save(); ctx.translate(x, y); ctx.rotate(c.t * 5 + i);
+          ctx.fillStyle = c.colors[i % c.colors.length]; ctx.beginPath(); ctx.arc(0, 0, 8, 0, TAU); ctx.fill();
+          ctx.fillStyle = '#9a6508'; ctx.fillRect(-2, -5, 4, 10); ctx.restore();
+        }
+        break;
+      }
+      case 'golden': {
+        ctx.globalAlpha = fade * 0.22; ctx.fillStyle = '#ffd34d'; ctx.fillRect(0, 0, W, H);
+        ctx.globalAlpha = fade * 0.9;
+        for (let i = 0; i < 18; i++) {
+          const a = i * TAU / 18 + c.t * 0.35, x = W / 2 + Math.cos(a) * (180 + i % 3 * 35), y = H / 2 + Math.sin(a) * (130 + i % 4 * 28);
+          ctx.fillStyle = c.colors[i % c.colors.length]; ctx.beginPath(); ctx.arc(x, y, 5 + i % 4 * 3, 0, TAU); ctx.fill();
+        }
+        break;
+      }
+      case 'arctic': {
+        ctx.globalAlpha = fade * 0.25;
+        const wash = ctx.createLinearGradient(0, 0, 0, H); wash.addColorStop(0, '#baf7ff'); wash.addColorStop(1, '#376fa8');
+        ctx.fillStyle = wash; ctx.fillRect(0, 0, W, H);
+        ctx.globalAlpha = fade * 0.85; ctx.strokeStyle = '#effcff'; ctx.lineWidth = 2;
+        for (let i = 0; i < 30; i++) {
+          const x = (i * 83 + c.t * 55) % (W + 40), y = (i * 47 + c.t * 30) % H;
+          ctx.beginPath(); ctx.moveTo(x, y - 12); ctx.lineTo(x, y + 12); ctx.moveTo(x - 10, y - 6); ctx.lineTo(x + 10, y + 6); ctx.moveTo(x - 10, y + 6); ctx.lineTo(x + 10, y - 6); ctx.stroke();
+        }
+        break;
+      }
+      case 'bang': {
+        ctx.globalAlpha = fade * 0.36; ctx.fillStyle = '#ff5268'; ctx.fillRect(0, 0, W, H);
+        ctx.globalAlpha = fade; ctx.translate(W / 2, H / 2); ctx.fillStyle = '#ffe34d';
+        ctx.beginPath();
+        for (let i = 0; i < 32; i++) { const a = i * TAU / 32, r = i % 2 ? 120 : 260; if (!i) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r); else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+        ctx.closePath(); ctx.fill(); break;
       }
       default: break;
     }

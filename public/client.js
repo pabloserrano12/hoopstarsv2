@@ -13,7 +13,37 @@
     ws: null, myId: null, party: null, screen: 'menu', mode: null,
     match: null, you: -1, snap: null, disp: null, local: null, lt: null, paused: false, ended: false,
     lastIn: '', lastCd: null, muted: false, account: null, accountToken: '',
+    shop: { coins: 0, owned: ['neon'], stats: { matches: 0, wins: 0, threes: 0, dunks: 0, blocks: 0 } },
+    rewardGuard: null,
   };
+
+  function normalizeShop(value) {
+    value = value && typeof value === 'object' ? value : {};
+    const stats = value.stats && typeof value.stats === 'object' ? value.stats : {};
+    const keys = ['matches', 'wins', 'threes', 'dunks', 'blocks'];
+    const normalizedStats = {};
+    for (const key of keys) normalizedStats[key] = Math.max(0, Math.floor(Number(stats[key]) || 0));
+    const owned = Array.isArray(value.owned) ? value.owned.filter((id) => Sim.ANIMATION_PACKS.some((pack) => pack.id === id)) : [];
+    if (!owned.includes('neon')) owned.unshift('neon');
+    return { coins: Math.max(0, Math.floor(Number(value.coins) || 0)), owned, stats: normalizedStats };
+  }
+  function recordShopEvent(event) {
+    if (!event) return;
+    let changed = false;
+    if (event.e === 'score' && event.three) { app.shop.stats.threes++; changed = true; }
+    if (event.e === 'score' && event.dunk) { app.shop.stats.dunks++; changed = true; }
+    if (event.e === 'block' || event.e === 'dunk_block') { app.shop.stats.blocks++; changed = true; }
+    if (changed) saveProfile();
+  }
+  function rewardMatch(won, key) {
+    if (app.rewardGuard === key) return 0;
+    app.rewardGuard = key;
+    app.shop.stats.matches++;
+    if (won) app.shop.stats.wins++;
+    app.shop.coins += won ? 120 : 45;
+    saveProfile();
+    return won ? 120 : 45;
+  }
 
   function loadProfile() {
     try {
@@ -25,13 +55,14 @@
       app.build = Sim.normalizeBuild(p.build);
       app.animations = Sim.normalizeAnimations(p.animations);
       app.muted = !!p.muted;
+      app.shop = normalizeShop(p.shop);
     } catch (e) { /* ignore */ }
     if (!app.name) app.name = 'Jugador' + (100 + Math.floor(Math.random() * 900));
     R.setMuted(app.muted);
   }
   function saveProfile() {
     const customBuild = app.buildMode === 'custom';
-    try { localStorage.setItem('hoopstars.profile', JSON.stringify({ name: app.name, char: app.char, team: app.team, buildMode: app.buildMode, build: app.build, animations: app.animations, muted: app.muted })); } catch (e) { /* ignore */ }
+    try { localStorage.setItem('hoopstars.profile', JSON.stringify({ name: app.name, char: app.char, team: app.team, buildMode: app.buildMode, build: app.build, animations: app.animations, muted: app.muted, shop: app.shop })); } catch (e) { /* ignore */ }
     send({ t: 'profile', name: app.name, char: app.char, team: app.team, customBuild, build: app.build, animations: app.animations });
     syncAccountProfile();
   }
@@ -39,6 +70,7 @@
     return {
       name: app.name, char: app.char, team: app.team,
       buildMode: app.buildMode, build: app.build, animations: app.animations, muted: app.muted,
+      shop: app.shop,
     };
   }
   let accountSyncT = null;
@@ -65,6 +97,7 @@
     app.build = Sim.normalizeBuild(profile.build);
     app.animations = Sim.normalizeAnimations(profile.animations);
     app.muted = !!profile.muted;
+    app.shop = normalizeShop(profile.shop);
     R.setMuted(app.muted);
     try { localStorage.setItem('hoopstars.profile', JSON.stringify(accountProfileData())); } catch (e) { /* ignore */ }
   }
@@ -197,6 +230,7 @@
     const accent = Sim.animationPack(app.animations.pack).accent;
     $('#teamChips').innerHTML = TEAMS.map((t, i) => '<button class="chip' + (i === app.team ? ' sel' : '') + '" data-act="team" data-i="' + i + '" title="' + t.name + '" style="background:linear-gradient(135deg,' + t.c1 + ' 60%,' + accent + ' 60%)"></button>').join('');
     $('#teamName').textContent = 'Equipo: ' + TEAMS[app.team].name;
+    if ($('#shopMenuBtn')) $('#shopMenuBtn').textContent = '🏪 Tienda · 🪙 ' + app.shop.coins;
     $('#muteBtn').textContent = app.muted ? '🔇 Sonido' : '🔊 Sonido';
     $('#onlineQueueBtn').textContent = +$('#onlineMode').value === 2 ? 'Partida rápida 2v2' : 'Partida rápida 1v1';
     $('#cpuQuickBtn').textContent = +$('#cpuMode').value === 2 ? 'Partida rápida 2v2 vs CPU' : 'Partida rápida vs CPU';
@@ -205,19 +239,32 @@
     confetti: '🎊', arcade: '🕹️', starburst: '🌟', rainbow: '🌈',
     fireworks: '🎆', lightning: '⚡', prism: '🔮', comet: '☄️',
     shockwave: '💥', comic: '💢', meteor: '🌠', inferno: '🔥',
+    coinrain: '🪙', golden: '✨', arctic: '❄️', bang: '💥',
   };
-  function openGarage() {
+  function shopRequirementMet(pack) {
+    const s = app.shop.stats;
+    if (pack.id === 'ruby') return s.wins >= 5;
+    if (pack.id === 'violet') return s.threes >= 10;
+    if (pack.id === 'volt') return s.dunks >= 8;
+    if (pack.id === 'gold') return s.wins >= 20;
+    if (pack.id === 'ice') return s.blocks >= 25;
+    return true;
+  }
+  function openShop() {
     const cards = Sim.ANIMATION_PACKS.map((pack) => {
       const styles = [...new Set(Object.keys(pack.effects).reduce((all, key) => all.concat(pack.effects[key]), []))];
-      return '<button type="button" class="pack-card' + (app.animations.pack === pack.id ? ' selected' : '') +
-        '" style="--pack-accent:' + pack.accent + '" data-animation-pack="' + pack.id + '" aria-pressed="' + (app.animations.pack === pack.id) + '">' +
+      const owned = app.shop.owned.includes(pack.id), equipped = app.animations.pack === pack.id, ready = shopRequirementMet(pack);
+      const status = owned ? (equipped ? 'Equipado' : 'Equipar') : (ready ? pack.price + ' monedas' : pack.requirement);
+      return '<button type="button" class="pack-card shop-card' + (equipped ? ' selected' : '') + (owned ? '' : ' locked') +
+        '" style="--pack-accent:' + pack.accent + '" data-shop-pack="' + pack.id + '" aria-pressed="' + equipped + '">' +
         '<span class="pack-icon">' + pack.icon + '</span><b>' + pack.name + '</b><small>' + pack.desc + '</small>' +
-        '<span class="pack-color" aria-label="Color secundario"><i></i>COLOR SECUNDARIO</span>' +
+        '<span class="pack-rarity" style="color:' + pack.accent + '">' + pack.rarity + '</span>' +
         '<span class="pack-preview">' + styles.map((style) => '<i title="' + style + '">' + animationIcons[style] + '</i>').join('') + '</span>' +
-        '<span class="pack-scope">2 PTS · 3 PTS · MATE · TAPÓN</span></button>';
+        '<span class="pack-price">' + (owned ? '✓ ' : ready ? '🪙 ' : '🔒 ') + status + '</span></button>';
     }).join('');
-    showPanel('<div class="panel garage"><h2>🎨 Garage de packs de color</h2><p>Cada color añade 10 jugadas aleatorias por tipo y un acento en tu equipación. En online, todos ven la misma animación.</p>' +
-      '<div class="pack-grid">' + cards + '</div><button class="btn primary" data-act="close-modal">Listo</button></div>');
+    showPanel('<div class="panel shop"><h2>🏪 Pack Shop</h2><p class="shop-wallet">🪙 <b>' + app.shop.coins + '</b> monedas</p>' +
+      '<div class="pack-grid">' + cards + '</div><div class="shop-stats">Victorias: <b>' + app.shop.stats.wins + '</b> · Triples: <b>' + app.shop.stats.threes + '</b> · Mates: <b>' + app.shop.stats.dunks + '</b> · Bloqueos: <b>' + app.shop.stats.blocks + '</b></div>' +
+      '<button class="btn primary" data-act="close-modal">Cerrar</button></div>');
   }
   function adjustBuild(stat, delta) {
     if (!Sim.BUILD_STATS.includes(stat)) return;
@@ -228,14 +275,23 @@
     saveProfile(); renderMenu();
   }
   $('#modal').addEventListener('click', (e) => {
-    const choice = e.target.closest('[data-animation-pack]');
+    const choice = e.target.closest('[data-shop-pack]');
     if (!choice) return;
-    app.animations = Sim.normalizeAnimations(Object.assign({}, app.animations, { pack: choice.dataset.animationPack }));
-    for (const button of $$('#modal [data-animation-pack]')) {
-      const selected = button === choice;
-      button.classList.toggle('selected', selected); button.setAttribute('aria-pressed', String(selected));
+    const pack = Sim.animationPack(choice.dataset.shopPack);
+    const owned = app.shop.owned.includes(pack.id);
+    if (owned) {
+      app.animations = Sim.normalizeAnimations(Object.assign({}, app.animations, { pack: pack.id }));
+      saveProfile(); renderMenu(); openShop();
+      return;
     }
+    if (!shopRequirementMet(pack)) { toast('Aún no cumples el requisito: ' + pack.requirement + '.'); return; }
+    if (app.shop.coins < pack.price) { toast('Necesitas ' + (pack.price - app.shop.coins) + ' monedas más.'); return; }
+    app.shop.coins -= pack.price;
+    app.shop.owned.push(pack.id);
+    app.animations = Sim.normalizeAnimations(Object.assign({}, app.animations, { pack: pack.id }));
     saveProfile(); renderMenu();
+    toast(pack.name + ' desbloqueado y equipado.');
+    openShop();
   });
   $('#nameIn').addEventListener('input', (e) => { app.name = e.target.value.slice(0, 14); saveProfile(); });
   $('#buildMode').addEventListener('change', (e) => { app.buildMode = e.target.value === 'custom' ? 'custom' : 'preset'; saveProfile(); renderMenu(); });
@@ -360,7 +416,7 @@
     if (app.mode !== 'online' || !app.match || m.mid !== app.match.mid) return;
     const s = m.s;
     const fc = fxCtx();
-    for (const e of s.ev) R.onEvent(e, fc);
+    for (const e of s.ev) { recordShopEvent(e); R.onEvent(e, fc); }
     app.snap = s;
     if (!app.disp) app.disp = JSON.parse(JSON.stringify(s));
   }
@@ -395,6 +451,10 @@
     if (spec) title = '<h2>' + esc(teamName(p, m.winner)) + ' gana</h2>';
     else if (win) { title = '<h2 class="win">¡Victoria!</h2>'; cls = 'win'; R.sfx('win'); }
     else { title = '<h2 class="lose">Derrota</h2>'; R.sfx('lose'); }
+    if (!spec) {
+      const reward = rewardMatch(win, 'online:' + m.mid);
+      if (reward) title += '<p class="match-reward">+🪙 ' + reward + ' monedas</p>';
+    }
     let html = '<div class="panel">' + title + '<div class="score">' + m.sc[0] + ' – ' + m.sc[1] + '</div>' +
       '<p>' + esc(teamName(p, 0)) + ' vs ' + esc(teamName(p, 1)) + '</p>' + (m.forfeit ? '<p>Partido decidido por abandono.</p>' : '');
     if (m.kind === 'quick' && !spec && p.length === 2) {
@@ -434,7 +494,7 @@
     }
     const g = Sim.createGame({ duration: o.training ? 60 : 60, training: !!o.training, players: info, countdown: 3 });
     const ai = info.map((player, index) => index === 0 ? null : Sim.newAI(o.training ? 0 : (o.diff || 2)));
-    app.local = { g, ai, acc: 0, info, kind: o.kind, diff: o.diff, training: !!o.training, endShown: false, opts: Object.assign({}, o, { size }) };
+    app.local = { g, ai, acc: 0, info, kind: o.kind, diff: o.diff, training: !!o.training, endShown: false, opts: Object.assign({}, o, { size }), matchKey: 'local:' + Date.now() };
     app.mode = 'local'; app.match = null; app.you = 0; app.paused = false; app.ended = false; app.lastCd = null;
     R.resetFx(); resetInputs();
     showScreen('game');
@@ -450,7 +510,7 @@
       for (let i = 1; i < L.ai.length; i++) Sim.aiStep(L.g, i, L.ai[i], DT);
       Sim.step(L.g, DT);
       L.acc -= DT;
-      for (const e of L.g.ev) R.onEvent(e, fc);
+      for (const e of L.g.ev) { recordShopEvent(e); R.onEvent(e, fc); }
       L.g.ev = [];
     }
     if (L.g.phase === 'over' && L.g.overT > 1.8 && !L.endShown) { L.endShown = true; onLocalEnd(); }
@@ -460,10 +520,12 @@
     const L = app.local, g = L.g;
     const win = g.winner === 0;
     R.sfx(win ? 'win' : 'lose');
+    const reward = L.training ? 0 : rewardMatch(win, 'local:' + (L.matchKey || L.g.t));
+    const rewardHtml = reward ? '<p class="match-reward">+🪙 ' + reward + ' monedas</p>' : '';
     const sc = g.scores[0] + ' – ' + g.scores[1];
     if (L.kind === 'tourney') { ltAfterMatch(win, g.scores.slice()); return; }
     showPanel('<div class="panel"><h2 class="' + (win ? 'win' : 'lose') + '">' + (win ? '¡Victoria!' : 'Derrota') + '</h2><div class="score">' + sc + '</div>' +
-      '<p>' + esc(teamName(L.info, 0)) + ' vs ' + esc(teamName(L.info, 1)) + '</p>' +
+      '<p>' + esc(teamName(L.info, 0)) + ' vs ' + esc(teamName(L.info, 1)) + '</p>' + rewardHtml +
       '<button class="btn primary" data-act="local-rematch">Revancha</button><button class="btn" data-act="exit-local">Salir al menú</button></div>');
   }
 
@@ -743,7 +805,7 @@
       case 'char+': app.char = (app.char + 1) % CHARS.length; saveProfile(); renderMenu(); break;
       case 'team': app.team = +el.dataset.i; saveProfile(); renderMenu(); break;
       case 'build-point': adjustBuild(el.dataset.stat, +el.dataset.delta); break;
-      case 'garage': openGarage(); break;
+      case 'shop': openShop(); break;
       case 'account-register': openAccount('register'); break;
       case 'account-login': openAccount('login'); break;
       case 'account-sync': syncAccountProfile(); toast('Perfil sincronizado con la cuenta.'); break;
