@@ -710,7 +710,7 @@
     // Público
     for (const c of crowd) {
       const bob = Math.sin(t * 2 + c.a) * 1.5;
-      const mascot = (c.style === 'mascots' && c.index % 10 === 0) || (c.style === 'packed' && c.index % 7 === 0) || (c.style === 'superfans' && c.index % 3 !== 0);
+      const mascot = (c.style === 'mascots' && c.index % 10 === 0) || (c.style === 'packed' && c.index % 7 === 0) || (c.style === 'superfans' && c.index % 8 === 0);
       ctx.fillStyle = c.c; ctx.fillRect(c.x - (mascot ? 8 : 6), c.y + 7 + bob, mascot ? 16 : 12, mascot ? 13 : 14);
       ctx.fillStyle = mascot ? c.team.c1 : '#e8c4a0'; ctx.beginPath(); ctx.arc(c.x, c.y + bob, mascot ? 8 : 6, 0, TAU); ctx.fill();
       if (mascot) {
