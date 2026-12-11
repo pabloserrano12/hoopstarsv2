@@ -1,6 +1,6 @@
 # HoopStars V2 🏀
 
-Baloncesto callejero 1v1 y 2v2 para el navegador, con **partidas online (un jugador por ordenador)**, **parties con código**, **retos amistosos**, **torneos**, builds personalizables y un garaje de celebraciones.
+Baloncesto callejero 1v1 y 2v2 para el navegador, con **partidas online (un jugador por ordenador)**, **parties con código**, **retos amistosos**, **torneos**, presentación de jugadores y una tienda de personalización.
 
 Sin dependencias: solo Node.js (≥ 18). El servidor incluye su propio WebSocket.
 
@@ -22,8 +22,10 @@ En móvil y tablet aparecen botones táctiles (doble toque en ◀ ▶ para corre
 
 - **Mate**: pulsa `↑` con el balón cerca del aro para intentar una entrada aérea de 2 puntos; un rival cercano puede bloquearla.
 - **2v2**: elige el formato en el menú para partidos normales y torneos. En partidas individuales controlas a tu jugador y la CPU completa ambas parejas; online se emparejan cuatro jugadores.
-- **Tienda Hoops**: organiza packs, equipaciones, colores, personajes, zapatillas y comentaristas en pestañas. Ganas monedas con victorias y derrotas, progresas por victorias, triples, mates y bloqueos, y desbloqueas objetos al alcanzar requisitos. El jugador empieza con solo lo básico. El código `pppp` desbloquea temporalmente todo; volver a introducirlo restaura la configuración básica.
-- **Builds**: escoge un personaje predefinido o crea uno con 25 puntos para repartir entre velocidad, salto, tiro, robo y bloqueo. Cada atributo admite de 1 a 9 puntos; los no gastados se conservan.
+- **Tienda Hoops**: personaliza packs de celebración, camiseta, shorts, zapatillas, colores, personaje, pelo, cara, tono de piel, comentarista y público por equipo. Ganas monedas y desbloqueas objetos por progreso. Las gradas se dividen por equipo; los niveles superiores añaden ultras, banderas y una mascota por cada diez aficionados. El jugador empieza con solo lo básico. El código `pppp` desbloquea temporalmente todo; volver a introducirlo restaura la configuración básica.
+- **Builds**: escoge un personaje predefinido o desbloquea **Mi build** al final de la tienda (60 victorias) para repartir 25 puntos entre velocidad, salto, tiro, robo y bloqueo.
+- **Presentación y repeticiones**: cada jugador tiene cinco segundos para mostrar su equipación antes del partido. Algunos triples y mates paran la acción y activan una escena exagerada a cámara lenta con zoom, expresiones, polvo o petrificación.
+- **Comentaristas**: cada perfil tiene frases y cadencia de voz propias; la voz masculina disponible depende de las voces instaladas en el navegador o sistema.
 - **Cuenta opcional**: crea una cuenta con nombre de usuario y contraseña, sin correo ni Google. La contraseña se cifra en el servidor y el perfil se sincroniza al iniciar sesión desde otro dispositivo. Si olvidas la contraseña no existe recuperación sin correo.
 - 60 s por partido (en las parties se puede elegir 30, 60, 90 o 120 s).
 - Canasta de **2 puntos** dentro de la línea discontinua y de **3** desde detrás.

@@ -44,6 +44,40 @@
       { id: 'arena', name: 'Arena Legend', price: 540, requirement: '10 victorias', category: 'commentators', icon: '🏟️', accent: '#36c9ff' },
       { id: 'comedy', name: 'Comedy Crew', price: 620, requirement: '12 mates', category: 'commentators', icon: '🤡', accent: '#b8ee4b' },
     ],
+    hair: [
+      { id: 'fade', name: 'Fade limpio', price: 0, requirement: 'Incluido', category: 'hair', icon: '💈', accent: '#2b1b0e' },
+      { id: 'afro', name: 'Afro estrella', price: 260, requirement: '3 victorias', category: 'hair', icon: '☁️', accent: '#17121b' },
+      { id: 'mohawk', name: 'Mohawk eléctrico', price: 380, requirement: '5 victorias', category: 'hair', icon: '⚡', accent: '#ffd34d' },
+      { id: 'curls', name: 'Rizos fuego', price: 520, requirement: '8 victorias', category: 'hair', icon: '🔥', accent: '#b8422d' },
+      { id: 'braids', name: 'Trenzas pro', price: 700, requirement: '12 victorias', category: 'hair', icon: '〰️', accent: '#17121b' },
+    ],
+    faces: [
+      { id: 'clean', name: 'Cara limpia', price: 0, requirement: 'Incluido', category: 'faces', icon: '🙂', accent: '#f1c27d' },
+      { id: 'shades', name: 'Gafas espejo', price: 320, requirement: '5 triples', category: 'faces', icon: '🕶️', accent: '#36c9ff' },
+      { id: 'paint', name: 'Pintura de guerra', price: 460, requirement: '8 victorias', category: 'faces', icon: '🎨', accent: '#ff5268' },
+      { id: 'beard', name: 'Barba de leyenda', price: 580, requirement: '10 victorias', category: 'faces', icon: '🧔', accent: '#5a3a1a' },
+      { id: 'bandana', name: 'Bandana callejera', price: 760, requirement: '15 victorias', category: 'faces', icon: '🧢', accent: '#b67cff' },
+    ],
+    skin: [
+      { id: 'skin-light', name: 'Marfil', price: 0, requirement: 'Incluido', category: 'skin', icon: '🤍', accent: '#f1c27d', value: '#f1c27d' },
+      { id: 'skin-sand', name: 'Arena', price: 180, requirement: '2 victorias', category: 'skin', icon: '🟤', accent: '#e0ac69', value: '#e0ac69' },
+      { id: 'skin-copper', name: 'Cobre', price: 280, requirement: '4 victorias', category: 'skin', icon: '🟠', accent: '#c68642', value: '#c68642' },
+      { id: 'skin-umber', name: 'Ébano cálido', price: 380, requirement: '6 victorias', category: 'skin', icon: '🟫', accent: '#8d5524', value: '#8d5524' },
+      { id: 'skin-deep', name: 'Caoba', price: 520, requirement: '10 victorias', category: 'skin', icon: '🟤', accent: '#6f3b26', value: '#6f3b26' },
+    ],
+    crowd: [
+      { id: 'colors', name: 'Grada de colores', price: 0, requirement: 'Incluido', category: 'crowd', icon: '🙌', accent: '#ffd34d' },
+      { id: 'ultras', name: 'Ultras con banderas', price: 900, requirement: '25 victorias', category: 'crowd', icon: '🚩', accent: '#ff5268' },
+      { id: 'mascots', name: 'Mascotas de grada', price: 1600, requirement: '50 victorias', category: 'crowd', icon: '🐯', accent: '#b8ee4b' },
+    ],
+    shorts: [
+      { id: 'classic', name: 'Short clásico', price: 0, requirement: 'Incluido', category: 'shorts', icon: '🩳', accent: '#ffffff' },
+      { id: 'striped', name: 'Short a rayas', price: 240, requirement: '5 victorias', category: 'shorts', icon: '〰️', accent: '#ffb52e' },
+      { id: 'chrome', name: 'Short cromado', price: 560, requirement: '12 victorias', category: 'shorts', icon: '✨', accent: '#dfeaff' },
+    ],
+    builds: [
+      { id: 'my-build', name: 'Mi build', price: 5000, requirement: '60 victorias · última mejora', category: 'builds', icon: '🧬', accent: '#ff8a1a' },
+    ],
   };
   const ANIMATION_OPTIONS = {
     general: ['classic', 'arcade', 'flow'],
@@ -121,6 +155,7 @@
   const DEFAULT_CUSTOMIZATION = {
     skin: '#f1c27d', hair: '#2b1b0e', jersey: 'classic', shorts: 'classic',
     shoes: 'court', accent: '#ffffff', commentator: 'classic',
+    hairStyle: 'fade', face: 'clean', crowd: 'colors',
   };
   function normalizeCustomization(value) {
     value = value && typeof value === 'object' ? value : {};
@@ -132,6 +167,9 @@
       shoes: String(value.shoes || 'court').slice(0, 24),
       accent: /^#[0-9a-f]{6}$/i.test(value.accent) ? value.accent : DEFAULT_CUSTOMIZATION.accent,
       commentator: String(value.commentator || 'classic').slice(0, 24),
+      hairStyle: ['fade', 'afro', 'mohawk', 'curls', 'braids'].includes(value.hairStyle) ? value.hairStyle : DEFAULT_CUSTOMIZATION.hairStyle,
+      face: ['clean', 'shades', 'paint', 'beard', 'bandana'].includes(value.face) ? value.face : DEFAULT_CUSTOMIZATION.face,
+      crowd: ['colors', 'ultras', 'mascots'].includes(value.crowd) ? value.crowd : DEFAULT_CUSTOMIZATION.crowd,
     };
   }
 
@@ -199,7 +237,7 @@
     const dur = opts.duration || 60;
     const g = {
       t: 0, time: dur, dur, phase: 'countdown', phaseT: opts.countdown != null ? opts.countdown : 3,
-      ot: false, buzz: false, buzzT: 0, winner: -1, overT: 0, last: -1,
+      intro: opts.intro === true, ot: false, buzz: false, buzzT: 0, winner: -1, overT: 0, last: -1,
       training: !!opts.training, tip: true,
       scores: [0, 0],
       fxCounters: {},
@@ -245,6 +283,7 @@
 
   function startPlay(g) {
     g.phase = 'play';
+    g.intro = false;
     if (g.tip) {
       const b = g.ball;
       b.vy = -430; b.vx = (rnd() - 0.5) * 60;
@@ -303,7 +342,7 @@
     g.phase = 'scored'; g.phaseT = 1.7;
     b.live = false; b.vx *= 0.25; b.vy = Math.max(b.vy * 0.6, 150);
     const cinematic = (dunk || b.shotThree) && rnd() < 0.12 ? (dunk ? 'poster' : 'downtown') : '';
-    if (cinematic) g.phaseT = 2.6;
+    if (cinematic) g.phaseT = 4.2;
     g.ev.push({
       e: 'score', p: p.side, scorer: i, defender: defender ? defender.i : -1,
       pts, three: !dunk && b.shotThree ? 1 : 0, dunk: dunk ? 1 : 0,
@@ -659,6 +698,7 @@
     } else if (ph === 'scored') {
       g.phaseT -= dt;
       if (g.phaseT <= 0) afterScore(g);
+      return;
     } else if (ph === 'over') g.overT += dt;
 
     const canAct = g.phase === 'play';
@@ -681,7 +721,7 @@
     const r1 = (v) => Math.round(v * 10) / 10;
     const s = {
       t: Math.round(g.time * 10) / 10, ph: g.phase, pt: Math.round(g.phaseT * 100) / 100,
-      ot: g.ot ? 1 : 0, w: g.winner, tr: g.training ? 1 : 0, tp: g.tip ? 1 : 0,
+      ot: g.ot ? 1 : 0, w: g.winner, tr: g.training ? 1 : 0, tp: g.tip ? 1 : 0, intro: g.intro ? 1 : 0,
       sc: g.scores.slice(),
       p: g.players.map((p) => ({
         x: r1(p.x), y: r1(p.y), vx: Math.round(p.vx), vy: Math.round(p.vy), f: p.face, b: p.ball ? 1 : 0,
