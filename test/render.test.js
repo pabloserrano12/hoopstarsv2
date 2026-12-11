@@ -61,6 +61,18 @@ test('score celebration particles and banner expire cleanly', () => {
   assert.equal(R.fx.particles.length, 0);
 });
 
+test('cinematic highlights hold the celebration for a full slow-motion scene', () => {
+  R.resetFx();
+  R.onEvent({ e: 'score', p: 0, scorer: 0, three: 1, cinematic: 'downtown' }, { color: () => '#fff' });
+  assert.equal(R.fx.cinematic.kind, 'downtown');
+  R.updateFx(3.5);
+  assert.ok(R.fx.cinematic);
+  assert.ok(R.fx.celebration);
+  R.updateFx(0.8);
+  assert.equal(R.fx.cinematic, null);
+  assert.equal(R.fx.celebration, null);
+});
+
 test('blocks trigger a separate impact burst and then clear', () => {
   R.resetFx();
   R.onEvent({ e: 'block', x: 400, y: 200 }, {});
@@ -106,5 +118,25 @@ test('score and block narration prefers an English male voice with emphatic deli
     global.window.SpeechSynthesisUtterance = previous.utterance;
     global.window.speechSynthesis = previous.synthesis;
     Math.random = previous.random;
+  }
+});
+
+test('commentator personas use visibly different calls and vocal cadences', () => {
+  const spoken = [];
+  const previous = {
+    utterance: global.window.SpeechSynthesisUtterance,
+    synthesis: global.window.speechSynthesis,
+  };
+  global.window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+  global.window.speechSynthesis = { getVoices: () => [{ name: 'Microsoft David', lang: 'en-US' }], cancel() {}, speak(utterance) { spoken.push(utterance); } };
+  try {
+    R.setMuted(false);
+    for (const style of ['classic', 'street', 'arena', 'comedy']) R.narrate('two', 0, style);
+    assert.equal(new Set(spoken.map((utterance) => utterance.text)).size, 4);
+    assert.equal(new Set(spoken.map((utterance) => utterance.rate)).size, 4);
+    assert.equal(new Set(spoken.map((utterance) => utterance.pitch)).size, 4);
+  } finally {
+    global.window.SpeechSynthesisUtterance = previous.utterance;
+    global.window.speechSynthesis = previous.synthesis;
   }
 });

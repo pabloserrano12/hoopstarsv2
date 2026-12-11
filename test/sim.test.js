@@ -63,11 +63,38 @@ test('renamed shop packs replace legacy ids and keep the neon free pack', () => 
 
 test('shop catalog starts with basic items and covers every customization category', () => {
   assert.ok(Sim.SHOP_CATALOG.packs.length >= 6);
-  for (const category of ['uniforms', 'colors', 'characters', 'shoes', 'commentators']) {
+  for (const category of ['uniforms', 'shorts', 'colors', 'characters', 'shoes', 'commentators', 'hair', 'faces', 'skin', 'crowd']) {
     assert.ok(Sim.SHOP_CATALOG[category].length >= 3, category);
   }
+  assert.equal(Sim.SHOP_CATALOG.builds.length, 1);
+  assert.equal(Sim.SHOP_CATALOG.builds[0].id, 'my-build');
   assert.equal(Sim.normalizeCustomization({ skin: 'bad', hair: '#123456' }).skin, Sim.DEFAULT_CUSTOMIZATION.skin);
   assert.equal(Sim.normalizeCustomization({ hair: '#123456' }).hair, '#123456');
+  assert.equal(Sim.normalizeCustomization({ hairStyle: 'afro', face: 'shades', crowd: 'ultras' }).hairStyle, 'afro');
+  assert.equal(Sim.normalizeCustomization({ hairStyle: 'invalid', face: 'invalid', crowd: 'invalid' }).crowd, 'colors');
+});
+
+test('pre-game fit-check countdown lasts five seconds per roster player', () => {
+  const players = [{}, {}, {}, {}];
+  const game = Sim.createGame({ players, countdown: players.length * 5, intro: true });
+  assert.equal(Sim.snapshot(game).intro, 1);
+  assert.equal(game.phaseT, 20);
+  Sim.step(game, 19.9);
+  assert.equal(game.phase, 'countdown');
+  assert.equal(game.intro, true);
+  Sim.step(game, 0.11);
+  assert.equal(game.phase, 'play');
+  assert.equal(game.intro, false);
+});
+
+test('scoring presentation holds the action still until its replay ends', () => {
+  const game = Sim.createGame();
+  game.phase = 'scored';
+  game.phaseT = 4;
+  const before = game.players.map((player) => [player.x, player.y]);
+  Sim.step(game, 0.2);
+  assert.equal(game.phaseT, 3.8);
+  assert.deepEqual(game.players.map((player) => [player.x, player.y]), before);
 });
 
 test('animation packs shuffle each event type without repeating inside a round', () => {
