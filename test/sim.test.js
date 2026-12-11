@@ -61,6 +61,15 @@ test('renamed shop packs replace legacy ids and keep the neon free pack', () => 
   assert.equal(Sim.ANIMATION_PACKS[0].price, 0);
 });
 
+test('shop catalog starts with basic items and covers every customization category', () => {
+  assert.ok(Sim.SHOP_CATALOG.packs.length >= 6);
+  for (const category of ['uniforms', 'colors', 'characters', 'shoes', 'commentators']) {
+    assert.ok(Sim.SHOP_CATALOG[category].length >= 3, category);
+  }
+  assert.equal(Sim.normalizeCustomization({ skin: 'bad', hair: '#123456' }).skin, Sim.DEFAULT_CUSTOMIZATION.skin);
+  assert.equal(Sim.normalizeCustomization({ hair: '#123456' }).hair, '#123456');
+});
+
 test('animation packs shuffle each event type without repeating inside a round', () => {
   for (const pack of Sim.ANIMATION_PACKS) {
     for (const kind of ['two', 'three', 'dunk', 'block']) {
