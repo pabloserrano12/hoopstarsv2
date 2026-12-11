@@ -14,10 +14,105 @@ const MIME = {
   '.png': 'image/png', '.ico': 'image/x-icon', '.svg': 'image/svg+xml', '.json': 'application/json',
 };
 
+const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(__dirname, 'data');
+const USERS_FILE = path.join(DATA_DIR, 'accounts.json');
+if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+let accounts = { users: {}, sessions: {} };
+try {
+  if (fs.existsSync(USERS_FILE)) accounts = Object.assign(accounts, JSON.parse(fs.readFileSync(USERS_FILE, 'utf8')));
+} catch (e) {
+  console.error('Could not read account database:', e.message);
+}
+function saveAccounts() {
+  const temp = USERS_FILE + '.tmp';
+  fs.writeFileSync(temp, JSON.stringify(accounts));
+  fs.renameSync(temp, USERS_FILE);
+}
+const normalizeUsername = (value) => clean(value, 24).toLowerCase();
+function hashPassword(password, salt) {
+  salt = salt || crypto.randomBytes(16).toString('hex');
+  const hash = crypto.scryptSync(String(password), salt, 64).toString('hex');
+  return { salt, hash };
+}
+function verifyPassword(password, stored) {
+  if (!stored || !stored.salt || !stored.hash) return false;
+  try {
+    const actual = crypto.scryptSync(String(password), stored.salt, 64);
+    const expected = Buffer.from(stored.hash, 'hex');
+    return expected.length === actual.length && crypto.timingSafeEqual(actual, expected);
+  } catch (e) { return false; }
+}
+function jsonResponse(res, status, value) {
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.end(JSON.stringify(value));
+}
+function readJson(req, callback) {
+  let body = '';
+  req.on('data', (chunk) => {
+    body += chunk;
+    if (body.length > 65536) { req.destroy(); }
+  });
+  req.on('end', () => {
+    try { callback(null, body ? JSON.parse(body) : {}); }
+    catch (e) { callback(e); }
+  });
+}
+function authUser(req) {
+  const header = req.headers.authorization || '';
+  const token = header.startsWith('Bearer ') ? header.slice(7) : '';
+  const username = token && accounts.sessions[token];
+  return username ? accounts.users[username] : null;
+}
+function publicProfile(account) {
+  return { username: account.username, profile: account.profile || {} };
+}
+
 // ------------------------------------------------------------------ HTTP
 const server = http.createServer((req, res) => {
   const url = decodeURIComponent((req.url || '/').split('?')[0]);
   if (url === '/healthz') { res.writeHead(200, { 'Content-Type': 'text/plain' }); res.end('ok'); return; }
+  if (url === '/api/account/register' && req.method === 'POST') {
+    return readJson(req, (err, body) => {
+      if (err) return jsonResponse(res, 400, { error: 'Datos inválidos.' });
+      const username = normalizeUsername(body.username);
+      const password = String(body.password || '');
+      if (!/^[a-z0-9_-]{3,24}$/.test(username)) return jsonResponse(res, 400, { error: 'El nombre debe tener 3-24 caracteres: letras, números, _ o -.' });
+      if (password.length < 4 || password.length > 100) return jsonResponse(res, 400, { error: 'La contraseña debe tener entre 4 y 100 caracteres.' });
+      if (accounts.users[username]) return jsonResponse(res, 409, { error: 'Ese nombre de usuario ya existe.' });
+      const passwordData = hashPassword(password);
+      const token = crypto.randomBytes(32).toString('hex');
+      const account = { username, password: passwordData, profile: body.profile || {}, createdAt: Date.now() };
+      accounts.users[username] = account;
+      accounts.sessions[token] = username;
+      saveAccounts();
+      return jsonResponse(res, 201, Object.assign({ token }, publicProfile(account)));
+    });
+  }
+  if (url === '/api/account/login' && req.method === 'POST') {
+    return readJson(req, (err, body) => {
+      if (err) return jsonResponse(res, 400, { error: 'Datos inválidos.' });
+      const username = normalizeUsername(body.username);
+      const account = accounts.users[username];
+      if (!account || !verifyPassword(String(body.password || ''), account.password)) return jsonResponse(res, 401, { error: 'Nombre o contraseña incorrectos.' });
+      const token = crypto.randomBytes(32).toString('hex');
+      accounts.sessions[token] = username;
+      saveAccounts();
+      return jsonResponse(res, 200, Object.assign({ token }, publicProfile(account)));
+    });
+  }
+  if (url === '/api/account/profile') {
+    const account = authUser(req);
+    if (!account) return jsonResponse(res, 401, { error: 'Sesión no válida.' });
+    if (req.method === 'GET') return jsonResponse(res, 200, publicProfile(account));
+    if (req.method === 'PUT') {
+      return readJson(req, (err, body) => {
+        if (err) return jsonResponse(res, 400, { error: 'Perfil inválido.' });
+        account.profile = body.profile && typeof body.profile === 'object' ? body.profile : {};
+        saveAccounts();
+        return jsonResponse(res, 200, publicProfile(account));
+      });
+    }
+  }
   let file = path.normalize(path.join(PUBLIC, url === '/' ? 'index.html' : url));
   if (!file.startsWith(PUBLIC)) { res.writeHead(403); res.end('403'); return; }
   fs.readFile(file, (err, data) => {

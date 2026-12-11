@@ -12,7 +12,7 @@
     name: '', char: 0, team: 0, buildMode: 'preset', build: Sim.normalizeBuild(), animations: Sim.normalizeAnimations(),
     ws: null, myId: null, party: null, screen: 'menu', mode: null,
     match: null, you: -1, snap: null, disp: null, local: null, lt: null, paused: false, ended: false,
-    lastIn: '', lastCd: null, muted: false,
+    lastIn: '', lastCd: null, muted: false, account: null, accountToken: '',
   };
 
   function loadProfile() {
@@ -33,6 +33,105 @@
     const customBuild = app.buildMode === 'custom';
     try { localStorage.setItem('hoopstars.profile', JSON.stringify({ name: app.name, char: app.char, team: app.team, buildMode: app.buildMode, build: app.build, animations: app.animations, muted: app.muted })); } catch (e) { /* ignore */ }
     send({ t: 'profile', name: app.name, char: app.char, team: app.team, customBuild, build: app.build, animations: app.animations });
+    syncAccountProfile();
+  }
+  function accountProfileData() {
+    return {
+      name: app.name, char: app.char, team: app.team,
+      buildMode: app.buildMode, build: app.build, animations: app.animations, muted: app.muted,
+    };
+  }
+  let accountSyncT = null;
+  function syncAccountProfile() {
+    if (!app.accountToken) return;
+    clearTimeout(accountSyncT);
+    accountSyncT = setTimeout(async () => {
+      try {
+        const response = await fetch('/api/account/profile', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + app.accountToken },
+          body: JSON.stringify({ profile: accountProfileData() }),
+        });
+        if (response.status === 401) logoutAccount(false);
+      } catch (e) { /* The server profile may sync when connection is restored. */ }
+    }, 300);
+  }
+  function applyAccountProfile(profile) {
+    if (!profile || typeof profile !== 'object') return;
+    app.name = String(profile.name || app.account.username || 'Jugador').slice(0, 14);
+    app.char = ((profile.char | 0) % CHARS.length + CHARS.length) % CHARS.length;
+    app.team = ((profile.team | 0) % TEAMS.length + TEAMS.length) % TEAMS.length;
+    app.buildMode = profile.buildMode === 'custom' ? 'custom' : 'preset';
+    app.build = Sim.normalizeBuild(profile.build);
+    app.animations = Sim.normalizeAnimations(profile.animations);
+    app.muted = !!profile.muted;
+    R.setMuted(app.muted);
+    try { localStorage.setItem('hoopstars.profile', JSON.stringify(accountProfileData())); } catch (e) { /* ignore */ }
+  }
+  async function restoreAccount() {
+    app.accountToken = '';
+    try { app.accountToken = localStorage.getItem('hoopstars.account.token') || ''; } catch (e) { /* ignore */ }
+    if (!app.accountToken) return;
+    try {
+      const response = await fetch('/api/account/profile', { headers: { Authorization: 'Bearer ' + app.accountToken } });
+      if (!response.ok) { logoutAccount(false); return; }
+      const data = await response.json();
+      app.account = { username: data.username };
+      applyAccountProfile(data.profile);
+      renderMenu();
+    } catch (e) { /* Keep the local profile if the account server is unavailable. */ }
+  }
+  function logoutAccount(clearProfile) {
+    app.account = null;
+    app.accountToken = '';
+    try { localStorage.removeItem('hoopstars.account.token'); } catch (e) { /* ignore */ }
+    if (clearProfile) {
+      try { localStorage.removeItem('hoopstars.profile'); } catch (e) { /* ignore */ }
+      loadProfile();
+    }
+    renderMenu();
+  }
+  function openAccount(mode) {
+    const register = mode === 'register';
+    showPanel(
+      '<div class="panel account-panel"><h2>' + (register ? 'Crear cuenta' : 'Iniciar sesión') + '</h2>' +
+      '<p class="account-note">Recuerda tu contraseña: sin correo no se puede recuperar.</p>' +
+      '<form id="accountForm">' +
+      '<label>Nombre de usuario<input id="accountName" maxlength="24" autocomplete="username" required></label>' +
+      '<label>Contraseña<input id="accountPassword" type="password" maxlength="100" autocomplete="' + (register ? 'new-password' : 'current-password') + '" required></label>' +
+      '<button class="btn primary" type="submit">' + (register ? 'Crear cuenta' : 'Entrar') + '</button>' +
+      '</form><button class="btn ghost" data-act="close-modal">Cancelar</button></div>'
+    );
+    setTimeout(() => {
+      const form = $('#accountForm');
+      if (!form) return;
+      form.onsubmit = async (event) => {
+        event.preventDefault();
+        const username = $('#accountName').value.trim();
+        const password = $('#accountPassword').value;
+        const submit = form.querySelector('button[type="submit"]');
+        submit.disabled = true;
+        try {
+          const response = await fetch('/api/account/' + (register ? 'register' : 'login'), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username, password, profile: accountProfileData() }),
+          });
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.error || 'No se pudo acceder a la cuenta.');
+          app.account = { username: data.username };
+          app.accountToken = data.token;
+          try { localStorage.setItem('hoopstars.account.token', app.accountToken); } catch (e) { /* ignore */ }
+          applyAccountProfile(data.profile);
+          hidePanel();
+          toast(register ? 'Cuenta creada y perfil guardado.' : 'Sesión iniciada.');
+          renderMenu();
+        } catch (e) {
+          toast(e.message);
+          submit.disabled = false;
+        }
+      };
+    }, 0);
   }
   const myInfo = () => ({ name: app.name || 'Jugador', char: app.char, team: app.team, customBuild: app.buildMode === 'custom', build: app.build, animations: app.animations });
 
@@ -68,6 +167,12 @@
   // -------------------------------------------------------------------- menú
   function renderMenu() {
     $('#nameIn').value = app.name;
+    const accountBar = $('#accountBar');
+    if (accountBar) {
+      accountBar.innerHTML = app.account
+        ? '<span class="account-name">👤 ' + esc(app.account.username) + '</span><button class="btn small" data-act="account-sync">Sincronizar</button><button class="btn small ghost" data-act="account-logout">Cerrar sesión</button>'
+        : '<button class="btn small" data-act="account-register">Crear cuenta</button><button class="btn small ghost" data-act="account-login">Iniciar sesión</button>';
+    }
     const c = CHARS[app.char];
     const isCustom = app.buildMode === 'custom';
     $('#buildMode').value = app.buildMode;
@@ -639,6 +744,10 @@
       case 'team': app.team = +el.dataset.i; saveProfile(); renderMenu(); break;
       case 'build-point': adjustBuild(el.dataset.stat, +el.dataset.delta); break;
       case 'garage': openGarage(); break;
+      case 'account-register': openAccount('register'); break;
+      case 'account-login': openAccount('login'); break;
+      case 'account-sync': syncAccountProfile(); toast('Perfil sincronizado con la cuenta.'); break;
+      case 'account-logout': logoutAccount(false); toast('Sesión cerrada. Tu perfil local sigue disponible.'); break;
       case 'mute': app.muted = !app.muted; R.setMuted(app.muted); saveProfile(); renderMenu(); if (app.screen === 'game' && !$('#overlay').classList.contains('hidden')) openPause(); break;
       case 'controls': showPanel(controlsHTML('close-modal')); break;
       case 'controls-game': showPanel(controlsHTML('pause-open')); break;
@@ -740,6 +849,7 @@
   // ------------------------------------------------------------------- inicio
   loadProfile();
   renderMenu();
+  restoreAccount();
   fit();
   updateTouch();
   startLoop();
