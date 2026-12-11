@@ -21,7 +21,7 @@
     two: ['BUCKET!', 'TOO EASY!', 'BUTTER!', 'MID-RANGE MAGIC!', 'CASH!', "HE'S COOKING!", 'WHAT A FINISH!', 'TOUCH OF GOLD!', 'SILKY SMOOTH!', 'COUNT IT!'],
     three: ['FROM DOWNTOWN!', 'BANG!', 'NOTHING BUT NET!', 'LOGO THREE!', 'DEEP!', 'SPLASH!', 'ARE YOU KIDDING ME?!', 'AUTOMATIC!', 'ICE IN HIS VEINS!', 'GOOD NIGHT!'],
     dunk: ['POSTERIZED!!', 'HE JUST FLEW!', 'BOOMSHAKALAKA!', 'GET OUTTA HERE!', 'RIM WRECKER!', 'TOO HIGH!', 'GIVE THIS MAN A MAP!', 'DISRESPECTFUL!', 'HE BROKE THE RIM!', 'WELCOME TO THE HIGHLIGHT REEL!'],
-    block: ['REJECTED!', 'GET THAT OUTTA HERE!', 'NOT IN MY HOUSE!', 'DENIED!'],
+    block: ['REJECTED!', 'GET THAT OUTTA HERE!', 'NOT IN MY HOUSE!', 'DENIED!', 'GIMME THAT SHIT!'],
   };
   const SHOP_CATALOG = {
     uniforms: [
@@ -69,6 +69,8 @@
       { id: 'colors', name: 'Grada de colores', price: 0, requirement: 'Incluido', category: 'crowd', icon: '🙌', accent: '#ffd34d' },
       { id: 'ultras', name: 'Ultras con banderas', price: 900, requirement: '25 victorias', category: 'crowd', icon: '🚩', accent: '#ff5268' },
       { id: 'mascots', name: 'Mascotas de grada', price: 1600, requirement: '50 victorias', category: 'crowd', icon: '🐯', accent: '#b8ee4b' },
+      { id: 'packed', name: 'Grada a reventar', price: 2400, requirement: '75 victorias', category: 'crowd', icon: '📣', accent: '#ff9d42' },
+      { id: 'superfans', name: 'Arena legendaria', price: 3600, requirement: '100 victorias', category: 'crowd', icon: '🏟️', accent: '#ffd34d' },
     ],
     shorts: [
       { id: 'classic', name: 'Short clásico', price: 0, requirement: 'Incluido', category: 'shorts', icon: '🩳', accent: '#ffffff' },
