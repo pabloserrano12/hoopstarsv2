@@ -8,6 +8,7 @@
   const W = 960, H = 540, FLOOR = 470, G = 1800, BR = 11, PH = 90;
   const HOOP_Y = 260, THREE = 300, DT = 1 / 60;
   const SHOT_V = 620, JUMP_V = 640;
+  const FIT_ENTRY_SECONDS = 1, FIT_PLAYER_SECONDS = 5;
   const ANIMATION_PACKS = [
     { id: 'neon', name: 'Neon District', icon: '🌃', accent: '#36c9ff', price: 0, requirement: 'Incluido', rarity: 'FREE', desc: 'Centro urbano neón', effects: { two: ['arcade', 'prism', 'comet'], three: ['lightning', 'prism', 'fireworks'], dunk: ['shockwave', 'comic', 'lightning'], block: ['lightning', 'arcade', 'shockwave'] } },
     { id: 'ruby', name: 'Ruby Showtime', icon: '💎', accent: '#ff5268', price: 450, requirement: '5 victorias', rarity: 'EPIC', desc: 'Escenario rojo y destellos', effects: { two: ['inferno', 'meteor', 'confetti'], three: ['fireworks', 'comet', 'bang'], dunk: ['shockwave', 'comic', 'meteor'], block: ['inferno', 'shockwave', 'comic'] } },
@@ -801,7 +802,7 @@
   }
 
   return {
-    W, H, FLOOR, PH, G, BR, HOOP_Y, THREE, DT, CHARS, TEAMS, HOOPS,
+    W, H, FLOOR, PH, G, BR, HOOP_Y, THREE, DT, CHARS, TEAMS, HOOPS, FIT_ENTRY_SECONDS, FIT_PLAYER_SECONDS,
     ANIMATION_PACKS, SHOP_CATALOG, ANIMATION_OPTIONS, DEFAULT_ANIMATIONS, normalizeAnimations, animationPack, packAnimation, packMoment,
     BUILD_STATS, BUILD_POINTS, BUILD_MIN, BUILD_MAX, DEFAULT_BUILD, normalizeBuild, buildStats,
     DEFAULT_CUSTOMIZATION, normalizeCustomization,
