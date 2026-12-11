@@ -16,6 +16,35 @@
     { id: 'gold', name: 'Golden Hour', icon: '🏆', accent: '#ffd34d', price: 1200, requirement: '20 victorias', rarity: 'MYTHIC', desc: 'Oro, cámaras y éxitos', effects: { two: ['starburst', 'confetti', 'coinrain'], three: ['fireworks', 'comet', 'golden'], dunk: ['meteor', 'shockwave', 'coinrain'], block: ['comic', 'shockwave', 'golden'] } },
     { id: 'ice', name: 'Icebreak League', icon: '❄️', accent: '#78ecff', price: 950, requirement: '25 bloques', rarity: 'ÉPICO', desc: 'Hielo, niebla y auroras', effects: { two: ['prism', 'rainbow', 'arctic'], three: ['comet', 'lightning', 'arctic'], dunk: ['meteor', 'starburst', 'arctic'], block: ['lightning', 'prism', 'arctic'] } },
   ];
+  const SHOP_CATALOG = {
+    packs: ANIMATION_PACKS.map((pack) => ({ id: pack.id, name: pack.name, price: pack.price, requirement: pack.requirement, category: 'packs', accent: pack.accent, icon: pack.icon })),
+    uniforms: [
+      { id: 'classic', name: 'Clásica', price: 0, requirement: 'Incluido', category: 'uniforms', icon: '👕', accent: '#ffffff' },
+      { id: 'striped', name: 'Rayas calle', price: 220, requirement: '10 puntos', category: 'uniforms', icon: '🏀', accent: '#ffb52e' },
+      { id: 'split', name: 'Mitad y mitad', price: 480, requirement: '5 victorias', category: 'uniforms', icon: '◐', accent: '#5dd6ff' },
+      { id: 'galaxy', name: 'Galaxy Jersey', price: 760, requirement: '10 mates', category: 'uniforms', icon: '🌌', accent: '#b67cff' },
+      { id: 'chrome', name: 'Chrome Elite', price: 1100, requirement: '20 victorias', category: 'uniforms', icon: '◆', accent: '#dfeaff' },
+    ],
+    colors: [
+      { id: 'team', name: 'Color del equipo', price: 0, requirement: 'Incluido', category: 'colors', icon: '🎨', accent: '#ffffff' },
+      { id: 'cyan', name: 'Cian eléctrico', price: 180, requirement: '3 victorias', category: 'colors', icon: '🔵', accent: '#36c9ff' },
+      { id: 'pink', name: 'Fucsia explosivo', price: 260, requirement: '5 triples', category: 'colors', icon: '🩷', accent: '#ff4f8b' },
+      { id: 'lime', name: 'Volt verde', price: 340, requirement: '8 bloqueos', category: 'colors', icon: '🟢', accent: '#b8ee4b' },
+      { id: 'gold', name: 'Oro campeón', price: 700, requirement: '15 victorias', category: 'colors', icon: '🟡', accent: '#ffd34d' },
+    ],
+    shoes: [
+      { id: 'court', name: 'Zapatillas básicas', price: 0, requirement: 'Incluido', category: 'shoes', icon: '👟', accent: '#f4f4f4' },
+      { id: 'sky', name: 'Sky Dunks', price: 300, requirement: '5 mates', category: 'shoes', icon: '👟', accent: '#36c9ff' },
+      { id: 'fire', name: 'Firecourt', price: 520, requirement: '8 victorias', category: 'shoes', icon: '🔥', accent: '#ff6a38' },
+      { id: 'void', name: 'Void Leapers', price: 850, requirement: '12 mates', category: 'shoes', icon: '🪐', accent: '#b67cff' },
+    ],
+    commentators: [
+      { id: 'classic', name: 'Clásico', price: 0, requirement: 'Incluido', category: 'commentators', icon: '🎙️', accent: '#ffd34d' },
+      { id: 'street', name: 'Street Hype', price: 280, requirement: '6 triples', category: 'commentators', icon: '📢', accent: '#ff5268' },
+      { id: 'arena', name: 'Arena Legend', price: 540, requirement: '10 victorias', category: 'commentators', icon: '🏟️', accent: '#36c9ff' },
+      { id: 'comedy', name: 'Comedy Crew', price: 620, requirement: '12 mates', category: 'commentators', icon: '🤡', accent: '#b8ee4b' },
+    ],
+  };
   const ANIMATION_OPTIONS = {
     general: ['classic', 'arcade', 'flow'],
     run: ['stride', 'bounce', 'glide'],
@@ -89,6 +118,22 @@
     for (const key of BUILD_STATS) stats[key] = 0.75 + build[key] * 0.05;
     return stats;
   }
+  const DEFAULT_CUSTOMIZATION = {
+    skin: '#f1c27d', hair: '#2b1b0e', jersey: 'classic', shorts: 'classic',
+    shoes: 'court', accent: '#ffffff', commentator: 'classic',
+  };
+  function normalizeCustomization(value) {
+    value = value && typeof value === 'object' ? value : {};
+    return {
+      skin: /^#[0-9a-f]{6}$/i.test(value.skin) ? value.skin : DEFAULT_CUSTOMIZATION.skin,
+      hair: /^#[0-9a-f]{6}$/i.test(value.hair) ? value.hair : DEFAULT_CUSTOMIZATION.hair,
+      jersey: String(value.jersey || 'classic').slice(0, 24),
+      shorts: String(value.shorts || 'classic').slice(0, 24),
+      shoes: String(value.shoes || 'court').slice(0, 24),
+      accent: /^#[0-9a-f]{6}$/i.test(value.accent) ? value.accent : DEFAULT_CUSTOMIZATION.accent,
+      commentator: String(value.commentator || 'classic').slice(0, 24),
+    };
+  }
 
   const CHARS = [
     { name: 'Rex',    skin: '#f1c27d', hair: '#2b1b0e', speed: 1.00, jump: 1.00, shoot: 1.00, steal: 1.00, block: 1.00, desc: 'Equilibrado' },
@@ -100,6 +145,11 @@
     { name: 'Nova',   skin: '#f5cba7', hair: '#a33a2a', speed: 1.06, jump: 1.03, shoot: 1.05, steal: 0.92, block: 0.92, desc: 'Anotador' },
     { name: 'Dash',   skin: '#6f4e37', hair: '#111111', speed: 1.15, jump: 0.95, shoot: 0.90, steal: 1.10, block: 0.95, desc: 'Velocista' },
   ];
+  SHOP_CATALOG.characters = CHARS.map((char, index) => ({
+    id: 'char-' + index, name: char.name, price: index === 0 ? 0 : 320 + index * 180,
+    requirement: index === 0 ? 'Incluido' : (index < 4 ? '3 victorias' : '12 victorias'),
+    category: 'characters', icon: index === 0 ? '🏀' : '⭐', accent: char.skin,
+  }));
   const TEAMS = [
     { name: 'Tigres',    c1: '#e8552b', c2: '#ffffff' },
     { name: 'Tiburones', c1: '#1f77d0', c2: '#e8f1ff' },
@@ -252,10 +302,13 @@
     g.last = p.side;
     g.phase = 'scored'; g.phaseT = 1.7;
     b.live = false; b.vx *= 0.25; b.vy = Math.max(b.vy * 0.6, 150);
+    const cinematic = (dunk || b.shotThree) && rnd() < 0.12 ? (dunk ? 'poster' : 'downtown') : '';
+    if (cinematic) g.phaseT = 2.6;
     g.ev.push({
       e: 'score', p: p.side, scorer: i, defender: defender ? defender.i : -1,
       pts, three: !dunk && b.shotThree ? 1 : 0, dunk: dunk ? 1 : 0,
       fxIndex: nextFxIndex(g, i, kind), x: HOOPS[p.side].cx, y: HOOP_Y,
+      cinematic,
       scorerX: p.x, scorerY: p.y - PH, targetX: defender ? defender.x : HOOPS[p.side].cx, targetY: defender ? defender.y - PH : HOOP_Y,
     });
   }
@@ -709,8 +762,9 @@
 
   return {
     W, H, FLOOR, PH, G, BR, HOOP_Y, THREE, DT, CHARS, TEAMS, HOOPS,
-    ANIMATION_PACKS, ANIMATION_OPTIONS, DEFAULT_ANIMATIONS, normalizeAnimations, animationPack, packAnimation, packMoment,
+    ANIMATION_PACKS, SHOP_CATALOG, ANIMATION_OPTIONS, DEFAULT_ANIMATIONS, normalizeAnimations, animationPack, packAnimation, packMoment,
     BUILD_STATS, BUILD_POINTS, BUILD_MIN, BUILD_MAX, DEFAULT_BUILD, normalizeBuild, buildStats,
+    DEFAULT_CUSTOMIZATION, normalizeCustomization,
     createGame, step, snapshot, setInput, newAI, aiStep,
   };
 });

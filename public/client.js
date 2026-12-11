@@ -13,7 +13,9 @@
     ws: null, myId: null, party: null, screen: 'menu', mode: null,
     match: null, you: -1, snap: null, disp: null, local: null, lt: null, paused: false, ended: false,
     lastIn: '', lastCd: null, muted: false, account: null, accountToken: '',
-    shop: { coins: 0, owned: ['neon'], stats: { matches: 0, wins: 0, threes: 0, dunks: 0, blocks: 0 } },
+    shop: { coins: 0, owned: ['neon', 'uniforms:classic', 'colors:team', 'shoes:court', 'characters:char-0', 'commentators:classic'], stats: { matches: 0, wins: 0, threes: 0, dunks: 0, blocks: 0 } },
+    customization: Sim.normalizeCustomization(),
+    shopCategory: 'packs',
     rewardGuard: null,
   };
 
@@ -23,9 +25,10 @@
     const keys = ['matches', 'wins', 'threes', 'dunks', 'blocks'];
     const normalizedStats = {};
     for (const key of keys) normalizedStats[key] = Math.max(0, Math.floor(Number(stats[key]) || 0));
-    const owned = Array.isArray(value.owned) ? value.owned.filter((id) => Sim.ANIMATION_PACKS.some((pack) => pack.id === id)) : [];
+    const owned = Array.isArray(value.owned) ? value.owned.filter((id) => typeof id === 'string').slice(0, 500) : [];
     if (!owned.includes('neon')) owned.unshift('neon');
-    return { coins: Math.max(0, Math.floor(Number(value.coins) || 0)), owned, stats: normalizedStats };
+    for (const basic of ['uniforms:classic', 'colors:team', 'shoes:court', 'characters:char-0', 'commentators:classic']) if (!owned.includes(basic)) owned.push(basic);
+    return { coins: Math.max(0, Math.floor(Number(value.coins) || 0)), owned, stats: normalizedStats, unlockAll: value.unlockAll === true };
   }
   function recordShopEvent(event) {
     if (!event) return;
@@ -55,6 +58,7 @@
       app.build = Sim.normalizeBuild(p.build);
       app.animations = Sim.normalizeAnimations(p.animations);
       app.muted = !!p.muted;
+      app.customization = Sim.normalizeCustomization(p.customization);
       app.shop = normalizeShop(p.shop);
     } catch (e) { /* ignore */ }
     if (!app.name) app.name = 'Jugador' + (100 + Math.floor(Math.random() * 900));
@@ -62,15 +66,15 @@
   }
   function saveProfile() {
     const customBuild = app.buildMode === 'custom';
-    try { localStorage.setItem('hoopstars.profile', JSON.stringify({ name: app.name, char: app.char, team: app.team, buildMode: app.buildMode, build: app.build, animations: app.animations, muted: app.muted, shop: app.shop })); } catch (e) { /* ignore */ }
-    send({ t: 'profile', name: app.name, char: app.char, team: app.team, customBuild, build: app.build, animations: app.animations });
+    try { localStorage.setItem('hoopstars.profile', JSON.stringify({ name: app.name, char: app.char, team: app.team, buildMode: app.buildMode, build: app.build, animations: app.animations, muted: app.muted, shop: app.shop, customization: app.customization })); } catch (e) { /* ignore */ }
+    send({ t: 'profile', name: app.name, char: app.char, team: app.team, customBuild, build: app.build, animations: app.animations, customization: app.customization });
     syncAccountProfile();
   }
   function accountProfileData() {
     return {
       name: app.name, char: app.char, team: app.team,
       buildMode: app.buildMode, build: app.build, animations: app.animations, muted: app.muted,
-      shop: app.shop,
+      shop: app.shop, customization: app.customization,
     };
   }
   let accountSyncT = null;
@@ -98,6 +102,7 @@
     app.animations = Sim.normalizeAnimations(profile.animations);
     app.muted = !!profile.muted;
     app.shop = normalizeShop(profile.shop);
+    app.customization = Sim.normalizeCustomization(profile.customization);
     R.setMuted(app.muted);
     try { localStorage.setItem('hoopstars.profile', JSON.stringify(accountProfileData())); } catch (e) { /* ignore */ }
   }
@@ -166,7 +171,7 @@
       };
     }, 0);
   }
-  const myInfo = () => ({ name: app.name || 'Jugador', char: app.char, team: app.team, customBuild: app.buildMode === 'custom', build: app.build, animations: app.animations });
+  const myInfo = () => ({ name: app.name || 'Jugador', char: app.char, team: app.team, customBuild: app.buildMode === 'custom', build: app.build, animations: app.animations, customization: app.customization });
 
   // -------------------------------------------------------------- pantallas
   function showScreen(name) {
@@ -250,21 +255,71 @@
     if (pack.id === 'ice') return s.blocks >= 25;
     return true;
   }
+  function isShopItemEquipped(category, id) {
+    if (category === 'packs') return app.animations.pack === id;
+    if (category === 'uniforms') return app.customization.jersey === id;
+    if (category === 'colors') return app.customization.accent === (Sim.SHOP_CATALOG.colors.find((item) => item.id === id) || {}).accent;
+    if (category === 'shoes') return app.customization.shoes === id;
+    if (category === 'characters') return app.char === Number(id.replace('char-', '') || 0);
+    if (category === 'commentators') return app.customization.commentator === id;
+    return false;
+  }
+  function shopItemRequirementMet(category, item) {
+    if (item.price === 0 || item.requirement === 'Incluido') return true;
+    const s = app.shop.stats, id = item.id;
+    if (category === 'packs') return shopRequirementMet(item);
+    if (category === 'uniforms') return id === 'striped' ? s.threes >= 0 : id === 'split' ? s.wins >= 5 : id === 'galaxy' ? s.dunks >= 10 : s.wins >= 20;
+    if (category === 'colors') return id === 'cyan' ? s.wins >= 3 : id === 'pink' ? s.threes >= 5 : id === 'lime' ? s.blocks >= 8 : s.wins >= 15;
+    if (category === 'shoes') return id === 'sky' ? s.dunks >= 5 : id === 'fire' ? s.wins >= 8 : s.dunks >= 12;
+    if (category === 'characters') return id === 'char-0' || s.wins >= (Number(id.replace('char-', '') || 0) < 4 ? 3 : 12);
+    if (category === 'commentators') return id === 'street' ? s.threes >= 6 : id === 'arena' ? s.wins >= 10 : s.dunks >= 12;
+    return true;
+  }
   function openShop() {
-    const cards = Sim.ANIMATION_PACKS.map((pack) => {
-      const styles = [...new Set(Object.keys(pack.effects).reduce((all, key) => all.concat(pack.effects[key]), []))];
-      const owned = app.shop.owned.includes(pack.id), equipped = app.animations.pack === pack.id, ready = shopRequirementMet(pack);
-      const status = owned ? (equipped ? 'Equipado' : 'Equipar') : (ready ? pack.price + ' monedas' : pack.requirement);
+    const labels = { packs: 'Packs', uniforms: 'Equipaciones', colors: 'Colores', characters: 'Personajes', shoes: 'Zapatillas', commentators: 'Comentarista' };
+    const tabs = Object.keys(labels).map((key) => '<button type="button" class="shop-tab' + (app.shopCategory === key ? ' active' : '') + '" data-shop-category="' + key + '">' + labels[key] + '</button>').join('');
+    const items = app.shopCategory === 'packs' ? Sim.SHOP_CATALOG.packs : Sim.SHOP_CATALOG[app.shopCategory];
+    const cards = items.map((item) => {
+      const ownedKey = app.shopCategory === 'packs' ? item.id : app.shopCategory + ':' + item.id;
+      const owned = app.shop.owned.includes(ownedKey);
+      const equipped = isShopItemEquipped(app.shopCategory, item.id);
+      const ready = shopItemRequirementMet(app.shopCategory, item);
+      const status = owned ? (equipped ? 'Equipado' : 'Equipar') : (ready ? item.price + ' monedas' : item.requirement);
       return '<button type="button" class="pack-card shop-card' + (equipped ? ' selected' : '') + (owned ? '' : ' locked') +
-        '" style="--pack-accent:' + pack.accent + '" data-shop-pack="' + pack.id + '" aria-pressed="' + equipped + '">' +
-        '<span class="pack-icon">' + pack.icon + '</span><b>' + pack.name + '</b><small>' + pack.desc + '</small>' +
-        '<span class="pack-rarity" style="color:' + pack.accent + '">' + pack.rarity + '</span>' +
-        '<span class="pack-preview">' + styles.map((style) => '<i title="' + style + '">' + animationIcons[style] + '</i>').join('') + '</span>' +
+        '" style="--pack-accent:' + item.accent + '" data-shop-category="' + app.shopCategory + '" data-shop-item="' + item.id + '">' +
+        '<span class="pack-icon">' + item.icon + '</span><b>' + item.name + '</b>' +
+        '<span class="pack-rarity" style="color:' + item.accent + '">' + (app.shopCategory === 'packs' ? 'ANIMACIÓN · PACK' : labels[app.shopCategory].toUpperCase()) + '</span>' +
         '<span class="pack-price">' + (owned ? '✓ ' : ready ? '🪙 ' : '🔒 ') + status + '</span></button>';
     }).join('');
-    showPanel('<div class="panel shop"><h2>🏪 Pack Shop</h2><p class="shop-wallet">🪙 <b>' + app.shop.coins + '</b> monedas</p>' +
-      '<div class="pack-grid">' + cards + '</div><div class="shop-stats">Victorias: <b>' + app.shop.stats.wins + '</b> · Triples: <b>' + app.shop.stats.threes + '</b> · Mates: <b>' + app.shop.stats.dunks + '</b> · Bloqueos: <b>' + app.shop.stats.blocks + '</b></div>' +
+    showPanel('<div class="panel shop"><h2>🏪 Tienda Hoops</h2><p class="shop-wallet">🪙 <b>' + app.shop.coins + '</b> monedas</p>' +
+      '<div class="shop-tabs">' + tabs + '</div><div class="pack-grid shop-grid">' + cards + '</div>' +
+      '<div class="shop-code"><label>Código de tienda<input id="shopCode" maxlength="12" autocomplete="off" placeholder="Escribe un código"></label><button class="btn small" data-act="shop-code">Aplicar</button></div>' +
+      '<div class="shop-stats">Victorias: <b>' + app.shop.stats.wins + '</b> · Triples: <b>' + app.shop.stats.threes + '</b> · Mates: <b>' + app.shop.stats.dunks + '</b> · Bloqueos: <b>' + app.shop.stats.blocks + '</b></div>' +
       '<button class="btn primary" data-act="close-modal">Cerrar</button></div>');
+  }
+  function toggleUnlockCode() {
+    const input = $('#shopCode');
+    if (!input || input.value.toLowerCase().trim() !== 'pppp') { toast('Código incorrecto.'); return; }
+    if (app.shop.unlockAll) {
+      app.shop.unlockAll = false;
+      app.shop.coins = 0;
+      app.shop.stats = { matches: 0, wins: 0, threes: 0, dunks: 0, blocks: 0 };
+      app.shop.owned = ['neon', 'uniforms:classic', 'colors:team', 'shoes:court', 'characters:char-0', 'commentators:classic'];
+      app.animations = Sim.normalizeAnimations({ pack: 'neon' });
+      app.char = 0;
+      app.customization = Sim.normalizeCustomization();
+      toast('Todo volvió a la configuración básica.');
+    } else {
+      app.shop.unlockAll = true;
+      app.shop.coins = 99999;
+      app.shop.owned = ['neon'];
+      for (const category of ['packs', 'uniforms', 'colors', 'shoes', 'characters', 'commentators']) {
+        for (const item of Sim.SHOP_CATALOG[category]) app.shop.owned.push(category === 'packs' ? item.id : category + ':' + item.id);
+      }
+      toast('¡Todo desbloqueado!');
+    }
+    input.value = '';
+    saveProfile(); renderMenu(); openShop();
   }
   function adjustBuild(stat, delta) {
     if (!Sim.BUILD_STATS.includes(stat)) return;
@@ -275,22 +330,36 @@
     saveProfile(); renderMenu();
   }
   $('#modal').addEventListener('click', (e) => {
-    const choice = e.target.closest('[data-shop-pack]');
+    const tab = e.target.closest('[data-shop-category][data-shop-category]:not([data-shop-item])');
+    if (tab) { app.shopCategory = tab.dataset.shopCategory; openShop(); return; }
+    const choice = e.target.closest('[data-shop-item]');
     if (!choice) return;
-    const pack = Sim.animationPack(choice.dataset.shopPack);
-    const owned = app.shop.owned.includes(pack.id);
+    const category = choice.dataset.shopCategory, id = choice.dataset.shopItem;
+    const item = (category === 'packs' ? Sim.SHOP_CATALOG.packs : Sim.SHOP_CATALOG[category]).find((entry) => entry.id === id);
+    if (!item) return;
+    const ownedKey = category === 'packs' ? id : category + ':' + id;
+    const owned = app.shop.owned.includes(ownedKey);
     if (owned) {
-      app.animations = Sim.normalizeAnimations(Object.assign({}, app.animations, { pack: pack.id }));
-      saveProfile(); renderMenu(); openShop();
-      return;
+      if (category === 'packs') app.animations = Sim.normalizeAnimations(Object.assign({}, app.animations, { pack: id }));
+      if (category === 'uniforms') app.customization.jersey = id;
+      if (category === 'colors') app.customization.accent = item.accent;
+      if (category === 'shoes') app.customization.shoes = id;
+      if (category === 'characters') { app.char = Number(id.replace('char-', '') || 0); }
+      if (category === 'commentators') app.customization.commentator = id;
+      saveProfile(); renderMenu(); openShop(); return;
     }
-    if (!shopRequirementMet(pack)) { toast('Aún no cumples el requisito: ' + pack.requirement + '.'); return; }
-    if (app.shop.coins < pack.price) { toast('Necesitas ' + (pack.price - app.shop.coins) + ' monedas más.'); return; }
-    app.shop.coins -= pack.price;
-    app.shop.owned.push(pack.id);
-    app.animations = Sim.normalizeAnimations(Object.assign({}, app.animations, { pack: pack.id }));
+    if (!shopItemRequirementMet(category, item)) { toast('Aún no cumples el requisito: ' + item.requirement + '.'); return; }
+    if (app.shop.coins < item.price) { toast('Necesitas ' + (item.price - app.shop.coins) + ' monedas más.'); return; }
+    app.shop.coins -= item.price;
+    app.shop.owned.push(ownedKey);
+    if (category === 'packs') app.animations = Sim.normalizeAnimations(Object.assign({}, app.animations, { pack: id }));
+    if (category === 'uniforms') app.customization.jersey = id;
+    if (category === 'colors') app.customization.accent = item.accent;
+    if (category === 'shoes') app.customization.shoes = id;
+    if (category === 'characters') app.char = Number(id.replace('char-', '') || 0);
+    if (category === 'commentators') app.customization.commentator = id;
     saveProfile(); renderMenu();
-    toast(pack.name + ' desbloqueado y equipado.');
+    toast(item.name + ' desbloqueado y equipado.');
     openShop();
   });
   $('#nameIn').addEventListener('input', (e) => { app.name = e.target.value.slice(0, 14); saveProfile(); });
@@ -404,6 +473,9 @@
     }, teamMark: (player) => {
       const owner = profile(player);
       return owner ? TEAMS[owner.team % TEAMS.length].name.slice(0, 1) : '★';
+    }, commentator: (player) => {
+      const owner = profile(player);
+      return owner && owner.customization ? owner.customization.commentator : 'classic';
     } };
   }
   function currentInfo() {
@@ -806,6 +878,7 @@
       case 'team': app.team = +el.dataset.i; saveProfile(); renderMenu(); break;
       case 'build-point': adjustBuild(el.dataset.stat, +el.dataset.delta); break;
       case 'shop': openShop(); break;
+      case 'shop-code': toggleUnlockCode(); break;
       case 'account-register': openAccount('register'); break;
       case 'account-login': openAccount('login'); break;
       case 'account-sync': syncAccountProfile(); toast('Perfil sincronizado con la cuenta.'); break;
