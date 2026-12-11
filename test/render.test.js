@@ -9,6 +9,25 @@ global.window = {};
 require('../public/render.js');
 const R = global.window.R;
 
+test('fit scan stages every player together before scanning each player upward', () => {
+  const twoPlayers = Sim.createGame({ players: [{}, {}], countdown: Sim.FIT_ENTRY_SECONDS + 2 * Sim.FIT_PLAYER_SECONDS, intro: true });
+  let state = R.getFitCheckState(Sim.snapshot(twoPlayers), 2);
+  assert.equal(state.entering, true);
+  assert.equal(state.entryProgress, 0);
+
+  Sim.step(twoPlayers, Sim.FIT_ENTRY_SECONDS + 0.1);
+  state = R.getFitCheckState(Sim.snapshot(twoPlayers), 2);
+  assert.equal(state.entering, false);
+  assert.equal(state.playerIndex, 0);
+  assert.ok(state.scanProgress > 0 && state.scanProgress < 0.1);
+
+  const fourPlayers = Sim.createGame({ players: [{}, {}, {}, {}], countdown: Sim.FIT_ENTRY_SECONDS + 4 * Sim.FIT_PLAYER_SECONDS, intro: true });
+  Sim.step(fourPlayers, Sim.FIT_ENTRY_SECONDS + 2 * Sim.FIT_PLAYER_SECONDS + 0.5);
+  state = R.getFitCheckState(Sim.snapshot(fourPlayers), 4);
+  assert.equal(state.playerIndex, 2);
+  assert.equal(state.entering, false);
+});
+
 test('every animation pack references a supported full-screen effect', () => {
   for (const pack of Sim.ANIMATION_PACKS) {
     for (const styles of Object.values(pack.effects)) {

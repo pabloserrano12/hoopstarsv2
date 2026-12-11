@@ -614,7 +614,8 @@
       info[0] = Object.assign({}, info[0], { side: 0 }); info[1] = Object.assign({}, info[1], { side: 0 });
       info[2] = Object.assign({}, info[2], { side: 1 }); info[3] = Object.assign({}, info[3], { side: 1 });
     }
-    const g = Sim.createGame({ duration: o.training ? 60 : 60, training: !!o.training, players: info, countdown: o.training ? 3 : info.length * 5, intro: !o.training });
+    const countdown = o.training ? 3 : Sim.FIT_ENTRY_SECONDS + info.length * Sim.FIT_PLAYER_SECONDS;
+    const g = Sim.createGame({ duration: o.training ? 60 : 60, training: !!o.training, players: info, countdown, intro: !o.training });
     const ai = info.map((player, index) => index === 0 ? null : Sim.newAI(o.training ? 0 : (o.diff || 2)));
     app.local = { g, ai, acc: 0, info, kind: o.kind, diff: o.diff, training: !!o.training, endShown: false, opts: Object.assign({}, o, { size }), matchKey: 'local:' + Date.now() };
     app.mode = 'local'; app.match = null; app.you = 0; app.paused = false; app.ended = false; app.lastCd = null;

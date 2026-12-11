@@ -418,7 +418,10 @@ function startMatch(a, b, o) {
     conns, specs: new Set(), ended: false, endSent: false, rematch: new Set(), teamSize,
     info,
   };
-  m.g = Sim.createGame({ duration: o.dur, countdown: conns.length * 5, intro: true, players: m.info });
+  m.g = Sim.createGame({
+    duration: o.dur, countdown: Sim.FIT_ENTRY_SECONDS + conns.length * Sim.FIT_PLAYER_SECONDS,
+    intro: true, players: m.info,
+  });
   matches.set(m.id, m);
   conns.forEach((c, i) => { c.match = m; c.slot = i; });
   conns.forEach(stopSpectating);

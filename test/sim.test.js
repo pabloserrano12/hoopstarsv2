@@ -74,12 +74,13 @@ test('shop catalog starts with basic items and covers every customization catego
   assert.equal(Sim.normalizeCustomization({ hairStyle: 'invalid', face: 'invalid', crowd: 'invalid' }).crowd, 'colors');
 });
 
-test('pre-game fit-check countdown lasts five seconds per roster player', () => {
+test('pre-game fit-check countdown includes a shared entrance and five seconds per player', () => {
   const players = [{}, {}, {}, {}];
-  const game = Sim.createGame({ players, countdown: players.length * 5, intro: true });
+  const countdown = Sim.FIT_ENTRY_SECONDS + players.length * Sim.FIT_PLAYER_SECONDS;
+  const game = Sim.createGame({ players, countdown, intro: true });
   assert.equal(Sim.snapshot(game).intro, 1);
-  assert.equal(game.phaseT, 20);
-  Sim.step(game, 19.9);
+  assert.equal(game.phaseT, 21);
+  Sim.step(game, 20.9);
   assert.equal(game.phase, 'countdown');
   assert.equal(game.intro, true);
   Sim.step(game, 0.11);

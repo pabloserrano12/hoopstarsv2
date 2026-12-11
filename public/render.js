@@ -1202,47 +1202,138 @@
     ctx.restore();
   };
 
-  R.drawFitCheck = function (ctx, s, info, t) {
-    const total = info.length * 5;
+  R.getFitCheckState = function (s, playerCount) {
+    const count = Math.max(1, playerCount | 0);
+    const total = Sim.FIT_ENTRY_SECONDS + count * Sim.FIT_PLAYER_SECONDS;
     const elapsed = Math.max(0, Math.min(total - 0.001, total - s.pt));
-    const slot = Math.min(info.length - 1, Math.floor(elapsed / 5));
-    const progress = (elapsed - slot * 5) / 5;
-    const player = info[slot], team = TEAMS[player.team % TEAMS.length];
+    const entering = elapsed < Sim.FIT_ENTRY_SECONDS;
+    const scanElapsed = Math.max(0, elapsed - Sim.FIT_ENTRY_SECONDS);
+    const playerIndex = Math.min(count - 1, Math.floor(scanElapsed / Sim.FIT_PLAYER_SECONDS));
+    return {
+      entering, elapsed, playerIndex,
+      entryProgress: Math.min(1, elapsed / Sim.FIT_ENTRY_SECONDS),
+      scanProgress: entering ? 0 : (scanElapsed - playerIndex * Sim.FIT_PLAYER_SECONDS) / Sim.FIT_PLAYER_SECONDS,
+      total,
+    };
+  };
+
+  R.drawFitCheck = function (ctx, s, info, t) {
+    if (!info || !info.length) return;
+    const state = R.getFitCheckState(s, info.length);
+    const player = info[state.playerIndex];
+    const teamOf = (index) => {
+      const owner = info[index];
+      return owner.side == null ? (info.length === 4 ? Math.floor(index / 2) : index % 2) : owner.side;
+    };
+    const team = TEAMS[player.team % TEAMS.length];
     const customization = Sim.normalizeCustomization(player.customization);
-    const phase = progress < 0.28 ? 'CAMISETA' : progress < 0.54 ? 'ZAPATILLAS' : progress < 0.79 ? 'PELO & CARA' : 'FIT COMPLETO';
-    ctx.save(); ctx.fillStyle = 'rgba(5,7,23,.9)'; ctx.fillRect(0, 0, W, H);
-    const light = ctx.createRadialGradient(330, 330, 20, 330, 330, 360);
-    light.addColorStop(0, team.c1 + 'aa'); light.addColorStop(1, 'rgba(5,7,23,0)');
-    ctx.fillStyle = light; ctx.fillRect(0, 0, 650, H);
-    for (let i = 0; i < 16; i++) {
-      const x = 70 + i * 36, h = 70 + (i * 43 % 130);
-      ctx.fillStyle = i % 2 ? 'rgba(255,255,255,.035)' : 'rgba(255,255,255,.07)';
-      ctx.save(); ctx.translate(x, 0); ctx.rotate(-0.2); ctx.fillRect(0, 0, 10, h + 150); ctx.restore();
+    const positions = info.map((_, index) => {
+      const playerSide = teamOf(index);
+      if (info.length === 2) return playerSide === 0 ? 300 : 660;
+      const members = info.map((_, i) => i).filter((i) => teamOf(i) === playerSide);
+      const memberIndex = members.indexOf(index);
+      const spacing = info.length === 4 ? 170 : 126;
+      const center = playerSide === 0 ? 315 : 645;
+      return center + (memberIndex - (members.length - 1) / 2) * spacing;
+    });
+    const accent = customization.accent === '#ffffff' ? Sim.animationPack(player.animations && player.animations.pack).accent : customization.accent;
+    const shopName = (category, id) => {
+      const items = Sim.SHOP_CATALOG[category] || [];
+      const found = items.find((item) => item.id === id);
+      return found ? found.name : id;
+    };
+    const phase = state.scanProgress < 0.25 ? 'ZAPATILLAS' : state.scanProgress < 0.5 ? 'SHORTS' :
+      state.scanProgress < 0.75 ? 'CAMISETA' : 'PELO Y CARA';
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(5,7,23,.96)'; ctx.fillRect(0, 0, W, H);
+
+    const drawStage = () => {
+      const wall = ctx.createLinearGradient(0, 0, 0, FLOOR);
+      wall.addColorStop(0, '#101632'); wall.addColorStop(1, '#26254b');
+      ctx.fillStyle = wall; ctx.fillRect(0, 0, W, FLOOR + 4);
+      for (let i = 0; i < 5; i++) {
+        const x = 90 + i * 195;
+        const glow = ctx.createRadialGradient(x, 28, 4, x, 28, 235);
+        glow.addColorStop(0, 'rgba(255,255,255,.24)'); glow.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = glow; ctx.fillRect(x - 235, 0, 470, 340);
+      }
+      ctx.fillStyle = '#151a37'; ctx.fillRect(0, FLOOR - 44, W, H - FLOOR + 44);
+      const runway = ctx.createLinearGradient(0, FLOOR - 24, 0, H);
+      runway.addColorStop(0, '#59617e'); runway.addColorStop(0.14, '#252d4f'); runway.addColorStop(1, '#11172e');
+      ctx.fillStyle = runway;
+      ctx.beginPath(); ctx.moveTo(205, FLOOR - 44); ctx.lineTo(755, FLOOR - 44); ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(205, FLOOR - 44); ctx.lineTo(0, H); ctx.moveTo(755, FLOOR - 44); ctx.lineTo(W, H); ctx.stroke();
+      for (let i = 0; i < 13; i++) {
+        const x = i * 88 - 20;
+        ctx.fillStyle = 'rgba(255,255,255,.055)'; ctx.fillRect(x, FLOOR - 42, 2, H - FLOOR + 42);
+      }
+      ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.fillRect(0, FLOOR - 3, W, 2);
+      const entry = state.entryProgress;
+      for (let i = 0; i < info.length; i++) {
+        const playerSide = teamOf(i), targetX = positions[i];
+        const fromX = targetX + (playerSide === 0 ? -330 - (i % 2) * 70 : 330 + (i % 2) * 70);
+        const eased = 1 - Math.pow(1 - entry, 3);
+        const x = state.entering ? fromX + (targetX - fromX) * eased : targetX;
+        const customization = Sim.normalizeCustomization(info[i].customization);
+        const teamInfo = TEAMS[info[i].team % TEAMS.length];
+        const p = { x, y: FLOOR, vx: state.entering && entry < 0.94 ? (playerSide === 0 ? 100 : -100) : 0,
+          vy: 0, f: playerSide === 0 ? 1 : -1, b: 0, sh: 0, st: 0, du: 0, fk: 0, dh: 0, sl: 0, sn: 0, sa: 0, m: 0 };
+        ctx.fillStyle = teamInfo.c1 + '55'; ctx.beginPath(); ctx.ellipse(targetX, FLOOR + 5, 48, 9, 0, 0, TAU); ctx.fill();
+        R.drawPlayer(ctx, p, Object.assign({}, info[i], { customization }), t, { noTag: true });
+        if (state.entering) {
+          ctx.fillStyle = 'rgba(8,10,28,.76)'; rr(ctx, targetX - 72, FLOOR + 22, 144, 24, 12); ctx.fill();
+          ctx.textAlign = 'center'; ctx.font = '900 12px Arial'; ctx.fillStyle = '#fff';
+          ctx.fillText(String(info[i].name).slice(0, 16), targetX, FLOOR + 38);
+        }
+      }
+    };
+
+    if (state.entering) {
+      drawStage();
+    } else {
+      const zoom = 1.35 + state.scanProgress * 0.9;
+      const cameraY = FLOOR - state.scanProgress * 84;
+      ctx.save();
+      ctx.translate(W / 2, H * 0.66); ctx.scale(zoom, zoom);
+      ctx.translate(-positions[state.playerIndex], -cameraY);
+      drawStage();
+      ctx.save(); ctx.strokeStyle = accent; ctx.lineWidth = 2.5; ctx.shadowColor = accent; ctx.shadowBlur = 18;
+      ctx.beginPath(); ctx.moveTo(positions[state.playerIndex] - 56, cameraY); ctx.lineTo(positions[state.playerIndex] + 56, cameraY); ctx.stroke();
+      ctx.restore();
+      ctx.restore();
+      const vignette = ctx.createRadialGradient(W / 2, H / 2, 130, W / 2, H / 2, 580);
+      vignette.addColorStop(0, 'rgba(0,0,0,0)'); vignette.addColorStop(1, 'rgba(0,0,0,.62)');
+      ctx.fillStyle = vignette; ctx.fillRect(0, 0, W, H);
     }
-    ctx.save(); ctx.translate(320, FLOOR * (1 - 1.9)); ctx.scale(1.9, 1.9);
-    R.drawPlayer(ctx, { x: 0, y: FLOOR, vx: 0, f: 1, b: 0, sh: 0, st: 0, du: 0, fk: 0, dh: 0, sl: 0, sn: 0, sa: 0, m: 0 }, player, t, { noTag: true, expression: 'smug' });
-    ctx.restore();
-    ctx.fillStyle = 'rgba(7,10,30,.88)'; rr(ctx, 555, 158, 340, 330, 22); ctx.fill();
-    ctx.strokeStyle = customization.accent === '#ffffff' ? team.c2 : customization.accent; ctx.lineWidth = 3; ctx.stroke();
+
+    ctx.fillStyle = 'rgba(7,10,30,.82)'; rr(ctx, 24, 22, 380, 100, 18); ctx.fill();
+    ctx.strokeStyle = accent; ctx.lineWidth = 2; ctx.stroke();
     ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-    ctx.fillStyle = team.c2; ctx.font = '900 15px Arial';
-    ctx.fillText('FIT SCAN · ' + String(slot + 1).padStart(2, '0') + ' / ' + String(info.length).padStart(2, '0'), 582, 194);
-    ctx.fillStyle = '#fff'; ctx.font = '900 35px "Arial Black", Arial'; ctx.fillText(String(player.name).slice(0, 16), 582, 238);
-    ctx.fillStyle = '#aeb8e6'; ctx.font = '900 14px Arial'; ctx.fillText(team.name.toUpperCase() + ' · PLAYER INTRO', 582, 264);
-    ctx.fillStyle = customization.accent === '#ffffff' ? team.c1 : customization.accent;
-    rr(ctx, 582, 287, 280, 43, 12); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.font = '900 23px Arial'; ctx.fillText('✦  ' + phase, 599, 316);
-    ctx.font = '700 14px Arial'; ctx.fillStyle = '#dce3ff';
-    ctx.fillText('Camiseta: ' + customization.jersey, 584, 362);
-    ctx.fillText('Zapatillas: ' + customization.shoes, 584, 386);
-    ctx.fillText('Pelo y cara: ' + customization.hairStyle + ' · ' + customization.face, 584, 410);
-    ctx.fillStyle = customization.skin; ctx.beginPath(); ctx.arc(592, 429, 7, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#dce3ff'; ctx.fillText('Tono de piel personalizado', 608, 434);
-    ctx.fillStyle = 'rgba(255,255,255,.22)'; rr(ctx, 582, 457, 280, 8, 4); ctx.fill();
-    ctx.fillStyle = customization.accent === '#ffffff' ? team.c2 : customization.accent;
-    rr(ctx, 582, 457, 280 * progress, 8, 4); ctx.fill();
-    ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.font = '900 13px Arial';
-    ctx.fillText('ENTRADA DE JUGADORES · 5 SEGUNDOS POR FIT', W / 2, 510);
+    ctx.fillStyle = accent; ctx.font = '900 13px Arial';
+    ctx.fillText(state.entering ? 'ENTRADA DE JUGADORES' : 'FIT SCAN · ' + String(state.playerIndex + 1).padStart(2, '0') + ' / ' + String(info.length).padStart(2, '0'), 46, 49);
+    ctx.fillStyle = '#fff'; ctx.font = '900 28px "Arial Black", Arial';
+    ctx.fillText(state.entering ? '¡TODOS A LA CANCHA!' : String(player.name).slice(0, 18), 46, 82);
+    ctx.fillStyle = '#c8d0f0'; ctx.font = '800 13px Arial';
+    ctx.fillText(state.entering ? info.map((entry) => entry.name).join('  ·  ').slice(0, 42) : team.name.toUpperCase() + '  ·  ' + shopName('uniforms', customization.jersey), 46, 104);
+
+    if (!state.entering) {
+      ctx.fillStyle = 'rgba(7,10,30,.78)'; rr(ctx, W - 290, 28, 260, 56, 14); ctx.fill();
+      ctx.textAlign = 'center'; ctx.fillStyle = accent; ctx.font = '900 16px Arial';
+      ctx.fillText('CÁMARA · ' + phase, W - 160, 51);
+      ctx.fillStyle = '#fff'; ctx.font = '700 12px Arial';
+      ctx.fillText(shopName('shoes', customization.shoes) + '  →  ' +
+        (state.scanProgress < 0.75 ? shopName('uniforms', customization.jersey) : shopName('hair', customization.hairStyle)), W - 160, 70);
+    }
+    ctx.fillStyle = 'rgba(7,10,30,.78)'; rr(ctx, 24, 492, W - 48, 32, 12); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.2)'; rr(ctx, 38, 504, W - 76, 8, 4); ctx.fill();
+    const progress = state.entering ? state.entryProgress * Sim.FIT_ENTRY_SECONDS / state.total :
+      (Sim.FIT_ENTRY_SECONDS + state.playerIndex * Sim.FIT_PLAYER_SECONDS + state.scanProgress * Sim.FIT_PLAYER_SECONDS) / state.total;
+    const progressColor = state.entering ? '#ffd34d' : accent;
+    ctx.fillStyle = progressColor; rr(ctx, 38, 504, (W - 76) * progress, 8, 4); ctx.fill();
+    ctx.textAlign = 'center'; ctx.font = '900 11px Arial'; ctx.fillStyle = '#fff';
+    ctx.fillText(state.entering ? 'ENTRAN JUNTOS · DESPUÉS, ESCANEO INDIVIDUAL' : 'SUELAS  →  UNIFORME  →  PELO Y CARA', W / 2, 486);
     ctx.restore();
   };
 
