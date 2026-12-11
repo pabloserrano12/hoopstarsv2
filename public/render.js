@@ -659,7 +659,7 @@
       const side = player.side == null ? (roster.length === 4 ? Math.floor(index / 2) : index) : player.side;
       const team = roster.find((item, i) => (item.side == null ? (roster.length === 4 ? Math.floor(i / 2) : i) : item.side) === side);
       const custom = player.customization || {};
-      return [side, team ? team.team : side, custom.crowd || 'colors'].join(':');
+      return [side, team ? team.team : side, custom.crowd || 'colors', player.name || ''].join(':');
     }).join('|');
     if (crowd && crowdSignature === signature) return;
     crowdSignature = signature;
