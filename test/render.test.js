@@ -65,7 +65,7 @@ test('2-point, 3-point, and dunk scores trigger the selected commentary moment',
 
 test('all supplied commentary lines map to distinct visual moments', () => {
   assert.deepEqual(Object.keys(R.narratorMoments).sort(), ['dunk', 'three', 'two']);
-  assert.deepEqual(Sim.COMMENTARY_CALLS.block, ['REJECTED!', 'GET THAT OUTTA HERE!', 'NOT IN MY HOUSE!', 'DENIED!']);
+  assert.deepEqual(Sim.COMMENTARY_CALLS.block, ['REJECTED!', 'GET THAT OUTTA HERE!', 'NOT IN MY HOUSE!', 'DENIED!', 'GIMME THAT SHIT!']);
   for (const moments of Object.values(R.narratorMoments)) {
     assert.equal(moments.length, 10);
     assert.equal(new Set(moments.map((moment) => moment.line)).size, 10);
@@ -81,16 +81,29 @@ test('score celebration particles and banner expire cleanly', () => {
   assert.equal(R.fx.particles.length, 0);
 });
 
-test('cinematic highlights hold the celebration for a full slow-motion scene', () => {
+test('legacy score cinematics no longer replace normal score celebrations', () => {
   R.resetFx();
   R.onEvent({ e: 'score', p: 0, scorer: 0, three: 1, cinematic: 'downtown' }, { color: () => '#fff' });
-  assert.equal(R.fx.cinematic.kind, 'downtown');
-  R.updateFx(3.5);
-  assert.ok(R.fx.cinematic);
-  assert.ok(R.fx.celebration);
-  R.updateFx(0.8);
-  assert.equal(R.fx.cinematic, null);
+  assert.equal(R.fx.cinematic, undefined);
+  R.updateFx(1.6);
   assert.equal(R.fx.celebration, null);
+});
+
+test('special abilities and catapult impacts create temporary synchronized effects', () => {
+  R.resetFx();
+  R.onEvent({ e: 'special_start', kind: 'bird', x: 320, y: 360 }, {});
+  assert.equal(R.fx.flashCol, '#8cf5ff');
+  assert.ok(R.fx.texts.some((text) => text.txt === 'BIRD'));
+
+  R.onEvent({ e: 'board_break', id: 7, side: 0, x: 900, y: 230 }, {});
+  assert.equal(R.fx.boardBreak.side, 0);
+  assert.equal(R.fx.boardBreak.shards.length, 28);
+  const firstLayout = R.fx.boardBreak.shards.map((shard) => [shard.vx, shard.vy, shard.rotation]);
+  R.resetFx();
+  R.onEvent({ e: 'board_break', id: 7, side: 0, x: 900, y: 230 }, {});
+  assert.deepEqual(R.fx.boardBreak.shards.map((shard) => [shard.vx, shard.vy, shard.rotation]), firstLayout);
+  R.updateFx(1.4);
+  assert.equal(R.fx.boardBreak, null);
 });
 
 test('blocks trigger a separate impact burst and then clear', () => {

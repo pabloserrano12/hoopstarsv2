@@ -22,6 +22,32 @@ function prepareDunk(side) {
   return game;
 }
 
+function playSpecial(kind, side) {
+  const players = [{}, {}];
+  const playerIndex = side;
+  players[playerIndex] = { customization: { special: kind } };
+  const game = Sim.createGame({ training: true, players });
+  game.phase = 'play';
+  game.tip = false;
+  const player = game.players[playerIndex];
+  player.x = side === 0 ? 380 : 580;
+  player.y = Sim.FLOOR;
+  player.ground = true;
+  player.ball = true;
+  player.meter = 100;
+  game.ball.held = playerIndex;
+  Sim.setInput(player.inp, { z: true });
+  const events = [], path = [];
+  for (let frame = 0; frame < 240 && game.phase === 'play'; frame++) {
+    if (frame === 1) Sim.setInput(player.inp, {});
+    Sim.step(game, Sim.DT);
+    events.push(...game.ev);
+    game.ev = [];
+    if (game.ball.specialKind) path.push({ x: game.ball.x, y: game.ball.y, phase: game.ball.specialPhase });
+  }
+  return { game, events, path };
+}
+
 test('training mode fills every player super meter without throwing', () => {
   const game = Sim.createGame({ training: true, players: [{}, {}, {}, {}] });
   game.phase = 'play';
@@ -70,10 +96,13 @@ test('renamed shop packs replace legacy ids and keep the neon free pack', () => 
 
 test('shop catalog starts with basic items and covers every customization category', () => {
   assert.equal(Sim.SHOP_CATALOG.packs, undefined);
-  for (const category of ['uniforms', 'shorts', 'colors', 'characters', 'shoes', 'calls', 'hair', 'faces', 'skin', 'crowd']) {
+  for (const category of ['uniforms', 'shorts', 'colors', 'characters', 'shoes', 'calls', 'hair', 'faces', 'skin', 'crowd', 'specials']) {
     assert.ok(Sim.SHOP_CATALOG[category].length >= 3, category);
   }
-  assert.equal(Sim.SHOP_CATALOG.calls.length, 34);
+  assert.deepEqual(Sim.SHOP_CATALOG.specials.map((skill) => skill.id), ['stick', 'bird', 'catapult-bomb']);
+  assert.equal(Sim.normalizeCustomization({ special: 'bird' }).special, 'bird');
+  assert.equal(Sim.normalizeCustomization({ special: 'not-a-skill' }).special, Sim.DEFAULT_CUSTOMIZATION.special);
+  assert.equal(Sim.SHOP_CATALOG.calls.length, 35);
   assert.deepEqual(Sim.COMMENTARY_CALLS, {
     two: Sim.SHOP_CATALOG.calls.filter((item) => item.callKind === 'two').map((item) => item.name),
     three: Sim.SHOP_CATALOG.calls.filter((item) => item.callKind === 'three').map((item) => item.name),
@@ -112,6 +141,70 @@ test('scoring presentation holds the action still until its replay ends', () => 
   Sim.step(game, 0.2);
   assert.equal(game.phaseT, 3.8);
   assert.deepEqual(game.players.map((player) => [player.x, player.y]), before);
+});
+
+test('equipped special abilities run in the shared gameplay simulation', () => {
+  for (const kind of ['stick', 'bird', 'catapult-bomb']) {
+    for (const side of [0, 1]) {
+      const { game, events, path } = playSpecial(kind, side);
+      assert.ok(events.some((event) => event.e === 'special_start' && event.kind === kind), kind);
+      assert.ok(events.some((event) => event.e === 'shot' && event.special === kind), kind);
+      assert.ok(events.some((event) => event.e === 'score'), kind);
+      assert.ok(path.length > 10, kind);
+      if (kind === 'stick') assert.ok(Math.min(...path.map((point) => point.y)) > 150);
+      if (kind === 'bird') assert.ok(Math.min(...path.map((point) => point.y)) < 60);
+      if (kind === 'catapult-bomb') {
+        const impact = events.findIndex((event) => event.e === 'board_break');
+        const score = events.findIndex((event) => event.e === 'score');
+        assert.ok(impact >= 0 && score > impact);
+        assert.deepEqual(game.scores, side === 0 ? [3, 0] : [0, 3]);
+      }
+      for (let frame = 0; frame < 80 && game.special; frame++) Sim.step(game, Sim.DT);
+      assert.equal(game.special, null);
+    }
+  }
+});
+
+test('training simulation replenishes every player meter without referencing an absent player', () => {
+  const game = Sim.createGame({ training: true, players: [{}, {}, {}, {}] });
+  game.phase = 'play';
+  assert.doesNotThrow(() => Sim.step(game, Sim.DT));
+  assert.deepEqual(game.players.map((player) => player.meter), [100, 100, 100, 100]);
+});
+
+test('2v2 snapshots expose the equipped skill and its phase for remote clients', () => {
+  const game = Sim.createGame({ training: true, players: [{}, { customization: { special: 'bird' } }, {}, {}] });
+  game.phase = 'play';
+  game.tip = false;
+  const player = game.players[1];
+  player.ball = true; player.meter = 100; game.ball.held = player.i;
+  Sim.setInput(player.inp, { z: true });
+  Sim.step(game, Sim.DT);
+  const snapshot = Sim.snapshot(game);
+  assert.deepEqual(snapshot.sp && [snapshot.sp.k, snapshot.sp.p, snapshot.sp.ph], ['bird', 1, 'inhale']);
+  assert.deepEqual(snapshot.p[1].ss && [snapshot.p[1].ss.k, snapshot.p[1].ss.ph], ['bird', 'inhale']);
+  for (let frame = 0; frame < 100 && !game.ball.specialKind; frame++) Sim.step(game, Sim.DT);
+  const flightSnapshot = Sim.snapshot(game);
+  assert.equal(flightSnapshot.b.sk, 'bird');
+  assert.equal(flightSnapshot.sp.ph, 'flight');
+});
+
+test('ordinary jump shots remain separate from equipped SUPER skills', () => {
+  const game = Sim.createGame({ training: true, players: [{}, {}] });
+  game.phase = 'play';
+  game.players[0].x = 380;
+  game.players[0].ball = true;
+  game.players[0].meter = 50;
+  game.ball.held = 0;
+  Sim.setInput(game.players[0].inp, { u: true });
+  for (let frame = 0; frame < 60 && !game.ev.some((event) => event.e === 'shot'); frame++) {
+    Sim.step(game, Sim.DT);
+  }
+  const shot = game.ev.find((event) => event.e === 'shot');
+  assert.ok(shot);
+  assert.equal(shot.sup, 0);
+  assert.equal(shot.special, '');
+  assert.equal(game.special, null);
 });
 
 test('animation packs shuffle each event type without repeating inside a round', () => {

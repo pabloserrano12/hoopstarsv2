@@ -13,7 +13,7 @@
     ws: null, myId: null, party: null, screen: 'menu', mode: null,
     match: null, you: -1, snap: null, disp: null, local: null, lt: null, paused: false, ended: false,
     lastIn: '', lastCd: null, muted: false, account: null, accountToken: '',
-    shop: { coins: 0, owned: ['uniforms:classic', 'colors:team', 'shoes:court', 'characters:char-0', 'hair:fade', 'faces:clean', 'skin:skin-light', 'crowd:colors', 'shorts:classic', 'calls:two-0', 'calls:three-0', 'calls:dunk-0', 'calls:block-0'], stats: { matches: 0, wins: 0, threes: 0, dunks: 0, blocks: 0 } },
+    shop: { coins: 0, owned: ['uniforms:classic', 'colors:team', 'shoes:court', 'characters:char-0', 'hair:fade', 'faces:clean', 'skin:skin-light', 'crowd:colors', 'shorts:classic', 'calls:two-0', 'calls:three-0', 'calls:dunk-0', 'calls:block-0', 'specials:stick', 'specials:bird', 'specials:catapult-bomb'], stats: { matches: 0, wins: 0, threes: 0, dunks: 0, blocks: 0 } },
     customization: Sim.normalizeCustomization(),
     shopCategory: 'uniforms', shopCallKind: 'two',
     rewardGuard: null,
@@ -26,9 +26,9 @@
     const normalizedStats = {};
     for (const key of keys) normalizedStats[key] = Math.max(0, Math.floor(Number(stats[key]) || 0));
     const owned = Array.isArray(value.owned) ? value.owned.filter((id) => typeof id === 'string').slice(0, 500) : [];
-    for (const basic of ['uniforms:classic', 'colors:team', 'shoes:court', 'characters:char-0', 'hair:fade', 'faces:clean', 'skin:skin-light', 'crowd:colors', 'shorts:classic', 'calls:two-0', 'calls:three-0', 'calls:dunk-0', 'calls:block-0']) if (!owned.includes(basic)) owned.push(basic);
+    for (const basic of ['uniforms:classic', 'colors:team', 'shoes:court', 'characters:char-0', 'hair:fade', 'faces:clean', 'skin:skin-light', 'crowd:colors', 'shorts:classic', 'calls:two-0', 'calls:three-0', 'calls:dunk-0', 'calls:block-0', 'specials:stick', 'specials:bird', 'specials:catapult-bomb']) if (!owned.includes(basic)) owned.push(basic);
     if (value.unlockAll === true) {
-      for (const category of ['uniforms', 'shorts', 'colors', 'shoes', 'characters', 'hair', 'faces', 'skin', 'crowd', 'builds', 'calls']) {
+      for (const category of ['uniforms', 'shorts', 'colors', 'shoes', 'characters', 'hair', 'faces', 'skin', 'crowd', 'builds', 'calls', 'specials']) {
         for (const item of Sim.SHOP_CATALOG[category]) {
           const key = category + ':' + item.id;
           if (!owned.includes(key)) owned.push(key);
@@ -257,6 +257,21 @@
   function shopArtwork(category, item) {
     const color = /^#[\da-f]{6}$/i.test(item.accent) ? item.accent : '#9fb2da';
     const svg = (art) => '<svg class="shop-art" viewBox="0 0 100 76" aria-hidden="true">' + art + '</svg>';
+    if (category === 'specials' && item.id === 'stick') return svg(
+      '<path d="M50 67 43 12m4 37L24 25m25 14 24-22M47 48 30 63m18-15 20 15" fill="none" stroke="' + color + '" stroke-width="8" stroke-linecap="round"/>' +
+      '<path d="M23 23c-9-10 2-17 11-10m36-1c9-8 18 2 10 10M42 8c0-11 16-11 16 0" fill="none" stroke="#adffb5" stroke-width="5" stroke-linecap="round"/>' +
+      '<circle cx="50" cy="12" r="13" fill="none" stroke="#e8ffcf" stroke-width="2" opacity=".8"/>'
+    );
+    if (category === 'specials' && item.id === 'bird') return svg(
+      '<path d="M50 58c-12-16-23-23-36-25 8-5 18-5 27 1-3-10-10-17-20-20 15-1 27 6 34 19 7-13 19-20 34-19-10 3-17 10-20 20 9-6 19-6 27-1-13 2-24 9-36 25Z" fill="' + color + '" stroke="#ecffff" stroke-width="2"/>' +
+      '<path d="M50 58v12m-12 0h24" stroke="#fff" stroke-width="4" stroke-linecap="round"/>' +
+      '<circle cx="50" cy="40" r="27" fill="none" stroke="#baf7ff" stroke-width="2" opacity=".65"/>'
+    );
+    if (category === 'specials' && item.id === 'catapult-bomb') return svg(
+      '<path d="m22 63 17-28m-17 28h55M39 35l17 28m-17-28 33-19" fill="none" stroke="' + color + '" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>' +
+      '<circle cx="39" cy="35" r="8" fill="#ffe5aa" stroke="#fff" stroke-width="2"/><path d="M72 16 84 8m-11 14 16-2" stroke="#fff2b0" stroke-width="4" stroke-linecap="round"/>' +
+      '<circle cx="74" cy="14" r="13" fill="none" stroke="#ffb365" stroke-width="2" opacity=".8"/>'
+    );
     if (category === 'uniforms') return svg(
       '<path d="m34 8 10 6h12l10-6 21 12-10 18-11-6v35H34V32l-11 6-10-18L34 8Z" fill="' + color + '" stroke="#f4f6ff" stroke-width="2.4" stroke-linejoin="round"/>' +
       '<path d="m43 14 7 8 7-8M35 31l9 5m21-5-9 5M37 43h26M37 48h4m18 0h4" fill="none" stroke="#f4f6ff" stroke-width="2.2" stroke-linecap="round"/>' +
@@ -312,6 +327,7 @@
     if (category === 'skin') return app.customization.skin === (Sim.SHOP_CATALOG.skin.find((item) => item.id === id) || {}).value;
     if (category === 'crowd') return app.customization.crowd === id;
     if (category === 'builds') return app.buildMode === 'custom';
+    if (category === 'specials') return app.customization.special === id;
     return false;
   }
   function shopItemRequirementMet(category, item) {
@@ -337,7 +353,7 @@
     const labels = {
       uniforms: 'Camisetas', shorts: 'Pantalones', colors: 'Colores', shoes: 'Zapatillas',
       calls: 'Frases', characters: 'Personajes', hair: 'Pelo', faces: 'Cara', skin: 'Piel',
-      crowd: 'Público', builds: 'Mi build',
+      crowd: 'Público', builds: 'Mi build', specials: 'Poderes',
     };
     const tabs = Object.keys(labels).map((key) => '<button type="button" class="shop-tab' + (app.shopCategory === key ? ' active' : '') + '" data-shop-category="' + key + '">' + labels[key] + '</button>').join('');
     const items = Sim.SHOP_CATALOG[app.shopCategory] || [];
@@ -353,14 +369,18 @@
       const owned = app.shop.owned.includes(ownedKey);
       const equipped = isShopItemEquipped(app.shopCategory, item.id, item);
       const ready = shopItemRequirementMet(app.shopCategory, item);
-      return '<button type="button" class="shop-card' + (equipped ? ' selected' : '') + (owned ? '' : ' locked') +
+      return '<button type="button" class="shop-card' + (app.shopCategory === 'specials' ? ' special-card' : '') + (equipped ? ' selected' : '') + (owned ? '' : ' locked') +
         '" style="--shop-accent:' + item.accent + '" data-shop-category="' + app.shopCategory + '" data-shop-item="' + item.id + '">' +
         '<span class="shop-art-wrap">' + shopArtwork(app.shopCategory, item) + '</span><b>' + esc(item.name) + '</b>' +
         '<span class="shop-type" style="color:' + item.accent + '">' + labels[app.shopCategory].toUpperCase() + '</span>' +
+        (app.shopCategory === 'specials' ? '<span class="shop-description">' + esc(item.desc) + '</span>' : '') +
         '<span class="shop-price">' + (owned ? (equipped ? 'Seleccionado' : 'Elegir') : ready ? item.price + ' monedas' : esc(item.requirement)) + '</span></button>';
     }).join('');
+    const specialHeader = app.shopCategory === 'specials'
+      ? '<div class="specials-banner"><span class="specials-sigil">✦</span><div><b>HABILIDADES ESPECIALES</b><small>Equipa una técnica y activa SUPER durante el partido</small></div><span class="specials-sigil">✦</span></div>'
+      : '';
     showPanel('<div class="panel shop"><h2>Tienda Hoops</h2><p class="shop-wallet"><svg class="currency-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M14.8 8.3c-.6-.7-1.6-1.1-2.8-1.1-1.5 0-2.5.7-2.5 1.8 0 2.8 5.2 1.1 5.2 4.1 0 1.2-1.1 2-2.8 2-1.3 0-2.4-.5-3.1-1.3M12 5.5v13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg> <b>' + app.shop.coins + '</b> monedas</p>' +
-      '<div class="shop-tabs">' + tabs + '</div>' + callTabs + '<div class="shop-items shop-grid">' + cards + '</div>' +
+      '<div class="shop-tabs">' + tabs + '</div>' + specialHeader + callTabs + '<div class="shop-items shop-grid' + (app.shopCategory === 'specials' ? ' special-grid' : '') + '">' + cards + '</div>' +
       '<div class="shop-code"><label>Código de tienda<input id="shopCode" maxlength="12" autocomplete="off" placeholder="Escribe un código"></label><button class="btn small" data-act="shop-code">Aplicar</button></div>' +
       '<div class="shop-stats">Victorias: <b>' + app.shop.stats.wins + '</b> · Triples: <b>' + app.shop.stats.threes + '</b> · Mates: <b>' + app.shop.stats.dunks + '</b> · Bloqueos: <b>' + app.shop.stats.blocks + '</b></div>' +
       '<button class="btn primary" data-act="close-modal">Cerrar</button></div>');
@@ -372,7 +392,7 @@
       app.shop.unlockAll = false;
       app.shop.coins = 0;
       app.shop.stats = { matches: 0, wins: 0, threes: 0, dunks: 0, blocks: 0 };
-      app.shop.owned = ['uniforms:classic', 'colors:team', 'shoes:court', 'characters:char-0', 'hair:fade', 'faces:clean', 'skin:skin-light', 'crowd:colors', 'shorts:classic', 'calls:two-0', 'calls:three-0', 'calls:dunk-0', 'calls:block-0'];
+      app.shop.owned = ['uniforms:classic', 'colors:team', 'shoes:court', 'characters:char-0', 'hair:fade', 'faces:clean', 'skin:skin-light', 'crowd:colors', 'shorts:classic', 'calls:two-0', 'calls:three-0', 'calls:dunk-0', 'calls:block-0', 'specials:stick', 'specials:bird', 'specials:catapult-bomb'];
       app.animations = Sim.normalizeAnimations({ pack: 'neon' });
       app.char = 0;
       app.buildMode = 'preset';
@@ -382,7 +402,7 @@
       app.shop.unlockAll = true;
       app.shop.coins = 99999;
       app.shop.owned = ['neon'];
-      for (const category of ['uniforms', 'shorts', 'colors', 'shoes', 'characters', 'calls', 'hair', 'faces', 'skin', 'crowd', 'builds']) {
+      for (const category of ['uniforms', 'shorts', 'colors', 'shoes', 'characters', 'calls', 'hair', 'faces', 'skin', 'crowd', 'builds', 'specials']) {
         for (const item of Sim.SHOP_CATALOG[category]) app.shop.owned.push(category + ':' + item.id);
       }
       toast('¡Todo desbloqueado!');
@@ -422,6 +442,7 @@
       if (category === 'skin') app.customization.skin = item.value;
       if (category === 'crowd') app.customization.crowd = id;
       if (category === 'builds') app.buildMode = 'custom';
+      if (category === 'specials') app.customization.special = id;
     };
     if (owned) {
       equip();
@@ -580,7 +601,7 @@
   function updateDisp(dt) {
     const s = app.snap, d = app.disp;
     if (!s || !d) return;
-    d.t = s.t; d.ph = s.ph; d.pt = s.pt; d.ot = s.ot; d.sc = s.sc; d.w = s.w; d.tr = s.tr; d.tp = s.tp; d.intro = s.intro;
+    d.t = s.t; d.ph = s.ph; d.pt = s.pt; d.ot = s.ot; d.sc = s.sc; d.w = s.w; d.tr = s.tr; d.tp = s.tp; d.intro = s.intro; d.sp = s.sp;
     const k = 1 - Math.exp(-dt * 26);
     for (let i = 0; i < s.p.length; i++) {
       const tp = s.p[i], dp = d.p[i];

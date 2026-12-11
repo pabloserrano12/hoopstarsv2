@@ -96,9 +96,9 @@
   };
 
   // ---------------------------------------------------------- efectos
-  R.fx = { texts: [], particles: [], celebration: null, block: null, cinematic: null, shake: 0, flash: 0, flashCol: '#fff', netT: [0, 0], trail: [], butterTrail: [] };
+  R.fx = { texts: [], particles: [], celebration: null, block: null, boardBreak: null, shake: 0, flash: 0, flashCol: '#fff', netT: [0, 0], trail: [], butterTrail: [] };
   R.addText = (x, y, txt, col, size) => R.fx.texts.push({ x, y, t: 0, txt, col: col || '#fff', size: size || 28 });
-  R.resetFx = () => { R.fx.texts = []; R.fx.particles = []; R.fx.celebration = null; R.fx.block = null; R.fx.cinematic = null; R.fx.shake = 0; R.fx.flash = 0; R.fx.netT = [0, 0]; R.fx.trail = []; R.fx.butterTrail = []; };
+  R.resetFx = () => { R.fx.texts = []; R.fx.particles = []; R.fx.celebration = null; R.fx.block = null; R.fx.boardBreak = null; R.fx.shake = 0; R.fx.flash = 0; R.fx.netT = [0, 0]; R.fx.trail = []; R.fx.butterTrail = []; };
   const scoreStyles = {
     two: { title: '¡CANASTA!', points: '+2 PUNTOS', sound: 'score-two', colors: ['#ffe34d', '#ff8a1a', '#fff', '#5dd6ff'], particles: 38 },
     three: { title: '¡TRIPLE!', points: '+3 PUNTOS', sound: 'score-three', colors: ['#5dd6ff', '#b37bff', '#ff5fa2', '#fff'], particles: 64 },
@@ -135,11 +135,6 @@
       scorer: e.scorer, defender: e.defender, scorerX: e.scorerX, scorerY: e.scorerY,
       targetX: e.targetX, targetY: e.targetY, teamMark,
     };
-    if (e.cinematic) f.cinematic = {
-      kind: e.cinematic, t: 0, accent: accent || colors[1], x: e.targetX || W / 2, y: e.targetY || H / 2,
-      scorer: e.scorer, defender: e.defender, scorerX: e.scorerX, scorerY: e.scorerY,
-      title: moment.line, points: style.points,
-    };
     for (let i = 0; i < look.particles; i++) {
       const angle = Math.random() * TAU, speed = 110 + Math.random() * (kind === 'dunk' ? 270 : 210);
       const sourceX = animation === 'fireworks' || animation === 'rainbow' ? hoop.cx + (Math.random() - 0.5) * 70 : hoop.cx;
@@ -174,6 +169,19 @@
     R.sfx('block'); R.narrate('block', momentIndex);
     f.shake = 11; f.flash = 0.24; f.flashCol = colors[0];
   }
+  function makeBoardBreak(e) {
+    let seed = ((e.id || 1) * 2654435761) >>> 0;
+    const random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+    const hoop = HOOPS[e.side];
+    return {
+      t: 0, side: e.side, shards: Array.from({ length: 28 }, (_, i) => ({
+        x: (hoop.bx0 + hoop.bx1) / 2, y: 210 + random() * 65,
+        vx: (random() - 0.5) * 430, vy: -100 - random() * 340,
+        rotation: random() * TAU, spin: (random() - 0.5) * 14,
+        size: 5 + random() * 14, color: i % 3 ? '#dffaff' : '#9deaff',
+      })),
+    };
+  }
   R.updateFx = (dt) => {
     const f = R.fx;
     for (const t of f.texts) t.t += dt;
@@ -188,15 +196,19 @@
     f.butterTrail = f.butterTrail.filter((p) => p.age < 0.6);
     if (f.celebration) {
       f.celebration.t += dt;
-      if (f.celebration.t > (f.cinematic ? 4.2 : 1.55)) f.celebration = null;
+      if (f.celebration.t > 1.55) f.celebration = null;
     }
     if (f.block) {
       f.block.t += dt;
       if (f.block.t > 0.75) f.block = null;
     }
-    if (f.cinematic) {
-      f.cinematic.t += dt;
-      if (f.cinematic.t > 4.2) f.cinematic = null;
+    if (f.boardBreak) {
+      f.boardBreak.t += dt;
+      for (const shard of f.boardBreak.shards) {
+        shard.x += shard.vx * dt; shard.y += shard.vy * dt;
+        shard.vy += 520 * dt; shard.rotation += shard.spin * dt;
+      }
+      if (f.boardBreak.t > 1.35) f.boardBreak = null;
     }
     f.shake = Math.max(0, f.shake - dt * 30);
     f.flash = Math.max(0, f.flash - dt * 2.5);
@@ -378,69 +390,6 @@
     }
     ctx.restore();
   }
-  function drawCinematic(ctx, cinema, info) {
-    const fade = Math.max(0, Math.min(1, cinema.t * 4, (4.2 - cinema.t) * 2));
-    const zoom = 1.25 - Math.min(0.25, cinema.t * 0.65);
-    ctx.save(); ctx.globalAlpha = fade;
-    ctx.fillStyle = '#080b20'; ctx.fillRect(0, 0, W, H);
-    const glow = ctx.createRadialGradient(W / 2, 300, 50, W / 2, 300, 540);
-    glow.addColorStop(0, cinema.kind === 'poster' ? 'rgba(255,76,92,.42)' : 'rgba(48,198,255,.42)');
-    glow.addColorStop(1, 'rgba(4,6,20,0)');
-    ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
-    ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(zoom, zoom); ctx.translate(-W / 2, -H / 2);
-    ctx.strokeStyle = cinema.accent; ctx.lineWidth = 5; ctx.globalAlpha = fade * 0.8;
-    for (let i = 0; i < 18; i++) {
-      const a = i * TAU / 18 + cinema.t * 0.08;
-      ctx.beginPath(); ctx.moveTo(W / 2 + Math.cos(a) * 180, H / 2 + Math.sin(a) * 120);
-      ctx.lineTo(W / 2 + Math.cos(a) * 620, H / 2 + Math.sin(a) * 400); ctx.stroke();
-    }
-    ctx.globalAlpha = fade;
-    ctx.fillStyle = 'rgba(7,10,30,.76)'; rr(ctx, 85, 52, 790, 430, 30); ctx.fill();
-    ctx.strokeStyle = cinema.accent; ctx.lineWidth = 3; ctx.stroke();
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.font = '900 15px Arial'; ctx.fillStyle = cinema.accent;
-    ctx.fillText(cinema.kind === 'poster' ? 'HOOPSTARS · POSTER MOMENT' : 'HOOPSTARS · DEEP THREE', W / 2, 82);
-    ctx.font = '900 ' + (cinema.title && cinema.title.length > 24 ? 26 : 34) + 'px "Arial Black", Arial'; ctx.fillStyle = '#fff';
-    ctx.fillText(cinema.title || (cinema.kind === 'poster' ? 'POSTER OF THE NIGHT' : 'HE SHOT THAT FROM WHERE?!'), W / 2, 132);
-    ctx.font = '900 16px Arial'; ctx.fillStyle = cinema.accent; ctx.fillText(cinema.points || 'HIGHLIGHT', W / 2, 160);
-    const scorerInfo = info && info[cinema.scorer];
-    const defenderInfo = info && info[cinema.defender];
-    if (scorerInfo && R.drawPlayer) {
-      ctx.save(); ctx.translate(325, FLOOR * (1 - 1.65)); ctx.scale(1.65, 1.65);
-      R.drawPlayer(ctx, { x: 0, y: FLOOR - Math.sin(Math.min(1, cinema.t / 1.4) * Math.PI) * 55, vx: 0, f: 1, b: 0, sh: 0, st: 0, du: 0, fk: 0, dh: 0, sl: 0, sn: 0, sa: 0, m: 0 }, scorerInfo, cinema.t, { noTag: true, expression: 'smug' });
-      ctx.restore();
-    }
-    if (defenderInfo && R.drawPlayer) {
-      ctx.save(); ctx.translate(650, FLOOR * (1 - 1.65)); ctx.scale(1.65, 1.65);
-      R.drawPlayer(ctx, { x: 0, y: FLOOR, vx: 0, f: -1, b: 0, sh: 0, st: 0, du: 0, fk: 0, dh: 0, sl: 0, sn: 0, sa: 0, m: 0 }, defenderInfo, cinema.t, { noTag: true, expression: 'shocked' });
-      ctx.restore();
-      if (cinema.kind === 'downtown') {
-        ctx.save(); ctx.globalAlpha = fade * 0.78; ctx.fillStyle = '#9ca7b2';
-        ctx.beginPath(); ctx.arc(655, 325, 22, 0, TAU); ctx.fill(); rr(ctx, 627, 350, 56, 88, 16); ctx.fill();
-        ctx.strokeStyle = '#dce4ec'; ctx.lineWidth = 4;
-        ctx.beginPath(); ctx.moveTo(655, 314); ctx.lineTo(646, 326); ctx.lineTo(658, 333); ctx.lineTo(650, 345); ctx.moveTo(632, 370); ctx.lineTo(645, 382); ctx.lineTo(636, 393); ctx.moveTo(680, 402); ctx.lineTo(668, 410); ctx.lineTo(678, 424); ctx.stroke();
-        ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(648, 323, 3, 0, TAU); ctx.arc(663, 323, 3, 0, TAU); ctx.fill();
-        ctx.beginPath(); ctx.ellipse(655, 335, 5, 7, 0, 0, TAU); ctx.fill();
-        ctx.restore();
-        ctx.fillStyle = '#b7c5d3'; ctx.font = '900 17px Arial'; ctx.fillText('DEFENSOR: MODO ESTATUA', 650, 455);
-      } else {
-        ctx.save(); ctx.globalAlpha = fade * Math.max(0, 1 - cinema.t / 4.5);
-        for (let i = 0; i < 18; i++) {
-          const x = 645 + Math.sin(i * 6.7 + cinema.t * 3) * (28 + cinema.t * 14);
-          const y = 310 + (i * 41 + cinema.t * (75 + i % 4 * 19)) % 145;
-          ctx.fillStyle = i % 2 ? '#b5c2cf' : cinema.accent;
-          ctx.globalAlpha = fade * (1 - (y - 310) / 170); ctx.beginPath(); ctx.arc(x, y, 2 + i % 4, 0, TAU); ctx.fill();
-        }
-        ctx.restore();
-        ctx.fillStyle = '#f5bdc2'; ctx.font = '900 17px Arial'; ctx.fillText('DEFENSOR: DESINTEGRACIÓN ARTÍSTICA', 650, 455);
-      }
-    }
-    ctx.fillStyle = cinema.accent; ctx.font = '900 16px Arial';
-    ctx.fillText('¡REPETICIÓN EXAGERADA! · CÁMARA LENTA', W / 2, 510);
-    ctx.restore();
-    ctx.restore();
-  }
-
   function drawMomentEffect(ctx, c) {
     const fade = Math.max(0, Math.min(1, c.t * 8, (1.55 - c.t) * 4));
     const x = Number.isFinite(c.scorerX) ? c.scorerX : W / 2;
@@ -627,6 +576,19 @@
       }
       case 'steal': R.sfx('steal'); R.addText(e.x, e.y, '¡ROBO!', '#5dd6ff', 30); break;
       case 'super': R.sfx('super'); R.addText(e.x, e.y, '¡SUPERTIRADA!', '#ffb02e', 32); f.flash = 0.25; f.flashCol = '#ffb02e'; break;
+      case 'special_start': {
+        const labels = { stick: 'STICK', bird: 'BIRD', 'catapult-bomb': 'CATAPULT BOMB' };
+        const colors = { stick: '#8bff91', bird: '#8cf5ff', 'catapult-bomb': '#ff9b48' };
+        const color = colors[e.kind] || '#fff';
+        R.sfx('super'); R.addText(e.x, e.y - 20, labels[e.kind] || 'SUPER', color, 34);
+        f.flash = 0.3; f.flashCol = color; f.shake = 9;
+        break;
+      }
+      case 'board_break':
+        f.boardBreak = makeBoardBreak(e);
+        f.shake = 22; f.flash = 0.32; f.flashCol = '#baf7ff';
+        R.sfx('board'); R.addText(e.x, e.y - 56, 'TABLERO ROTO', '#baf7ff', 30);
+        break;
       case 'bounce': R.sfx('bounce', e.v); break;
       case 'rim': R.sfx('rim'); break;
       case 'board': R.sfx('board'); break;
@@ -775,7 +737,7 @@
     ctx.beginPath(); ctx.ellipse(W / 2, FLOOR + 22, 60, 20, 0, 0, TAU); ctx.stroke();
   };
 
-  R.drawHoopBack = function (ctx, k) {
+  R.drawHoopBack = function (ctx, k, broken) {
     const h = HOOPS[k];
     // poste
     ctx.fillStyle = '#555c78';
@@ -783,8 +745,14 @@
     ctx.fillRect(px, 300, 12, FLOOR - 300 - 40);
     ctx.fillRect(h.dir > 0 ? 14 : W - 40, 296, 26, 8);
     // tablero
-    ctx.fillStyle = '#f4f6ff'; rr(ctx, h.bx0 - 2, 170, h.bx1 - h.bx0 + 4, 130, 3); ctx.fill();
-    ctx.strokeStyle = '#c0394a'; ctx.lineWidth = 2; ctx.strokeRect(h.bx0 - 2, 232, h.bx1 - h.bx0 + 4, 30);
+    if (!broken) {
+      ctx.fillStyle = '#f4f6ff'; rr(ctx, h.bx0 - 2, 170, h.bx1 - h.bx0 + 4, 130, 3); ctx.fill();
+      ctx.strokeStyle = '#c0394a'; ctx.lineWidth = 2; ctx.strokeRect(h.bx0 - 2, 232, h.bx1 - h.bx0 + 4, 30);
+    } else {
+      ctx.strokeStyle = '#baf7ff'; ctx.lineWidth = 2; ctx.shadowColor = '#78ecff'; ctx.shadowBlur = 14;
+      ctx.beginPath(); ctx.moveTo(h.bx0, 170); ctx.lineTo(h.bx1, 180); ctx.moveTo(h.bx0, 300); ctx.lineTo(h.bx1, 290); ctx.stroke();
+      ctx.shadowBlur = 0;
+    }
     // soporte del aro
     ctx.fillStyle = '#d65a1f'; ctx.fillRect(Math.min(h.bx0, h.bx1) - 1, HOOP_Y - 3, 8, 6);
   };
@@ -1002,6 +970,50 @@
       ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 2;
       for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(-18 - i * 10, -20 - i * 18); ctx.lineTo(-44 - i * 10, -20 - i * 18); ctx.stroke(); }
     }
+    if (p.ss && p.ss.k === 'stick') {
+      const sway = Math.sin(t * 7 + p.ss.t * 4) * 4;
+      ctx.save(); ctx.shadowColor = '#8bff91'; ctx.shadowBlur = 18;
+      ctx.strokeStyle = '#70451f'; ctx.lineWidth = 13; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(0, -30); ctx.quadraticCurveTo(sway, -68, -2, -111); ctx.stroke();
+      ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(-1, -68); ctx.lineTo(-26 + sway, -93); ctx.lineTo(-34 + sway, -110);
+      ctx.moveTo(0, -77); ctx.lineTo(25 + sway, -98); ctx.lineTo(34 + sway, -111);
+      ctx.moveTo(-1, -38); ctx.lineTo(-15, -12); ctx.moveTo(0, -38); ctx.lineTo(16, -12); ctx.stroke();
+      ctx.fillStyle = '#51c96d';
+      for (let i = 0; i < 7; i++) {
+        const x = -31 + (i % 3) * 29 + sway, y = -111 + Math.floor(i / 3) * 10;
+        ctx.beginPath(); ctx.ellipse(x, y, 10, 5, (i % 2 ? 0.6 : -0.6), 0, TAU); ctx.fill();
+      }
+      ctx.fillStyle = '#b7ff8b'; ctx.beginPath(); ctx.arc(sway, -113, 6, 0, TAU); ctx.fill();
+      ctx.restore();
+    } else if (p.ss && p.ss.k === 'catapult-bomb') {
+      const launch = p.ss.ph === 'launch';
+      const armAngle = launch ? -0.9 + Math.min(1, p.ss.t / 0.14) * 0.75 : -0.2;
+      ctx.save(); ctx.shadowColor = '#ff9b48'; ctx.shadowBlur = 20;
+      ctx.strokeStyle = '#70431f'; ctx.lineWidth = 12; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath(); ctx.moveTo(-22, -9); ctx.lineTo(0, -56); ctx.lineTo(22, -9); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-26, -8); ctx.lineTo(27, -8); ctx.stroke();
+      const timber = ctx.createLinearGradient(-18, 0, 18, 0);
+      timber.addColorStop(0, '#81451f'); timber.addColorStop(0.5, '#d58a3d'); timber.addColorStop(1, '#77401d');
+      ctx.fillStyle = timber; ctx.strokeStyle = '#ffe0a2'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(-14, -99); ctx.lineTo(14, -99); ctx.lineTo(18, -38); ctx.lineTo(11, -28);
+      ctx.lineTo(-12, -28); ctx.lineTo(-18, -40); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#412b24'; ctx.beginPath(); ctx.arc(0, -88, 12, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#ffce75'; ctx.beginPath(); ctx.arc(0, -56, 9, 0, TAU); ctx.fill();
+      ctx.save(); ctx.translate(0, -56); ctx.rotate(armAngle);
+      ctx.strokeStyle = '#ad6930'; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(48, 0); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(52, 1, 13, 8, 0, 0, TAU); ctx.fillStyle = '#ffe5ae'; ctx.fill();
+      ctx.restore(); ctx.restore();
+    } else if (p.ss && p.ss.k === 'bird' && (p.ss.ph === 'inhale' || p.ss.ph === 'exhale')) {
+      const inhale = p.ss.ph === 'inhale';
+      const flow = Math.min(1, p.ss.t / 0.62);
+      const breathX = 20 + (inhale ? -flow * 30 : flow * 35);
+      const breathY = -93 - Math.sin(flow * Math.PI) * 9;
+      ctx.save(); ctx.globalAlpha = 0.75;
+      const breath = ctx.createRadialGradient(breathX, breathY, 2, breathX, breathY, 20);
+      breath.addColorStop(0, 'rgba(230,255,255,.9)'); breath.addColorStop(1, 'rgba(117,229,255,0)');
+      ctx.fillStyle = breath; ctx.beginPath(); ctx.arc(breathX, breathY, 20, 0, TAU); ctx.fill();
+      ctx.restore();
+    }
     ctx.restore();
 
     if (p.sn) {
@@ -1031,13 +1043,24 @@
     ctx.fillStyle = 'rgba(0,0,0,.3)';
     ctx.beginPath(); ctx.ellipse(b.x, FLOOR + 8, 11 * sh, 3.5 * sh, 0, 0, TAU); ctx.fill();
     if (b.sp) {
-      const g = ctx.createRadialGradient(b.x, b.y, 4, b.x, b.y, 36);
-      g.addColorStop(0, 'rgba(255,200,60,.9)'); g.addColorStop(1, 'rgba(255,90,0,0)');
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(b.x, b.y, 36, 0, TAU); ctx.fill();
+      const palette = b.sk === 'stick'
+        ? ['rgba(190,255,158,.95)', 'rgba(50,201,109,0)']
+        : b.sk === 'bird'
+          ? ['rgba(219,253,255,.95)', 'rgba(68,190,255,0)']
+          : b.sk === 'catapult-bomb'
+            ? ['rgba(255,229,166,.98)', 'rgba(255,72,22,0)']
+            : ['rgba(255,200,60,.9)', 'rgba(255,90,0,0)'];
+      const g = ctx.createRadialGradient(b.x, b.y, 4, b.x, b.y, b.sk === 'catapult-bomb' ? 48 : 36);
+      g.addColorStop(0, palette[0]); g.addColorStop(1, palette[1]);
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(b.x, b.y, b.sk === 'catapult-bomb' ? 48 : 36, 0, TAU); ctx.fill();
       const tr = R.fx.trail;
       tr.push({ x: b.x, y: b.y, t: 0 });
       if (tr.length > 14) tr.shift();
-      tr.forEach((q, i) => { ctx.fillStyle = 'rgba(255,150,30,' + (i / tr.length * 0.5) + ')'; ctx.beginPath(); ctx.arc(q.x, q.y, 6 + i * 0.4, 0, TAU); ctx.fill(); });
+      tr.forEach((q, i) => {
+        ctx.globalAlpha = i / tr.length * 0.65; ctx.fillStyle = palette[0];
+        ctx.beginPath(); ctx.arc(q.x, q.y, 5 + i * 0.5, 0, TAU); ctx.fill();
+      });
+      ctx.globalAlpha = 1;
     } else if (R.fx.trail.length) R.fx.trail = [];
     if (moment === 'butter') {
      R.fx.butterTrail.push({ x: b.x, y: b.y, age: 0 });
@@ -1108,9 +1131,8 @@
     ctx.restore();
   };
 
-  R.drawFx = function (ctx, info) {
+  R.drawFx = function (ctx) {
     ctx.save();
-    if (R.fx.cinematic) drawCinematic(ctx, R.fx.cinematic, info);
     for (const p of R.fx.particles) {
       ctx.save(); ctx.globalAlpha = Math.max(0, 1 - p.age / p.life);
       ctx.translate(p.x, p.y); ctx.rotate(p.rotation); ctx.fillStyle = p.color;
@@ -1142,7 +1164,7 @@
       ctx.restore();
     }
     const c = R.fx.celebration;
-    if (c && !R.fx.cinematic) {
+    if (c) {
       drawScreenEffect(ctx, c);
       drawMomentEffect(ctx, c);
       const intro = Math.min(1, c.t / 0.14), fade = Math.max(0, Math.min(1, (1.55 - c.t) / 0.25));
@@ -1344,14 +1366,69 @@
     ctx.restore();
   };
 
+  function drawSpecialEnvironment(ctx, special) {
+    if (!special) return;
+    const palette = {
+      stick: ['#9dff75', 'rgba(23,180,99,'],
+      bird: ['#b2f6ff', 'rgba(54,184,255,'],
+      'catapult-bomb': ['#ffbd70', 'rgba(255,103,34,'],
+    };
+    const colors = palette[special.k] || palette.stick;
+    const phaseFade = special.ph === 'recover' ? Math.max(0, 1 - special.t / 0.9) : 1;
+    const pulse = 0.12 + Math.sin((special.t || 0) * 9) * 0.025;
+    ctx.save();
+    ctx.globalAlpha = phaseFade;
+    const wash = ctx.createLinearGradient(0, 0, 0, FLOOR);
+    wash.addColorStop(0, colors[1] + pulse + ')');
+    wash.addColorStop(0.7, colors[1] + (pulse * 0.25) + ')');
+    wash.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = wash; ctx.fillRect(0, 0, W, FLOOR);
+    const focusX = special.side === 0 ? W - 170 : 170;
+    const glow = ctx.createRadialGradient(focusX, 220, 12, focusX, 220, 290);
+    glow.addColorStop(0, colors[1] + '0.34)');
+    glow.addColorStop(1, colors[1] + '0)');
+    ctx.fillStyle = glow; ctx.fillRect(0, 0, W, FLOOR);
+    ctx.strokeStyle = colors[0]; ctx.globalAlpha = phaseFade * (0.18 + pulse);
+    ctx.lineWidth = 3;
+    for (let i = 0; i < 5; i++) {
+      const x = 70 + i * 205 + Math.sin((special.t || 0) * 2 + i) * 18;
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + (focusX - x) * 0.28, 190); ctx.stroke();
+    }
+    ctx.restore();
+  }
+  function drawBoardShards(ctx, boardBreak) {
+    if (!boardBreak) return;
+    const fade = Math.max(0, 1 - boardBreak.t / 1.35);
+    ctx.save();
+    ctx.shadowColor = '#87eaff'; ctx.shadowBlur = 12;
+    for (const shard of boardBreak.shards) {
+      ctx.save(); ctx.globalAlpha = fade * Math.max(0.2, 1 - Math.max(0, shard.y - 170) / 420);
+      ctx.translate(shard.x, shard.y); ctx.rotate(shard.rotation);
+      ctx.fillStyle = shard.color; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(-shard.size, -shard.size * 0.6); ctx.lineTo(shard.size, -shard.size * 0.2);
+      ctx.lineTo(shard.size * 0.25, shard.size); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
   // dibuja toda la escena desde un "view" = {s, info, you, t, ball}
   R.drawScene = function (ctx, v, dt) {
     const s = v.s, f = R.fx;
     R.updateFx(dt);
     ctx.save();
     if (f.shake > 0) ctx.translate((Math.random() - 0.5) * f.shake, (Math.random() - 0.5) * f.shake);
+    if (s.sp && s.sp.k === 'bird' && ['launch', 'flight', 'impact', 'recover'].includes(s.sp.ph)) {
+      const zoom = s.sp.ph === 'recover' ? 0.8 + 0.2 * Math.min(1, s.sp.t / 0.9) : 0.8;
+      const back = ctx.createLinearGradient(0, 0, 0, H);
+      back.addColorStop(0, '#101632'); back.addColorStop(1, '#283757');
+      ctx.fillStyle = back; ctx.fillRect(0, 0, W, H);
+      ctx.translate(W / 2, H / 2); ctx.scale(zoom, zoom); ctx.translate(-W / 2, -H / 2);
+    }
     R.drawCourt(ctx, v.t, v.info);
-    R.drawHoopBack(ctx, 0); R.drawHoopBack(ctx, 1);
+    drawSpecialEnvironment(ctx, s.sp);
+    R.drawHoopBack(ctx, 0, f.boardBreak && f.boardBreak.side === 0 && f.boardBreak.t < 1.05);
+    R.drawHoopBack(ctx, 1, f.boardBreak && f.boardBreak.side === 1 && f.boardBreak.t < 1.05);
     const order = s.p.map((p, i) => i).sort((a, b) => s.p[b].y - s.p[a].y);
     for (const i of order) {
       const c = f.celebration;
@@ -1360,7 +1437,8 @@
     }
     R.drawBall(ctx, s.b, v.t);
     R.drawHoopFront(ctx, 0, f.netT[0]); R.drawHoopFront(ctx, 1, f.netT[1]);
-    R.drawFx(ctx, v.info);
+    R.drawFx(ctx);
+    drawBoardShards(ctx, f.boardBreak);
     ctx.restore();
     R.drawHUD(ctx, s, v.info, { t: v.t });
     // mensajes centrales
