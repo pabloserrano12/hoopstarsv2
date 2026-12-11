@@ -700,7 +700,9 @@
         g.time -= dt;
         if (g.time <= 0) { g.time = 0; g.buzz = true; g.buzzT = 0; g.ev.push({ e: 'buzz' }); }
       }
-      if (g.training) a.meter = 100;
+      if (g.training) {
+        for (const p of g.players) p.meter = 100;
+      }
       if (g.ot) {
         // tope de prórroga: si nadie anota en 45 s, gana el que tenga el balón (o al azar)
         g.otT = (g.otT || 0) + dt;
