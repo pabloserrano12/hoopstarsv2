@@ -639,7 +639,11 @@
       for (let row = 0; row < rows; row++) {
         for (let x = side * (W / 2) + 8 + (row % 2) * 6; x < (side + 1) * (W / 2) - 6; x += spacing) {
           const color = style === 'colors' ? (index % 5 === 0 ? team.c2 : team.c1) : index % 3 ? team.c2 : team.c1;
-          crowd.push({ x: x + rnd() * 4, y: 66 + row * (style === 'superfans' ? 17 : style === 'packed' ? 21 : 26) + rnd() * 4, c: color, a: rnd() * 6, side, index, style, team, playerName: player && player.name ? player.name : team.name });
+          const playerName = player && player.name ? player.name : team.name;
+          const signText = ['packed', 'superfans'].includes(style) && index % (style === 'superfans' ? 13 : 17) === 0
+            ? (index % 2 ? "C'MON " + String(playerName).toUpperCase().slice(0, 12) + '!' : "LET'S GO " + String(playerName).toUpperCase().slice(0, 12))
+            : '';
+          crowd.push({ x: x + rnd() * 4, y: 66 + row * (style === 'superfans' ? 17 : style === 'packed' ? 21 : 26) + rnd() * 4, c: color, a: rnd() * 6, side, index, style, team, playerName, signText });
           index++;
         }
       }
@@ -671,7 +675,7 @@
     ctx.fillStyle = crowd.find((fan) => fan.side === 1) ? crowd.find((fan) => fan.side === 1).team.c1 : '#1f77d0'; ctx.fillRect(W / 2, 52, W / 2, 4);
     // Público
     for (const c of crowd) {
-      const bob = Math.sin(t * 2 + c.a) * 1.5;
+      const bob = Math.sin(t * 5 + c.a) * 4;
       const mascot = (c.style === 'mascots' && c.index % 10 === 0) || (c.style === 'packed' && c.index % 7 === 0) || (c.style === 'superfans' && c.index % 8 === 0);
       ctx.fillStyle = c.c; ctx.fillRect(c.x - (mascot ? 8 : 6), c.y + 7 + bob, mascot ? 16 : 12, mascot ? 13 : 14);
       ctx.fillStyle = mascot ? c.team.c1 : '#e8c4a0'; ctx.beginPath(); ctx.arc(c.x, c.y + bob, mascot ? 8 : 6, 0, TAU); ctx.fill();
@@ -693,19 +697,19 @@
           ctx.fillStyle = c.team.c1; ctx.beginPath(); ctx.moveTo(0, -21); ctx.lineTo(12, -17); ctx.lineTo(0, -12); ctx.closePath(); ctx.fill(); ctx.restore();
         }
       }
-    }
-    for (let side = 0; side < 2; side++) {
-      const fans = crowd.find((fan) => fan.side === side);
-      if (!fans || !['packed', 'superfans'].includes(fans.style)) continue;
-      const name = String(fans.playerName || fans.team.name || 'MVP').toUpperCase().slice(0, 14);
-      const messages = side === 0 ? ["LET'S GO " + name, "C'MON " + name + "!"] : ["C'MON " + name + "!", "LET'S GO " + name];
-      for (let j = 0; j < 2; j++) {
-        const bx = side * (W / 2) + 12 + j * 174;
-        ctx.save(); ctx.translate(bx, 18 + j * 19);
-        ctx.fillStyle = fans.team.c1; ctx.strokeStyle = fans.team.c2; ctx.lineWidth = 2;
-        rr(ctx, 0, 0, 164, 17, 4); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#fff'; ctx.font = '900 9px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText(messages[j], 82, 9, 154); ctx.restore();
+      if (c.signText) {
+        const signY = c.y - 36 + bob;
+        ctx.save();
+        ctx.strokeStyle = '#e8c4a0'; ctx.lineWidth = 3.5; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(c.x - 4, c.y + 10 + bob); ctx.lineTo(c.x - 25, signY + 27);
+        ctx.moveTo(c.x + 4, c.y + 10 + bob); ctx.lineTo(c.x + 25, signY + 27); ctx.stroke();
+        ctx.fillStyle = c.team.c1; ctx.strokeStyle = c.team.c2; ctx.lineWidth = 2.5;
+        rr(ctx, c.x - 58, signY, 116, 31, 5); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#fff'; ctx.font = '900 10px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.shadowColor = '#000'; ctx.shadowBlur = 2; ctx.fillText(c.signText, c.x, signY + 16, 108); ctx.shadowBlur = 0;
+        ctx.fillStyle = '#e8c4a0';
+        ctx.beginPath(); ctx.arc(c.x - 25, signY + 27, 3.5, 0, TAU); ctx.arc(c.x + 25, signY + 27, 3.5, 0, TAU); ctx.fill();
+        ctx.restore();
       }
     }
     ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.fillRect(W / 2 - 1, 58, 2, 118);
