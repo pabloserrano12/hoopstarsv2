@@ -1005,7 +1005,7 @@
       ctx.beginPath(); ctx.arc(0, -57, 34, Math.PI * 1.08, Math.PI * 1.82); ctx.stroke();
       ctx.restore();
     } else if (p.ss && p.ss.k === 'mikel') {
-      const stretch = Math.min(1, p.ss.t / 0.78);
+      const stretch = p.ss.ph === 'recover' ? 1 : Math.min(1, p.ss.t / 0.78);
       ctx.save(); ctx.shadowColor = '#79e6c1'; ctx.shadowBlur = 16;
       ctx.strokeStyle = '#79e6c1'; ctx.lineWidth = 7; ctx.lineCap = 'round';
       ctx.beginPath(); ctx.moveTo(-8, -66); ctx.lineTo(-28 - stretch * 24, -130 - stretch * 34);
