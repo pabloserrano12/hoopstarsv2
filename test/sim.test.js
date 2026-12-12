@@ -55,6 +55,12 @@ test('training mode fills every player super meter without throwing', () => {
   assert.deepEqual(game.players.map((player) => player.meter), [100, 100, 100, 100]);
 });
 
+test('preserves both advanced crowd tiers when loading customization', () => {
+  assert.equal(Sim.normalizeCustomization({ crowd: 'packed' }).crowd, 'packed');
+  assert.equal(Sim.normalizeCustomization({ crowd: 'superfans' }).crowd, 'superfans');
+  assert.equal(Sim.createGame({ players: [{ customization: { crowd: 'packed' } }, {}] }).players[0].customization.crowd, 'packed');
+});
+
 test('keeps 1v1 games and snapshots at two players', () => {
   const game = Sim.createGame();
   assert.equal(game.players.length, 2);
