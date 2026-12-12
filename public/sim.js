@@ -251,7 +251,7 @@
       x: i === 0 ? 330 : 630, y: FLOOR, vx: 0, vy: 0, face: i === 0 ? 1 : -1, ground: true,
       ball: false, shoot: null, fakeT: 0, dashT: 0, dashDir: 1, dashCd: 0,
       dunkT: 0, dunkResolved: false,
-      stealT: 0, stealCd: 0, stunT: 0, stanceT: 0, stanceCd: 0,
+      stealT: 0, stealCd: 0, stunT: 0, knockdownT: 0, stanceT: 0, stanceCd: 0,
       bufU: 0, bufD: 0, bufX: 0, bufZ: 0, meter: 0, score: 0,
       inp: { l: false, r: false, u: false, d: false, x: false, z: false, pu: false, pd: false, px: false, pz: false, dash: 0 },
     };
@@ -290,7 +290,7 @@
       p.y = FLOOR; p.vx = 0; p.vy = 0; p.face = p.side === 0 ? 1 : -1; p.ground = true;
       p.shoot = null; p.dunkT = 0; p.dunkResolved = false;
       p.special = null;
-      p.fakeT = p.dashT = p.stealT = p.stunT = p.stanceT = 0; p.ball = false;
+      p.fakeT = p.dashT = p.stealT = p.stunT = p.knockdownT = p.stanceT = 0; p.ball = false;
       p.bufU = p.bufD = p.bufX = p.bufZ = 0;
     });
     const b = g.ball;
@@ -471,11 +471,13 @@
   function activateSpecial(g, p) {
     if (g.special || p.special || !p.ball || !p.ground || p.shoot || p.meter < 100) return false;
     const kind = p.skill;
-    const phase = kind === 'bird' ? 'inhale' : kind === 'gonzalo' ? 'stepback' : kind === 'alex' ? 'spin' : kind === 'mikel' ? 'stretch' : kind === 'herrer' ? 'feint' : 'transform';
-    p.special = { kind, phase, t: 0, startX: p.x };
+    const phase = kind === 'bird' ? 'inhale' : kind === 'gonzalo' ? 'stepback' : kind === 'alex' ? 'spin' : kind === 'mikel' ? 'stretch' : kind === 'herrer' ? 'feint' : kind === 'guillermo' ? 'retreat' : 'transform';
+    const defender = kind === 'herrer' ? otherPlayers(g, p).reduce((nearest, other) =>
+      Math.abs(other.x - p.x) < Math.abs(nearest.x - p.x) ? other : nearest) : null;
+    p.special = { kind, phase, t: 0, startX: p.x, defender: defender ? defender.i : -1 };
     g.special = { kind, player: p.i, side: p.side, phase: p.special.phase, t: 0, id: ++g.specialSeq };
     p.meter = 0; p.vx = 0; p.dashT = 0; p.fakeT = 0; p.bufU = p.bufD = p.bufX = p.bufZ = 0;
-    p.face = -hoopFor(p).dir;
+    p.face = kind === 'guillermo' ? hoopFor(p).dir : -hoopFor(p).dir;
     g.ev.push({ e: 'special_start', p: p.i, kind, id: g.special.id, x: p.x, y: p.y - PH });
     return true;
   }
@@ -488,6 +490,7 @@
     p.vx = 0; p.fakeT = 0; p.dashT = 0; p.face = -hoopFor(p).dir;
     if (kind === 'stick') { p.vy = -JUMP_V * 1.12; p.ground = false; }
     if (kind === 'gonzalo') { p.vy = -JUMP_V * 0.68; p.ground = false; }
+    if (kind === 'guillermo') { p.vy = -JUMP_V * 0.88; p.ground = false; }
   }
 
   function completeSpecialDunk(g, p) {
@@ -517,6 +520,19 @@
       g.special.phase = 'exhale'; g.special.t = 0;
     } else if (action.phase === 'exhale' && action.t >= 0.62) {
       launchSpecialShot(g, p);
+    } else if (action.phase === 'retreat') {
+      const progress = Math.min(1, action.t / 0.52);
+      p.x = clamp(action.startX + hoopFor(p).dir * 62 * progress, 26, W - 26);
+      if (progress >= 1) {
+        action.phase = 'jump'; action.t = 0;
+        p.vy = -JUMP_V * 0.88; p.ground = false;
+        g.special.phase = 'jump'; g.special.t = 0;
+      }
+    } else if (action.phase === 'jump' && action.t >= 0.38) {
+      action.phase = 'turn'; action.t = 0;
+      g.special.phase = 'turn'; g.special.t = 0;
+    } else if (action.phase === 'turn' && action.t >= 0.28) {
+      launchSpecialShot(g, p);
     } else if (action.phase === 'stepback') {
       const progress = Math.min(1, action.t / 0.38);
       p.x = clamp(action.startX + hoopFor(p).dir * 68 * progress, 26, W - 26);
@@ -526,15 +542,26 @@
       const target = W / 2 - hoopFor(p).dir * 120;
       p.x = action.startX + (target - action.startX) * progress;
       if (action.t >= 1.18) launchSpecialShot(g, p);
-    } else if (action.phase === 'stretch' && action.t >= 0.78) {
+    } else if (action.phase === 'stretch' && action.t >= 0.46) {
+      action.phase = 'swing'; action.t = 0;
+      g.special.phase = 'swing'; g.special.t = 0;
+    } else if (action.phase === 'swing' && action.t >= 0.32) {
       completeSpecialDunk(g, p);
     } else if (action.phase === 'feint') {
+      const defender = g.players[action.defender];
       if (action.t < 0.92) {
-        const defender = otherPlayers(g, p).reduce((nearest, other) =>
-          Math.abs(other.x - p.x) < Math.abs(nearest.x - p.x) ? other : nearest);
-        defender.stunT = Math.max(defender.stunT, 2.5);
+        const progress = Math.min(1, action.t / 0.72);
+        if (defender && action.t >= 0.48) {
+          defender.knockdownT = Math.max(defender.knockdownT, 2.5);
+          defender.stunT = Math.max(defender.stunT, 2.5);
+        }
+        if (defender) {
+          const side = hoopFor(p).dir;
+          p.x = action.startX + (defender.x - action.startX) * progress + side * Math.sin(progress * Math.PI * 3) * 18;
+        }
       } else {
         action.phase = 'drive'; action.t = 0;
+        action.startX = p.x;
         g.special.phase = 'drive'; g.special.t = 0;
       }
     } else if (action.phase === 'drive') {
@@ -649,6 +676,7 @@
     p.dashCd = Math.max(0, p.dashCd - dt); p.stealCd = Math.max(0, p.stealCd - dt);
     p.stanceCd = Math.max(0, p.stanceCd - dt); p.fakeT = Math.max(0, p.fakeT - dt);
     p.stealT = Math.max(0, p.stealT - dt); p.stunT = Math.max(0, p.stunT - dt);
+    p.knockdownT = Math.max(0, p.knockdownT - dt);
     p.stanceT = Math.max(0, p.stanceT - dt);
     if (p.dunkT > 0) p.dunkT = Math.max(0, p.dunkT - dt);
     p.bufU = Math.max(0, p.bufU - dt); p.bufD = Math.max(0, p.bufD - dt);
@@ -705,7 +733,7 @@
     const spMul = (p.ball ? 0.93 : 1) * (p.fakeT > 0 ? 0.3 : 1) * (p.stealT > 0 ? 0.5 : 1) * (p.stanceT > 0 ? 0.65 : 1);
     const sp = 235 * S.speed * spMul;
     if (specialLocked) {
-      p.vx = 0;
+      p.vx = p.special && p.special.kind === 'guillermo' && p.special.phase === 'retreat' ? hoop.dir * 120 : 0;
     } else if (p.dunkT > 0 && !p.dunkResolved) {
       p.vx = -hoop.dir * 260;
     } else if (p.dashT > 0) {
@@ -717,7 +745,9 @@
       const acc = (air ? 1200 : 3400) * dt;
       p.vx += clamp(tgt - p.vx, -acc, acc);
     }
-    if (p.shoot || p.dunkT > 0 || p.special) p.face = -hoop.dir;
+    if (p.special && p.special.kind === 'guillermo') {
+      p.face = ['retreat', 'jump'].includes(p.special.phase) ? hoop.dir : -hoop.dir;
+    } else if (p.shoot || p.dunkT > 0 || p.special) p.face = -hoop.dir;
     else if (dirIn !== 0 && p.dashT <= 0) p.face = dirIn;
     else if (can && p.dashT <= 0) {
       const nearest = defenders.reduce((a, b) => Math.abs(a.x - p.x) < Math.abs(b.x - p.x) ? a : b);
@@ -916,7 +946,7 @@
         x: r1(p.x), y: r1(p.y), vx: Math.round(p.vx), vy: Math.round(p.vy), f: p.face, b: p.ball ? 1 : 0,
         sh: p.shoot ? (p.shoot.sup ? 2 : 1) : 0, st: p.shoot ? Math.round(p.shoot.t * 100) / 100 : 0, du: p.dunkT > 0 ? 1 : 0,
         fk: p.fakeT > 0 ? 1 : 0, dh: p.dashT > 0 ? 1 : 0, sl: p.stealT > 0 ? 1 : 0,
-        sn: p.stunT > 0 ? 1 : 0, sa: p.stanceT > 0 ? 1 : 0, m: Math.round(p.meter),
+        sn: p.stunT > 0 ? 1 : 0, kd: p.knockdownT > 0 ? 1 : 0, sa: p.stanceT > 0 ? 1 : 0, m: Math.round(p.meter),
         ss: p.special ? { k: p.special.kind, ph: p.special.phase, t: r1(p.special.t) } : null,
       })),
       b: { x: r1(g.ball.x), y: r1(g.ball.y), h: g.ball.held, fl: g.ball.flight ? 1 : 0, sp: g.ball.sup ? 1 : 0,
