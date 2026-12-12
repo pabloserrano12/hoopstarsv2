@@ -989,11 +989,11 @@
         ctx.quadraticCurveTo(-26 - i * 5, -108 - charge * 12, 4 + charge * 34, -112 - charge * 22);
         ctx.stroke();
       }
-      const armGrad = ctx.createLinearGradient(-5, -105, 50 + charge * 24, -120);
+      const armGrad = ctx.createLinearGradient(-5, -105, 50 + charge * 44, -120);
       armGrad.addColorStop(0, '#667789'); armGrad.addColorStop(0.35, '#f4f8fc'); armGrad.addColorStop(0.7, '#8999aa'); armGrad.addColorStop(1, '#eaf2fa');
       ctx.globalAlpha = 1; ctx.fillStyle = armGrad; ctx.strokeStyle = '#34445a'; ctx.lineWidth = 2.5;
-      rr(ctx, -5, -111, 40 + charge * 23, 16 + charge * 8, 7); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#d9e3ed'; ctx.beginPath(); ctx.arc(38 + charge * 23, -103 - charge * 4, 9 + charge * 5, 0, TAU); ctx.fill(); ctx.stroke();
+      rr(ctx, -5, -111, 40 + charge * 44, 16 + charge * 18, 7); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#d9e3ed'; ctx.beginPath(); ctx.arc(38 + charge * 44, -103 - charge * 8, 9 + charge * 9, 0, TAU); ctx.fill(); ctx.stroke();
       ctx.fillStyle = '#fff'; ctx.fillRect(4, -108, 5, 4); ctx.fillRect(18, -108, 5, 4);
       ctx.restore();
     } else if (p.ss && p.ss.k === 'gonzalo') {
