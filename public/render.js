@@ -810,7 +810,7 @@
     let lean = p.dh ? 0.28 : moving ? (anim.run === 'glide' ? 0.04 : 0.1) : 0;
     if (p.ss && p.ss.k === 'gonzalo') lean = -0.38;
     if (p.ss && p.ss.k === 'serrano') lean = -0.52;
-    if (p.sn) lean = -0.12;
+    if (p.sn) lean = -1.12;
     if (p.du && anim.dunk === 'windmill') lean = 0.18;
     ctx.rotate(lean);
 
