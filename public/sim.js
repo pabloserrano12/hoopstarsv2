@@ -477,7 +477,7 @@
     p.special = { kind, phase, t: 0, startX: p.x, defender: defender ? defender.i : -1 };
     g.special = { kind, player: p.i, side: p.side, phase: p.special.phase, t: 0, id: ++g.specialSeq };
     p.meter = 0; p.vx = 0; p.dashT = 0; p.fakeT = 0; p.bufU = p.bufD = p.bufX = p.bufZ = 0;
-    p.face = kind === 'guillermo' ? hoopFor(p).dir : -hoopFor(p).dir;
+    p.face = -hoopFor(p).dir;
     g.ev.push({ e: 'special_start', p: p.i, kind, id: g.special.id, x: p.x, y: p.y - PH });
     return true;
   }
