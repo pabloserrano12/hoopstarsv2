@@ -179,7 +179,12 @@ test('new named special abilities activate and finish with their signature score
       assert.ok(events.some((event) => event.e === (kind === 'mikel' || kind === 'herrer' ? 'dunk' : 'shot')), kind);
       assert.ok(events.some((event) => event.e === 'score'), kind);
       assert.equal(game.scores[side], 2, kind);
-      if (kind === 'herrer') assert.ok(game.players.find((player) => player.side !== side).stunT > 0);
+      if (kind === 'herrer') {
+        const defender = game.players.find((player) => player.side !== side);
+        assert.ok(defender.stunT > 0);
+        assert.ok(defender.knockdownT > 0);
+        assert.equal(Sim.snapshot(game).p[defender.i].kd, 1);
+      }
     }
   }
 });

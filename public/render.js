@@ -800,6 +800,7 @@
     ctx.fillStyle = 'rgba(0,0,0,.35)';
     ctx.beginPath(); ctx.ellipse(p.x, FLOOR + 7, 24 * sh, 6 * sh, 0, 0, TAU); ctx.fill();
     ctx.translate(p.x, p.y); ctx.scale(p.f < 0 ? -1 : 1, 1);
+    if (p.kd) { ctx.translate(0, -18); ctx.rotate(Math.PI / 2); }
     if (p.ss && p.ss.k === 'alex') {
       ctx.translate(0, -54); ctx.rotate(p.ss.t * Math.PI * 3.2); ctx.translate(0, 54);
     }
@@ -807,11 +808,10 @@
     const runRate = anim.general === 'flow' ? 10 : anim.general === 'arcade' ? 16 : 13;
     const runAmp = anim.run === 'bounce' ? 1.15 : anim.run === 'glide' ? 0.55 : 0.8;
     const ph = t * (p.dh ? 22 : runRate) + info.char;
-    let lean = p.dh ? 0.28 : moving ? (anim.run === 'glide' ? 0.04 : 0.1) : 0;
-    if (p.ss && p.ss.k === 'gonzalo') lean = -0.38;
-    if (p.ss && p.ss.k === 'serrano') lean = -0.52;
-    if (p.sn) lean = -1.12;
-    if (p.du && anim.dunk === 'windmill') lean = 0.18;
+    let lean = 0;
+    if (p.ss && p.ss.k === 'serrano' && ['transform', 'launch'].includes(p.ss.ph)) {
+      lean = -0.5 + Math.sin(p.ss.t * 22) * 0.055;
+    }
     ctx.rotate(lean);
 
     // piernas
@@ -853,7 +853,15 @@
     const bx = opt.ball ? (opt.ball.x - p.x) * (p.f < 0 ? -1 : 1) : 16;
     let by = opt.ball ? opt.ball.y - p.y : -30;
     if (p.b && !air && anim.dribble === 'low') by += 14;
-    if (p.du) {
+    if (p.ss && p.ss.k === 'mikel') {
+      const raise = p.ss.ph === 'swing' || p.ss.ph === 'flight' || p.ss.ph === 'recover' ? 1 : Math.min(1, p.ss.t / 0.46);
+      const swing = p.ss.ph === 'swing' ? Math.min(1, p.ss.t / 0.32) : p.ss.ph === 'flight' || p.ss.ph === 'recover' ? 1 : 0;
+      nh = [8 + swing * 27, -108 - raise * 27 + swing * 8];
+      fh = [-8 + swing * 20, -108 - raise * 27 + swing * 8];
+    } else if (p.ss && p.ss.k === 'guillermo') {
+      const charge = p.ss.ph === 'retreat' ? Math.min(1, p.ss.t / 0.52) : 1;
+      nh = [18 + charge * 20, -76 - charge * 30]; fh = [-8, -42];
+    } else if (p.du) {
       const swing = anim.dunk === 'windmill' ? Math.sin(t * 20) * 18 : 0;
       if (anim.dunk === 'twohand') { nh = [9, -122]; fh = [-8, -122]; }
       else { nh = [20 + swing, -126]; fh = [-5, -93]; }
@@ -972,29 +980,34 @@
     }
 
     // brazo cercano
-    limb(ctx, sx + 3, sy, nh[0], nh[1], 8, ch.skin);
-    ctx.fillStyle = ch.skin; ctx.beginPath(); ctx.arc(nh[0], nh[1], 4.5, 0, TAU); ctx.fill();
+    if (p.ss && p.ss.k === 'guillermo') {
+      const charge = p.ss.ph === 'retreat' ? Math.min(1, p.ss.t / 0.52) : 1;
+      const metal = ctx.createLinearGradient(sx + 3, sy, nh[0], nh[1]);
+      metal.addColorStop(0, '#647487'); metal.addColorStop(0.35, '#f4f8fc');
+      metal.addColorStop(0.68, '#8b9bad'); metal.addColorStop(1, '#eaf2fa');
+      ctx.save(); ctx.strokeStyle = metal; ctx.lineWidth = 9 + charge * 3; ctx.lineCap = 'round';
+      ctx.shadowColor = '#dce8f4'; ctx.shadowBlur = 12;
+      ctx.beginPath(); ctx.moveTo(sx + 3, sy); ctx.lineTo(nh[0], nh[1]); ctx.stroke();
+      ctx.fillStyle = '#dce5ed'; ctx.strokeStyle = '#34445a'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(nh[0], nh[1], 5 + charge * 2, 0, TAU); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(sx + 5, sy - 2); ctx.lineTo(nh[0] - 3, nh[1] + 2); ctx.stroke();
+      ctx.restore();
+    } else {
+      limb(ctx, sx + 3, sy, nh[0], nh[1], 8, ch.skin);
+      ctx.fillStyle = ch.skin; ctx.beginPath(); ctx.arc(nh[0], nh[1], 4.5, 0, TAU); ctx.fill();
+    }
 
     if (p.dh) {
       ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 2;
       for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(-18 - i * 10, -20 - i * 18); ctx.lineTo(-44 - i * 10, -20 - i * 18); ctx.stroke(); }
     }
     if (p.ss && p.ss.k === 'guillermo') {
-      const charge = Math.min(1, p.ss.t / 0.82);
-      ctx.save();
-      ctx.globalAlpha = 0.38 + charge * 0.5;
-      ctx.strokeStyle = '#dce5ed'; ctx.lineWidth = 5; ctx.shadowColor = '#e7f2ff'; ctx.shadowBlur = 18;
-      for (let i = 0; i < 4; i++) {
-        ctx.beginPath(); ctx.moveTo(-44 - i * 7, -92 - i * 3);
-        ctx.quadraticCurveTo(-26 - i * 5, -108 - charge * 12, 4 + charge * 34, -112 - charge * 22);
-        ctx.stroke();
+      ctx.save(); ctx.globalAlpha = 0.5; ctx.strokeStyle = '#dce5ed'; ctx.lineWidth = 3;
+      for (let i = 0; i < 3; i++) {
+        ctx.beginPath(); ctx.moveTo(-28 - i * 9, -80 - i * 5);
+        ctx.lineTo(-42 - i * 10, -92 - i * 5); ctx.stroke();
       }
-      const armGrad = ctx.createLinearGradient(-5, -105, 50 + charge * 44, -120);
-      armGrad.addColorStop(0, '#667789'); armGrad.addColorStop(0.35, '#f4f8fc'); armGrad.addColorStop(0.7, '#8999aa'); armGrad.addColorStop(1, '#eaf2fa');
-      ctx.globalAlpha = 1; ctx.fillStyle = armGrad; ctx.strokeStyle = '#34445a'; ctx.lineWidth = 2.5;
-      rr(ctx, -5, -111, 40 + charge * 44, 16 + charge * 18, 7); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#d9e3ed'; ctx.beginPath(); ctx.arc(38 + charge * 44, -103 - charge * 8, 9 + charge * 9, 0, TAU); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#fff'; ctx.fillRect(4, -108, 5, 4); ctx.fillRect(18, -108, 5, 4);
       ctx.restore();
     } else if (p.ss && p.ss.k === 'gonzalo') {
       ctx.save(); ctx.globalAlpha = 0.55; ctx.strokeStyle = '#ffcf70'; ctx.lineWidth = 3;
@@ -1005,17 +1018,7 @@
       ctx.beginPath(); ctx.arc(0, -57, 34, Math.PI * 1.08, Math.PI * 1.82); ctx.stroke();
       ctx.restore();
     } else if (p.ss && p.ss.k === 'mikel') {
-      const stretch = p.ss.ph === 'recover' ? 1 : Math.min(1, p.ss.t / 0.78);
-      ctx.save(); ctx.shadowColor = '#79e6c1'; ctx.shadowBlur = 16;
-      ctx.strokeStyle = '#79e6c1'; ctx.lineWidth = 7; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(-8, -66); ctx.lineTo(-28 - stretch * 24, -130 - stretch * 34);
-      ctx.moveTo(8, -66); ctx.lineTo(32 + stretch * 24, -132 - stretch * 34);
-      ctx.moveTo(-4, -35); ctx.lineTo(-24 - stretch * 22, 8 + stretch * 18);
-      ctx.moveTo(4, -35); ctx.lineTo(25 + stretch * 22, 8 + stretch * 18); ctx.stroke();
-      ctx.fillStyle = '#b7ffe8'; ctx.beginPath();
-      ctx.arc(-28 - stretch * 24, -130 - stretch * 34, 6, 0, TAU);
-      ctx.arc(32 + stretch * 24, -132 - stretch * 34, 6, 0, TAU); ctx.fill();
-      ctx.restore();
+      // Los brazos extendidos ya se dibujan desde sus hombros y articulaciones reales.
     } else if (p.ss && p.ss.k === 'herrer') {
       ctx.save(); ctx.globalAlpha = 0.42; ctx.strokeStyle = '#ff83aa'; ctx.lineWidth = 4;
       for (let i = 0; i < 3; i++) {
