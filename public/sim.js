@@ -193,7 +193,7 @@
       })),
       hairStyle: ['fade', 'afro', 'mohawk', 'curls', 'braids'].includes(value.hairStyle) ? value.hairStyle : DEFAULT_CUSTOMIZATION.hairStyle,
       face: ['clean', 'shades', 'paint', 'beard', 'bandana'].includes(value.face) ? value.face : DEFAULT_CUSTOMIZATION.face,
-      crowd: ['colors', 'ultras', 'mascots'].includes(value.crowd) ? value.crowd : DEFAULT_CUSTOMIZATION.crowd,
+      crowd: ['colors', 'ultras', 'mascots', 'packed', 'superfans'].includes(value.crowd) ? value.crowd : DEFAULT_CUSTOMIZATION.crowd,
     };
   }
 
