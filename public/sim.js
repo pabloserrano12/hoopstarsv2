@@ -502,7 +502,6 @@
     b.specialKind = ''; b.specialPhase = '';
     g.ev.push({ e: 'dunk', p: p.i, x: hoop.cx, y: HOOP_Y });
     scored(g, p.i, true);
-    if (p.special && p.special.kind === 'mikel') p.special.t = 0.78;
   }
 
   function advanceSpecialPlayer(g, p, dt) {
