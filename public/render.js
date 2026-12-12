@@ -800,6 +800,9 @@
     ctx.fillStyle = 'rgba(0,0,0,.35)';
     ctx.beginPath(); ctx.ellipse(p.x, FLOOR + 7, 24 * sh, 6 * sh, 0, 0, TAU); ctx.fill();
     ctx.translate(p.x, p.y); ctx.scale(p.f < 0 ? -1 : 1, 1);
+    if (p.ss && p.ss.k === 'guillermo' && p.ss.ph === 'turn') {
+      ctx.scale(Math.cos(Math.min(1, p.ss.t / 0.16) * Math.PI * 2), 1);
+    }
     if (p.kd) { ctx.translate(0, -18); ctx.rotate(Math.PI / 2); }
     if (p.ss && p.ss.k === 'alex') {
       ctx.translate(0, -54); ctx.rotate(p.ss.t * Math.PI * 3.2); ctx.translate(0, 54);
