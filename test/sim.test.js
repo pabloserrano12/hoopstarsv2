@@ -105,7 +105,7 @@ test('shop catalog starts with basic items and covers every customization catego
   for (const category of ['uniforms', 'shorts', 'colors', 'characters', 'shoes', 'calls', 'hair', 'faces', 'skin', 'crowd', 'specials']) {
     assert.ok(Sim.SHOP_CATALOG[category].length >= 3, category);
   }
-  assert.deepEqual(Sim.SHOP_CATALOG.specials.map((skill) => skill.id), ['stick', 'bird', 'catapult-bomb']);
+  assert.deepEqual(Sim.SHOP_CATALOG.specials.map((skill) => skill.id), ['stick', 'bird', 'catapult-bomb', 'guillermo', 'gonzalo', 'serrano', 'mikel', 'herrer', 'alex']);
   assert.equal(Sim.normalizeCustomization({ special: 'bird' }).special, 'bird');
   assert.equal(Sim.normalizeCustomization({ special: 'not-a-skill' }).special, Sim.DEFAULT_CUSTOMIZATION.special);
   assert.equal(Sim.SHOP_CATALOG.calls.length, 35);
@@ -167,6 +167,19 @@ test('equipped special abilities run in the shared gameplay simulation', () => {
       }
       for (let frame = 0; frame < 80 && game.special; frame++) Sim.step(game, Sim.DT);
       assert.equal(game.special, null);
+    }
+  }
+});
+
+test('new named special abilities activate and finish with their signature score', () => {
+  for (const kind of ['guillermo', 'gonzalo', 'serrano', 'mikel', 'herrer', 'alex']) {
+    for (const side of [0, 1]) {
+      const { game, events } = playSpecial(kind, side);
+      assert.ok(events.some((event) => event.e === 'special_start' && event.kind === kind), kind);
+      assert.ok(events.some((event) => event.e === (kind === 'mikel' || kind === 'herrer' ? 'dunk' : 'shot')), kind);
+      assert.ok(events.some((event) => event.e === 'score'), kind);
+      assert.equal(game.scores[side], 2, kind);
+      if (kind === 'herrer') assert.ok(game.players.find((player) => player.side !== side).stunT > 0);
     }
   }
 });
