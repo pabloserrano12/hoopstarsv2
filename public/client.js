@@ -272,6 +272,19 @@
       '<circle cx="39" cy="35" r="8" fill="#ffe5aa" stroke="#fff" stroke-width="2"/><path d="M72 16 84 8m-11 14 16-2" stroke="#fff2b0" stroke-width="4" stroke-linecap="round"/>' +
       '<circle cx="74" cy="14" r="13" fill="none" stroke="#ffb365" stroke-width="2" opacity=".8"/>'
     );
+    if (category === 'specials') {
+      const marks = {
+        guillermo: '<path d="M20 53h18l7-12 9 8 8-20 10 5" fill="none" stroke="' + color + '" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="m64 19 9 15 10-13" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>',
+        gonzalo: '<path d="M18 54h20l-8-13 12-10 10-13" fill="none" stroke="' + color + '" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="m45 17 10 1-2 10" fill="none" stroke="#fff" stroke-width="3"/>',
+        serrano: '<path d="M18 54q25-42 54-13" fill="none" stroke="' + color + '" stroke-width="7" stroke-linecap="round"/><path d="m62 28 12 13-16 4" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>',
+        mikel: '<path d="M50 60V31m0 8L22 11m28 28 28-28" fill="none" stroke="' + color + '" stroke-width="7" stroke-linecap="round"/><circle cx="50" cy="20" r="9" fill="none" stroke="#fff" stroke-width="3"/>',
+        herrer: '<path d="M17 51q18-42 35-5t31-5" fill="none" stroke="' + color + '" stroke-width="6" stroke-linecap="round"/><path d="m73 29 10 12-15 2" fill="none" stroke="#fff" stroke-width="3"/>',
+        alex: '<path d="M50 12a27 27 0 1 1-24 14" fill="none" stroke="' + color + '" stroke-width="7" stroke-linecap="round"/><path d="m17 14 10 12-15 3" fill="none" stroke="#fff" stroke-width="3"/>',
+      };
+      if (item.id === 'guillermo' || item.id === 'gonzalo' || item.id === 'serrano' || item.id === 'mikel' || item.id === 'herrer' || item.id === 'alex') {
+        return svg('<circle cx="50" cy="38" r="29" fill="#151d42" stroke="' + color + '" stroke-width="2.5"/>' + marks[item.id]);
+      }
+    }
     if (category === 'uniforms') return svg(
       '<path d="m34 8 10 6h12l10-6 21 12-10 18-11-6v35H34V32l-11 6-10-18L34 8Z" fill="' + color + '" stroke="#f4f6ff" stroke-width="2.4" stroke-linejoin="round"/>' +
       '<path d="m43 14 7 8 7-8M35 31l9 5m21-5-9 5M37 43h26M37 48h4m18 0h4" fill="none" stroke="#f4f6ff" stroke-width="2.2" stroke-linecap="round"/>' +

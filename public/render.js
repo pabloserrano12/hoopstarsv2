@@ -858,9 +858,6 @@
       const swing = p.ss.ph === 'swing' ? Math.min(1, p.ss.t / 0.32) : p.ss.ph === 'flight' || p.ss.ph === 'recover' ? 1 : 0;
       nh = [8 + swing * 27, -108 - raise * 27 + swing * 8];
       fh = [-8 + swing * 20, -108 - raise * 27 + swing * 8];
-    } else if (p.ss && p.ss.k === 'guillermo') {
-      const charge = p.ss.ph === 'retreat' ? Math.min(1, p.ss.t / 0.52) : 1;
-      nh = [18 + charge * 20, -76 - charge * 30]; fh = [-8, -42];
     } else if (p.du) {
       const swing = anim.dunk === 'windmill' ? Math.sin(t * 20) * 18 : 0;
       if (anim.dunk === 'twohand') { nh = [9, -122]; fh = [-8, -122]; }
@@ -980,36 +977,14 @@
     }
 
     // brazo cercano
-    if (p.ss && p.ss.k === 'guillermo') {
-      const charge = p.ss.ph === 'retreat' ? Math.min(1, p.ss.t / 0.52) : 1;
-      const metal = ctx.createLinearGradient(sx + 3, sy, nh[0], nh[1]);
-      metal.addColorStop(0, '#647487'); metal.addColorStop(0.35, '#f4f8fc');
-      metal.addColorStop(0.68, '#8b9bad'); metal.addColorStop(1, '#eaf2fa');
-      ctx.save(); ctx.strokeStyle = metal; ctx.lineWidth = 9 + charge * 3; ctx.lineCap = 'round';
-      ctx.shadowColor = '#dce8f4'; ctx.shadowBlur = 12;
-      ctx.beginPath(); ctx.moveTo(sx + 3, sy); ctx.lineTo(nh[0], nh[1]); ctx.stroke();
-      ctx.fillStyle = '#dce5ed'; ctx.strokeStyle = '#34445a'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(nh[0], nh[1], 5 + charge * 2, 0, TAU); ctx.fill(); ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.moveTo(sx + 5, sy - 2); ctx.lineTo(nh[0] - 3, nh[1] + 2); ctx.stroke();
-      ctx.restore();
-    } else {
-      limb(ctx, sx + 3, sy, nh[0], nh[1], 8, ch.skin);
-      ctx.fillStyle = ch.skin; ctx.beginPath(); ctx.arc(nh[0], nh[1], 4.5, 0, TAU); ctx.fill();
-    }
+    limb(ctx, sx + 3, sy, nh[0], nh[1], 8, ch.skin);
+    ctx.fillStyle = ch.skin; ctx.beginPath(); ctx.arc(nh[0], nh[1], 4.5, 0, TAU); ctx.fill();
 
     if (p.dh) {
       ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 2;
       for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(-18 - i * 10, -20 - i * 18); ctx.lineTo(-44 - i * 10, -20 - i * 18); ctx.stroke(); }
     }
-    if (p.ss && p.ss.k === 'guillermo') {
-      ctx.save(); ctx.globalAlpha = 0.5; ctx.strokeStyle = '#dce5ed'; ctx.lineWidth = 3;
-      for (let i = 0; i < 3; i++) {
-        ctx.beginPath(); ctx.moveTo(-28 - i * 9, -80 - i * 5);
-        ctx.lineTo(-42 - i * 10, -92 - i * 5); ctx.stroke();
-      }
-      ctx.restore();
-    } else if (p.ss && p.ss.k === 'gonzalo') {
+    if (p.ss && p.ss.k === 'gonzalo') {
       ctx.save(); ctx.globalAlpha = 0.55; ctx.strokeStyle = '#ffcf70'; ctx.lineWidth = 3;
       for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(-28 - i * 12, -30 - i * 12); ctx.lineTo(-54 - i * 12, -38 - i * 12); ctx.stroke(); }
       ctx.restore();
