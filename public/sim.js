@@ -525,7 +525,7 @@
       p.x = clamp(action.startX + hoopFor(p).dir * 62 * progress, 26, W - 26);
       if (progress >= 1) {
         action.phase = 'jump'; action.t = 0;
-        p.vy = -JUMP_V * 0.88; p.ground = false;
+        p.vy = -JUMP_V * 1.28; p.ground = false;
         g.special.phase = 'jump'; g.special.t = 0;
       }
     } else if (action.phase === 'jump' && action.t >= (kind === 'guillermo' ? 0.42 : 0.48)) {
