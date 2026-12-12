@@ -24,9 +24,15 @@
     block: ['REJECTED!', 'GET THAT OUTTA HERE!', 'NOT IN MY HOUSE!', 'DENIED!', 'GIMME THAT SHIT!'],
   };
   const SPECIAL_SKILLS = [
-    { id: 'stick', name: 'STICK', accent: '#7cff86', price: 0, requirement: 'Incluida', desc: 'Salto de rama y tiro casi horizontal' },
-    { id: 'bird', name: 'BIRD', accent: '#78ecff', price: 0, requirement: 'Incluida', desc: 'Respira, apunta y lanza a las nubes' },
-    { id: 'catapult-bomb', name: 'CATAPULT BOMB', accent: '#ff8a32', price: 0, requirement: 'Incluida', desc: 'Catapulta, impacto y tablero de cristal' },
+    { id: 'stick', name: 'PALITO', accent: '#7cff86', price: 0, requirement: 'Incluida', desc: 'Salto de rama y tiro casi horizontal' },
+    { id: 'bird', name: 'ANDRÉS', accent: '#78ecff', price: 0, requirement: 'Incluida', desc: 'Respira, apunta y lanza a las nubes' },
+    { id: 'catapult-bomb', name: 'JOSE', accent: '#ff8a32', price: 0, requirement: 'Incluida', desc: 'Catapulta, impacto y tablero de cristal' },
+    { id: 'guillermo', name: 'GUILLERMO', accent: '#c7d0d8', price: 0, requirement: 'Incluida', desc: 'Brazo robótico cargado y tiro infalible' },
+    { id: 'gonzalo', name: 'GONZALO', accent: '#ffcf70', price: 0, requirement: 'Incluida', desc: 'Stepback explosivo y canastón' },
+    { id: 'serrano', name: 'SERRANO', accent: '#c69cff', price: 0, requirement: 'Incluida', desc: 'Tiro inclinado desde abajo, imposible de taponar' },
+    { id: 'mikel', name: 'MIKEL', accent: '#79e6c1', price: 0, requirement: 'Incluida', desc: 'Extiende brazos y piernas para machacar' },
+    { id: 'herrer', name: 'HERRER', accent: '#ff83aa', price: 0, requirement: 'Incluida', desc: 'Fintas, deja al defensor atrás y entra a canasta' },
+    { id: 'alex', name: 'ALEX', accent: '#9aaeff', price: 0, requirement: 'Incluida', desc: 'Gira en el medio campo y termina tirando' },
   ];
   const SHOP_CATALOG = {
     uniforms: [
@@ -465,7 +471,8 @@
   function activateSpecial(g, p) {
     if (g.special || p.special || !p.ball || !p.ground || p.shoot || p.meter < 100) return false;
     const kind = p.skill;
-    p.special = { kind, phase: kind === 'bird' ? 'inhale' : 'transform', t: 0 };
+    const phase = kind === 'bird' ? 'inhale' : kind === 'gonzalo' ? 'stepback' : kind === 'alex' ? 'spin' : kind === 'mikel' ? 'stretch' : kind === 'herrer' ? 'feint' : 'transform';
+    p.special = { kind, phase, t: 0, startX: p.x };
     g.special = { kind, player: p.i, side: p.side, phase: p.special.phase, t: 0, id: ++g.specialSeq };
     p.meter = 0; p.vx = 0; p.dashT = 0; p.fakeT = 0; p.bufU = p.bufD = p.bufX = p.bufZ = 0;
     p.face = -hoopFor(p).dir;
@@ -480,22 +487,65 @@
     p.shoot = { t: 0, sup: true, fromX: p.x, rel: false, special: kind };
     p.vx = 0; p.fakeT = 0; p.dashT = 0; p.face = -hoopFor(p).dir;
     if (kind === 'stick') { p.vy = -JUMP_V * 1.12; p.ground = false; }
+    if (kind === 'gonzalo') { p.vy = -JUMP_V * 0.68; p.ground = false; }
+  }
+
+  function completeSpecialDunk(g, p) {
+    const hoop = hoopFor(p), b = g.ball;
+    p.x = clamp(hoop.cx + hoop.dir * 62, 34, W - 34);
+    p.y = FLOOR - 86; p.vx = 0; p.vy = 0; p.ground = false;
+    p.face = -hoop.dir; p.ball = false; p.special.phase = 'flight'; p.special.t = 0.78;
+    g.special.phase = 'flight'; g.special.t = 0;
+    b.held = -1; b.x = hoop.cx; b.y = HOOP_Y; b.py = HOOP_Y;
+    b.vx = 0; b.vy = 180; b.flight = false; b.live = false;
+    b.shotBy = p.i; b.shotThree = false; b.sup = true; b.gravityScale = 1;
+    b.specialKind = ''; b.specialPhase = '';
+    g.ev.push({ e: 'dunk', p: p.i, x: hoop.cx, y: HOOP_Y });
+    scored(g, p.i, true);
   }
 
   function advanceSpecialPlayer(g, p, dt) {
     const action = p.special;
     if (!action) return;
     action.t += dt;
-    if (action.phase === 'transform' && action.t >= (action.kind === 'stick' ? 0.2 : 0.48)) {
-      launchSpecialShot(g, p);
+    const kind = action.kind;
+    if (action.phase === 'transform') {
+      const duration = kind === 'stick' ? 0.2 : kind === 'guillermo' ? 0.82 : kind === 'serrano' ? 0.52 : 0.48;
+      if (action.t >= duration) launchSpecialShot(g, p);
     } else if (action.phase === 'inhale' && action.t >= 0.62) {
       action.phase = 'exhale'; action.t = 0;
       g.special.phase = 'exhale'; g.special.t = 0;
     } else if (action.phase === 'exhale' && action.t >= 0.62) {
       launchSpecialShot(g, p);
+    } else if (action.phase === 'stepback') {
+      const progress = Math.min(1, action.t / 0.38);
+      p.x = clamp(action.startX + hoopFor(p).dir * 68 * progress, 26, W - 26);
+      if (progress >= 1) launchSpecialShot(g, p);
+    } else if (action.phase === 'spin') {
+      const progress = Math.min(1, action.t / 0.78);
+      const target = W / 2 - hoopFor(p).dir * 120;
+      p.x = action.startX + (target - action.startX) * progress;
+      if (action.t >= 1.18) launchSpecialShot(g, p);
+    } else if (action.phase === 'stretch' && action.t >= 0.78) {
+      completeSpecialDunk(g, p);
+    } else if (action.phase === 'feint') {
+      if (action.t < 0.92) {
+        const defender = otherPlayers(g, p).reduce((nearest, other) =>
+          Math.abs(other.x - p.x) < Math.abs(nearest.x - p.x) ? other : nearest);
+        defender.stunT = Math.max(defender.stunT, 2.5);
+      } else {
+        action.phase = 'drive'; action.t = 0;
+        g.special.phase = 'drive'; g.special.t = 0;
+      }
+    } else if (action.phase === 'drive') {
+      const progress = Math.min(1, action.t / 0.72);
+      const hoop = hoopFor(p), target = hoop.cx + hoop.dir * 62;
+      p.x = action.startX + (target - action.startX) * progress;
+      p.y = FLOOR - Math.sin(progress * Math.PI) * 34;
+      if (progress >= 1) completeSpecialDunk(g, p);
     } else if (action.phase === 'flight' && action.t >= 0.58) {
       action.phase = 'recover'; action.t = 0;
-    } else if (action.phase === 'recover' && action.t >= 0.38) {
+    } else if (action.phase === 'recover' && action.t >= 0.9) {
       p.special = null;
     }
   }
@@ -514,12 +564,13 @@
   function release(g, p, defenders) {
     const sh = p.shoot, b = g.ball, hoop = hoopFor(p), special = sh.special || '';
     sh.rel = true;
-    const rx = p.x + p.face * 12, ry = p.y - PH - 8;
+    const rx = p.x + p.face * 12, ry = p.y - PH - 8 + (special === 'serrano' ? 18 : 0);
     const dist = Math.abs(hoop.cx - sh.fromX);
 
-    // bloqueo
+    // Estas habilidades nuevas son cinematográficas y no se pueden taponar.
+    const guaranteedSpecial = ['guillermo', 'gonzalo', 'serrano', 'alex'].includes(special);
     const airborne = defenders.some((o) => o.y < FLOOR - 16);
-    for (const o of defenders) {
+    for (const o of (guaranteedSpecial ? [] : defenders)) {
       const bonus = o.stanceT > 0 ? 1.25 : 1;
       const reach = (sh.sup ? 42 : 62) * (0.9 + 0.1 * o.stats.block) * bonus;
       const handY = o.y - PH - 22 * o.stats.block - (o.stanceT > 0 ? 18 : 0);
@@ -683,7 +734,7 @@
     if (p.shoot) {
       p.shoot.t += dt;
       if (!p.shoot.rel) {
-        const specialRelease = { stick: 0.16, bird: 0.18, 'catapult-bomb': 0.14 };
+        const specialRelease = { stick: 0.16, bird: 0.18, 'catapult-bomb': 0.14, guillermo: 0.18, gonzalo: 0.16, serrano: 0.16, alex: 0.18 };
         if (p.shoot.special ? p.shoot.t >= specialRelease[p.shoot.special] : (p.vy >= -80 || p.shoot.t > 0.45)) release(g, p, defenders);
       } else if (p.ground) p.shoot = null;
       if (p.shoot && !p.shoot.rel && !p.shoot.special && p.ground && p.shoot.t > 0.1) p.shoot = null;

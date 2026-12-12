@@ -577,8 +577,8 @@
       case 'steal': R.sfx('steal'); R.addText(e.x, e.y, '¡ROBO!', '#5dd6ff', 30); break;
       case 'super': R.sfx('super'); R.addText(e.x, e.y, '¡SUPERTIRADA!', '#ffb02e', 32); f.flash = 0.25; f.flashCol = '#ffb02e'; break;
       case 'special_start': {
-        const labels = { stick: 'STICK', bird: 'BIRD', 'catapult-bomb': 'CATAPULT BOMB' };
-        const colors = { stick: '#8bff91', bird: '#8cf5ff', 'catapult-bomb': '#ff9b48' };
+        const labels = { stick: 'PALITO', bird: 'ANDRÉS', 'catapult-bomb': 'JOSE', guillermo: 'GUILLERMO', gonzalo: 'GONZALO', serrano: 'SERRANO', mikel: 'MIKEL', herrer: 'HERRER', alex: 'ALEX' };
+        const colors = { stick: '#8bff91', bird: '#8cf5ff', 'catapult-bomb': '#ff9b48', guillermo: '#c7d0d8', gonzalo: '#ffcf70', serrano: '#c69cff', mikel: '#79e6c1', herrer: '#ff83aa', alex: '#9aaeff' };
         const color = colors[e.kind] || '#fff';
         R.sfx('super'); R.addText(e.x, e.y - 20, labels[e.kind] || 'SUPER', color, 34);
         f.flash = 0.3; f.flashCol = color; f.shake = 9;
@@ -800,12 +800,17 @@
     ctx.fillStyle = 'rgba(0,0,0,.35)';
     ctx.beginPath(); ctx.ellipse(p.x, FLOOR + 7, 24 * sh, 6 * sh, 0, 0, TAU); ctx.fill();
     ctx.translate(p.x, p.y); ctx.scale(p.f < 0 ? -1 : 1, 1);
+    if (p.ss && p.ss.k === 'alex') {
+      ctx.translate(0, -54); ctx.rotate(p.ss.t * Math.PI * 3.2); ctx.translate(0, 54);
+    }
     const moving = !air && Math.abs(p.vx) > 25;
     const runRate = anim.general === 'flow' ? 10 : anim.general === 'arcade' ? 16 : 13;
     const runAmp = anim.run === 'bounce' ? 1.15 : anim.run === 'glide' ? 0.55 : 0.8;
     const ph = t * (p.dh ? 22 : runRate) + info.char;
     let lean = p.dh ? 0.28 : moving ? (anim.run === 'glide' ? 0.04 : 0.1) : 0;
-    if (p.sn) lean = -0.12;
+    if (p.ss && p.ss.k === 'gonzalo') lean = -0.38;
+    if (p.ss && p.ss.k === 'serrano') lean = -0.52;
+    if (p.sn) lean = -1.12;
     if (p.du && anim.dunk === 'windmill') lean = 0.18;
     ctx.rotate(lean);
 
@@ -974,7 +979,54 @@
       ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 2;
       for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(-18 - i * 10, -20 - i * 18); ctx.lineTo(-44 - i * 10, -20 - i * 18); ctx.stroke(); }
     }
-    if (p.ss && p.ss.k === 'stick') {
+    if (p.ss && p.ss.k === 'guillermo') {
+      const charge = Math.min(1, p.ss.t / 0.82);
+      ctx.save();
+      ctx.globalAlpha = 0.38 + charge * 0.5;
+      ctx.strokeStyle = '#dce5ed'; ctx.lineWidth = 5; ctx.shadowColor = '#e7f2ff'; ctx.shadowBlur = 18;
+      for (let i = 0; i < 4; i++) {
+        ctx.beginPath(); ctx.moveTo(-44 - i * 7, -92 - i * 3);
+        ctx.quadraticCurveTo(-26 - i * 5, -108 - charge * 12, 4 + charge * 34, -112 - charge * 22);
+        ctx.stroke();
+      }
+      const armGrad = ctx.createLinearGradient(-5, -105, 50 + charge * 44, -120);
+      armGrad.addColorStop(0, '#667789'); armGrad.addColorStop(0.35, '#f4f8fc'); armGrad.addColorStop(0.7, '#8999aa'); armGrad.addColorStop(1, '#eaf2fa');
+      ctx.globalAlpha = 1; ctx.fillStyle = armGrad; ctx.strokeStyle = '#34445a'; ctx.lineWidth = 2.5;
+      rr(ctx, -5, -111, 40 + charge * 44, 16 + charge * 18, 7); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#d9e3ed'; ctx.beginPath(); ctx.arc(38 + charge * 44, -103 - charge * 8, 9 + charge * 9, 0, TAU); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.fillRect(4, -108, 5, 4); ctx.fillRect(18, -108, 5, 4);
+      ctx.restore();
+    } else if (p.ss && p.ss.k === 'gonzalo') {
+      ctx.save(); ctx.globalAlpha = 0.55; ctx.strokeStyle = '#ffcf70'; ctx.lineWidth = 3;
+      for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(-28 - i * 12, -30 - i * 12); ctx.lineTo(-54 - i * 12, -38 - i * 12); ctx.stroke(); }
+      ctx.restore();
+    } else if (p.ss && p.ss.k === 'serrano') {
+      ctx.save(); ctx.strokeStyle = 'rgba(198,156,255,.8)'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0, -57, 34, Math.PI * 1.08, Math.PI * 1.82); ctx.stroke();
+      ctx.restore();
+    } else if (p.ss && p.ss.k === 'mikel') {
+      const stretch = p.ss.ph === 'recover' ? 1 : Math.min(1, p.ss.t / 0.78);
+      ctx.save(); ctx.shadowColor = '#79e6c1'; ctx.shadowBlur = 16;
+      ctx.strokeStyle = '#79e6c1'; ctx.lineWidth = 7; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-8, -66); ctx.lineTo(-28 - stretch * 24, -130 - stretch * 34);
+      ctx.moveTo(8, -66); ctx.lineTo(32 + stretch * 24, -132 - stretch * 34);
+      ctx.moveTo(-4, -35); ctx.lineTo(-24 - stretch * 22, 8 + stretch * 18);
+      ctx.moveTo(4, -35); ctx.lineTo(25 + stretch * 22, 8 + stretch * 18); ctx.stroke();
+      ctx.fillStyle = '#b7ffe8'; ctx.beginPath();
+      ctx.arc(-28 - stretch * 24, -130 - stretch * 34, 6, 0, TAU);
+      ctx.arc(32 + stretch * 24, -132 - stretch * 34, 6, 0, TAU); ctx.fill();
+      ctx.restore();
+    } else if (p.ss && p.ss.k === 'herrer') {
+      ctx.save(); ctx.globalAlpha = 0.42; ctx.strokeStyle = '#ff83aa'; ctx.lineWidth = 4;
+      for (let i = 0; i < 3; i++) {
+        ctx.beginPath(); ctx.arc(0, -60, 34 + i * 12, p.ss.t * 5 + i, p.ss.t * 5 + i + 1.15); ctx.stroke();
+      }
+      ctx.restore();
+    } else if (p.ss && p.ss.k === 'alex') {
+      ctx.save(); ctx.globalAlpha = 0.38; ctx.strokeStyle = '#9aaeff'; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.ellipse(0, -60, 31 + Math.sin(p.ss.t * 14) * 5, 52, p.ss.t * 2, 0, TAU); ctx.stroke();
+      ctx.restore();
+    } else if (p.ss && p.ss.k === 'stick') {
       const sway = Math.sin(t * 7 + p.ss.t * 4) * 4;
       ctx.save(); ctx.shadowColor = '#8bff91'; ctx.shadowBlur = 18;
       ctx.strokeStyle = '#70451f'; ctx.lineWidth = 13; ctx.lineCap = 'round';
@@ -1376,6 +1428,12 @@
       stick: ['#9dff75', 'rgba(23,180,99,'],
       bird: ['#b2f6ff', 'rgba(54,184,255,'],
       'catapult-bomb': ['#ffbd70', 'rgba(255,103,34,'],
+      guillermo: ['#e1e8ef', 'rgba(170,190,210,'],
+      gonzalo: ['#ffcf70', 'rgba(255,174,75,'],
+      serrano: ['#d3b5ff', 'rgba(166,112,255,'],
+      mikel: ['#79e6c1', 'rgba(63,210,166,'],
+      herrer: ['#ff83aa', 'rgba(255,90,145,'],
+      alex: ['#9aaeff', 'rgba(105,135,255,'],
     };
     const colors = palette[special.k] || palette.stick;
     const phaseFade = special.ph === 'recover' ? Math.max(0, 1 - special.t / 0.9) : 1;
