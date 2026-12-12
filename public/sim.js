@@ -487,13 +487,14 @@
     p.shoot = { t: 0, sup: true, fromX: p.x, rel: false, special: kind };
     p.vx = 0; p.fakeT = 0; p.dashT = 0; p.face = -hoopFor(p).dir;
     if (kind === 'stick') { p.vy = -JUMP_V * 1.12; p.ground = false; }
+    if (kind === 'gonzalo') { p.vy = -JUMP_V * 0.68; p.ground = false; }
   }
 
   function completeSpecialDunk(g, p) {
     const hoop = hoopFor(p), b = g.ball;
     p.x = clamp(hoop.cx + hoop.dir * 62, 34, W - 34);
     p.y = FLOOR - 86; p.vx = 0; p.vy = 0; p.ground = false;
-    p.face = -hoop.dir; p.ball = false; p.special.phase = 'flight'; p.special.t = 0;
+    p.face = -hoop.dir; p.ball = false; p.special.phase = 'flight'; p.special.t = 0.78;
     g.special.phase = 'flight'; g.special.t = 0;
     b.held = -1; b.x = hoop.cx; b.y = HOOP_Y; b.py = HOOP_Y;
     b.vx = 0; b.vy = 180; b.flight = false; b.live = false;
@@ -520,8 +521,11 @@
       const progress = Math.min(1, action.t / 0.38);
       p.x = clamp(action.startX + hoopFor(p).dir * 68 * progress, 26, W - 26);
       if (progress >= 1) launchSpecialShot(g, p);
-    } else if (action.phase === 'spin' && action.t >= 1.18) {
-      launchSpecialShot(g, p);
+    } else if (action.phase === 'spin') {
+      const progress = Math.min(1, action.t / 0.78);
+      const target = W / 2 - hoopFor(p).dir * 120;
+      p.x = action.startX + (target - action.startX) * progress;
+      if (action.t >= 1.18) launchSpecialShot(g, p);
     } else if (action.phase === 'stretch' && action.t >= 0.78) {
       completeSpecialDunk(g, p);
     } else if (action.phase === 'feint') {
