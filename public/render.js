@@ -821,7 +821,10 @@
 
     // piernas
     let a1, a2;
-    if (p.ss && p.ss.k === 'serrano' && p.ss.ph === 'serrano-hop') {
+    if (p.ss && p.ss.k === 'alex-victim') {
+      a1 = Math.sin(t * 19 + p.x * 0.03) * 1.18;
+      a2 = Math.cos(t * 16 + p.y * 0.02) * 1.02;
+    } else if (p.ss && p.ss.k === 'serrano' && p.ss.ph === 'serrano-hop') {
       const hop = Math.min(1, p.ss.t / 0.24);
       a1 = -0.95 * (1 - hop * 0.35); a2 = 0.18;
     } else if (p.du) { a1 = anim.dunk === 'windmill' ? Math.sin(t * 18) * 0.75 : 0.75; a2 = -0.4; }
@@ -861,7 +864,11 @@
     const bx = opt.ball ? (opt.ball.x - p.x) * (p.f < 0 ? -1 : 1) : 16;
     let by = opt.ball ? opt.ball.y - p.y : -30;
     if (p.b && !air && anim.dribble === 'low') by += 14;
-    if (p.ss && p.ss.k === 'serrano' && ['serrano-fade', 'launch'].includes(p.ss.ph)) {
+    if (p.ss && p.ss.k === 'alex-victim') {
+      const flail = t * 17 + p.x * 0.025;
+      nh = [Math.sin(flail) * 48, -74 + Math.cos(flail * 1.13) * 24];
+      fh = [Math.cos(flail * 0.91) * 42, -72 + Math.sin(flail * 1.21) * 26];
+    } else if (p.ss && p.ss.k === 'serrano' && ['serrano-fade', 'launch'].includes(p.ss.ph)) {
       const raise = p.ss.ph === 'launch' ? 1 : Math.min(1, p.ss.t / 0.24);
       nh = [12, -112 - raise * 20]; fh = [-8, -110 - raise * 20];
     } else if (p.ss && p.ss.k === 'mikel') {
