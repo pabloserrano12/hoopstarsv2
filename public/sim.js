@@ -565,7 +565,7 @@
       const angle = Math.PI + spinTime / 1.82 * Math.PI * 5;
       const circleX = center + Math.cos(angle) * radius;
       const previousX = p.x;
-      p.x = clamp(action.startX + (circleX - action.startX) * eased, minX, maxX);
+      p.x = clamp(action.startX + (circleX - action.startX) * eased, 26, W - 26);
       const movement = p.x - previousX;
       if (Math.abs(movement) > 0.35) action.facing = Math.sign(movement);
       p.face = action.facing || -hoop.dir;
