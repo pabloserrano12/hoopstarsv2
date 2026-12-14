@@ -176,11 +176,11 @@ test('equipped special abilities run in the shared gameplay simulation', () => {
 test('new named special abilities activate and finish with their signature score', () => {
   for (const kind of ['guillermo', 'gonzalo', 'serrano', 'mikel', 'herrer', 'alex']) {
     for (const side of [0, 1]) {
-      const { game, events } = playSpecial(kind, side);
+      const { game, events, path } = playSpecial(kind, side);
       assert.ok(events.some((event) => event.e === 'special_start' && event.kind === kind), kind);
       assert.ok(events.some((event) => event.e === (kind === 'mikel' || kind === 'herrer' ? 'dunk' : 'shot')), kind);
       assert.ok(events.some((event) => event.e === 'score'), kind);
-      assert.equal(game.scores[side], 2, kind);
+      assert.equal(game.scores[side], kind === 'alex' ? 3 : 2, kind);
       if (kind === 'alex') {
         assert.ok(events.some((event) => event.e === 'shot' && event.special === 'alex'));
         assert.ok(path.length > 10);
