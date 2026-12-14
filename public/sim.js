@@ -635,7 +635,7 @@
     special.t += dt;
     if (special.phase === 'impact' && special.t >= 0.34) {
       special.phase = 'flight'; special.t = 0;
-    } else if (special.phase === 'recover' && special.t >= 0.9) {
+    } else if (special.phase === 'recover' && special.t >= (special.kind === 'alex' ? 2.0 : 0.9)) {
       g.special = null;
     }
   }
