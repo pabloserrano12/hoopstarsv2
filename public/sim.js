@@ -471,13 +471,14 @@
   function activateSpecial(g, p) {
     if (g.special || p.special || !p.ball || !p.ground || p.shoot || p.meter < 100) return false;
     const kind = p.skill;
-    const phase = kind === 'bird' ? 'inhale' : kind === 'gonzalo' ? 'stepback' : kind === 'alex' ? 'spin' : kind === 'mikel' ? 'stretch' : kind === 'herrer' ? 'feint' : kind === 'guillermo' ? 'retreat' : 'transform';
+    const phase = kind === 'bird' ? 'inhale' : kind === 'gonzalo' ? 'stepback' : kind === 'alex' ? 'spin' : kind === 'mikel' ? 'stretch' : kind === 'herrer' ? 'feint' : kind === 'guillermo' ? 'retreat' : kind === 'serrano' ? 'serrano-hop' : 'transform';
     const defender = kind === 'herrer' ? otherPlayers(g, p).reduce((nearest, other) =>
       Math.abs(other.x - p.x) < Math.abs(nearest.x - p.x) ? other : nearest) : null;
     p.special = { kind, phase, t: 0, startX: p.x, defender: defender ? defender.i : -1 };
     g.special = { kind, player: p.i, side: p.side, phase: p.special.phase, t: 0, id: ++g.specialSeq };
     p.meter = 0; p.vx = 0; p.dashT = 0; p.fakeT = 0; p.bufU = p.bufD = p.bufX = p.bufZ = 0;
     p.face = -hoopFor(p).dir;
+    if (kind === 'serrano') { p.vy = -JUMP_V * 0.48; p.ground = false; }
     g.ev.push({ e: 'special_start', p: p.i, kind, id: g.special.id, x: p.x, y: p.y - PH });
     return true;
   }
@@ -512,8 +513,18 @@
     if (!action) return;
     action.t += dt;
     const kind = action.kind;
-    if (action.phase === 'transform') {
-      const duration = kind === 'stick' ? 0.2 : kind === 'guillermo' ? 0.82 : kind === 'serrano' ? 0.52 : 0.48;
+    if (action.phase === 'serrano-hop') {
+      const progress = Math.min(1, action.t / 0.24);
+      const eased = progress * progress * (3 - 2 * progress);
+      p.x = clamp(action.startX + hoopFor(p).dir * 19 * eased, 26, W - 26);
+      if (progress >= 1) {
+        action.phase = 'serrano-fade'; action.t = 0;
+        g.special.phase = 'serrano-fade'; g.special.t = 0;
+      }
+    } else if (action.phase === 'serrano-fade' && action.t >= 0.24) {
+      launchSpecialShot(g, p);
+    } else if (action.phase === 'transform') {
+      const duration = kind === 'stick' ? 0.2 : kind === 'guillermo' ? 0.82 : 0.48;
       if (action.t >= duration) launchSpecialShot(g, p);
     } else if (action.phase === 'inhale' && action.t >= 0.62) {
       action.phase = 'exhale'; action.t = 0;
