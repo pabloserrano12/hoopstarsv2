@@ -489,7 +489,7 @@
     p.shoot = { t: 0, sup: true, fromX: p.x, rel: false, special: kind };
     p.vx = 0; p.fakeT = 0; p.dashT = 0; p.face = -hoopFor(p).dir;
     if (kind === 'stick') { p.vy = -JUMP_V * 1.12; p.ground = false; }
-    if (kind === 'gonzalo') { p.vy = -JUMP_V * 2.35; p.ground = false; }
+    if (kind === 'gonzalo') { p.vy = -JUMP_V * 1.9; p.ground = false; }
     if (kind === 'guillermo') { p.vy = -JUMP_V * 1.28; p.ground = false; }
   }
 
@@ -538,7 +538,7 @@
       p.x = clamp(action.startX + hoopFor(p).dir * 86 * progress, 26, W - 26);
       if (progress >= 1) {
         action.phase = 'jump'; action.t = 0;
-        p.vy = -JUMP_V * 2.35; p.ground = false;
+        p.vy = -JUMP_V * 1.9; p.ground = false;
         g.special.phase = 'jump'; g.special.t = 0;
       }
     } else if (action.phase === 'spin') {
