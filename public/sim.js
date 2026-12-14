@@ -552,14 +552,25 @@
       }
     } else if (action.phase === 'spin') {
       const hoop = hoopFor(p);
-      const center = hoop.dir < 0 ? clamp(action.startX + 150, 540, 675) : clamp(action.startX - 150, 285, 420);
-      const approach = Math.min(1, action.t / 0.34);
+      // The loop is confined to the player's attacking half: midcourt line to baseline.
+      const midcourt = W / 2;
+      const baseline = hoop.dir < 0 ? W - 26 : 26;
+      const minX = Math.min(midcourt, baseline);
+      const maxX = Math.max(midcourt, baseline);
+      const center = (minX + maxX) / 2;
+      const radius = (maxX - minX) / 2;
+      const approach = Math.min(1, action.t / 0.42);
       const eased = approach * approach * (3 - 2 * approach);
-      const spinTime = Math.max(0, action.t - 0.34);
-      const angle = spinTime / 1.82 * Math.PI * 5;
-      const circleX = center + Math.cos(angle) * 72;
-      p.x = action.startX + (circleX - action.startX) * eased;
-      if (action.t >= 2.16) {
+      const spinTime = Math.max(0, action.t - 0.42);
+      const angle = Math.PI + spinTime / 1.82 * Math.PI * 5;
+      const circleX = center + Math.cos(angle) * radius;
+      const previousX = p.x;
+      p.x = clamp(action.startX + (circleX - action.startX) * eased, minX, maxX);
+      const movement = p.x - previousX;
+      if (Math.abs(movement) > 0.35) action.facing = Math.sign(movement);
+      p.face = action.facing || -hoop.dir;
+      p.special.facing = p.face;
+      if (action.t >= 2.24) {
         action.phase = 'vortex'; action.t = 0;
         g.special.phase = 'vortex'; g.special.t = 0;
       }
@@ -771,6 +782,8 @@
     }
     if (p.special && p.special.kind === 'guillermo') {
       p.face = ['retreat', 'jump'].includes(p.special.phase) ? hoop.dir : -hoop.dir;
+    } else if (p.special && p.special.kind === 'alex' && p.special.phase === 'spin') {
+      p.face = p.special.facing || -hoop.dir;
     } else if (p.shoot || p.dunkT > 0 || p.special) p.face = -hoop.dir;
     else if (dirIn !== 0 && p.dashT <= 0) p.face = dirIn;
     else if (can && p.dashT <= 0) {
