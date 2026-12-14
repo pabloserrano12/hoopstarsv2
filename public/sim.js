@@ -553,10 +553,20 @@
         g.special.phase = 'jump'; g.special.t = 0;
       }
     } else if (action.phase === 'spin') {
-      const progress = Math.min(1, action.t / 0.78);
-      const target = W / 2 - hoopFor(p).dir * 120;
-      p.x = action.startX + (target - action.startX) * progress;
-      if (action.t >= 1.18) launchSpecialShot(g, p);
+      const hoop = hoopFor(p);
+      const center = hoop.dir < 0 ? clamp(action.startX + 150, 540, 675) : clamp(action.startX - 150, 285, 420);
+      const approach = Math.min(1, action.t / 0.34);
+      const eased = approach * approach * (3 - 2 * approach);
+      const spinTime = Math.max(0, action.t - 0.34);
+      const angle = spinTime / 1.82 * Math.PI * 5;
+      const circleX = center + Math.cos(angle) * 72;
+      p.x = action.startX + (circleX - action.startX) * eased;
+      if (action.t >= 2.16) {
+        action.phase = 'vortex'; action.t = 0;
+        g.special.phase = 'vortex'; g.special.t = 0;
+      }
+    } else if (action.phase === 'vortex' && action.t >= 0.58) {
+      launchSpecialShot(g, p);
     } else if (action.phase === 'stretch' && action.t >= 0.46) {
       action.phase = 'swing'; action.t = 0;
       g.special.phase = 'swing'; g.special.t = 0;
@@ -665,6 +675,7 @@
         T = Math.max(0.55, dist / 820);
         gravityScale = 1.2;
       } else if (special === 'bird') T = Math.max(1.15, dist / 520);
+      else if (special === 'alex') T = Math.max(0.72, dist / 850);
       else T = 0.72 + dist / 2300 + (dist < 150 ? 0.1 : 0);
     }
     const dx = tx - rx, dy = ty - ry;
@@ -673,7 +684,7 @@
     b.vx = dx / T;
     b.vy = (dy - 0.5 * G * gravityScale * T * T) / T;
     b.flight = true; b.live = true; b.shotBy = p.i; b.shotThree = dist >= THREE; b.sup = sh.sup;
-    b.gravityScale = gravityScale; b.specialKind = special; b.specialPhase = special === 'catapult-bomb' ? 'to-board' : '';
+    b.gravityScale = gravityScale; b.specialKind = special; b.specialPhase = special === 'catapult-bomb' ? 'to-board' : special === 'alex' ? 'vortex-pull' : '';
     b.noPickT = 0.45; b.noPickPlayer = p.i;
     if (special) {
       p.special.phase = 'flight'; p.special.t = 0;
@@ -839,6 +850,13 @@
     const N = 3, h = dt / N, fy = FLOOR + 8 - BR;
     for (let s = 0; s < N; s++) {
       b.py = b.y;
+      if (b.specialKind === 'alex' && b.flight && b.shotBy >= 0) {
+        const hoop = hoopFor(g.players[b.shotBy]);
+        const vortexX = W / 2 - hoop.dir * 220;
+        const influence = Math.exp(-Math.pow((b.x - vortexX) / 112, 2));
+        b.vx += -hoop.dir * 720 * influence * h;
+        b.vy -= 360 * influence * h;
+      }
       b.vy += G * b.gravityScale * h; b.x += b.vx * h; b.y += b.vy * h;
       if (b.y > fy) {
         b.y = fy;
