@@ -389,7 +389,7 @@
     p.meter = Math.min(100, p.meter + 20);
     g.last = p.side;
     g.phase = 'scored'; g.phaseT = 1.7;
-    b.live = false; b.vx *= 0.25; b.vy = Math.max(b.vy * 0.6, 150);
+    b.live = false; b.flight = true; b.vx *= 0.25; b.vy = Math.max(b.vy * 0.6, 150);
     const special = g.special && g.special.player === i ? g.special.kind : '';
     if (special) beginSpecialRecovery(g, p);
     b.gravityScale = 1; b.specialKind = ''; b.specialPhase = '';
@@ -892,7 +892,7 @@
       if (b.y >= fy - 0.5) b.vx *= (1 - 1.2 * h);
       if (b.x < BR) { b.x = BR; b.vx = Math.abs(b.vx) * 0.6; }
       if (b.x > W - BR) { b.x = W - BR; b.vx = -Math.abs(b.vx) * 0.6; }
-      if (b.specialKind !== 'alex') for (let k = 0; k < 2; k++) {
+      if (g.phase !== 'scored' && b.specialKind !== 'alex') for (let k = 0; k < 2; k++) {
         const hp = HOOPS[k];
         const incoming = b.vx * -hp.dir > 0;
         let hit = ballRect(b, hp.bx0, 170, hp.bx1, 300, 0.6);
@@ -965,8 +965,11 @@
         }
       }
     } else if (ph === 'scored') {
+      // La canasta detiene la jugada, pero el balón sigue su física hasta tocar el suelo.
       g.phaseT -= dt;
-      if (g.phaseT <= 0) afterScore(g);
+      updateBall(g, dt);
+      const ballAtRest = !g.ball.flight && g.ball.y >= FLOOR + 8 - BR - 0.5 && Math.abs(g.ball.vy) < 120;
+      if (g.phaseT <= 0 && ballAtRest) afterScore(g);
       return;
     } else if (ph === 'over') g.overT += dt;
 
