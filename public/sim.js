@@ -562,7 +562,7 @@
       const approach = Math.min(1, action.t / 0.42);
       const eased = approach * approach * (3 - 2 * approach);
       const spinTime = Math.max(0, action.t - 0.42);
-      const angle = Math.PI + spinTime / 1.82 * Math.PI * 5;
+      const angle = -Math.PI / 2 + spinTime / 1.82 * Math.PI * 5;
       const circleX = center + Math.cos(angle) * radius;
       const previousX = p.x;
       p.x = clamp(action.startX + (circleX - action.startX) * eased, 26, W - 26);
@@ -571,6 +571,9 @@
       p.face = action.facing || -hoop.dir;
       p.special.facing = p.face;
       if (action.t >= 2.24) {
+        p.x = center;
+        p.face = -hoop.dir;
+        action.facing = p.face;
         action.phase = 'vortex'; action.t = 0;
         g.special.phase = 'vortex'; g.special.t = 0;
       }
@@ -684,7 +687,7 @@
         T = Math.max(0.55, dist / 820);
         gravityScale = 1.2;
       } else if (special === 'bird') T = Math.max(1.15, dist / 520);
-      else if (special === 'alex') T = Math.max(0.82, dist / 850);
+      else if (special === 'alex') { T = clamp(dist / 620, 0.24, 0.34); gravityScale = 0.25; }
       else T = 0.72 + dist / 2300 + (dist < 150 ? 0.1 : 0);
     }
     const dx = tx - rx, dy = ty - ry;
@@ -692,7 +695,7 @@
     b.x = rx; b.y = ry; b.py = ry;
     b.vx = dx / T;
     b.vy = (dy - 0.5 * G * gravityScale * T * T) / T;
-    b.flight = true; b.live = true; b.shotBy = p.i; b.shotThree = dist >= THREE; b.sup = sh.sup;
+    b.flight = true; b.live = true; b.shotBy = p.i; b.shotThree = special === 'alex' || dist >= THREE; b.sup = sh.sup;
     b.gravityScale = gravityScale; b.specialKind = special; b.specialPhase = special === 'catapult-bomb' ? 'to-board' : special === 'alex' ? 'vortex-pull' : '';
     b.noPickT = 0.45; b.noPickPlayer = p.i;
     if (special) {
@@ -865,8 +868,8 @@
         const hoop = hoopFor(g.players[b.shotBy]);
         const vortexX = W / 2 - hoop.dir * 220;
         const influence = Math.exp(-Math.pow((b.x - vortexX) / 112, 2));
-        b.vx += -hoop.dir * 260 * influence * h;
-        b.vy -= 60 * influence * h;
+        b.vx += -hoop.dir * 850 * influence * h;
+        b.vy -= 90 * influence * h;
       }
       b.vy += G * b.gravityScale * h; b.x += b.vx * h; b.y += b.vy * h;
       if (b.y > fy) {
