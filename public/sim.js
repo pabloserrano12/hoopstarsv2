@@ -673,7 +673,7 @@
       }
       prob = clamp(prob, 0.08, 0.96);
     }
-    const made = rnd() < prob;
+    const made = special === 'alex' || rnd() < prob;
 
     let tx, ty, T, gravityScale = 1;
     if (special === 'catapult-bomb') {
