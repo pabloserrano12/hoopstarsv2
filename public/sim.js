@@ -668,14 +668,14 @@
       T = clamp(Math.abs(tx - rx) / 1250, 0.14, 0.65);
       b.specialPhase = 'to-board';
     } else {
-      tx = hoop.cx + (special ? 0 : (rnd() - 0.5) * 8);
+      tx = special === 'alex' ? hoop.cx + hoop.dir * 24 : hoop.cx + (special ? 0 : (rnd() - 0.5) * 8);
       if (!made) tx = hoop.cx + (rnd() < 0.5 ? -1 : 1) * (28 + rnd() * 14);
       ty = HOOP_Y;
       if (special === 'stick') {
         T = Math.max(0.55, dist / 820);
         gravityScale = 1.2;
       } else if (special === 'bird') T = Math.max(1.15, dist / 520);
-      else if (special === 'alex') T = Math.max(0.72, dist / 850);
+      else if (special === 'alex') T = Math.max(0.82, dist / 850);
       else T = 0.72 + dist / 2300 + (dist < 150 ? 0.1 : 0);
     }
     const dx = tx - rx, dy = ty - ry;
@@ -855,7 +855,7 @@
         const vortexX = W / 2 - hoop.dir * 220;
         const influence = Math.exp(-Math.pow((b.x - vortexX) / 112, 2));
         b.vx += -hoop.dir * 260 * influence * h;
-        b.vy -= 150 * influence * h;
+        b.vy -= 60 * influence * h;
       }
       b.vy += G * b.gravityScale * h; b.x += b.vx * h; b.y += b.vy * h;
       if (b.y > fy) {
