@@ -562,7 +562,9 @@
       const approach = Math.min(1, action.t / 0.42);
       const eased = approach * approach * (3 - 2 * approach);
       const spinTime = Math.max(0, action.t - 0.42);
-      const angle = -Math.PI / 2 + spinTime / 1.82 * Math.PI * 5;
+      // Completa las 2,5 vueltas llegando al extremo de la órbita que coincide con medio campo.
+      const endAngle = hoop.dir < 0 ? Math.PI : 0;
+      const angle = endAngle - Math.PI * 5 + spinTime / 1.82 * Math.PI * 5;
       const circleX = center + Math.cos(angle) * radius;
       const previousX = p.x;
       p.x = clamp(action.startX + (circleX - action.startX) * eased, 26, W - 26);
@@ -571,7 +573,7 @@
       p.face = action.facing || -hoop.dir;
       p.special.facing = p.face;
       if (action.t >= 2.24) {
-        p.x = center;
+        p.x = midcourt;
         p.face = -hoop.dir;
         action.facing = p.face;
         action.phase = 'vortex'; action.t = 0;
