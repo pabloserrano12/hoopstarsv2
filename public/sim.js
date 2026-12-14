@@ -879,11 +879,9 @@
       if (b.specialKind === 'alex' && b.flight && b.vy > 0 && b.shotBy >= 0 &&
           g.phase === 'play' && b.py < HOOP_Y && b.y >= HOOP_Y) {
         const shooter = g.players[b.shotBy], targetHoop = hoopFor(shooter);
-        if (shooter.side === (shooter.side === 0 ? 0 : 1)) {
-          b.x = targetHoop.cx; b.y = HOOP_Y;
-          scored(g, b.shotBy);
-          return;
-        }
+        b.x = targetHoop.cx; b.y = HOOP_Y;
+        scored(g, b.shotBy);
+        return;
       }
       if (b.y > fy) {
         b.y = fy;
