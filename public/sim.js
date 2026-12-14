@@ -854,8 +854,8 @@
         const hoop = hoopFor(g.players[b.shotBy]);
         const vortexX = W / 2 - hoop.dir * 220;
         const influence = Math.exp(-Math.pow((b.x - vortexX) / 112, 2));
-        b.vx += -hoop.dir * 720 * influence * h;
-        b.vy -= 360 * influence * h;
+        b.vx += -hoop.dir * 260 * influence * h;
+        b.vy -= 150 * influence * h;
       }
       b.vy += G * b.gravityScale * h; b.x += b.vx * h; b.y += b.vy * h;
       if (b.y > fy) {
