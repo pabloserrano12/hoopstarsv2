@@ -226,6 +226,8 @@
     const buildOption = $('#buildMode').querySelector('option[value="custom"]');
     buildOption.disabled = !buildUnlocked;
     buildOption.textContent = buildUnlocked ? 'Crear mi build' : 'Mi build · desbloqueo final en tienda';
+    const presetOption = $('#buildMode').querySelector('option[value="preset"]');
+    presetOption.textContent = 'Deshabilitar mi build · usar personaje';
     $('#buildMode').value = isCustom && buildUnlocked ? 'custom' : 'preset';
     $('#charName').textContent = c.name;
     $('#charDesc').textContent = isCustom ? 'Build personalizado' : c.desc;
@@ -385,8 +387,9 @@
       return '<button type="button" class="shop-card' + (app.shopCategory === 'specials' ? ' special-card' : '') + (equipped ? ' selected' : '') + (owned ? '' : ' locked') +
         '" style="--shop-accent:' + item.accent + '" data-shop-category="' + app.shopCategory + '" data-shop-item="' + item.id + '">' +
         '<span class="shop-art-wrap">' + shopArtwork(app.shopCategory, item) + '</span><b>' + esc(item.name) + '</b>' +
-        '<span class="shop-type" style="color:' + item.accent + '">' + labels[app.shopCategory].toUpperCase() + '</span>' +
-        (app.shopCategory === 'specials' ? '<span class="shop-description">' + esc(item.desc) + '</span>' : '') +
+        (app.shopCategory === 'specials'
+          ? '<span class="shop-description">' + esc(item.desc) + '</span>'
+          : '<span class="shop-type" style="color:' + item.accent + '">' + labels[app.shopCategory].toUpperCase() + '</span>') +
         '<span class="shop-price">' + (owned ? (equipped ? 'Seleccionado' : 'Elegir') : ready ? item.price + ' monedas' : esc(item.requirement)) + '</span></button>';
     }).join('');
     const specialHeader = app.shopCategory === 'specials'

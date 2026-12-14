@@ -24,15 +24,15 @@
     block: ['REJECTED!', 'GET THAT OUTTA HERE!', 'NOT IN MY HOUSE!', 'DENIED!', 'GIMME THAT SHIT!'],
   };
   const SPECIAL_SKILLS = [
-    { id: 'stick', name: 'THIN STICK', accent: '#7cff86', price: 0, requirement: 'Incluida', desc: 'PALITO' },
-    { id: 'bird', name: 'PATIENT BIRD', accent: '#78ecff', price: 0, requirement: 'Incluida', desc: 'ANDRÉS' },
-    { id: 'catapult-bomb', name: 'CATAPULT BOMB', accent: '#ff8a32', price: 0, requirement: 'Incluida', desc: 'JOSE' },
-    { id: 'guillermo', name: '180º JUMP', accent: '#c7d0d8', price: 0, requirement: 'Incluida', desc: 'GUILLERMO' },
-    { id: 'gonzalo', name: 'ALWAYS STEPBACK', accent: '#ffcf70', price: 0, requirement: 'Incluida', desc: 'GONZALO' },
-    { id: 'serrano', name: 'WANNABE KOBE', accent: '#c69cff', price: 0, requirement: 'Incluida', desc: 'SERRANO' },
-    { id: 'mikel', name: 'FCKING JIRAFFE', accent: '#79e6c1', price: 0, requirement: 'Incluida', desc: 'MIKEL' },
-    { id: 'herrer', name: 'GOOG LUCK DEFENDING HIM', accent: '#ff83aa', price: 0, requirement: 'Incluida', desc: 'HERRER' },
-    { id: 'alex', name: 'ROUND AND ROUND', accent: '#9aaeff', price: 0, requirement: 'Incluida', desc: 'ALEX' },
+    { id: 'stick', name: 'stick', accent: '#7cff86', price: 0, requirement: 'Incluida', desc: 'PALITO' },
+    { id: 'bird', name: 'bird', accent: '#78ecff', price: 0, requirement: 'Incluida', desc: 'ANDRÉS' },
+    { id: 'catapult-bomb', name: 'catapult', accent: '#ff8a32', price: 0, requirement: 'Incluida', desc: 'JOSE' },
+    { id: 'guillermo', name: '180º jump', accent: '#c7d0d8', price: 0, requirement: 'Incluida', desc: 'GUILLERMO' },
+    { id: 'gonzalo', name: 'stepback', accent: '#ffcf70', price: 0, requirement: 'Incluida', desc: 'GONZALO' },
+    { id: 'serrano', name: 'serrano', accent: '#c69cff', price: 0, requirement: 'Incluida', desc: 'SERRANO' },
+    { id: 'mikel', name: 'jiraffe', accent: '#79e6c1', price: 0, requirement: 'Incluida', desc: 'MIKEL' },
+    { id: 'herrer', name: 'kyrie irving', accent: '#ff83aa', price: 0, requirement: 'Incluida', desc: 'HERRER' },
+    { id: 'alex', name: 'round and round', accent: '#9aaeff', price: 0, requirement: 'Incluida', desc: 'ALEX' },
   ];
   const SHOP_CATALOG = {
     uniforms: [
@@ -489,7 +489,7 @@
     p.shoot = { t: 0, sup: true, fromX: p.x, rel: false, special: kind };
     p.vx = 0; p.fakeT = 0; p.dashT = 0; p.face = -hoopFor(p).dir;
     if (kind === 'stick') { p.vy = -JUMP_V * 1.12; p.ground = false; }
-    if (kind === 'gonzalo') { p.vy = -JUMP_V * 0.72; p.ground = false; }
+    if (kind === 'gonzalo') { p.vy = -JUMP_V * 1.9; p.ground = false; }
     if (kind === 'guillermo') { p.vy = -JUMP_V * 1.28; p.ground = false; }
   }
 
@@ -528,17 +528,17 @@
         p.vy = -JUMP_V * 1.28; p.ground = false;
         g.special.phase = 'jump'; g.special.t = 0;
       }
-    } else if (action.phase === 'jump' && action.t >= (kind === 'guillermo' ? 0.42 : 0.48)) {
+    } else if (action.phase === 'jump' && action.t >= (kind === 'guillermo' ? 0.28 : kind === 'gonzalo' ? 0.66 : 0.48)) {
       action.phase = 'turn'; action.t = 0;
       g.special.phase = 'turn'; g.special.t = 0;
-    } else if (action.phase === 'turn' && action.t >= (kind === 'guillermo' ? 0.16 : 0.28)) {
+    } else if (action.phase === 'turn' && action.t >= (kind === 'guillermo' ? 0.12 : kind === 'gonzalo' ? 0.2 : 0.28)) {
       launchSpecialShot(g, p);
     } else if (action.phase === 'stepback') {
       const progress = Math.min(1, action.t / 0.42);
       p.x = clamp(action.startX + hoopFor(p).dir * 86 * progress, 26, W - 26);
       if (progress >= 1) {
         action.phase = 'jump'; action.t = 0;
-        p.vy = -JUMP_V * 1.78; p.ground = false;
+        p.vy = -JUMP_V * 1.9; p.ground = false;
         g.special.phase = 'jump'; g.special.t = 0;
       }
     } else if (action.phase === 'spin') {
