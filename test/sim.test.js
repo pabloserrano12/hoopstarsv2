@@ -191,6 +191,14 @@ test('new named special abilities activate and finish with their signature score
   }
 });
 
+test('Serrano uses a smooth backward one-leg hop before the fadeaway release', () => {
+  const { game, path } = playSpecial('serrano', 0);
+  assert.ok(path.length > 10);
+  const xValues = path.slice(0, 20).map((point) => point.x);
+  assert.ok(Math.max(...xValues) - Math.min(...xValues) >= 8);
+  assert.ok(game.scores[0] >= 2);
+});
+
 test('training simulation replenishes every player meter without referencing an absent player', () => {
   const game = Sim.createGame({ training: true, players: [{}, {}, {}, {}] });
   game.phase = 'play';
