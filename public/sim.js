@@ -689,7 +689,7 @@
         T = Math.max(0.55, dist / 820);
         gravityScale = 1.2;
       } else if (special === 'bird') T = Math.max(1.15, dist / 520);
-      else if (special === 'alex') { T = 0.82; gravityScale = 0.25; }
+      else if (special === 'alex') { T = 0.82; gravityScale = 1.15; }
       else T = 0.72 + dist / 2300 + (dist < 150 ? 0.1 : 0);
     }
     const dx = tx - rx, dy = ty - ry;
