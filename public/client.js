@@ -226,6 +226,8 @@
     const buildOption = $('#buildMode').querySelector('option[value="custom"]');
     buildOption.disabled = !buildUnlocked;
     buildOption.textContent = buildUnlocked ? 'Crear mi build' : 'Mi build · desbloqueo final en tienda';
+    const presetOption = $('#buildMode').querySelector('option[value="preset"]');
+    presetOption.textContent = 'Deshabilitar mi build · usar personaje';
     $('#buildMode').value = isCustom && buildUnlocked ? 'custom' : 'preset';
     $('#charName').textContent = c.name;
     $('#charDesc').textContent = isCustom ? 'Build personalizado' : c.desc;
