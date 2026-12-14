@@ -816,6 +816,9 @@
       if (p.ss.ph === 'serrano-hop') lean = -0.08 * Math.min(1, p.ss.t / 0.24);
       else if (p.ss.ph === 'serrano-fade') lean = -0.08 - 0.62 * Math.min(1, p.ss.t / 0.24);
       else if (p.ss.ph === 'launch') lean = -0.7 + Math.sin(p.ss.t * 13) * 0.025;
+    } else if (p.ss && p.ss.k === 'gonzalo' && ['jump', 'turn', 'launch'].includes(p.ss.ph)) {
+      const forward = p.ss.ph === 'launch' ? 0.16 : 0.11 + Math.min(0.05, p.ss.t * 0.12);
+      lean = forward;
     }
     ctx.rotate(lean);
 

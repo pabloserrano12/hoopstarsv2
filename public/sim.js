@@ -490,8 +490,6 @@
     p.shoot = { t: 0, sup: true, fromX: p.x, rel: false, special: kind };
     p.vx = 0; p.fakeT = 0; p.dashT = 0; p.face = -hoopFor(p).dir;
     if (kind === 'stick') { p.vy = -JUMP_V * 1.12; p.ground = false; }
-    if (kind === 'gonzalo') { p.vy = -JUMP_V * 1.9; p.ground = false; }
-    if (kind === 'guillermo') { p.vy = -JUMP_V * 1.28; p.ground = false; }
   }
 
   function completeSpecialDunk(g, p) {
@@ -536,20 +534,20 @@
       p.x = clamp(action.startX + hoopFor(p).dir * 62 * progress, 26, W - 26);
       if (progress >= 1) {
         action.phase = 'jump'; action.t = 0;
-        p.vy = -JUMP_V * 1.28; p.ground = false;
+        p.vy = -JUMP_V * 1.52; p.ground = false;
         g.special.phase = 'jump'; g.special.t = 0;
       }
-    } else if (action.phase === 'jump' && action.t >= (kind === 'guillermo' ? 0.28 : kind === 'gonzalo' ? 0.66 : 0.48)) {
+    } else if (action.phase === 'jump' && action.t >= (kind === 'guillermo' ? 0.32 : kind === 'gonzalo' ? 0.42 : 0.48)) {
       action.phase = 'turn'; action.t = 0;
       g.special.phase = 'turn'; g.special.t = 0;
-    } else if (action.phase === 'turn' && action.t >= (kind === 'guillermo' ? 0.12 : kind === 'gonzalo' ? 0.2 : 0.28)) {
+    } else if (action.phase === 'turn' && action.t >= (kind === 'guillermo' ? 0.08 : kind === 'gonzalo' ? 0.08 : 0.28)) {
       launchSpecialShot(g, p);
     } else if (action.phase === 'stepback') {
-      const progress = Math.min(1, action.t / 0.42);
-      p.x = clamp(action.startX + hoopFor(p).dir * 86 * progress, 26, W - 26);
+      const progress = Math.min(1, action.t / 0.48);
+      p.x = clamp(action.startX + hoopFor(p).dir * 132 * progress, 26, W - 26);
       if (progress >= 1) {
         action.phase = 'jump'; action.t = 0;
-        p.vy = -JUMP_V * 1.9; p.ground = false;
+        p.vy = -JUMP_V * 1.72; p.ground = false;
         g.special.phase = 'jump'; g.special.t = 0;
       }
     } else if (action.phase === 'spin') {
