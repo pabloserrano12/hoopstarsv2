@@ -29,7 +29,7 @@
     { id: 'catapult-bomb', name: 'catapult', accent: '#ff8a32', price: 0, requirement: 'Incluida', desc: 'JOSE' },
     { id: 'guillermo', name: '180º jump', accent: '#c7d0d8', price: 0, requirement: 'Incluida', desc: 'GUILLERMO' },
     { id: 'gonzalo', name: 'stepback', accent: '#ffcf70', price: 0, requirement: 'Incluida', desc: 'GONZALO' },
-    { id: 'serrano', name: 'serrano', accent: '#c69cff', price: 0, requirement: 'Incluida', desc: 'SERRANO' },
+    { id: 'serrano', name: 'fadeaway', accent: '#c69cff', price: 0, requirement: 'Incluida', desc: 'SERRANO' },
     { id: 'mikel', name: 'jiraffe', accent: '#79e6c1', price: 0, requirement: 'Incluida', desc: 'MIKEL' },
     { id: 'herrer', name: 'kyrie irving', accent: '#ff83aa', price: 0, requirement: 'Incluida', desc: 'HERRER' },
     { id: 'alex', name: 'round and round', accent: '#9aaeff', price: 0, requirement: 'Incluida', desc: 'ALEX' },
