@@ -563,7 +563,8 @@
       const eased = approach * approach * (3 - 2 * approach);
       const spinTime = Math.max(0, action.t - 0.42);
       // Completa las 2,5 vueltas llegando al extremo de la órbita que coincide con medio campo.
-      const angle = -Math.PI * 4 + spinTime / 1.82 * Math.PI * 5;
+      const endAngle = hoop.dir < 0 ? Math.PI : 0;
+      const angle = endAngle - Math.PI * 5 + spinTime / 1.82 * Math.PI * 5;
       const circleX = center + Math.cos(angle) * radius;
       const previousX = p.x;
       p.x = clamp(action.startX + (circleX - action.startX) * eased, 26, W - 26);
