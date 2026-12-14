@@ -968,7 +968,8 @@
       // La canasta detiene la jugada, pero el balón sigue su física hasta tocar el suelo.
       g.phaseT -= dt;
       updateBall(g, dt);
-      if (g.phaseT <= 0 && !g.ball.flight) afterScore(g);
+      const ballAtRest = !g.ball.flight && g.ball.y >= FLOOR + 8 - BR - 0.5 && Math.abs(g.ball.vy) < 120;
+      if (g.phaseT <= 0 && ballAtRest) afterScore(g);
       return;
     } else if (ph === 'over') g.overT += dt;
 
