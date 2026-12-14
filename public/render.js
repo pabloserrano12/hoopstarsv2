@@ -821,7 +821,10 @@
 
     // piernas
     let a1, a2;
-    if (p.ss && p.ss.k === 'serrano' && p.ss.ph === 'serrano-hop') {
+    if (p.ss && p.ss.k === 'alex-victim') {
+      a1 = Math.sin(t * 19 + p.x * 0.03) * 1.18;
+      a2 = Math.cos(t * 16 + p.y * 0.02) * 1.02;
+    } else if (p.ss && p.ss.k === 'serrano' && p.ss.ph === 'serrano-hop') {
       const hop = Math.min(1, p.ss.t / 0.24);
       a1 = -0.95 * (1 - hop * 0.35); a2 = 0.18;
     } else if (p.du) { a1 = anim.dunk === 'windmill' ? Math.sin(t * 18) * 0.75 : 0.75; a2 = -0.4; }
@@ -861,7 +864,11 @@
     const bx = opt.ball ? (opt.ball.x - p.x) * (p.f < 0 ? -1 : 1) : 16;
     let by = opt.ball ? opt.ball.y - p.y : -30;
     if (p.b && !air && anim.dribble === 'low') by += 14;
-    if (p.ss && p.ss.k === 'serrano' && ['serrano-fade', 'launch'].includes(p.ss.ph)) {
+    if (p.ss && p.ss.k === 'alex-victim') {
+      const flail = t * 17 + p.x * 0.025;
+      nh = [Math.sin(flail) * 48, -74 + Math.cos(flail * 1.13) * 24];
+      fh = [Math.cos(flail * 0.91) * 42, -72 + Math.sin(flail * 1.21) * 26];
+    } else if (p.ss && p.ss.k === 'serrano' && ['serrano-fade', 'launch'].includes(p.ss.ph)) {
       const raise = p.ss.ph === 'launch' ? 1 : Math.min(1, p.ss.t / 0.24);
       nh = [12, -112 - raise * 20]; fh = [-8, -110 - raise * 20];
     } else if (p.ss && p.ss.k === 'mikel') {
@@ -1521,15 +1528,54 @@
   R.drawScene = function (ctx, v, dt) {
     const s = v.s, f = R.fx;
     R.updateFx(dt);
+    if (s.sp) {
+      const attackerIndex = s.sp.p, defenderIndex = Number.isInteger(s.sp.d) ? s.sp.d : -1;
+      const attacker = s.p[attackerIndex], hoop = HOOPS[s.sp.side];
+      if (attacker && hoop) {
+        const zoom = s.sp.k === 'alex' ? 1.02 : 1.13;
+        const focusX = attacker.x * 0.56 + hoop.cx * 0.44;
+        const focusY = FLOOR - 205;
+        const back = ctx.createLinearGradient(0, 0, 0, H);
+        back.addColorStop(0, '#06132f'); back.addColorStop(0.58, '#0b2250'); back.addColorStop(1, '#07152e');
+        ctx.fillStyle = back; ctx.fillRect(0, 0, W, H);
+        ctx.save();
+        ctx.translate(W / 2, H / 2); ctx.scale(zoom, zoom); ctx.translate(-focusX, -focusY);
+        const floorGlow = ctx.createLinearGradient(0, FLOOR - 24, 0, FLOOR + 30);
+        floorGlow.addColorStop(0, 'rgba(48,205,255,0)');
+        floorGlow.addColorStop(0.45, 'rgba(42,184,255,.28)');
+        floorGlow.addColorStop(1, 'rgba(42,184,255,0)');
+        ctx.fillStyle = floorGlow; ctx.fillRect(0, FLOOR - 24, W, 54);
+        ctx.strokeStyle = 'rgba(75,220,255,.82)'; ctx.lineWidth = 3;
+        ctx.shadowColor = '#24cfff'; ctx.shadowBlur = 18;
+        ctx.beginPath(); ctx.moveTo(0, FLOOR); ctx.lineTo(W, FLOOR); ctx.stroke();
+        ctx.shadowBlur = 0;
+        drawSpecialEnvironment(ctx, s.sp);
+        R.drawHoopBack(ctx, s.sp.side, false);
+        const visible = [attackerIndex, defenderIndex].filter((i, n, a) => i >= 0 && s.p[i] && a.indexOf(i) === n);
+        visible.sort((a, b) => s.p[b].y - s.p[a].y);
+        for (const i of visible) R.drawPlayer(ctx, s.p[i], v.info[i], v.t, { you: v.you === i, ball: s.b });
+        R.drawBall(ctx, s.b, v.t);
+        R.drawHoopFront(ctx, s.sp.side, f.netT[s.sp.side] || 0);
+        ctx.restore();
+        const pulse = 0.55 + Math.sin(v.t * 7) * 0.12;
+        ctx.save();
+        ctx.strokeStyle = 'rgba(71,220,255,' + pulse + ')'; ctx.lineWidth = 3;
+        ctx.shadowColor = '#1fcfff'; ctx.shadowBlur = 17;
+        ctx.strokeRect(12, 12, W - 24, H - 24);
+        ctx.shadowBlur = 0; ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(180,245,255,.7)';
+        const c = 28, x2 = W - 28, y2 = H - 28;
+        for (const x of [c, x2]) for (const y of [c, y2]) {
+          ctx.beginPath(); ctx.moveTo(x, y + (y === c ? 18 : -18)); ctx.lineTo(x, y); ctx.lineTo(x + (x === c ? 18 : -18), y); ctx.stroke();
+        }
+        ctx.fillStyle = 'rgba(6,19,47,.82)'; ctx.fillRect(W / 2 - 112, 22, 224, 30);
+        ctx.font = '800 13px Arial'; ctx.textAlign = 'center'; ctx.fillStyle = '#9ceeff';
+        ctx.fillText('✦ SPECIAL MOMENT ✦', W / 2, 42);
+        ctx.restore();
+      }
+      return;
+    }
     ctx.save();
     if (f.shake > 0) ctx.translate((Math.random() - 0.5) * f.shake, (Math.random() - 0.5) * f.shake);
-    if (s.sp && s.sp.k === 'bird' && ['launch', 'flight', 'impact', 'recover'].includes(s.sp.ph)) {
-      const zoom = s.sp.ph === 'recover' ? 0.8 + 0.2 * Math.min(1, s.sp.t / 0.9) : 0.8;
-      const back = ctx.createLinearGradient(0, 0, 0, H);
-      back.addColorStop(0, '#101632'); back.addColorStop(1, '#283757');
-      ctx.fillStyle = back; ctx.fillRect(0, 0, W, H);
-      ctx.translate(W / 2, H / 2); ctx.scale(zoom, zoom); ctx.translate(-W / 2, -H / 2);
-    }
     R.drawCourt(ctx, v.t, v.info);
     drawSpecialEnvironment(ctx, s.sp);
     R.drawHoopBack(ctx, 0, f.boardBreak && f.boardBreak.side === 0 && f.boardBreak.t < 1.05);
@@ -1546,7 +1592,6 @@
     drawBoardShards(ctx, f.boardBreak);
     ctx.restore();
     R.drawHUD(ctx, s, v.info, { t: v.t });
-    // mensajes centrales
     if (s.ph === 'countdown') {
       if (s.intro && v.info && v.info.length) R.drawFitCheck(ctx, s, v.info, v.t);
       else if (s.tp && s.pt > 0.01) R.bigText(ctx, String(Math.max(1, Math.ceil(s.pt))), v.cdSub || '¡Prepárate!', '#ffd34d');

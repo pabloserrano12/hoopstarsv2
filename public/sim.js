@@ -472,10 +472,10 @@
     if (g.special || p.special || !p.ball || !p.ground || p.shoot || p.meter < 100) return false;
     const kind = p.skill;
     const phase = kind === 'bird' ? 'inhale' : kind === 'gonzalo' ? 'stepback' : kind === 'alex' ? 'spin' : kind === 'mikel' ? 'stretch' : kind === 'herrer' ? 'feint' : kind === 'guillermo' ? 'retreat' : kind === 'serrano' ? 'serrano-hop' : 'transform';
-    const defender = kind === 'herrer' ? otherPlayers(g, p).reduce((nearest, other) =>
-      Math.abs(other.x - p.x) < Math.abs(nearest.x - p.x) ? other : nearest) : null;
+    const defender = otherPlayers(g, p).reduce((nearest, other) =>
+      Math.abs(other.x - p.x) < Math.abs(nearest.x - p.x) ? other : nearest);
     p.special = { kind, phase, t: 0, startX: p.x, defender: defender ? defender.i : -1 };
-    g.special = { kind, player: p.i, side: p.side, phase: p.special.phase, t: 0, id: ++g.specialSeq };
+    g.special = { kind, player: p.i, side: p.side, defender: defender ? defender.i : -1, phase: p.special.phase, t: 0, id: ++g.specialSeq };
     p.meter = 0; p.vx = 0; p.dashT = 0; p.fakeT = 0; p.bufU = p.bufD = p.bufX = p.bufZ = 0;
     p.face = -hoopFor(p).dir;
     if (kind === 'serrano') { p.vy = -JUMP_V * 0.48; p.ground = false; }
@@ -485,6 +485,15 @@
 
   function launchSpecialShot(g, p) {
     const kind = p.special.kind;
+    if (kind === 'alex') {
+      const victim = g.players[p.special.defender];
+      if (victim) {
+        victim.special = { kind: 'alex-victim', phase: 'airborne', t: 0 };
+        victim.vx = hoopFor(p).dir * 115;
+        victim.vy = -720;
+        victim.ground = false;
+      }
+    }
     p.special.phase = 'launch'; p.special.t = 0;
     g.special.phase = 'launch'; g.special.t = 0;
     p.shoot = { t: 0, sup: true, fromX: p.x, rel: false, special: kind };
@@ -609,6 +618,10 @@
       p.x = action.startX + (target - action.startX) * progress;
       p.y = FLOOR - Math.sin(progress * Math.PI) * 34;
       if (progress >= 1) completeSpecialDunk(g, p);
+    } else if (action.phase === 'airborne' && kind === 'alex-victim') {
+      if (action.t >= 1.25) { action.phase = 'recover'; action.t = 0; }
+    } else if (action.phase === 'recover' && kind === 'alex-victim' && action.t >= 0.7) {
+      p.special = null;
     } else if (action.phase === 'flight' && action.t >= 0.58) {
       action.phase = 'recover'; action.t = 0;
     } else if (action.phase === 'recover' && action.t >= 0.9) {
@@ -622,7 +635,7 @@
     special.t += dt;
     if (special.phase === 'impact' && special.t >= 0.34) {
       special.phase = 'flight'; special.t = 0;
-    } else if (special.phase === 'recover' && special.t >= 0.9) {
+    } else if (special.phase === 'recover' && special.t >= (special.kind === 'alex' ? 2.0 : 0.9)) {
       g.special = null;
     }
   }
@@ -634,7 +647,7 @@
     const dist = Math.abs(hoop.cx - sh.fromX);
 
     // Estas habilidades nuevas son cinematográficas y no se pueden taponar.
-    const guaranteedSpecial = ['guillermo', 'gonzalo', 'serrano', 'alex'].includes(special);
+    const guaranteedSpecial = !!special;
     const airborne = defenders.some((o) => o.y < FLOOR - 16);
     for (const o of (guaranteedSpecial ? [] : defenders)) {
       const bonus = o.stanceT > 0 ? 1.25 : 1;
@@ -673,7 +686,7 @@
       }
       prob = clamp(prob, 0.08, 0.96);
     }
-    const made = special === 'alex' || rnd() < prob;
+    const made = !!special || rnd() < prob;
 
     let tx, ty, T, gravityScale = 1;
     if (special === 'catapult-bomb') {
@@ -729,7 +742,8 @@
       if (pz) p.bufZ = 0.13;
     } else { p.bufU = p.bufD = p.bufX = p.bufZ = 0; }
 
-    const can = canAct && p.stunT <= 0;
+    const cinematicDefender = g.special && g.players[g.special.player] && g.players[g.special.player].side !== p.side;
+    const can = canAct && !cinematicDefender && p.stunT <= 0;
     if (can && !p.special) {
       if (dashReq && p.dashCd <= 0 && p.ground && !p.shoot) {
         p.dashT = 0.2; p.dashDir = dashReq; p.dashCd = 1.1; p.face = dashReq;
@@ -768,6 +782,7 @@
     }
     const specialLocked = p.special && p.special.phase !== 'flight' && p.special.phase !== 'recover';
     const dirIn = can && !specialLocked ? ((inp.r ? 1 : 0) - (inp.l ? 1 : 0)) : 0;
+    if (cinematicDefender && !(p.special && p.special.kind === 'alex-victim')) p.vx = 0;
 
     // movimiento
     const spMul = (p.ball ? 0.93 : 1) * (p.fakeT > 0 ? 0.3 : 1) * (p.stealT > 0 ? 0.5 : 1) * (p.stanceT > 0 ? 0.65 : 1);
@@ -999,7 +1014,7 @@
       t: Math.round(g.time * 10) / 10, ph: g.phase, pt: Math.round(g.phaseT * 100) / 100,
       ot: g.ot ? 1 : 0, w: g.winner, tr: g.training ? 1 : 0, tp: g.tip ? 1 : 0, intro: g.intro ? 1 : 0,
       sc: g.scores.slice(),
-      sp: g.special ? { k: g.special.kind, p: g.special.player, side: g.special.side, ph: g.special.phase, t: r1(g.special.t), id: g.special.id } : null,
+      sp: g.special ? { k: g.special.kind, p: g.special.player, d: g.special.defender, side: g.special.side, ph: g.special.phase, t: r1(g.special.t), id: g.special.id } : null,
       p: g.players.map((p) => ({
         x: r1(p.x), y: r1(p.y), vx: Math.round(p.vx), vy: Math.round(p.vy), f: p.face, b: p.ball ? 1 : 0,
         sh: p.shoot ? (p.shoot.sup ? 2 : 1) : 0, st: p.shoot ? Math.round(p.shoot.t * 100) / 100 : 0, du: p.dunkT > 0 ? 1 : 0,

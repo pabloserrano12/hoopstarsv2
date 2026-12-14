@@ -167,7 +167,7 @@ test('equipped special abilities run in the shared gameplay simulation', () => {
         assert.ok(impact >= 0 && score > impact);
         assert.deepEqual(game.scores, side === 0 ? [3, 0] : [0, 3]);
       }
-      for (let frame = 0; frame < 80 && game.special; frame++) Sim.step(game, Sim.DT);
+      for (let frame = 0; frame < 150 && game.special; frame++) Sim.step(game, Sim.DT);
       assert.equal(game.special, null);
     }
   }
@@ -193,6 +193,24 @@ test('new named special abilities activate and finish with their signature score
       }
     }
   }
+});
+
+test('cinematic specials expose the nearest defender and lock their controls', () => {
+  const game = Sim.createGame({ training: true, players: [{ customization: { special: 'stick' } }, {}] });
+  game.phase = 'play';
+  game.tip = false;
+  const attacker = game.players[0], defender = game.players[1];
+  attacker.x = 380; attacker.y = Sim.FLOOR; attacker.ground = true;
+  attacker.ball = true; attacker.meter = 100; game.ball.held = attacker.i;
+  defender.x = 520; defender.y = Sim.FLOOR;
+  Sim.setInput(attacker.inp, { z: true });
+  Sim.step(game, Sim.DT);
+  const snapshot = Sim.snapshot(game);
+  assert.equal(snapshot.sp.d, defender.i);
+  const lockedX = defender.x;
+  Sim.setInput(defender.inp, { r: true, z: true, x: true });
+  for (let frame = 0; frame < 12; frame++) Sim.step(game, Sim.DT);
+  assert.equal(defender.x, lockedX);
 });
 
 test('training simulation replenishes every player meter without referencing an absent player', () => {
