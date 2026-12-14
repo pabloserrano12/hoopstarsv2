@@ -874,6 +874,15 @@
         b.vy -= 35 * influence * h;
       }
       b.vy += G * b.gravityScale * h; b.x += b.vx * h; b.y += b.vy * h;
+      // Alex's cinematic shot is guided cleanly through the center of the rim.
+      // Resolve the make before backboard/rim collision checks can reject it.
+      if (b.specialKind === 'alex' && b.flight && b.vy > 0 && b.shotBy >= 0 &&
+          g.phase === 'play' && b.py < HOOP_Y && b.y >= HOOP_Y) {
+        const shooter = g.players[b.shotBy], targetHoop = hoopFor(shooter);
+        b.x = targetHoop.cx; b.y = HOOP_Y;
+        scored(g, b.shotBy);
+        return;
+      }
       if (b.y > fy) {
         b.y = fy;
         if (b.vy > 160) g.ev.push({ e: 'bounce', v: Math.min(1, b.vy / 900), x: b.x });
