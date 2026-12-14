@@ -1012,8 +1012,9 @@
       }
       ctx.restore();
     } else if (p.ss && p.ss.k === 'alex') {
-      ctx.save(); ctx.globalAlpha = 0.38; ctx.strokeStyle = '#9aaeff'; ctx.lineWidth = 5;
-      ctx.beginPath(); ctx.ellipse(0, -60, 31 + Math.sin(p.ss.t * 14) * 5, 52, p.ss.t * 2, 0, TAU); ctx.stroke();
+      ctx.save(); ctx.globalAlpha = p.ss.ph === 'spin' ? 0.68 : 0.38; ctx.strokeStyle = '#9aaeff'; ctx.lineWidth = 5;
+      const spin = p.ss.ph === 'spin' ? p.ss.t * 18 : p.ss.t * 5;
+      ctx.beginPath(); ctx.ellipse(0, -60, 38 + Math.sin(spin) * 9, 58, spin, 0, TAU); ctx.stroke();
       ctx.restore();
     } else if (p.ss && p.ss.k === 'stick') {
       const sway = Math.sin(t * 7 + p.ss.t * 4) * 4;
@@ -1426,6 +1427,41 @@
     };
     const colors = palette[special.k] || palette.stick;
     const phaseFade = special.ph === 'recover' ? Math.max(0, 1 - special.t / 0.9) : 1;
+    if (special.k === 'alex' && ['vortex', 'launch', 'flight', 'recover'].includes(special.ph)) {
+      const vortexX = special.side === 0 ? 700 : 260;
+      const vortexY = 330;
+      const age = special.t || 0;
+      ctx.save();
+      ctx.globalAlpha = phaseFade;
+      const haze = ctx.createRadialGradient(vortexX, vortexY - 30, 18, vortexX, vortexY - 30, 245);
+      haze.addColorStop(0, 'rgba(177,196,255,.52)');
+      haze.addColorStop(0.48, 'rgba(107,137,255,.24)');
+      haze.addColorStop(1, 'rgba(83,111,255,0)');
+      ctx.fillStyle = haze; ctx.fillRect(vortexX - 260, 45, 520, 430);
+      ctx.translate(vortexX, vortexY);
+      ctx.globalCompositeOperation = 'screen';
+      for (let i = 0; i < 9; i++) {
+        const phase = age * (2.8 + i * 0.12) + i * 0.72;
+        const width = 48 + i * 17;
+        const height = 68 + i * 19;
+        ctx.save(); ctx.rotate(phase);
+        ctx.strokeStyle = i % 2 ? 'rgba(155,190,255,.68)' : 'rgba(226,239,255,.82)';
+        ctx.lineWidth = 5 + (i % 3) * 2;
+        ctx.beginPath(); ctx.ellipse(0, -18, width, height, 0, 0.18, Math.PI * 1.86); ctx.stroke();
+        ctx.restore();
+      }
+      ctx.globalAlpha = phaseFade * 0.8;
+      ctx.lineWidth = 7; ctx.lineCap = 'round';
+      for (let i = 0; i < 6; i++) {
+        const offset = (age * 115 + i * 72) % 310;
+        ctx.strokeStyle = i % 2 ? 'rgba(111,157,255,.72)' : 'rgba(226,241,255,.75)';
+        ctx.beginPath();
+        ctx.moveTo(-145 + i * 58, 135 - offset * 0.72);
+        ctx.bezierCurveTo(-210 + i * 52, 65 - offset * 0.4, 170 - i * 45, 15 - offset * 0.25, 18 * Math.sin(age * 3 + i), -175 + offset * 0.12);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
     const pulse = 0.12 + Math.sin((special.t || 0) * 9) * 0.025;
     ctx.save();
     ctx.globalAlpha = phaseFade;
