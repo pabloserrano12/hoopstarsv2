@@ -804,9 +804,6 @@
       ctx.scale(Math.cos(Math.min(1, p.ss.t / 0.16) * Math.PI * 2), 1);
     }
     if (p.kd) { ctx.translate(0, -18); ctx.rotate(Math.PI / 2); }
-    if (p.ss && p.ss.k === 'alex') {
-      ctx.translate(0, -54); ctx.rotate(p.ss.t * Math.PI * 3.2); ctx.translate(0, 54);
-    }
     const moving = !air && Math.abs(p.vx) > 25;
     const runRate = anim.general === 'flow' ? 10 : anim.general === 'arcade' ? 16 : 13;
     const runAmp = anim.run === 'bounce' ? 1.15 : anim.run === 'glide' ? 0.55 : 0.8;
@@ -1432,35 +1429,53 @@
     const phaseFade = special.ph === 'recover' ? Math.max(0, 1 - special.t / 0.9) : 1;
     if (special.k === 'alex' && ['vortex', 'launch', 'flight', 'recover'].includes(special.ph)) {
       const vortexX = special.side === 0 ? 700 : 260;
-      const vortexY = 330;
+      const topY = 82;
+      const tipY = 452;
       const age = special.t || 0;
       ctx.save();
       ctx.globalAlpha = phaseFade;
-      const haze = ctx.createRadialGradient(vortexX, vortexY - 30, 18, vortexX, vortexY - 30, 245);
-      haze.addColorStop(0, 'rgba(177,196,255,.52)');
-      haze.addColorStop(0.48, 'rgba(107,137,255,.24)');
+      const haze = ctx.createRadialGradient(vortexX, 205, 24, vortexX, 205, 285);
+      haze.addColorStop(0, 'rgba(177,196,255,.34)');
+      haze.addColorStop(0.58, 'rgba(107,137,255,.2)');
       haze.addColorStop(1, 'rgba(83,111,255,0)');
-      ctx.fillStyle = haze; ctx.fillRect(vortexX - 260, 45, 520, 430);
-      ctx.translate(vortexX, vortexY);
+      ctx.fillStyle = haze; ctx.fillRect(vortexX - 285, 35, 570, 455);
+
+      // Side-on funnel: broad turbulent cloud at the top, tapering to a narrow point below.
+      const sway = Math.sin(age * 3.2) * 13;
+      const funnel = ctx.createLinearGradient(vortexX - 150, 0, vortexX + 115, 0);
+      funnel.addColorStop(0, 'rgba(107,137,255,.08)');
+      funnel.addColorStop(0.45, 'rgba(202,220,255,.5)');
+      funnel.addColorStop(1, 'rgba(100,130,255,.12)');
+      ctx.fillStyle = funnel;
+      ctx.beginPath();
+      ctx.moveTo(vortexX - 172, topY + 28);
+      ctx.bezierCurveTo(vortexX - 126, topY - 8, vortexX + 116, topY - 8, vortexX + 172, topY + 28);
+      ctx.bezierCurveTo(vortexX + 145, 178, vortexX + 42 + sway, 280, vortexX + sway, tipY);
+      ctx.bezierCurveTo(vortexX - 42 + sway, 280, vortexX - 145, 178, vortexX - 172, topY + 28);
+      ctx.closePath(); ctx.fill();
+
+      // Dense, curved wind bands make the funnel read as a tornado from the side.
       ctx.globalCompositeOperation = 'screen';
-      for (let i = 0; i < 9; i++) {
-        const phase = age * (2.8 + i * 0.12) + i * 0.72;
-        const width = 48 + i * 17;
-        const height = 68 + i * 19;
-        ctx.save(); ctx.rotate(phase);
-        ctx.strokeStyle = i % 2 ? 'rgba(155,190,255,.68)' : 'rgba(226,239,255,.82)';
+      for (let i = 0; i < 8; i++) {
+        const y = topY + 42 + i * 39;
+        const progress = (y - topY) / (tipY - topY);
+        const half = 150 * Math.pow(1 - progress, 0.82) + 5;
+        const drift = Math.sin(age * 3.5 - i * 0.8) * (12 + half * 0.12);
+        ctx.strokeStyle = i % 2 ? 'rgba(132,166,255,.78)' : 'rgba(235,244,255,.88)';
         ctx.lineWidth = 5 + (i % 3) * 2;
-        ctx.beginPath(); ctx.ellipse(0, -18, width, height, 0, 0.18, Math.PI * 1.86); ctx.stroke();
-        ctx.restore();
-      }
-      ctx.globalAlpha = phaseFade * 0.8;
-      ctx.lineWidth = 7; ctx.lineCap = 'round';
-      for (let i = 0; i < 6; i++) {
-        const offset = (age * 115 + i * 72) % 310;
-        ctx.strokeStyle = i % 2 ? 'rgba(111,157,255,.72)' : 'rgba(226,241,255,.75)';
         ctx.beginPath();
-        ctx.moveTo(-145 + i * 58, 135 - offset * 0.72);
-        ctx.bezierCurveTo(-210 + i * 52, 65 - offset * 0.4, 170 - i * 45, 15 - offset * 0.25, 18 * Math.sin(age * 3 + i), -175 + offset * 0.12);
+        ctx.moveTo(vortexX - half + drift, y);
+        ctx.bezierCurveTo(vortexX - half * 0.45, y - 18, vortexX + half * 0.45, y + 18, vortexX + half - drift, y - 2);
+        ctx.stroke();
+      }
+      ctx.lineWidth = 8; ctx.lineCap = 'round';
+      for (let i = 0; i < 5; i++) {
+        const side = i % 2 ? 1 : -1;
+        const phase = age * 2.8 + i * 1.1;
+        ctx.strokeStyle = i % 2 ? 'rgba(111,157,255,.72)' : 'rgba(226,241,255,.78)';
+        ctx.beginPath();
+        ctx.moveTo(vortexX + side * (130 - i * 9), topY + 30 + i * 7);
+        ctx.bezierCurveTo(vortexX + side * 190, 155 + Math.sin(phase) * 18, vortexX + side * 54, 300, vortexX + sway + Math.sin(phase) * 10, tipY - 12);
         ctx.stroke();
       }
       ctx.restore();
