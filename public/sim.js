@@ -682,7 +682,7 @@
       T = clamp(Math.abs(tx - rx) / 1250, 0.14, 0.65);
       b.specialPhase = 'to-board';
     } else {
-      tx = special === 'alex' ? hoop.cx + hoop.dir * 24 : hoop.cx + (special ? 0 : (rnd() - 0.5) * 8);
+      tx = hoop.cx + (special === 'alex' ? 0 : (special ? 0 : (rnd() - 0.5) * 8));
       if (!made) tx = hoop.cx + (rnd() < 0.5 ? -1 : 1) * (28 + rnd() * 14);
       ty = HOOP_Y;
       if (special === 'stick') {
