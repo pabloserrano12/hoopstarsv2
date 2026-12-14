@@ -259,7 +259,7 @@
 
   function mkBall() {
     return { x: W / 2, y: 250, py: 250, vx: 0, vy: 0, held: -1, flight: false, live: false, shotBy: -1,
-      shotThree: false, sup: false, gravityScale: 1, specialKind: '', specialPhase: '',
+      shotThree: false, sup: false, gravityScale: 1, specialKind: '', specialPhase: '', specialT: 0,
       noPickT: 0, noPickPlayer: -2 };
   }
 
@@ -296,7 +296,7 @@
     const b = g.ball;
     b.held = -1; b.x = W / 2; b.y = 250; b.py = 250; b.vx = 0; b.vy = 0; b.flight = false; b.live = false;
     b.shotBy = -1; b.sup = false; b.noPickT = 0;
-    b.gravityScale = 1; b.specialKind = ''; b.specialPhase = '';
+    b.gravityScale = 1; b.specialKind = ''; b.specialPhase = ''; b.specialT = 0;
     g.special = null;
   }
 
@@ -698,7 +698,7 @@
     b.vx = dx / T;
     b.vy = (dy - 0.5 * G * gravityScale * T * T) / T;
     b.flight = true; b.live = true; b.shotBy = p.i; b.shotThree = special === 'alex' || dist >= THREE; b.sup = sh.sup;
-    b.gravityScale = gravityScale; b.specialKind = special; b.specialPhase = special === 'catapult-bomb' ? 'to-board' : special === 'alex' ? 'vortex-pull' : '';
+    b.gravityScale = gravityScale; b.specialKind = special; b.specialPhase = special === 'catapult-bomb' ? 'to-board' : special === 'alex' ? 'vortex-pull' : ''; b.specialT = 0;
     b.noPickT = 0.45; b.noPickPlayer = p.i;
     if (special) {
       p.special.phase = 'flight'; p.special.t = 0;
@@ -868,21 +868,18 @@
       b.py = b.y;
       if (b.specialKind === 'alex' && b.flight && b.shotBy >= 0) {
         const hoop = hoopFor(g.players[b.shotBy]);
+        b.specialT += h;
+        if (b.specialT >= 0.82) {
+          b.x = hoop.cx; b.y = HOOP_Y;
+          scored(g, b.shotBy);
+          return;
+        }
         const vortexX = W / 2 - hoop.dir * 220;
         const influence = Math.exp(-Math.pow((b.x - vortexX) / 112, 2));
         b.vx += -hoop.dir * 180 * influence * h;
         b.vy -= 35 * influence * h;
       }
       b.vy += G * b.gravityScale * h; b.x += b.vx * h; b.y += b.vy * h;
-      // Alex's cinematic shot is guided cleanly through the center of the rim.
-      // Resolve the make before backboard/rim collision checks can reject it.
-      if (b.specialKind === 'alex' && b.flight && b.vy > 0 && b.shotBy >= 0 &&
-          g.phase === 'play' && b.py < HOOP_Y && b.y >= HOOP_Y) {
-        const shooter = g.players[b.shotBy], targetHoop = hoopFor(shooter);
-        b.x = targetHoop.cx; b.y = HOOP_Y;
-        scored(g, b.shotBy);
-        return;
-      }
       if (b.y > fy) {
         b.y = fy;
         if (b.vy > 160) g.ev.push({ e: 'bounce', v: Math.min(1, b.vy / 900), x: b.x });
@@ -895,7 +892,7 @@
       if (b.y >= fy - 0.5) b.vx *= (1 - 1.2 * h);
       if (b.x < BR) { b.x = BR; b.vx = Math.abs(b.vx) * 0.6; }
       if (b.x > W - BR) { b.x = W - BR; b.vx = -Math.abs(b.vx) * 0.6; }
-      for (let k = 0; k < 2; k++) {
+      if (b.specialKind !== 'alex') for (let k = 0; k < 2; k++) {
         const hp = HOOPS[k];
         const incoming = b.vx * -hp.dir > 0;
         let hit = ballRect(b, hp.bx0, 170, hp.bx1, 300, 0.6);
