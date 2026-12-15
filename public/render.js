@@ -96,9 +96,14 @@
   };
 
   // ---------------------------------------------------------- efectos
-  R.fx = { texts: [], particles: [], celebration: null, block: null, boardBreak: null, shake: 0, flash: 0, flashCol: '#fff', netT: [0, 0], trail: [], butterTrail: [] };
+  R.fx = { texts: [], particles: [], celebration: null, block: null, boardBreak: null, shake: 0, flash: 0, flashCol: '#fff', netT: [0, 0], trail: [], butterTrail: [], floorSalute: null, floorSaluteZoomed: false };
   R.addText = (x, y, txt, col, size) => R.fx.texts.push({ x, y, t: 0, txt, col: col || '#fff', size: size || 28 });
-  R.resetFx = () => { R.fx.texts = []; R.fx.particles = []; R.fx.celebration = null; R.fx.block = null; R.fx.boardBreak = null; R.fx.shake = 0; R.fx.flash = 0; R.fx.netT = [0, 0]; R.fx.trail = []; R.fx.butterTrail = []; };
+  R.resetFx = () => { R.fx.texts = []; R.fx.particles = []; R.fx.celebration = null; R.fx.block = null; R.fx.boardBreak = null; R.fx.shake = 0; R.fx.flash = 0; R.fx.netT = [0, 0]; R.fx.trail = []; R.fx.butterTrail = []; R.fx.floorSalute = null; R.fx.floorSaluteZoomed = false; };
+  R.triggerFloorSalute = (player) => {
+    const zoom = !R.fx.floorSaluteZoomed;
+    R.fx.floorSaluteZoomed = true;
+    R.fx.floorSalute = { player, t: 0, zoomT: zoom ? 0 : 1, zoom };
+  };
   const scoreStyles = {
     two: { title: '¡CANASTA!', points: '+2 PUNTOS', sound: 'score-two', colors: ['#ffe34d', '#ff8a1a', '#fff', '#5dd6ff'], particles: 38 },
     three: { title: '¡TRIPLE!', points: '+3 PUNTOS', sound: 'score-three', colors: ['#5dd6ff', '#b37bff', '#ff5fa2', '#fff'], particles: 64 },
@@ -197,6 +202,11 @@
     if (f.celebration) {
       f.celebration.t += dt;
       if (f.celebration.t > 1.55) f.celebration = null;
+    }
+    if (f.floorSalute) {
+      f.floorSalute.t += dt;
+      if (f.floorSalute.zoom && f.floorSalute.zoomT < 0.9) f.floorSalute.zoomT = Math.min(0.9, f.floorSalute.zoomT + dt);
+      if (f.floorSalute.t > 1.15) f.floorSalute = null;
     }
     if (f.block) {
       f.block.t += dt;
@@ -898,6 +908,11 @@
     else if (air) { nh = [16, -96]; fh = [-8, -90]; }
     else if (moving) { nh = [Math.sin(ph + Math.PI) * 18, -42]; fh = [Math.sin(ph) * 18, -42]; }
     else { nh = [10, -42]; fh = [-8, -42]; }
+    if (Number.isFinite(opt.floorSalute)) {
+      const drop = Math.max(0, Math.min(1, opt.floorSalute / 0.24));
+      const wave = Math.sin(opt.floorSalute * 18) * 2.5;
+      nh = [20 + wave, -42 + drop * 34];
+    }
     limb(ctx, sx - 3, sy, fh[0], fh[1], 7, ch.skin);
 
     // cuerpo
@@ -1584,6 +1599,11 @@
     }
     ctx.save();
     if (f.shake > 0) ctx.translate((Math.random() - 0.5) * f.shake, (Math.random() - 0.5) * f.shake);
+    const salute = f.floorSalute;
+    if (salute && salute.zoom && salute.zoomT < 0.9 && s.p[salute.player]) {
+      const focus = s.p[salute.player], zoom = 1 + 0.42 * Math.sin(Math.PI * salute.zoomT / 0.9);
+      ctx.translate(W / 2, H / 2); ctx.scale(zoom, zoom); ctx.translate(-focus.x, -(focus.y - 46));
+    }
     R.drawCourt(ctx, v.t, v.info);
     drawSpecialEnvironment(ctx, s.sp);
     R.drawHoopBack(ctx, 0, f.boardBreak && f.boardBreak.side === 0 && f.boardBreak.t < 1.05);
@@ -1592,7 +1612,7 @@
     for (const i of order) {
       const c = f.celebration;
       if (c && c.defender === i && c.t < 0.72 && (c.moment === 'magic' || c.moment === 'eject')) continue;
-      R.drawPlayer(ctx, s.p[i], v.info[i], v.t, { you: v.you === i, ball: s.b });
+      R.drawPlayer(ctx, s.p[i], v.info[i], v.t, { you: v.you === i, ball: s.b, floorSalute: f.floorSalute && f.floorSalute.player === i ? f.floorSalute.t : null });
     }
     R.drawBall(ctx, s.b, v.t);
     R.drawHoopFront(ctx, 0, f.netT[0]); R.drawHoopFront(ctx, 1, f.netT[1]);
