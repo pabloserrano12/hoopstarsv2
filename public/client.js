@@ -956,7 +956,7 @@
   function controlsHTML(backAct) {
     return '<div class="panel"><h2>Controles</h2><table class="keys">' +
       '<tr><td><kbd>←</kbd> <kbd>→</kbd> · <kbd>A</kbd> <kbd>D</kbd></td><td>Moverte</td></tr>' +
-      '<tr><td><kbd>↑</kbd> · <kbd>W</kbd></td><td>Saltar y tirar (con balón). Sin balón: saltar para bloquear.</td></tr>' +
+      '<tr><td><kbd>↑</kbd> · <kbd>W</kbd></td><td>Mantén para cargar el tiro y suelta para fijar la precisión. Sin balón: saltar para bloquear.</td></tr>' +
       '<tr><td><kbd>↓</kbd> · <kbd>S</kbd></td><td>Amagar (con balón). Sin balón: brazos arriba para defender y bloquear.</td></tr>' +
       '<tr><td><kbd>X</kbd> · <kbd>L</kbd></td><td>Robar el balón</td></tr>' +
       '<tr><td><kbd>Z</kbd> · <kbd>K</kbd></td><td>Supertirada (con la barra SUPER llena)</td></tr>' +
@@ -1095,8 +1095,8 @@
           ctx.fillStyle = '#ffd34d'; ctx.fillText('👁 ESPECTADOR', W / 2, 86); ctx.restore();
         }
         if (app.mode === 'local' && app.local.training) {
-          ctx.save(); ctx.font = '700 13px Arial'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(0,0,0,.55)'; R.rr(ctx, W / 2 - 330, H - 30, 660, 22, 10); ctx.fill();
-          ctx.fillStyle = '#fff'; ctx.fillText('ENTRENAMIENTO · ↑ tirar · ↓ amago · X robar · Z supertirada (siempre lista) · R reiniciar', W / 2, H - 14); ctx.restore();
+          ctx.save(); ctx.font = '700 13px Arial'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(0,0,0,.55)'; R.rr(ctx, W / 2 - 360, H - 30, 720, 22, 10); ctx.fill();
+          ctx.fillStyle = '#fff'; ctx.fillText('ENTRENAMIENTO · Mantén ↑ y suelta para tirar · ↓ amago · X robar · Z supertirada · R reiniciar', W / 2, H - 14); ctx.restore();
         }
       }
     } else if (app.screen === 'menu') {
