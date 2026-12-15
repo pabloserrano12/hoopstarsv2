@@ -213,6 +213,37 @@ test('cinematic specials expose the nearest defender and lock their controls', (
   assert.equal(defender.x, lockedX);
 });
 
+test('Antman reaches minimum size exactly while crossing between the defender legs on both sides', () => {
+  for (const side of [0, 1]) {
+    const players = [{}, {}];
+    players[side] = { customization: { special: 'antman' } };
+    const game = Sim.createGame({ training: true, players });
+    game.phase = 'play'; game.tip = false;
+    const attacker = game.players[side], defender = game.players[1 - side];
+    attacker.x = side === 0 ? 380 : 580;
+    attacker.y = Sim.FLOOR; attacker.ground = true; attacker.ball = true; attacker.meter = 100;
+    defender.x = side === 0 ? 520 : 440;
+    game.ball.held = side;
+    Sim.setInput(attacker.inp, { z: true });
+    Sim.step(game, Sim.DT);
+    Sim.setInput(attacker.inp, {});
+
+    let smallest = null;
+    for (let frame = 0; frame < 360 && game.special; frame++) {
+      Sim.step(game, Sim.DT);
+      const snapshot = Sim.snapshot(game), state = snapshot.p[side];
+      if (state.ss && state.ss.k === 'antman' && state.ss.ph === 'antman-run' &&
+          (!smallest || state.ss.scale < smallest.scale)) {
+        smallest = { x: state.x, scale: state.ss.scale };
+      }
+    }
+    assert.ok(smallest, 'Antman run phase should be visible for side ' + side);
+    assert.ok(Math.abs(smallest.x - Sim.W / 2) <= 1, 'minimum size must line up with the defender');
+    assert.ok(smallest.scale <= 0.43, 'Antman should reach minimum scale while crossing');
+    assert.equal(game.scores[side], 2, 'Antman should still finish with a layup');
+  }
+});
+
 test('training simulation replenishes every player meter without referencing an absent player', () => {
   const game = Sim.createGame({ training: true, players: [{}, {}, {}, {}] });
   game.phase = 'play';
