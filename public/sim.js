@@ -955,7 +955,7 @@
         const incoming = b.vx * -hp.dir > 0;
         let hit = ballRect(b, hp.bx0, 170, hp.bx1, 300, 0.6);
         if (b.specialKind === 'catapult-bomb' && b.specialPhase === 'to-board' &&
-            g.special && g.special.side === k && incoming && hit > 0.1) {
+            g.special && g.special.side === k && incoming && hit > 0) {
           const reboundTime = 0.36;
           b.specialPhase = 'to-hoop';
           b.vx = (hp.cx - b.x) / reboundTime;
