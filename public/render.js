@@ -1541,7 +1541,7 @@
   // Medidor vertical de precisión: verde arriba y marcador blanco móvil.
   function drawShotMeter(ctx, p) {
     if (!p || (p.sm < 0 && !p.du)) return;
-    const w = 18, h = 88, x = p.x - w / 2, y = p.y - 90 - h - 12;
+    const w = 18, h = 88, x = p.x + 24 - w / 2, y = p.y - 90 - h - 12;
     const green = p.du ? 1 : Math.max(0, Math.min(1, p.sg || 0));
     ctx.save();
     ctx.fillStyle = 'rgba(12,16,27,.88)'; rr(ctx, x - 4, y - 4, w + 8, h + 8, 6); ctx.fill();
