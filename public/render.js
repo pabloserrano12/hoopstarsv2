@@ -1567,12 +1567,13 @@
         ctx.shadowBlur = 0;
         ctx.restore();
         drawSpecialEnvironment(ctx, s.sp);
-        R.drawHoopBack(ctx, s.sp.side, false);
+        R.drawHoopBack(ctx, s.sp.side, f.boardBreak && f.boardBreak.side === s.sp.side && f.boardBreak.t < 1.05);
         const visible = [attackerIndex, defenderIndex].filter((i, n, a) => i >= 0 && s.p[i] && a.indexOf(i) === n);
         visible.sort((a, b) => s.p[b].y - s.p[a].y);
         for (const i of visible) R.drawPlayer(ctx, s.p[i], v.info[i], v.t, { you: v.you === i, ball: s.b });
         R.drawBall(ctx, s.b, v.t);
         R.drawHoopFront(ctx, s.sp.side, f.netT[s.sp.side] || 0);
+        drawBoardShards(ctx, f.boardBreak);
         ctx.restore();
         const pulse = 0.55 + Math.sin(v.t * 7) * 0.12;
         ctx.save();
