@@ -739,8 +739,8 @@
       const timingQuality = clamp(1 - outsideGreen * 1.8, 0.12, 0.95);
       prob = clamp(prob * timingQuality, 0.04, 0.95);
     }
-    // El tiro automático al aterrizar sin soltar se fuerza fuera, nunca puede entrar.
-    const made = !sh.forceMiss && (!!special || rnd() < prob);
+    // Cualquier tiro normal soltado fuera de la zona verde falla siempre.
+    const made = !!special || perfectAim;
 
     let tx, ty, T, gravityScale = 1;
     if (special === 'catapult-bomb') {
