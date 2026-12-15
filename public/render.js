@@ -1538,6 +1538,26 @@
     ctx.restore();
   }
 
+  // Medidor vertical de precisión: verde arriba y marcador blanco móvil.
+  function drawShotMeter(ctx, p) {
+    if (!p || (p.sm < 0 && !p.du)) return;
+    const w = 18, h = 88, x = p.x - w / 2, y = p.y - 90 - h - 12;
+    const green = p.du ? 1 : Math.max(0, Math.min(1, p.sg || 0));
+    ctx.save();
+    ctx.fillStyle = 'rgba(12,16,27,.88)'; rr(ctx, x - 4, y - 4, w + 8, h + 8, 6); ctx.fill();
+    ctx.fillStyle = '#777d87'; rr(ctx, x, y, w, h, 3); ctx.fill();
+    if (green > 0) {
+      ctx.fillStyle = '#42d879';
+      ctx.fillRect(x + 2, y + 2, w - 4, (h - 4) * green);
+    }
+    if (!p.du && p.sm >= 0) {
+      const markerY = y + h - 2 - Math.max(0, Math.min(1, p.sm)) * (h - 4);
+      ctx.fillStyle = '#fff'; ctx.fillRect(x - 3, markerY - 1.5, w + 6, 3);
+      ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.lineWidth = 1; ctx.strokeRect(x - 3, markerY - 1.5, w + 6, 3);
+    }
+    ctx.restore();
+  }
+
   // dibuja toda la escena desde un "view" = {s, info, you, t, ball}
   R.drawScene = function (ctx, v, dt) {
     const s = v.s, f = R.fx;
@@ -1603,6 +1623,7 @@
       const c = f.celebration;
       if (c && c.defender === i && c.t < 0.72 && (c.moment === 'magic' || c.moment === 'eject')) continue;
       R.drawPlayer(ctx, s.p[i], v.info[i], v.t, { you: v.you === i, ball: s.b });
+      drawShotMeter(ctx, s.p[i]);
     }
     R.drawBall(ctx, s.b, v.t);
     R.drawHoopFront(ctx, 0, f.netT[0]); R.drawHoopFront(ctx, 1, f.netT[1]);
