@@ -35,7 +35,13 @@
         }
       }
     }
-    return { coins: Math.max(0, Math.floor(Number(value.coins) || 0)), owned, stats: normalizedStats, unlockAll: value.unlockAll === true };
+    return { coins: Math.max(0, Math.floor(Number(value.coins) || 0)), owned, stats: normalizedStats, unlockAll: value.unlockAll === true, floorSalute: value.floorSalute === true };
+  }
+  function handleSecretDunk(event) {
+    if (!app.shop.floorSalute || !event || event.e !== 'score' || !event.dunk) return;
+    const scorer = Number.isInteger(event.scorer) ? event.scorer : event.p;
+    const localPlayer = app.mode === 'local' ? 0 : app.mode === 'online' ? app.you : -1;
+    if (scorer === localPlayer && R.triggerFloorSalute) R.triggerFloorSalute(scorer);
   }
   function recordShopEvent(event) {
     if (!event) return;
@@ -403,7 +409,14 @@
   }
   function toggleUnlockCode() {
     const input = $('#shopCode');
-    if (!input || input.value.toLowerCase().trim() !== 'zzzz') { toast('Código incorrecto.'); return; }
+    const code = input ? input.value.toLowerCase().trim() : '';
+    if (code === 'aaaa') {
+      app.shop.floorSalute = true;
+      input.value = '';
+      saveProfile(); toast('¡Código AWWW! Celebración de saludo al suelo activada.');
+      renderMenu(); openShop(); return;
+    }
+    if (code !== 'zzzz') { toast('Código incorrecto.'); return; }
     if (app.shop.unlockAll) {
       app.shop.unlockAll = false;
       app.shop.coins = 0;
@@ -609,7 +622,7 @@
     if (app.mode !== 'online' || !app.match || m.mid !== app.match.mid) return;
     const s = m.s;
     const fc = fxCtx();
-    for (const e of s.ev) { recordShopEvent(e); R.onEvent(e, fc); }
+    for (const e of s.ev) { handleSecretDunk(e); recordShopEvent(e); R.onEvent(e, fc); }
     app.snap = s;
     if (!app.disp) app.disp = JSON.parse(JSON.stringify(s));
   }
@@ -704,7 +717,7 @@
       for (let i = 1; i < L.ai.length; i++) Sim.aiStep(L.g, i, L.ai[i], DT);
       Sim.step(L.g, DT);
       L.acc -= DT;
-      for (const e of L.g.ev) { recordShopEvent(e); R.onEvent(e, fc); }
+      for (const e of L.g.ev) { handleSecretDunk(e); recordShopEvent(e); R.onEvent(e, fc); }
       L.g.ev = [];
     }
     if (L.g.phase === 'over' && L.g.overT > 1.8 && !L.endShown) { L.endShown = true; onLocalEnd(); }
