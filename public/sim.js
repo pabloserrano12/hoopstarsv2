@@ -238,6 +238,7 @@
   ];
 
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  const antmanScale = (progress) => 1 - 0.58 * (1 - Math.min(1, Math.abs(progress - 0.5) * 2));
   const rnd = Math.random;
 
   function mkPlayer(i, cfg, side) {
@@ -551,13 +552,10 @@
     } else if (action.phase === 'antman-setup' && action.t >= 0.12) {
       action.phase = 'antman-run'; action.t = 0; g.special.phase = action.phase; g.special.t = 0;
     } else if (action.phase === 'antman-run') {
-      const defender = g.players[action.defender], hoop = hoopFor(p), progress = Math.min(1, action.t / 0.62);
-      const start = W / 2 + hoop.dir * 200, target = defender ? defender.x : W / 2;
-      p.x = start + (target - start) * progress;
-      if (progress >= 1) { action.phase = 'antman-shrink'; action.t = 0; g.special.phase = action.phase; g.special.t = 0; }
-    } else if (action.phase === 'antman-shrink') {
-      const defender = g.players[action.defender], hoop = hoopFor(p), progress = Math.min(1, action.t / 0.42);
-      p.x = (defender ? defender.x : W / 2) - hoop.dir * (18 + 48 * progress);
+      const hoop = hoopFor(p), progress = Math.min(1, action.t / 0.9);
+      const eased = progress * progress * (3 - 2 * progress);
+      const start = W / 2 + hoop.dir * 200, target = W / 2 - hoop.dir * 200;
+      p.x = start + (target - start) * eased;
       if (progress >= 1) { action.phase = 'antman-finish'; action.t = 0; action.startX = p.x; g.special.phase = action.phase; g.special.t = 0; }
     } else if (action.phase === 'antman-finish') {
       const hoop = hoopFor(p), progress = Math.min(1, action.t / 0.78), target = hoop.cx + hoop.dir * 58;
@@ -1063,7 +1061,7 @@
         sh: p.shoot ? (p.shoot.sup ? 2 : 1) : 0, st: p.shoot ? Math.round(p.shoot.t * 100) / 100 : 0, du: p.dunkT > 0 ? 1 : 0,
         fk: p.fakeT > 0 ? 1 : 0, dh: p.dashT > 0 ? 1 : 0, sl: p.stealT > 0 ? 1 : 0,
         sn: p.stunT > 0 ? 1 : 0, kd: p.knockdownT > 0 ? 1 : 0, sa: p.stanceT > 0 ? 1 : 0, m: Math.round(p.meter),
-        ss: p.special ? { k: p.special.kind, ph: p.special.phase, t: r1(p.special.t), scale: p.special.kind === 'antman' && p.special.phase === 'antman-shrink' ? 1 - 0.58 * Math.min(1, p.special.t / 0.42) : p.special.kind === 'antman' && p.special.phase === 'antman-finish' ? 0.42 + 0.58 * Math.min(1, p.special.t / 0.78) : 1 } : null,
+        ss: p.special ? { k: p.special.kind, ph: p.special.phase, t: r1(p.special.t), scale: p.special.kind === 'antman' && p.special.phase === 'antman-run' ? antmanScale(Math.min(1, p.special.t / 0.9)) : 1 } : null,
       })),
       b: { x: r1(g.ball.x), y: r1(g.ball.y), h: g.ball.held, fl: g.ball.flight ? 1 : 0, sp: g.ball.sup ? 1 : 0,
         vx: Math.round(g.ball.vx), vy: Math.round(g.ball.vy), sk: g.ball.specialKind, sf: g.ball.specialPhase },
