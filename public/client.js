@@ -336,7 +336,7 @@
     if (category === 'colors') return app.customization.accent === (Sim.SHOP_CATALOG.colors.find((item) => item.id === id) || {}).accent;
     if (category === 'shoes') return app.customization.shoes === id;
     if (category === 'characters') return app.char === Number(id.replace('char-', '') || 0);
-    if (category === 'calls') return app.customization.calls[item.callKind] === item.callIndex;
+    if (category === 'calls') return (app.customization.calls[item.callKind] || []).includes(item.callIndex);
     if (category === 'hair') return app.customization.hairStyle === id;
     if (category === 'faces') return app.customization.face === id;
     if (category === 'skin') return app.customization.skin === (Sim.SHOP_CATALOG.skin.find((item) => item.id === id) || {}).value;
@@ -376,7 +376,7 @@
     const callTabs = app.shopCategory === 'calls'
       ? '<div class="call-tabs">' + Object.entries(callKinds).map(([kind, label]) =>
         '<button type="button" class="call-tab' + (app.shopCallKind === kind ? ' active' : '') + '" data-shop-call-kind="' + kind + '">' + label + '</button>'
-      ).join('') + '</div>'
+      ).join('') + '</div><p class="shop-hint">Activa o desactiva todas las frases que quieras entre las desbloqueadas. Se elegirá una al azar en cada jugada.</p>'
       : '';
     const cards = items.map((item) => {
       if (app.shopCategory === 'calls' && item.callKind !== app.shopCallKind) return '';
@@ -390,7 +390,7 @@
         (app.shopCategory === 'specials'
           ? '<span class="shop-description">' + esc(item.desc) + '</span>'
           : '<span class="shop-type" style="color:' + item.accent + '">' + labels[app.shopCategory].toUpperCase() + '</span>') +
-        '<span class="shop-price">' + (owned ? (equipped ? 'Seleccionado' : 'Elegir') : ready ? item.price + ' monedas' : esc(item.requirement)) + '</span></button>';
+        '<span class="shop-price">' + (owned ? (app.shopCategory === 'calls' ? (equipped ? '✓ Añadida · quitar' : '＋ Añadir frase') : (equipped ? 'Seleccionado' : 'Elegir')) : ready ? item.price + ' monedas' : esc(item.requirement)) + '</span></button>';
     }).join('');
     const specialHeader = app.shopCategory === 'specials'
       ? '<div class="specials-banner"><span class="specials-sigil">✦</span><div><b>HABILIDADES ESPECIALES</b><small>Equipa una técnica y activa SUPER durante el partido</small></div><span class="specials-sigil">✦</span></div>'
@@ -452,7 +452,7 @@
       if (category === 'colors') app.customization.accent = item.accent;
       if (category === 'shoes') app.customization.shoes = id;
       if (category === 'characters') app.char = Number(id.replace('char-', '') || 0);
-      if (category === 'calls') app.customization.calls[item.callKind] = item.callIndex;
+      if (category === 'calls') { const selected = app.customization.calls[item.callKind] || (app.customization.calls[item.callKind] = []); if (!selected.includes(item.callIndex)) selected.push(item.callIndex); }
       if (category === 'hair') { app.customization.hairStyle = id; app.customization.hair = item.accent; }
       if (category === 'faces') app.customization.face = id;
       if (category === 'skin') app.customization.skin = item.value;
@@ -461,7 +461,12 @@
       if (category === 'specials') app.customization.special = id;
     };
     if (owned) {
-      equip();
+      if (category === 'calls') {
+        const selected = app.customization.calls[item.callKind] || (app.customization.calls[item.callKind] = []);
+        app.customization.calls[item.callKind] = selected.includes(item.callIndex)
+          ? selected.filter((index) => index !== item.callIndex)
+          : selected.concat(item.callIndex);
+      } else equip();
       saveProfile(); renderMenu(); openShop(); return;
     }
     if (!shopItemRequirementMet(category, item)) { toast('Aún no cumples el requisito: ' + item.requirement + '.'); return; }
@@ -595,8 +600,10 @@
       return owner ? TEAMS[owner.team % TEAMS.length].name.slice(0, 1) : '★';
     }, moment: (player, kind) => {
       const owner = profile(player);
-      return owner && owner.customization && owner.customization.calls
-        ? owner.customization.calls[kind] : 0;
+      const selected = owner && owner.customization && owner.customization.calls
+        ? owner.customization.calls[kind] : [0];
+      if (!Array.isArray(selected) || !selected.length) return -1;
+      return selected[Math.floor(Math.random() * selected.length)];
     } };
   }
   function currentInfo() {
