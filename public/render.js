@@ -99,10 +99,16 @@
   R.fx = { texts: [], particles: [], celebration: null, block: null, boardBreak: null, shake: 0, flash: 0, flashCol: '#fff', netT: [0, 0], trail: [], butterTrail: [], floorSalute: null, floorSaluteZoomed: false };
   R.addText = (x, y, txt, col, size) => R.fx.texts.push({ x, y, t: 0, txt, col: col || '#fff', size: size || 28 });
   R.resetFx = () => { R.fx.texts = []; R.fx.particles = []; R.fx.celebration = null; R.fx.block = null; R.fx.boardBreak = null; R.fx.shake = 0; R.fx.flash = 0; R.fx.netT = [0, 0]; R.fx.trail = []; R.fx.butterTrail = []; R.fx.floorSalute = null; R.fx.floorSaluteZoomed = false; };
-  R.triggerFloorSalute = (player) => {
+  R.triggerFloorSalute = (player, event) => {
     const zoom = !R.fx.floorSaluteZoomed;
     R.fx.floorSaluteZoomed = true;
-    R.fx.floorSalute = { player, t: 0, zoomT: zoom ? 0 : 1, zoom };
+    const side = event && event.p === 1 ? 1 : 0;
+    R.fx.floorSalute = {
+      player, defender: event && Number.isInteger(event.defender) ? event.defender : -1,
+      side, startX: event && Number.isFinite(event.scorerX) ? event.scorerX : (side === 0 ? 760 : 200),
+      defenderStartX: event && Number.isFinite(event.targetX) ? event.targetX : (side === 0 ? 650 : 310),
+      t: 0, zoom, duration: 3.25,
+    };
   };
   const scoreStyles = {
     two: { title: '¡CANASTA!', points: '+2 PUNTOS', sound: 'score-two', colors: ['#ffe34d', '#ff8a1a', '#fff', '#5dd6ff'], particles: 38 },
@@ -206,7 +212,7 @@
     if (f.floorSalute) {
       f.floorSalute.t += dt;
       if (f.floorSalute.zoom && f.floorSalute.zoomT < 0.9) f.floorSalute.zoomT = Math.min(0.9, f.floorSalute.zoomT + dt);
-      if (f.floorSalute.t > 1.15) f.floorSalute = null;
+      if (f.floorSalute.t > (f.floorSalute.duration || 3.25)) f.floorSalute = null;
     }
     if (f.block) {
       f.block.t += dt;
@@ -1016,7 +1022,16 @@
 
     // brazo cercano
     limb(ctx, sx + 3, sy, nh[0], nh[1], 8, ch.skin);
-    ctx.fillStyle = ch.skin; ctx.beginPath(); ctx.arc(nh[0], nh[1], 4.5, 0, TAU); ctx.fill();
+    ctx.fillStyle = ch.skin; ctx.beginPath(); ctx.ellipse(nh[0], nh[1] + 1, 5.2, 6.2, 0.15, 0, TAU); ctx.fill();
+    if (Number.isFinite(opt.floorSalute) && opt.floorSalute > 0.12) {
+      ctx.strokeStyle = ch.skin; ctx.lineWidth = 2.8; ctx.lineCap = 'round';
+      for (let finger = 0; finger < 4; finger++) {
+        const fx = nh[0] - 3.8 + finger * 2.5;
+        const reach = 10 + Math.sin(opt.floorSalute * 11 + finger * 0.7) * 1.5;
+        ctx.beginPath(); ctx.moveTo(fx, nh[1] + 4); ctx.quadraticCurveTo(fx - 0.5, nh[1] + 8, fx + (finger - 1.5) * 0.7, nh[1] + reach); ctx.stroke();
+      }
+      ctx.beginPath(); ctx.moveTo(nh[0] - 4, nh[1] + 1); ctx.quadraticCurveTo(nh[0] - 10, nh[1] + 5, nh[0] - 9, nh[1] + 10); ctx.stroke();
+    }
 
     if (p.dh) {
       ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 2;
@@ -1548,6 +1563,38 @@
   R.drawScene = function (ctx, v, dt) {
     const s = v.s, f = R.fx;
     R.updateFx(dt);
+    const salute = f.floorSalute;
+    if (salute && s.p[salute.player]) {
+      const progress = Math.max(0, Math.min(1, salute.t / 1.15));
+      const eased = progress * progress * (3 - 2 * progress);
+      const attackerTarget = salute.side === 0 ? 350 : 610;
+      const defenderTarget = salute.side === 0 ? 610 : 350;
+      const attackerSource = s.p[salute.player];
+      const defenderSource = salute.defender >= 0 ? s.p[salute.defender] : null;
+      const attacker = Object.assign({}, attackerSource, {
+        x: salute.startX + (attackerTarget - salute.startX) * eased, y: FLOOR,
+        vx: progress < 1 ? (attackerTarget - salute.startX) / 1.15 : 0, vy: 0, f: salute.side === 0 ? 1 : -1,
+      });
+      const defender = defenderSource ? Object.assign({}, defenderSource, {
+        x: salute.defenderStartX + (defenderTarget - salute.defenderStartX) * eased, y: FLOOR,
+        vx: progress < 1 ? (defenderTarget - salute.defenderStartX) / 1.15 : 0, vy: 0, f: salute.side === 0 ? -1 : 1,
+      }) : null;
+      ctx.save();
+      R.drawCourt(ctx, v.t, v.info);
+      ctx.save();
+      const zoom = salute.zoom ? 1.48 : 1.28;
+      ctx.translate(W / 2, 342); ctx.scale(zoom, zoom); ctx.translate(-W / 2, -390);
+      R.drawHoopBack(ctx, 0, false); R.drawHoopBack(ctx, 1, false);
+      if (defender) R.drawPlayer(ctx, defender, v.info[salute.defender], v.t, { you: v.you === salute.defender, ball: s.b });
+      const gestureTime = Math.max(0, salute.t - 1.15);
+      R.drawPlayer(ctx, attacker, v.info[salute.player], v.t, {
+        you: v.you === salute.player, ball: s.b,
+        floorSalute: gestureTime > 0 ? gestureTime : null,
+      });
+      ctx.restore();
+      ctx.restore();
+      return;
+    }
     if (s.sp) {
       const attackerIndex = s.sp.p, defenderIndex = Number.isInteger(s.sp.d) ? s.sp.d : -1;
       const attacker = s.p[attackerIndex], hoop = HOOPS[s.sp.side];
