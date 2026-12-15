@@ -739,7 +739,8 @@
       const timingQuality = clamp(1 - outsideGreen * 1.8, 0.12, 0.95);
       prob = clamp(prob * timingQuality, 0.04, 0.95);
     }
-    const made = !!special || rnd() < prob;
+    // Cualquier tiro normal soltado fuera de la zona verde falla siempre.
+    const made = !!special || sh.sup || perfectAim;
 
     let tx, ty, T, gravityScale = 1;
     if (special === 'catapult-bomb') {
@@ -879,7 +880,10 @@
         const specialRelease = { stick: 0.16, bird: 0.18, 'catapult-bomb': 0.14, guillermo: 0.18, gonzalo: 0.16, serrano: 0.16, alex: 0.18 };
         if (p.shoot.special ? p.shoot.t >= specialRelease[p.shoot.special] : p.ground) {
           // Si aterriza sin haber soltado el botón, fuerza un tiro tardío desde la zona gris.
-          if (!p.shoot.special && p.ground) p.shoot.aim = 0;
+          if (!p.shoot.special && p.ground) {
+            p.shoot.aim = 0;
+            p.shoot.forceMiss = true;
+          }
           release(g, p, defenders);
         } else if (!p.shoot.special && !inp.u && p.shoot.t >= 0.06) release(g, p, defenders);
         else if (!p.shoot.special) p.shoot.aim = 0.5 + 0.5 * Math.sin(p.shoot.t * 5.2);

@@ -344,4 +344,10 @@ test('unreleased jump shot is forced from the grey zone when the player lands', 
   }
   assert.equal(shot, true);
   assert.equal(player.shoot && player.shoot.rel, true);
+  assert.equal(game.ball.flight, true);
+  const hoop = Sim.HOOPS[0];
+  const distance = Math.abs(hoop.cx - (player.x - player.face * 12));
+  const flightTime = 0.72 + distance / 2300;
+  const projectedX = game.ball.x + game.ball.vx * flightTime;
+  assert.ok(Math.abs(projectedX - hoop.cx) >= 28, 'forced grey shot must miss the rim');
 });
