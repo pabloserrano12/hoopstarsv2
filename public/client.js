@@ -399,7 +399,7 @@
       '<div class="shop-tabs">' + tabs + '</div>' + specialHeader + callTabs + '<div class="shop-items shop-grid' + (app.shopCategory === 'specials' ? ' special-grid' : '') + '">' + cards + '</div>' +
       '<div class="shop-code"><label>Código de tienda<input id="shopCode" maxlength="12" autocomplete="off" placeholder="Escribe un código"></label><button class="btn small" data-act="shop-code">Aplicar</button></div>' +
       '<div class="shop-stats">Victorias: <b>' + app.shop.stats.wins + '</b> · Triples: <b>' + app.shop.stats.threes + '</b> · Mates: <b>' + app.shop.stats.dunks + '</b> · Bloqueos: <b>' + app.shop.stats.blocks + '</b></div>' +
-      '<button class="btn primary" data-act="close-modal">Cerrar</button></div>');
+      '<button class="btn primary" data-act="' + (app.screen === 'party' ? 'party-shop-close' : 'close-modal') + '">' + (app.screen === 'party' ? 'Volver a la party' : 'Cerrar') + '</button></div>');
   }
   function toggleUnlockCode() {
     const input = $('#shopCode');
@@ -999,6 +999,8 @@
       case 'char+': app.char = (app.char + 1) % CHARS.length; saveProfile(); renderMenu(); break;
       case 'build-point': adjustBuild(el.dataset.stat, +el.dataset.delta); break;
       case 'shop': openShop(); break;
+      case 'party-shop': app.shopCategory = app.shopCategory || 'uniforms'; openShop(); break;
+      case 'party-shop-close': hidePanel(); break;
       case 'shop-code': toggleUnlockCode(); break;
       case 'account-register': openAccount('register'); break;
       case 'account-login': openAccount('login'); break;
