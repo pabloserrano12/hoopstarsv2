@@ -1582,7 +1582,8 @@
       ctx.save();
       R.drawCourt(ctx, v.t, v.info);
       ctx.save();
-      const zoom = salute.zoom ? 1.48 : 1.28;
+      const zoomIn = Math.max(0, Math.min(1, (salute.t - 0.9) / 0.55));
+      const zoom = 1 + (salute.zoom ? 0.48 : 0.28) * zoomIn;
       ctx.translate(W / 2, 342); ctx.scale(zoom, zoom); ctx.translate(-W / 2, -390);
       R.drawHoopBack(ctx, 0, false); R.drawHoopBack(ctx, 1, false);
       if (defender) R.drawPlayer(ctx, defender, v.info[salute.defender], v.t, { you: v.you === salute.defender, ball: s.b });
