@@ -1533,7 +1533,9 @@
       const attacker = s.p[attackerIndex], hoop = HOOPS[s.sp.side];
       if (attacker && hoop) {
         const zoom = s.sp.k === 'alex' ? 1.02 : 1.13;
-        const focusX = attacker.x * 0.56 + hoop.cx * 0.44;
+        // Fixed cinematic framing: keep the hoop and court scenery locked in place.
+        // Frame the offensive half-court instead of following the moving attacker.
+        const focusX = hoop.cx + hoop.dir * 260;
         const focusY = FLOOR - 205;
         const back = ctx.createLinearGradient(0, 0, 0, H);
         back.addColorStop(0, '#06132f'); back.addColorStop(0.58, '#0b2250'); back.addColorStop(1, '#07152e');
