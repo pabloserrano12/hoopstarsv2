@@ -18,9 +18,9 @@
     { id: 'ice', name: 'Icebreak League', icon: '❄️', accent: '#78ecff', price: 950, requirement: '25 bloques', rarity: 'ÉPICO', desc: 'Hielo, niebla y auroras', effects: { two: ['prism', 'rainbow', 'arctic'], three: ['comet', 'lightning', 'arctic'], dunk: ['meteor', 'starburst', 'arctic'], block: ['lightning', 'prism', 'arctic'] } },
   ];
   const COMMENTARY_CALLS = {
-    two: ['BUCKET!', 'TOO EASY!', 'BUTTER!', 'MID-RANGE MAGIC!', 'CASH!', "HE'S COOKING!", 'WHAT A FINISH!', 'TOUCH OF GOLD!', 'SILKY SMOOTH!', 'COUNT IT!'],
-    three: ['FROM DOWNTOWN!', 'BANG!', 'NOTHING BUT NET!', 'LOGO THREE!', 'DEEP!', 'SPLASH!', 'ARE YOU KIDDING ME?!', 'AUTOMATIC!', 'ICE IN HIS VEINS!', 'GOOD NIGHT!'],
-    dunk: ['POSTERIZED!!', 'HE JUST FLEW!', 'BOOMSHAKALAKA!', 'GET OUTTA HERE!', 'RIM WRECKER!', 'TOO HIGH!', 'GIVE THIS MAN A MAP!', 'DISRESPECTFUL!', 'HE BROKE THE RIM!', 'WELCOME TO THE HIGHLIGHT REEL!'],
+    two: ['BUCKET!', 'TOO EASY!', 'BUTTER!', 'MID-RANGE MAGIC!', 'CASH!', "HE'S COOKING!", 'WHAT A FINISH!', 'TOUCH OF GOLD!', 'SILKY SMOOTH!', 'COUNT IT!', 'KOBEEEE!!'],
+    three: ['FROM DOWNTOWN!', 'BANG!', 'NOTHING BUT NET!', 'LOGO THREE!', 'DEEP!', 'SPLASH!', 'ARE YOU KIDDING ME?!', 'AUTOMATIC!', 'ICE IN HIS VEINS!', 'GOOD NIGHT!', 'CURRYYYY!!'],
+    dunk: ['POSTERIZED!!', 'HE JUST FLEW!', 'BOOMSHAKALAKA!', 'GET OUTTA HERE!', 'RIM WRECKER!', 'TOO HIGH!', 'GIVE THIS MAN A MAP!', 'DISRESPECTFUL!', 'HE BROKE THE RIM!', 'WELCOME TO THE HIGHLIGHT REEL!', 'LEBROOOOOOON!!!!'],
     block: ['REJECTED!', 'GET THAT OUTTA HERE!', 'NOT IN MY HOUSE!', 'DENIED!', 'GIMME THAT SHIT!'],
   };
   const SPECIAL_SKILLS = [
@@ -182,7 +182,7 @@
   }
   const DEFAULT_CUSTOMIZATION = {
     skin: '#f1c27d', hair: '#2b1b0e', jersey: 'classic', shorts: 'classic',
-    shoes: 'court', accent: '#ffffff', special: 'stick', calls: { two: 0, three: 0, dunk: 0, block: 0 },
+    shoes: 'court', accent: '#ffffff', special: 'stick', calls: { two: [0], three: [0], dunk: [0], block: [0] },
     hairStyle: 'fade', face: 'clean', crowd: 'colors',
   };
   function normalizeCustomization(value) {
@@ -197,7 +197,9 @@
       special: SPECIAL_SKILLS.some((skill) => skill.id === value.special) ? value.special : DEFAULT_CUSTOMIZATION.special,
       calls: Object.fromEntries(Object.entries(COMMENTARY_CALLS).map(([kind, lines]) => {
         const selected = value.calls && value.calls[kind];
-        return [kind, Number.isInteger(selected) && selected >= 0 && selected < lines.length ? selected : 0];
+        // Admite perfiles antiguos (un único índice) y los nuevos con varias frases activadas.
+        const indices = Array.isArray(selected) ? selected : Number.isInteger(selected) ? [selected] : [0];
+        return [kind, [...new Set(indices.filter((index) => Number.isInteger(index) && index >= 0 && index < lines.length))]];
       })),
       hairStyle: ['fade', 'afro', 'mohawk', 'curls', 'braids'].includes(value.hairStyle) ? value.hairStyle : DEFAULT_CUSTOMIZATION.hairStyle,
       face: ['clean', 'shades', 'paint', 'beard', 'bandana'].includes(value.face) ? value.face : DEFAULT_CUSTOMIZATION.face,
