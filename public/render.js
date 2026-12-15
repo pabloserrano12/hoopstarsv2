@@ -174,11 +174,11 @@
     const random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
     const hoop = HOOPS[e.side];
     return {
-      t: 0, side: e.side, shards: Array.from({ length: 28 }, (_, i) => ({
+      t: 0, side: e.side, shards: Array.from({ length: 48 }, (_, i) => ({
         x: (hoop.bx0 + hoop.bx1) / 2, y: 210 + random() * 65,
-        vx: (random() - 0.5) * 430, vy: -100 - random() * 340,
+        vx: (random() - 0.5) * 560, vy: -150 - random() * 430,
         rotation: random() * TAU, spin: (random() - 0.5) * 14,
-        size: 5 + random() * 14, color: i % 3 ? '#dffaff' : '#9deaff',
+        size: 7 + random() * 17, color: i % 3 ? '#dffaff' : '#9deaff',
       })),
     };
   }
@@ -208,7 +208,7 @@
         shard.x += shard.vx * dt; shard.y += shard.vy * dt;
         shard.vy += 520 * dt; shard.rotation += shard.spin * dt;
       }
-      if (f.boardBreak.t > 1.35) f.boardBreak = null;
+      if (f.boardBreak.t > 1.7) f.boardBreak = null;
     }
     f.shake = Math.max(0, f.shake - dt * 30);
     f.flash = Math.max(0, f.flash - dt * 2.5);
@@ -1524,11 +1524,11 @@
   }
   function drawBoardShards(ctx, boardBreak) {
     if (!boardBreak) return;
-    const fade = Math.max(0, 1 - boardBreak.t / 1.35);
+    const fade = Math.max(0, 1 - boardBreak.t / 1.7);
     ctx.save();
-    ctx.shadowColor = '#87eaff'; ctx.shadowBlur = 12;
+    ctx.shadowColor = '#87eaff'; ctx.shadowBlur = 18;
     for (const shard of boardBreak.shards) {
-      ctx.save(); ctx.globalAlpha = fade * Math.max(0.2, 1 - Math.max(0, shard.y - 170) / 420);
+      ctx.save(); ctx.globalAlpha = fade * Math.max(0.35, 1 - Math.max(0, shard.y - 170) / 520);
       ctx.translate(shard.x, shard.y); ctx.rotate(shard.rotation);
       ctx.fillStyle = shard.color; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(-shard.size, -shard.size * 0.6); ctx.lineTo(shard.size, -shard.size * 0.2);
