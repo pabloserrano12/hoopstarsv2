@@ -238,6 +238,8 @@
   ];
 
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  // La zona de acierto se estrecha progresivamente al alejarse del aro.
+  const shotGreenSize = (dist) => clamp(0.42 - dist * 0.0007, 0.12, 0.42);
   const antmanScale = (progress) => 1 - 0.58 * (1 - Math.min(1, Math.abs(progress - 0.5) * 2));
   const rnd = Math.random;
 
@@ -710,9 +712,13 @@
       }
     }
 
-    // probabilidad de acierto
+    // La precisión depende de dónde se suelte la barra. Dentro del verde es canasta,
+    // y fuera la probabilidad cae progresivamente cuanto más lejos quede la línea.
+    const greenSize = shotGreenSize(dist);
+    const aim = clamp(Number.isFinite(sh.aim) ? sh.aim : 0.5, 0, 1);
+    const perfectAim = aim >= 1 - greenSize;
     let prob;
-    if (sh.sup) prob = 1;
+    if (sh.sup || perfectAim) prob = 1;
     else {
       prob = 0.95 - dist * 0.0008;
       if (dist >= THREE) prob -= 0.1;
@@ -725,7 +731,9 @@
           prob -= (o.stanceT > 0 ? 0.34 : 0.26) * (1 - ddist / range) + (airborne ? 0.12 : 0);
         }
       }
-      prob = clamp(prob, 0.08, 0.96);
+      const outsideGreen = Math.max(0, 1 - greenSize - aim);
+      const timingQuality = clamp(1 - outsideGreen * 1.8, 0.12, 0.95);
+      prob = clamp(prob * timingQuality, 0.04, 0.95);
     }
     const made = !!special || rnd() < prob;
 
@@ -865,9 +873,10 @@
       p.shoot.t += dt;
       if (!p.shoot.rel) {
         const specialRelease = { stick: 0.16, bird: 0.18, 'catapult-bomb': 0.14, guillermo: 0.18, gonzalo: 0.16, serrano: 0.16, alex: 0.18 };
-        if (p.shoot.special ? p.shoot.t >= specialRelease[p.shoot.special] : (p.vy >= -80 || p.shoot.t > 0.45)) release(g, p, defenders);
+        if (p.shoot.special ? p.shoot.t >= specialRelease[p.shoot.special] : (!inp.u && p.shoot.t >= 0.06)) release(g, p, defenders);
+        else if (!p.shoot.special) p.shoot.aim = 0.5 + 0.5 * Math.sin(p.shoot.t * 5.2);
       } else if (p.ground) p.shoot = null;
-      if (p.shoot && !p.shoot.rel && !p.shoot.special && p.ground && p.shoot.t > 0.1) p.shoot = null;
+      if (p.shoot && !p.shoot.rel && !p.shoot.special && p.shoot.t > 1.35) release(g, p, defenders);
     }
   }
 
@@ -1060,7 +1069,9 @@
       sp: g.special ? { k: g.special.kind, p: g.special.player, d: g.special.defender, side: g.special.side, ph: g.special.phase, t: r1(g.special.t), id: g.special.id } : null,
       p: g.players.map((p) => ({
         x: r1(p.x), y: r1(p.y), vx: Math.round(p.vx), vy: Math.round(p.vy), f: p.face, b: p.ball ? 1 : 0,
-        sh: p.shoot ? (p.shoot.sup ? 2 : 1) : 0, st: p.shoot ? Math.round(p.shoot.t * 100) / 100 : 0, du: p.dunkT > 0 ? 1 : 0,
+        sh: p.shoot ? (p.shoot.sup ? 2 : 1) : 0, st: p.shoot ? Math.round(p.shoot.t * 100) / 100 : 0,
+        sm: p.shoot && !p.shoot.rel ? clamp(Number.isFinite(p.shoot.aim) ? p.shoot.aim : 0.5, 0, 1) : -1,
+        sg: p.shoot ? shotGreenSize(Math.abs(hoopFor(p).cx - p.shoot.fromX)) : 0, du: p.dunkT > 0 ? 1 : 0,
         fk: p.fakeT > 0 ? 1 : 0, dh: p.dashT > 0 ? 1 : 0, sl: p.stealT > 0 ? 1 : 0,
         sn: p.stunT > 0 ? 1 : 0, kd: p.knockdownT > 0 ? 1 : 0, sa: p.stanceT > 0 ? 1 : 0, m: Math.round(p.meter),
         ss: p.special ? { k: p.special.kind, ph: p.special.phase, t: r1(p.special.t), scale: p.special.kind === 'antman' && p.special.phase === 'antman-run' ? antmanScale(Math.min(1, p.special.t / 0.9)) : 1 } : null,
