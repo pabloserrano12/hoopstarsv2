@@ -600,9 +600,10 @@
       return owner ? TEAMS[owner.team % TEAMS.length].name.slice(0, 1) : '★';
     }, moment: (player, kind) => {
       const owner = profile(player);
-      const selected = owner && owner.customization && owner.customization.calls
+      const raw = owner && owner.customization && owner.customization.calls
         ? owner.customization.calls[kind] : [0];
-      if (!Array.isArray(selected) || !selected.length) return -1;
+      const selected = Array.isArray(raw) ? raw : Number.isInteger(raw) ? [raw] : [0];
+      if (!selected.length) return -1;
       return selected[Math.floor(Math.random() * selected.length)];
     } };
   }
