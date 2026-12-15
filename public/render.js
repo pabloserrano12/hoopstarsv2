@@ -69,9 +69,9 @@
     }
   };
   const momentVisuals = {
-    two: ['bucket', 'easy', 'butter', 'magic', 'cash', 'cooking', 'crown', 'gold', 'carpet', 'referee'],
-    three: ['downtown', 'bang', 'web', 'logo', 'meteor', 'splash', 'commentator', 'robot', 'ice', 'lights-out'],
-    dunk: ['poster', 'wings', 'boom', 'eject', 'rubber-rim', 'clouds', 'map', 'shoe-wipe', 'rim-crack', 'replay'],
+    two: ['bucket', 'easy', 'butter', 'magic', 'cash', 'cooking', 'crown', 'gold', 'carpet', 'referee', 'magic'],
+    three: ['downtown', 'bang', 'web', 'logo', 'meteor', 'splash', 'commentator', 'robot', 'ice', 'lights-out', 'logo'],
+    dunk: ['poster', 'wings', 'boom', 'eject', 'rubber-rim', 'clouds', 'map', 'shoe-wipe', 'rim-crack', 'replay', 'poster'],
   };
   const narratorMoments = Object.fromEntries(Object.entries(momentVisuals).map(([kind, visuals]) => [
     kind, visuals.map((visual, index) => ({ line: Sim.COMMENTARY_CALLS[kind][index], visual })),
@@ -79,7 +79,7 @@
   const narratorLines = { block: Sim.COMMENTARY_CALLS.block };
   R.narratorMoments = narratorMoments;
   R.narrate = (kind, momentIndex) => {
-    if (muted || (!narratorMoments[kind] && !narratorLines[kind]) || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
+    if (momentIndex === -1 || muted || (!narratorMoments[kind] && !narratorLines[kind]) || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
     const lines = narratorMoments[kind] ? narratorMoments[kind].map((moment) => moment.line) : narratorLines[kind];
     const index = Number.isInteger(momentIndex) ? Math.abs(momentIndex) % lines.length : Math.floor(Math.random() * lines.length);
     const utterance = new window.SpeechSynthesisUtterance(lines[index]);
@@ -127,10 +127,11 @@
   function launchScoreCelebration(f, e, kind, animation, momentIndex, accent, teamMark) {
     const style = scoreStyles[kind], look = scoreLooks[animation] || scoreLooks[kind === 'dunk' ? 'shockwave' : kind === 'three' ? 'fireworks' : 'confetti'];
     const hoop = HOOPS[e.p], colors = accent ? [look.colors[0], accent].concat(look.colors.slice(1)) : look.colors;
-    const moments = narratorMoments[kind], selected = Number.isInteger(momentIndex) ? Math.abs(momentIndex) % moments.length : Math.floor(Math.random() * moments.length);
+    const moments = narratorMoments[kind], noCommentary = momentIndex === -1;
+    const selected = noCommentary ? Math.floor(Math.random() * moments.length) : Number.isInteger(momentIndex) ? Math.abs(momentIndex) % moments.length : Math.floor(Math.random() * moments.length);
     const moment = moments[selected];
     f.celebration = {
-      kind, animation, moment: moment.visual, momentIndex: selected, title: moment.line, points: style.points, t: 0,
+      kind, animation, moment: moment.visual, momentIndex: selected, title: noCommentary ? '' : moment.line, points: style.points, t: 0,
       x: hoop.cx, y: HOOP_Y, colors, rings: look.rings, accent: accent || colors[1],
       scorer: e.scorer, defender: e.defender, scorerX: e.scorerX, scorerY: e.scorerY,
       targetX: e.targetX, targetY: e.targetY, teamMark,
@@ -146,7 +147,7 @@
       });
     }
     R.sfx(style.sound);
-    R.narrate(kind, selected);
+    R.narrate(kind, noCommentary ? -1 : selected);
     f.shake = kind === 'dunk' ? 15 : kind === 'three' ? 8 : 5;
     f.flash = kind === 'dunk' ? 0.32 : 0.2;
     f.flashCol = kind === 'dunk' ? '#ff4f8b' : kind === 'three' ? '#5dd6ff' : '#ffe34d';
