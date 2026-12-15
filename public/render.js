@@ -1533,24 +1533,28 @@
       const attacker = s.p[attackerIndex], hoop = HOOPS[s.sp.side];
       if (attacker && hoop) {
         const zoom = s.sp.k === 'alex' ? 1.02 : 1.13;
-        // Fixed cinematic framing: keep the hoop and court scenery locked in place.
-        // Frame the offensive half-court instead of following the moving attacker.
+        // Keep the original court layout and geometry; only recolor its palette.
         const focusX = hoop.cx + hoop.dir * 260;
         const focusY = FLOOR - 205;
-        const back = ctx.createLinearGradient(0, 0, 0, H);
-        back.addColorStop(0, '#06132f'); back.addColorStop(0.58, '#0b2250'); back.addColorStop(1, '#07152e');
-        ctx.fillStyle = back; ctx.fillRect(0, 0, W, H);
         ctx.save();
         ctx.translate(W / 2, H / 2); ctx.scale(zoom, zoom); ctx.translate(-focusX, -focusY);
-        const floorGlow = ctx.createLinearGradient(0, FLOOR - 24, 0, FLOOR + 30);
-        floorGlow.addColorStop(0, 'rgba(48,205,255,0)');
-        floorGlow.addColorStop(0.45, 'rgba(42,184,255,.28)');
-        floorGlow.addColorStop(1, 'rgba(42,184,255,0)');
-        ctx.fillStyle = floorGlow; ctx.fillRect(0, FLOOR - 24, W, 54);
-        ctx.strokeStyle = 'rgba(75,220,255,.82)'; ctx.lineWidth = 3;
-        ctx.shadowColor = '#24cfff'; ctx.shadowBlur = 18;
-        ctx.beginPath(); ctx.moveTo(0, FLOOR); ctx.lineTo(W, FLOOR); ctx.stroke();
+        R.drawCourt(ctx, v.t, v.info);
+        // Blue color blend preserves every original shape, texture and court marking.
+        ctx.save();
+        ctx.globalCompositeOperation = 'color';
+        ctx.fillStyle = '#176cff'; ctx.fillRect(0, 0, W, H);
+        ctx.globalCompositeOperation = 'source-over';
+        const nightTint = ctx.createLinearGradient(0, 0, 0, H);
+        nightTint.addColorStop(0, 'rgba(3,12,42,.48)');
+        nightTint.addColorStop(0.62, 'rgba(4,22,62,.32)');
+        nightTint.addColorStop(1, 'rgba(2,10,35,.48)');
+        ctx.fillStyle = nightTint; ctx.fillRect(0, 0, W, H);
+        // Subtle neon treatment on the existing court edges, without moving them.
+        ctx.strokeStyle = 'rgba(91,225,255,.82)'; ctx.lineWidth = 2.5;
+        ctx.shadowColor = '#24cfff'; ctx.shadowBlur = 14;
+        ctx.beginPath(); ctx.moveTo(0, FLOOR - 61); ctx.lineTo(W, FLOOR - 61); ctx.stroke();
         ctx.shadowBlur = 0;
+        ctx.restore();
         drawSpecialEnvironment(ctx, s.sp);
         R.drawHoopBack(ctx, s.sp.side, false);
         const visible = [attackerIndex, defenderIndex].filter((i, n, a) => i >= 0 && s.p[i] && a.indexOf(i) === n);
