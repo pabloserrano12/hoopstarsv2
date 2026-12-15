@@ -268,22 +268,26 @@ test('2v2 snapshots expose the equipped skill and its phase for remote clients',
   assert.equal(flightSnapshot.sp.ph, 'flight');
 });
 
-test('ordinary jump shots remain separate from equipped SUPER skills', () => {
+test('ordinary jump shots release when the jump key is released and expose the timing meter', () => {
   const game = Sim.createGame({ training: true, players: [{}, {}] });
   game.phase = 'play';
   game.players[0].x = 380;
   game.players[0].ball = true;
   game.players[0].meter = 50;
   game.ball.held = 0;
-  Sim.setInput(game.players[0].inp, { u: true });
-  for (let frame = 0; frame < 60 && !game.ev.some((event) => event.e === 'shot'); frame++) {
-    Sim.step(game, Sim.DT);
-  }
-  const shot = game.ev.find((event) => event.e === 'shot');
-  assert.ok(shot);
-  assert.equal(shot.sup, 0);
-  assert.equal(shot.special, '');
-  assert.equal(game.special, null);
+  const player = game.players[0];
+  Sim.setInput(player.inp, { u: true });
+  Sim.step(game, Sim.DT);
+  assert.ok(player.shoot, 'holding jump should start the shot');
+  assert.ok(player.shoot.aim >= 0 && player.shoot.aim <= 1);
+  const beforeRelease = Sim.snapshot(game).p[0];
+  assert.ok(beforeRelease.sm >= 0, 'meter should be visible while holding jump');
+  assert.ok(beforeRelease.sg > 0 && beforeRelease.sg < 1, 'distance should determine green-zone size');
+  for (let frame = 0; frame < 8; frame++) Sim.step(game, Sim.DT);
+  Sim.setInput(player.inp, {});
+  Sim.step(game, Sim.DT);
+  assert.ok(game.ev.some((event) => event.e === 'shot'), 'releasing jump should release the ball');
+  assert.equal(Sim.snapshot(game).p[0].sm, -1, 'meter should disappear after release');
 });
 
 test('animation packs shuffle each event type without repeating inside a round', () => {
