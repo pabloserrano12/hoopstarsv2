@@ -688,11 +688,14 @@
     sh.rel = true;
     const rx = p.x + p.face * 12, ry = p.y - PH - 8 + (special === 'serrano' ? 18 : 0);
     const dist = Math.abs(hoop.cx - sh.fromX);
+    const greenSize = shotGreenSize(dist);
+    const aim = clamp(Number.isFinite(sh.aim) ? sh.aim : 0.5, 0, 1);
+    const perfectAim = aim >= 1 - greenSize;
 
-    // Estas habilidades nuevas son cinematográficas y no se pueden taponar.
+    // Los tiros perfectos y las habilidades especiales no se pueden taponar.
     const guaranteedSpecial = !!special;
     const airborne = defenders.some((o) => o.y < FLOOR - 16);
-    for (const o of (guaranteedSpecial ? [] : defenders)) {
+    for (const o of (guaranteedSpecial || perfectAim ? [] : defenders)) {
       const bonus = o.stanceT > 0 ? 1.25 : 1;
       const reach = (sh.sup ? 42 : 62) * (0.9 + 0.1 * o.stats.block) * bonus;
       const handY = o.y - PH - 22 * o.stats.block - (o.stanceT > 0 ? 18 : 0);
@@ -714,9 +717,6 @@
 
     // La precisión depende de dónde se suelte la barra. Dentro del verde es canasta,
     // y fuera la probabilidad cae progresivamente cuanto más lejos quede la línea.
-    const greenSize = shotGreenSize(dist);
-    const aim = clamp(Number.isFinite(sh.aim) ? sh.aim : 0.5, 0, 1);
-    const perfectAim = aim >= 1 - greenSize;
     let prob;
     if (sh.sup || perfectAim) prob = 1;
     else {
