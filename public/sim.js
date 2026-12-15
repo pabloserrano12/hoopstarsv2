@@ -482,7 +482,7 @@
       const hoop = hoopFor(p);
       defender.x = W / 2; defender.y = FLOOR; defender.vx = 0; defender.vy = 0; defender.ground = true;
       defender.special = { kind: kind + '-victim', phase: 'hold', t: 0 };
-      p.x = kind === 'nico' ? W / 2 - hoop.dir * 48 : hoop.cx + hoop.dir * 190;
+      p.x = kind === 'nico' ? W / 2 + hoop.dir * 48 : W / 2 + hoop.dir * 200;
       p.y = FLOOR; p.vx = 0; p.vy = 0; p.ground = true;
     }
     g.special = { kind, player: p.i, side: p.side, defender: defender ? defender.i : -1, phase: p.special.phase, t: 0, id: ++g.specialSeq };
@@ -546,13 +546,13 @@
       const progress = Math.min(1, action.t / 1.18), eased = progress * progress * (3 - 2 * progress);
       const target = hoop.cx + hoop.dir * 88;
       if (defender) { defender.x = W / 2 + (target - W / 2) * eased; defender.y = FLOOR - Math.sin(progress * Math.PI) * 5; defender.vx = 0; defender.vy = 0; }
-      p.x = (defender ? defender.x : W / 2) - hoop.dir * 48; p.y = FLOOR - Math.sin(progress * Math.PI) * 12;
+      p.x = (defender ? defender.x : W / 2) + hoop.dir * 48; p.y = FLOOR - Math.sin(progress * Math.PI) * 12;
       if (progress >= 1) completeSpecialDunk(g, p);
     } else if (action.phase === 'antman-setup' && action.t >= 0.12) {
       action.phase = 'antman-run'; action.t = 0; g.special.phase = action.phase; g.special.t = 0;
     } else if (action.phase === 'antman-run') {
       const defender = g.players[action.defender], hoop = hoopFor(p), progress = Math.min(1, action.t / 0.62);
-      const start = hoop.cx + hoop.dir * 190, target = defender ? defender.x : W / 2;
+      const start = W / 2 + hoop.dir * 200, target = defender ? defender.x : W / 2;
       p.x = start + (target - start) * progress;
       if (progress >= 1) { action.phase = 'antman-shrink'; action.t = 0; g.special.phase = action.phase; g.special.t = 0; }
     } else if (action.phase === 'antman-shrink') {
