@@ -1532,12 +1532,9 @@
       const attackerIndex = s.sp.p, defenderIndex = Number.isInteger(s.sp.d) ? s.sp.d : -1;
       const attacker = s.p[attackerIndex], hoop = HOOPS[s.sp.side];
       if (attacker && hoop) {
-        const zoom = s.sp.k === 'alex' ? 1.02 : 1.13;
-        // Keep the original court layout and geometry; only recolor its palette.
-        const focusX = hoop.cx + hoop.dir * 260;
-        const focusY = FLOOR - 205;
+        // Fixed camera: draw the court and hoop in their normal screen coordinates.
+        // This prevents the background from sliding and exposing empty canvas at the edges.
         ctx.save();
-        ctx.translate(W / 2, H / 2); ctx.scale(zoom, zoom); ctx.translate(-focusX, -focusY);
         R.drawCourt(ctx, v.t, v.info);
         // Blue color blend preserves every original shape, texture and court marking.
         ctx.save();
