@@ -33,6 +33,8 @@
     { id: 'mikel', name: 'jiraffe', accent: '#79e6c1', price: 0, requirement: 'Incluida', desc: 'MIKEL' },
     { id: 'herrer', name: 'kyrie irving', accent: '#ff83aa', price: 0, requirement: 'Incluida', desc: 'HERRER' },
     { id: 'alex', name: 'round and round', accent: '#9aaeff', price: 0, requirement: 'Incluida', desc: 'ALEX' },
+    { id: 'nico', name: 'elbow push', accent: '#ff9b54', price: 0, requirement: 'Incluida', desc: 'NICO' },
+    { id: 'antman', name: 'antman', accent: '#b8ee4b', price: 0, requirement: 'Incluida', desc: 'GONZALÍN' },
   ];
   const SHOP_CATALOG = {
     uniforms: [
@@ -439,6 +441,7 @@
     }
     p.ball = false; b.held = -1; b.x = hoop.cx; b.y = HOOP_Y; b.py = HOOP_Y;
     b.vx = 0; b.vy = 180; b.flight = false; b.live = false; b.shotBy = p.i; b.shotThree = false; b.sup = false;
+    const victim = p.special && g.players[p.special.defender]; if (victim) victim.special = null;
     g.ev.push({ e: 'dunk', p: p.i, x: hoop.cx, y: HOOP_Y });
     scored(g, p.i, true);
   }
@@ -471,10 +474,17 @@
   function activateSpecial(g, p) {
     if (g.special || p.special || !p.ball || !p.ground || p.shoot || p.meter < 100) return false;
     const kind = p.skill;
-    const phase = kind === 'bird' ? 'inhale' : kind === 'gonzalo' ? 'stepback' : kind === 'alex' ? 'spin' : kind === 'mikel' ? 'stretch' : kind === 'herrer' ? 'feint' : kind === 'guillermo' ? 'retreat' : kind === 'serrano' ? 'serrano-hop' : 'transform';
+    const phase = kind === 'bird' ? 'inhale' : kind === 'gonzalo' ? 'stepback' : kind === 'alex' ? 'spin' : kind === 'mikel' ? 'stretch' : kind === 'herrer' ? 'feint' : kind === 'guillermo' ? 'retreat' : kind === 'serrano' ? 'serrano-hop' : kind === 'nico' ? 'elbow-setup' : kind === 'antman' ? 'antman-setup' : 'transform';
     const defender = otherPlayers(g, p).reduce((nearest, other) =>
       Math.abs(other.x - p.x) < Math.abs(nearest.x - p.x) ? other : nearest);
     p.special = { kind, phase, t: 0, startX: p.x, defender: defender ? defender.i : -1 };
+    if (defender && (kind === 'nico' || kind === 'antman')) {
+      const hoop = hoopFor(p);
+      defender.x = W / 2; defender.y = FLOOR; defender.vx = 0; defender.vy = 0; defender.ground = true;
+      defender.special = { kind: kind + '-victim', phase: 'hold', t: 0 };
+      p.x = kind === 'nico' ? W / 2 - hoop.dir * 48 : hoop.cx + hoop.dir * 190;
+      p.y = FLOOR; p.vx = 0; p.vy = 0; p.ground = true;
+    }
     g.special = { kind, player: p.i, side: p.side, defender: defender ? defender.i : -1, phase: p.special.phase, t: 0, id: ++g.specialSeq };
     p.meter = 0; p.vx = 0; p.dashT = 0; p.fakeT = 0; p.bufU = p.bufD = p.bufX = p.bufZ = 0;
     p.face = -hoopFor(p).dir;
@@ -501,6 +511,15 @@
     if (kind === 'stick') { p.vy = -JUMP_V * 1.12; p.ground = false; }
   }
 
+  function completeSpecialLayup(g, p) {
+    const hoop = hoopFor(p), b = g.ball;
+    p.x = clamp(hoop.cx + hoop.dir * 58, 34, W - 34); p.y = FLOOR - 48; p.vx = 0; p.vy = 0; p.ground = false; p.face = -hoop.dir; p.ball = false;
+    p.special.phase = 'flight'; p.special.t = 0; g.special.phase = 'flight'; g.special.t = 0;
+    b.held = -1; b.x = hoop.cx; b.y = HOOP_Y - 10; b.py = b.y; b.vx = 0; b.vy = 120; b.flight = false; b.live = false; b.shotBy = p.i; b.shotThree = false; b.sup = true; b.gravityScale = 1; b.specialKind = ''; b.specialPhase = '';
+    const victim = g.players[p.special.defender]; if (victim) victim.special = null;
+    g.ev.push({ e: 'shot', p: p.i, three: 0, sup: 1, special: 'antman' }); scored(g, p.i, false);
+  }
+
   function completeSpecialDunk(g, p) {
     const hoop = hoopFor(p), b = g.ball;
     p.x = clamp(hoop.cx + hoop.dir * 62, 34, W - 34);
@@ -520,7 +539,31 @@
     if (!action) return;
     action.t += dt;
     const kind = action.kind;
-    if (action.phase === 'serrano-hop') {
+    if (action.phase === 'elbow-setup' && action.t >= 0.18) {
+      action.phase = 'elbow-push'; action.t = 0; g.special.phase = action.phase; g.special.t = 0;
+    } else if (action.phase === 'elbow-push') {
+      const defender = g.players[action.defender], hoop = hoopFor(p);
+      const progress = Math.min(1, action.t / 1.18), eased = progress * progress * (3 - 2 * progress);
+      const target = hoop.cx + hoop.dir * 88;
+      if (defender) { defender.x = W / 2 + (target - W / 2) * eased; defender.y = FLOOR - Math.sin(progress * Math.PI) * 5; defender.vx = 0; defender.vy = 0; }
+      p.x = (defender ? defender.x : W / 2) - hoop.dir * 48; p.y = FLOOR - Math.sin(progress * Math.PI) * 12;
+      if (progress >= 1) completeSpecialDunk(g, p);
+    } else if (action.phase === 'antman-setup' && action.t >= 0.12) {
+      action.phase = 'antman-run'; action.t = 0; g.special.phase = action.phase; g.special.t = 0;
+    } else if (action.phase === 'antman-run') {
+      const defender = g.players[action.defender], hoop = hoopFor(p), progress = Math.min(1, action.t / 0.62);
+      const start = hoop.cx + hoop.dir * 190, target = defender ? defender.x : W / 2;
+      p.x = start + (target - start) * progress;
+      if (progress >= 1) { action.phase = 'antman-shrink'; action.t = 0; g.special.phase = action.phase; g.special.t = 0; }
+    } else if (action.phase === 'antman-shrink') {
+      const defender = g.players[action.defender], hoop = hoopFor(p), progress = Math.min(1, action.t / 0.42);
+      p.x = (defender ? defender.x : W / 2) - hoop.dir * (18 + 48 * progress);
+      if (progress >= 1) { action.phase = 'antman-finish'; action.t = 0; action.startX = p.x; g.special.phase = action.phase; g.special.t = 0; }
+    } else if (action.phase === 'antman-finish') {
+      const hoop = hoopFor(p), progress = Math.min(1, action.t / 0.78), target = hoop.cx + hoop.dir * 58;
+      p.x = action.startX + (target - action.startX) * progress; p.y = FLOOR - Math.sin(progress * Math.PI) * 25;
+      if (progress >= 1) completeSpecialLayup(g, p);
+    } else if (action.phase === 'serrano-hop') {
       const progress = Math.min(1, action.t / 0.24);
       const eased = progress * progress * (3 - 2 * progress);
       p.x = clamp(action.startX + hoopFor(p).dir * 19 * eased, 26, W - 26);
@@ -1020,7 +1063,7 @@
         sh: p.shoot ? (p.shoot.sup ? 2 : 1) : 0, st: p.shoot ? Math.round(p.shoot.t * 100) / 100 : 0, du: p.dunkT > 0 ? 1 : 0,
         fk: p.fakeT > 0 ? 1 : 0, dh: p.dashT > 0 ? 1 : 0, sl: p.stealT > 0 ? 1 : 0,
         sn: p.stunT > 0 ? 1 : 0, kd: p.knockdownT > 0 ? 1 : 0, sa: p.stanceT > 0 ? 1 : 0, m: Math.round(p.meter),
-        ss: p.special ? { k: p.special.kind, ph: p.special.phase, t: r1(p.special.t) } : null,
+        ss: p.special ? { k: p.special.kind, ph: p.special.phase, t: r1(p.special.t), scale: p.special.kind === 'antman' && p.special.phase === 'antman-shrink' ? 1 - 0.58 * Math.min(1, p.special.t / 0.42) : p.special.kind === 'antman' && p.special.phase === 'antman-finish' ? 0.42 + 0.58 * Math.min(1, p.special.t / 0.78) : 1 } : null,
       })),
       b: { x: r1(g.ball.x), y: r1(g.ball.y), h: g.ball.held, fl: g.ball.flight ? 1 : 0, sp: g.ball.sup ? 1 : 0,
         vx: Math.round(g.ball.vx), vy: Math.round(g.ball.vy), sk: g.ball.specialKind, sf: g.ball.specialPhase },
