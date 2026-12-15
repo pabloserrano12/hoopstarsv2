@@ -321,6 +321,17 @@ test('custom builds respect the point cap and drive player attributes', () => {
   assert.equal(game.players[1].stats.speed, Sim.CHARS[0].speed);
 });
 
+test('commentary phrases support multiple selections and legacy single selections', () => {
+  const multiple = Sim.normalizeCustomization({ calls: { two: [0, 10, 10, 999], three: [], dunk: [10], block: 2 } });
+  assert.deepEqual(multiple.calls.two, [0, 10]);
+  assert.deepEqual(multiple.calls.three, []);
+  assert.deepEqual(multiple.calls.dunk, [10]);
+  assert.deepEqual(multiple.calls.block, [2]);
+  const legacy = Sim.normalizeCustomization({ calls: { two: 3 } });
+  assert.deepEqual(legacy.calls.two, [3]);
+  assert.deepEqual(legacy.calls.three, [0]);
+});
+
 test('rejects unsupported roster sizes', () => {
   assert.throws(() => Sim.createGame({ players: [{}, {}, {}] }), RangeError);
 });
