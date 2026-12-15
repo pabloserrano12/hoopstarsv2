@@ -1555,12 +1555,7 @@
         // Fixed camera: draw the court and hoop in their normal screen coordinates.
         // This prevents the background from sliding and exposing empty canvas at the edges.
         ctx.save();
-        const salute = f.floorSalute;
-    if (salute && salute.zoom && salute.zoomT < 0.9 && s.p[salute.player]) {
-      const focus = s.p[salute.player], zoom = 1 + 0.42 * Math.sin(Math.PI * salute.zoomT / 0.9);
-      ctx.translate(W / 2, H / 2); ctx.scale(zoom, zoom); ctx.translate(-focus.x, -(focus.y - 46));
-    }
-    R.drawCourt(ctx, v.t, v.info);
+        R.drawCourt(ctx, v.t, v.info);
         // Blue color blend preserves every original shape, texture and court marking.
         ctx.save();
         ctx.globalCompositeOperation = 'color';
@@ -1604,6 +1599,11 @@
     }
     ctx.save();
     if (f.shake > 0) ctx.translate((Math.random() - 0.5) * f.shake, (Math.random() - 0.5) * f.shake);
+    const salute = f.floorSalute;
+    if (salute && salute.zoom && salute.zoomT < 0.9 && s.p[salute.player]) {
+      const focus = s.p[salute.player], zoom = 1 + 0.42 * Math.sin(Math.PI * salute.zoomT / 0.9);
+      ctx.translate(W / 2, H / 2); ctx.scale(zoom, zoom); ctx.translate(-focus.x, -(focus.y - 46));
+    }
     R.drawCourt(ctx, v.t, v.info);
     drawSpecialEnvironment(ctx, s.sp);
     R.drawHoopBack(ctx, 0, f.boardBreak && f.boardBreak.side === 0 && f.boardBreak.t < 1.05);
