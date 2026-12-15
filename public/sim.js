@@ -239,7 +239,11 @@
 
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   // La zona de acierto se estrecha progresivamente al alejarse del aro.
-  const shotGreenSize = (dist) => clamp(0.42 - dist * 0.0007, 0.12, 0.42);
+  const shotGreenSize = (dist) => {
+    const base = clamp(0.42 - dist * 0.0007, 0.12, 0.42);
+    // En el otro mediocampo, la zona perfecta se reduce para exigir más precisión.
+    return clamp(base * (dist > W * 0.42 ? 0.72 : 1), 0.08, 0.42);
+  };
   const antmanScale = (progress) => 1 - 0.58 * (1 - Math.min(1, Math.abs(progress - 0.5) * 2));
   const rnd = Math.random;
 
@@ -873,7 +877,11 @@
       p.shoot.t += dt;
       if (!p.shoot.rel) {
         const specialRelease = { stick: 0.16, bird: 0.18, 'catapult-bomb': 0.14, guillermo: 0.18, gonzalo: 0.16, serrano: 0.16, alex: 0.18 };
-        if (p.shoot.special ? p.shoot.t >= specialRelease[p.shoot.special] : (!inp.u && p.shoot.t >= 0.06)) release(g, p, defenders);
+        if (p.shoot.special ? p.shoot.t >= specialRelease[p.shoot.special] : p.ground) {
+          // Si aterriza sin haber soltado el botón, fuerza un tiro tardío desde la zona gris.
+          if (!p.shoot.special && p.ground) p.shoot.aim = 0;
+          release(g, p, defenders);
+        } else if (!p.shoot.special && !inp.u && p.shoot.t >= 0.06) release(g, p, defenders);
         else if (!p.shoot.special) p.shoot.aim = 0.5 + 0.5 * Math.sin(p.shoot.t * 5.2);
       } else if (p.ground) p.shoot = null;
       if (p.shoot && !p.shoot.rel && !p.shoot.special && p.shoot.t > 1.35) release(g, p, defenders);
