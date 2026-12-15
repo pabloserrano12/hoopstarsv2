@@ -731,7 +731,9 @@
 
     let tx, ty, T, gravityScale = 1;
     if (special === 'catapult-bomb') {
-      tx = hoop.dir < 0 ? hoop.bx0 - BR : hoop.bx1 + BR;
+      // Aim into the backboard, not exactly tangent to its outer edge.
+      // This guarantees a real collision before the rebound is redirected toward the rim.
+      tx = (hoop.bx0 + hoop.bx1) / 2;
       ty = 220;
       T = clamp(Math.abs(tx - rx) / 1250, 0.14, 0.65);
       b.specialPhase = 'to-board';
