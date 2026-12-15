@@ -324,3 +324,24 @@ test('custom builds respect the point cap and drive player attributes', () => {
 test('rejects unsupported roster sizes', () => {
   assert.throws(() => Sim.createGame({ players: [{}, {}, {}] }), RangeError);
 });
+
+test('unreleased jump shot is forced from the grey zone when the player lands', () => {
+  const game = Sim.createGame({ countdown: 0, players: [{ name: 'Shooter' }, { name: 'Defender' }] });
+  game.phase = 'play';
+  game.tip = false;
+  const player = game.players[0];
+  player.x = Sim.HOOPS[0].cx - 180;
+  player.y = Sim.FLOOR;
+  player.ground = true;
+  player.ball = true;
+  game.ball.held = player.i;
+  Sim.setInput(player.inp, { u: true });
+  let shot = false;
+  for (let frame = 0; frame < 90 && !shot; frame++) {
+    Sim.step(game, Sim.DT);
+    shot = game.ev.some((event) => event.e === 'shot' && event.p === player.i);
+    game.ev = [];
+  }
+  assert.equal(shot, true);
+  assert.equal(player.shoot && player.shoot.rel, true);
+});
