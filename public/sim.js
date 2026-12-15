@@ -740,7 +740,7 @@
       prob = clamp(prob * timingQuality, 0.04, 0.95);
     }
     // Cualquier tiro normal soltado fuera de la zona verde falla siempre.
-    const made = !!special || perfectAim;
+    const made = !!special || sh.sup || perfectAim;
 
     let tx, ty, T, gravityScale = 1;
     if (special === 'catapult-bomb') {
