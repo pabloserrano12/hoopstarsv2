@@ -41,7 +41,7 @@
     if (!app.shop.floorSalute || !event || event.e !== 'score' || !event.dunk) return;
     const scorer = Number.isInteger(event.scorer) ? event.scorer : event.p;
     const localPlayer = app.mode === 'local' ? 0 : app.mode === 'online' ? app.you : -1;
-    if (scorer === localPlayer && R.triggerFloorSalute) R.triggerFloorSalute(scorer);
+    if (scorer === localPlayer && R.triggerFloorSalute) R.triggerFloorSalute(scorer, event);
   }
   function recordShopEvent(event) {
     if (!event) return;
