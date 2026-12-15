@@ -800,6 +800,7 @@
     ctx.fillStyle = 'rgba(0,0,0,.35)';
     ctx.beginPath(); ctx.ellipse(p.x, FLOOR + 7, 24 * sh, 6 * sh, 0, 0, TAU); ctx.fill();
     ctx.translate(p.x, p.y); ctx.scale(p.f < 0 ? -1 : 1, 1);
+    if (p.ss && p.ss.k === 'antman') ctx.scale(p.ss.scale || 1, p.ss.scale || 1);
     if (p.ss && p.ss.k === 'guillermo' && p.ss.ph === 'turn') {
       ctx.scale(Math.cos(Math.min(1, p.ss.t / 0.16) * Math.PI * 2), 1);
     }
@@ -821,7 +822,8 @@
 
     // piernas
     let a1, a2;
-    if (p.ss && p.ss.k === 'alex-victim') {
+    if (p.ss && (p.ss.k === 'antman-victim' || p.ss.k === 'nico-victim')) { a1 = -0.82; a2 = 0.82; }
+    else if (p.ss && p.ss.k === 'alex-victim') {
       a1 = Math.sin(t * 19 + p.x * 0.03) * 1.18;
       a2 = Math.cos(t * 16 + p.y * 0.02) * 1.02;
     } else if (p.ss && p.ss.k === 'serrano' && p.ss.ph === 'serrano-hop') {
@@ -864,7 +866,10 @@
     const bx = opt.ball ? (opt.ball.x - p.x) * (p.f < 0 ? -1 : 1) : 16;
     let by = opt.ball ? opt.ball.y - p.y : -30;
     if (p.b && !air && anim.dribble === 'low') by += 14;
-    if (p.ss && p.ss.k === 'alex-victim') {
+    if (p.ss && p.ss.k === 'nico') {
+      const push = p.ss.ph === 'elbow-push' ? Math.min(1, p.ss.t / 0.24) : 0.25;
+      nh = [66 + push * 20, -72]; fh = [-12, -48];
+    } else if (p.ss && p.ss.k === 'alex-victim') {
       const flail = t * 17 + p.x * 0.025;
       nh = [Math.sin(flail) * 48, -74 + Math.cos(flail * 1.13) * 24];
       fh = [Math.cos(flail * 0.91) * 42, -72 + Math.sin(flail * 1.21) * 26];
