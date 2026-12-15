@@ -403,7 +403,7 @@
   }
   function toggleUnlockCode() {
     const input = $('#shopCode');
-    if (!input || input.value.toLowerCase().trim() !== 'pppp') { toast('Código incorrecto.'); return; }
+    if (!input || input.value.toLowerCase().trim() !== 'zzzz') { toast('Código incorrecto.'); return; }
     if (app.shop.unlockAll) {
       app.shop.unlockAll = false;
       app.shop.coins = 0;
