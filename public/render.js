@@ -832,8 +832,9 @@
       a1 = -0.95 * (1 - hop * 0.35); a2 = 0.18;
     } else if (p.du) { a1 = anim.dunk === 'windmill' ? Math.sin(t * 18) * 0.75 : 0.75; a2 = -0.4; }
     else if (p.ss && p.ss.k === 'soccer') {
-      const kick = p.ss.ph === 'soccer-kick' ? Math.min(1, p.ss.t / 0.24) : p.ss.ph === 'launch' ? 1 : 0;
-      a1 = -0.15 - Math.sin(kick * Math.PI / 2) * 1.65; a2 = 0.28;
+      const raw = p.ss.ph === 'launch' ? 1 : Math.min(1, p.ss.t / 0.72);
+      const kick = raw * raw * (3 - 2 * raw);
+      a1 = -0.15 - kick * 1.65; a2 = 0.28;
     } else if (air) {
       a1 = anim.jump === 'scissor' ? 0.9 : anim.jump === 'float' ? 0.2 : 0.55;
       a2 = anim.jump === 'scissor' ? -0.8 : -0.25;
@@ -841,9 +842,11 @@
     }
     else if (moving) { a1 = Math.sin(ph) * runAmp; a2 = -a1; } else { a1 = 0.08; a2 = -0.08; }
     const leg = (a, hx, shade) => {
-      const soccerKick = p.ss && p.ss.k === 'soccer' && p.ss.ph === 'soccer-kick' && !shade;
-      const fx = soccerKick ? 12 + Math.sin(Math.min(1, p.ss.t / 0.24) * Math.PI / 2) * 34 : hx + Math.sin(a) * 26;
-      const fy = soccerKick ? -98 : -4 - (1 - Math.cos(a)) * 12;
+      const soccerKick = p.ss && p.ss.k === 'soccer' && !shade;
+      const rawKick = soccerKick ? (p.ss.ph === 'launch' ? 1 : Math.min(1, p.ss.t / 0.72)) : 0;
+      const kickProgress = rawKick * rawKick * (3 - 2 * rawKick);
+      const fx = soccerKick ? hx + Math.sin(a) * 26 + kickProgress * 38 : hx + Math.sin(a) * 26;
+      const fy = soccerKick ? (-4 - (1 - Math.cos(a)) * 12) + kickProgress * -86 : -4 - (1 - Math.cos(a)) * 12;
       limb(ctx, hx, -38, fx, fy, 8, shade ? ch.skin : ch.skin);
       const shoe = customization.shoes === 'sky' ? '#36c9ff' : customization.shoes === 'fire' ? '#ff6a38' : customization.shoes === 'void' ? '#b67cff' : accent;
       ctx.fillStyle = '#18203e'; ctx.beginPath();
