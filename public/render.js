@@ -845,9 +845,16 @@
       const soccerKick = p.ss && p.ss.k === 'soccer' && !shade;
       const rawKick = soccerKick ? (p.ss.ph === 'launch' ? 1 : Math.min(1, p.ss.t / 0.72)) : 0;
       const kickProgress = rawKick * rawKick * (3 - 2 * rawKick);
-      const fx = soccerKick ? hx + Math.sin(a) * 26 + kickProgress * 38 : hx + Math.sin(a) * 26;
-      const fy = soccerKick ? (-4 - (1 - Math.cos(a)) * 12) + kickProgress * -86 : -4 - (1 - Math.cos(a)) * 12;
-      limb(ctx, hx, -38, fx, fy, 8, shade ? ch.skin : ch.skin);
+      // Soccer kick rotates the whole leg and shoe around the hip joint.
+      // This keeps the foot on a natural arc instead of translating it upward.
+      if (soccerKick) {
+        ctx.save();
+        ctx.translate(hx, -38);
+        ctx.rotate(-kickProgress * 2.45);
+      }
+      const fx = soccerKick ? 0 : hx + Math.sin(a) * 26;
+      const fy = soccerKick ? 56 : -4 - (1 - Math.cos(a)) * 12;
+      limb(ctx, soccerKick ? 0 : hx, soccerKick ? 0 : -38, fx, fy, 8, shade ? ch.skin : ch.skin);
       const shoe = customization.shoes === 'sky' ? '#36c9ff' : customization.shoes === 'fire' ? '#ff6a38' : customization.shoes === 'void' ? '#b67cff' : accent;
       ctx.fillStyle = '#18203e'; ctx.beginPath();
       ctx.moveTo(fx - 7, fy + 2); ctx.quadraticCurveTo(fx - 4, fy - 6, fx + 2, fy - 5);
@@ -866,6 +873,7 @@
       }
       ctx.strokeStyle = '#fff'; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(fx - 5, fy + 3); ctx.lineTo(fx + 13, fy + 3); ctx.stroke();
+      if (soccerKick) ctx.restore();
     };
     leg(a2, -3, true); leg(a1, 3, false);
 
