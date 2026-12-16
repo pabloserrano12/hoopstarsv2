@@ -578,8 +578,8 @@
       case 'steal': R.sfx('steal'); R.addText(e.x, e.y, '¡ROBO!', '#5dd6ff', 30); break;
       case 'super': R.sfx('super'); R.addText(e.x, e.y, '¡SUPERTIRADA!', '#ffb02e', 32); f.flash = 0.25; f.flashCol = '#ffb02e'; break;
       case 'special_start': {
-        const labels = { stick: 'PALITO', bird: 'ANDRÉS', 'catapult-bomb': 'JOSE', guillermo: 'GUILLERMO', gonzalo: 'GONZALO', serrano: 'SERRANO', mikel: 'MIKEL', herrer: 'HERRER', alex: 'ALEX' };
-        const colors = { stick: '#8bff91', bird: '#8cf5ff', 'catapult-bomb': '#ff9b48', guillermo: '#c7d0d8', gonzalo: '#ffcf70', serrano: '#c69cff', mikel: '#79e6c1', herrer: '#ff83aa', alex: '#9aaeff' };
+        const labels = { stick: 'PALITO', bird: 'ANDRÉS', 'catapult-bomb': 'JOSE', guillermo: 'GUILLERMO', gonzalo: 'GONZALO', serrano: 'SERRANO', mikel: 'MIKEL', herrer: 'HERRER', alex: 'ALEX', soccer: 'HUGI' };
+        const colors = { stick: '#8bff91', bird: '#8cf5ff', 'catapult-bomb': '#ff9b48', guillermo: '#c7d0d8', gonzalo: '#ffcf70', serrano: '#c69cff', mikel: '#79e6c1', herrer: '#ff83aa', alex: '#9aaeff', soccer: '#62e8a4' };
         const color = colors[e.kind] || '#fff';
         R.sfx('super'); R.addText(e.x, e.y - 20, labels[e.kind] || 'SUPER', color, 34);
         f.flash = 0.3; f.flashCol = color; f.shake = 9;
@@ -831,7 +831,10 @@
       const hop = Math.min(1, p.ss.t / 0.24);
       a1 = -0.95 * (1 - hop * 0.35); a2 = 0.18;
     } else if (p.du) { a1 = anim.dunk === 'windmill' ? Math.sin(t * 18) * 0.75 : 0.75; a2 = -0.4; }
-    else if (air) {
+    else if (p.ss && p.ss.k === 'soccer') {
+      const kick = p.ss.ph === 'soccer-kick' ? Math.min(1, p.ss.t / 0.24) : p.ss.ph === 'launch' ? 1 : 0;
+      a1 = -0.15 - Math.sin(kick * Math.PI / 2) * 1.65; a2 = 0.28;
+    } else if (air) {
       a1 = anim.jump === 'scissor' ? 0.9 : anim.jump === 'float' ? 0.2 : 0.55;
       a2 = anim.jump === 'scissor' ? -0.8 : -0.25;
       if (p.sh) { a1 = 0.15; a2 = -0.1; }
@@ -877,6 +880,9 @@
     } else if (p.ss && p.ss.k === 'serrano' && ['serrano-fade', 'launch'].includes(p.ss.ph)) {
       const raise = p.ss.ph === 'launch' ? 1 : Math.min(1, p.ss.t / 0.24);
       nh = [12, -112 - raise * 20]; fh = [-8, -110 - raise * 20];
+    } else if (p.ss && p.ss.k === 'soccer') {
+      const kick = p.ss.ph === 'soccer-kick' ? Math.min(1, p.ss.t / 0.24) : p.ss.ph === 'launch' ? 1 : 0;
+      nh = [20, -112 - kick * 8]; fh = [-8, -102];
     } else if (p.ss && p.ss.k === 'mikel') {
       const raise = p.ss.ph === 'swing' || p.ss.ph === 'flight' || p.ss.ph === 'recover' ? 1 : Math.min(1, p.ss.t / 0.46);
       const swing = p.ss.ph === 'swing' ? Math.min(1, p.ss.t / 0.32) : p.ss.ph === 'flight' || p.ss.ph === 'recover' ? 1 : 0;
@@ -1446,6 +1452,7 @@
       mikel: ['#79e6c1', 'rgba(63,210,166,'],
       herrer: ['#ff83aa', 'rgba(255,90,145,'],
       alex: ['#9aaeff', 'rgba(105,135,255,'],
+      soccer: ['#62e8a4', 'rgba(50,220,140,'],
     };
     const colors = palette[special.k] || palette.stick;
     const phaseFade = special.ph === 'recover' ? Math.max(0, 1 - special.t / 0.9) : 1;
