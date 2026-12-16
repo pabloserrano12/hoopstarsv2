@@ -853,7 +853,7 @@
         ctx.rotate(-kickProgress * 2.45);
       }
       const fx = soccerKick ? 0 : hx + Math.sin(a) * 26;
-      const fy = soccerKick ? 56 : -4 - (1 - Math.cos(a)) * 12;
+      const fy = soccerKick ? 75 : -4 - (1 - Math.cos(a)) * 12;
       limb(ctx, soccerKick ? 0 : hx, soccerKick ? 0 : -38, fx, fy, 8, shade ? ch.skin : ch.skin);
       const shoe = customization.shoes === 'sky' ? '#36c9ff' : customization.shoes === 'fire' ? '#ff6a38' : customization.shoes === 'void' ? '#b67cff' : accent;
       ctx.fillStyle = '#18203e'; ctx.beginPath();
