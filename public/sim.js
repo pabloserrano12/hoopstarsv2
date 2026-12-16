@@ -35,6 +35,7 @@
     { id: 'alex', name: 'round and round', accent: '#9aaeff', price: 0, requirement: 'Incluida', desc: 'ALEX' },
     { id: 'nico', name: 'elbow push', accent: '#ff9b54', price: 0, requirement: 'Incluida', desc: 'NICO' },
     { id: 'antman', name: 'antman', accent: '#b8ee4b', price: 0, requirement: 'Incluida', desc: 'GONZALÍN' },
+    { id: 'soccer', name: 'soccer', accent: '#62e8a4', price: 0, requirement: 'Incluida', desc: 'HUGI' },
   ];
   const SHOP_CATALOG = {
     uniforms: [
@@ -483,7 +484,7 @@
   function activateSpecial(g, p) {
     if (g.special || p.special || !p.ball || !p.ground || p.shoot || p.meter < 100) return false;
     const kind = p.skill;
-    const phase = kind === 'bird' ? 'inhale' : kind === 'gonzalo' ? 'stepback' : kind === 'alex' ? 'spin' : kind === 'mikel' ? 'stretch' : kind === 'herrer' ? 'feint' : kind === 'guillermo' ? 'retreat' : kind === 'serrano' ? 'serrano-hop' : kind === 'nico' ? 'elbow-setup' : kind === 'antman' ? 'antman-setup' : 'transform';
+    const phase = kind === 'bird' ? 'inhale' : kind === 'gonzalo' ? 'stepback' : kind === 'alex' ? 'spin' : kind === 'mikel' ? 'stretch' : kind === 'herrer' ? 'feint' : kind === 'guillermo' ? 'retreat' : kind === 'serrano' ? 'serrano-hop' : kind === 'nico' ? 'elbow-setup' : kind === 'antman' ? 'antman-setup' : kind === 'soccer' ? 'soccer-lift' : 'transform';
     const defender = otherPlayers(g, p).reduce((nearest, other) =>
       Math.abs(other.x - p.x) < Math.abs(nearest.x - p.x) ? other : nearest);
     p.special = { kind, phase, t: 0, startX: p.x, defender: defender ? defender.i : -1 };
@@ -498,6 +499,7 @@
     p.meter = 0; p.vx = 0; p.dashT = 0; p.fakeT = 0; p.bufU = p.bufD = p.bufX = p.bufZ = 0;
     p.face = -hoopFor(p).dir;
     if (kind === 'serrano') { p.vy = -JUMP_V * 0.48; p.ground = false; }
+    if (kind === 'soccer') { p.vy = 0; p.ground = true; }
     g.ev.push({ e: 'special_start', p: p.i, kind, id: g.special.id, x: p.x, y: p.y - PH });
     return true;
   }
@@ -569,6 +571,10 @@
       const hoop = hoopFor(p), progress = Math.min(1, action.t / 0.78), target = hoop.cx + hoop.dir * 58;
       p.x = action.startX + (target - action.startX) * progress; p.y = FLOOR - Math.sin(progress * Math.PI) * 25;
       if (progress >= 1) completeSpecialLayup(g, p);
+    } else if (action.phase === 'soccer-lift' && action.t >= 0.48) {
+      action.phase = 'soccer-kick'; action.t = 0; g.special.phase = action.phase; g.special.t = 0;
+    } else if (action.phase === 'soccer-kick' && action.t >= 0.24) {
+      launchSpecialShot(g, p);
     } else if (action.phase === 'serrano-hop') {
       const progress = Math.min(1, action.t / 0.24);
       const eased = progress * progress * (3 - 2 * progress);
@@ -879,7 +885,7 @@
     if (p.shoot) {
       p.shoot.t += dt;
       if (!p.shoot.rel) {
-        const specialRelease = { stick: 0.16, bird: 0.18, 'catapult-bomb': 0.14, guillermo: 0.18, gonzalo: 0.16, serrano: 0.16, alex: 0.18 };
+        const specialRelease = { stick: 0.16, bird: 0.18, 'catapult-bomb': 0.14, guillermo: 0.18, gonzalo: 0.16, serrano: 0.16, alex: 0.18, soccer: 0.22 };
         if (p.shoot.special ? p.shoot.t >= specialRelease[p.shoot.special] : p.ground) {
           // Si aterriza sin haber soltado el botón, fuerza un tiro tardío desde la zona gris.
           if (!p.shoot.special && p.ground) {
@@ -936,7 +942,9 @@
     if (b.held >= 0) {
       const p = g.players[b.held];
       let hy;
-      if (p.shoot) hy = p.y - PH - 6;
+      if (p.special && p.special.kind === 'soccer' && ['soccer-lift', 'soccer-kick'].includes(p.special.phase)) {
+        hy = p.y - PH + 8 - (p.special.phase === 'soccer-lift' ? Math.sin(Math.min(1, p.special.t / 0.48) * Math.PI / 2) * 12 : 4);
+      } else if (p.shoot) hy = p.y - PH - 6;
       else if (p.dunkT > 0) hy = p.y - PH - 24;
       else if (p.fakeT > 0) hy = p.y - PH + 8;
       else hy = p.y - 26 - Math.abs(Math.sin(g.t * 9)) * 20;
