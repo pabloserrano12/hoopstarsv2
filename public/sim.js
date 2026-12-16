@@ -696,7 +696,7 @@
   function release(g, p, defenders) {
     const sh = p.shoot, b = g.ball, hoop = hoopFor(p), special = sh.special || '';
     sh.rel = true;
-    const rx = p.x + p.face * 12, ry = p.y - PH - 8 + (special === 'serrano' ? 18 : 0);
+    const rx = p.x + p.face * (special === 'soccer' ? 48 : 12), ry = p.y - PH - (special === 'soccer' ? 46 : 8) + (special === 'serrano' ? 18 : 0);
     const dist = Math.abs(hoop.cx - sh.fromX);
     const greenSize = shotGreenSize(dist);
     const aim = clamp(Number.isFinite(sh.aim) ? sh.aim : 0.5, 0, 1);
@@ -940,7 +940,7 @@
     if (b.held >= 0) {
       const p = g.players[b.held];
       let hy;
-      if (p.special && p.special.kind === 'soccer' && ['soccer-lift', 'soccer-kick'].includes(p.special.phase)) {
+      if (p.special && p.special.kind === 'soccer' && ['soccer-lift', 'soccer-kick', 'launch'].includes(p.special.phase)) {
         const lift = p.special.phase === 'launch' ? 1 : Math.min(1, p.special.t / 0.72);
         const easedLift = lift * lift * (3 - 2 * lift);
         hy = p.y - PH - 22 - easedLift * 24;
@@ -948,7 +948,7 @@
       else if (p.dunkT > 0) hy = p.y - PH - 24;
       else if (p.fakeT > 0) hy = p.y - PH + 8;
       else hy = p.y - 26 - Math.abs(Math.sin(g.t * 9)) * 20;
-      b.x = p.x + (p.special && p.special.kind === 'soccer' && ['soccer-lift', 'soccer-kick'].includes(p.special.phase) ? p.face * 48 : p.face * 16); b.y = hy; b.py = hy; b.vx = 0; b.vy = 0;
+      b.x = p.x + (p.special && p.special.kind === 'soccer' && ['soccer-lift', 'soccer-kick', 'launch'].includes(p.special.phase) ? p.face * 48 : p.face * 16); b.y = hy; b.py = hy; b.vx = 0; b.vy = 0;
       return;
     }
     if (b.noPickT > 0) b.noPickT -= dt;
