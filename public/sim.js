@@ -243,9 +243,9 @@
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   // La zona de acierto se estrecha progresivamente al alejarse del aro.
   const shotGreenSize = (dist) => {
-    const base = clamp(0.42 - dist * 0.0007, 0.12, 0.42);
+    const base = clamp(0.22 - dist * 0.00025, 0.08, 0.22);
     // En el otro mediocampo, la zona perfecta se reduce para exigir más precisión.
-    return clamp(base * (dist > W * 0.42 ? 0.72 : 1), 0.08, 0.42);
+    return clamp(base * (dist > W * 0.42 ? 0.82 : 1), 0.065, 0.22);
   };
   const antmanScale = (progress) => 1 - 0.58 * (1 - Math.min(1, Math.abs(progress - 0.5) * 2));
   const rnd = Math.random;
@@ -701,7 +701,10 @@
     const greenSize = shotGreenSize(dist);
     const aim = clamp(Number.isFinite(sh.aim) ? sh.aim : 0.5, 0, 1);
     const aimCenter = 2 / 3;
-    const perfectAim = Math.abs(aim - aimCenter) <= greenSize / 2;
+    const aimOffset = Math.abs(aim - aimCenter);
+    const perfectAim = aimOffset <= greenSize / 2;
+    // Dos franjas contiguas al verde, del mismo tamaño: pueden entrar o fallar.
+    const softAim = !perfectAim && aimOffset <= greenSize * 1.5;
 
     // Los tiros perfectos y las habilidades especiales no se pueden taponar.
     const guaranteedSpecial = !!special;
@@ -746,8 +749,9 @@
       const timingQuality = clamp(1 - outsideGreen * 1.8, 0.12, 0.95);
       prob = clamp(prob * timingQuality, 0.04, 0.95);
     }
-    // Cualquier tiro normal soltado fuera de la zona verde falla siempre.
-    const made = !!special || perfectAim;
+    // Verde: canasta limpia garantizada. Franjas contiguas: probabilidad.
+    // Gris: fallo garantizado, incluso con tiro superior.
+    const made = !!special || perfectAim || (softAim && rnd() < (sh.sup ? 0.72 : 0.48));
 
     let tx, ty, T, gravityScale = 1;
     if (special === 'catapult-bomb') {
@@ -893,7 +897,7 @@
           }
           release(g, p, defenders);
         } else if (!p.shoot.special && !inp.u && p.shoot.t >= 0.06) release(g, p, defenders);
-        else if (!p.shoot.special) p.shoot.aim = 0.5 + 0.5 * Math.sin(p.shoot.t * 5.2);
+        else if (!p.shoot.special) p.shoot.aim = 0.5 + 0.5 * Math.sin(p.shoot.t * 2.6);
       } else if (p.ground) p.shoot = null;
       if (p.shoot && !p.shoot.rel && !p.shoot.special && p.shoot.t > 1.35) release(g, p, defenders);
     }
