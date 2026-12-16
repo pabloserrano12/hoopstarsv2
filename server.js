@@ -275,7 +275,7 @@ function handle(c, m) {
       const code = clean(m.code, 8).toUpperCase();
       const p = parties.get(code);
       if (!p) return c.send({ t: 'error', msg: 'No existe ninguna party con ese código.', code: 'nojoin' });
-      if (p.members.size >= 8) return c.send({ t: 'error', msg: 'La party está llena (máximo 8).', code: 'nojoin' });
+      if (p.members.size >= 32) return c.send({ t: 'error', msg: 'La party está llena (máximo 32).', code: 'nojoin' });
       if (p.t && p.t.status === 'running') return c.send({ t: 'error', msg: 'Hay un torneo en curso en esa party.', code: 'nojoin' });
       leaveQueue(c); leaveParty(c);
       p.members.set(c.id, c); c.party = p;
