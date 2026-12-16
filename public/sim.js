@@ -571,9 +571,7 @@
       const hoop = hoopFor(p), progress = Math.min(1, action.t / 0.78), target = hoop.cx + hoop.dir * 58;
       p.x = action.startX + (target - action.startX) * progress; p.y = FLOOR - Math.sin(progress * Math.PI) * 25;
       if (progress >= 1) completeSpecialLayup(g, p);
-    } else if (action.phase === 'soccer-lift' && action.t >= 0.48) {
-      action.phase = 'soccer-kick'; action.t = 0; g.special.phase = action.phase; g.special.t = 0;
-    } else if (action.phase === 'soccer-kick' && action.t >= 0.24) {
+    } else if (action.phase === 'soccer-lift' && action.t >= 0.72) {
       launchSpecialShot(g, p);
     } else if (action.phase === 'serrano-hop') {
       const progress = Math.min(1, action.t / 0.24);
@@ -943,7 +941,9 @@
       const p = g.players[b.held];
       let hy;
       if (p.special && p.special.kind === 'soccer' && ['soccer-lift', 'soccer-kick'].includes(p.special.phase)) {
-        hy = p.y - PH - 22 - (p.special.phase === 'soccer-lift' ? Math.sin(Math.min(1, p.special.t / 0.48) * Math.PI / 2) * 16 : 8);
+        const lift = p.special.phase === 'launch' ? 1 : Math.min(1, p.special.t / 0.72);
+        const easedLift = lift * lift * (3 - 2 * lift);
+        hy = p.y - PH - 22 - easedLift * 24;
       } else if (p.shoot) hy = p.y - PH - 6;
       else if (p.dunkT > 0) hy = p.y - PH - 24;
       else if (p.fakeT > 0) hy = p.y - PH + 8;
