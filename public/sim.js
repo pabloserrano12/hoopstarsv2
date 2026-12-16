@@ -700,7 +700,8 @@
     const dist = Math.abs(hoop.cx - sh.fromX);
     const greenSize = shotGreenSize(dist);
     const aim = clamp(Number.isFinite(sh.aim) ? sh.aim : 0.5, 0, 1);
-    const perfectAim = aim >= 1 - greenSize;
+    const aimCenter = 2 / 3;
+    const perfectAim = Math.abs(aim - aimCenter) <= greenSize / 2;
 
     // Los tiros perfectos y las habilidades especiales no se pueden taponar.
     const guaranteedSpecial = !!special;
@@ -746,7 +747,7 @@
       prob = clamp(prob * timingQuality, 0.04, 0.95);
     }
     // Cualquier tiro normal soltado fuera de la zona verde falla siempre.
-    const made = !!special || sh.sup || perfectAim;
+    const made = !!special || perfectAim;
 
     let tx, ty, T, gravityScale = 1;
     if (special === 'catapult-bomb') {
