@@ -216,3 +216,22 @@ kbd { background: #0f1334; border: 2px solid var(--line); border-bottom-width: 4
   #touch button { width: 58px; height: 58px; font-size: 22px; }
   #touch .hot { width: 70px; height: 70px; }
 }
+
+
+/* Podio final del torneo */
+.tourney-podium { margin: 18px 0 24px; padding: 18px 14px 12px; border: 1px solid rgba(255,211,77,.35); border-radius: 18px; background: radial-gradient(ellipse at 50% 20%, rgba(255,211,77,.16), rgba(15,19,52,.94) 70%); overflow: hidden; }
+.tourney-podium h3 { margin: 0 0 16px; text-align: center; color: #ffe27a; letter-spacing: 2px; font-size: 15px; }
+.podium-stage { min-height: 225px; display: flex; align-items: flex-end; justify-content: center; gap: clamp(5px, 2vw, 18px); padding: 8px 0 0; }
+.podium-place { width: min(29%, 170px); min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; opacity: 0; animation: podiumReveal .55s cubic-bezier(.2,.8,.2,1) forwards; animation-delay: var(--podium-delay); }
+.podium-person { min-height: 58px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 5px; width: 100%; text-align: center; padding: 0 3px 8px; }
+.podium-person b { font-size: clamp(11px, 2.2vw, 15px); line-height: 1.2; overflow-wrap: anywhere; color: #fff; }
+.podium-medal { font-size: 27px; filter: drop-shadow(0 2px 7px rgba(255,255,255,.25)); }
+.podium-step { width: 100%; height: var(--podium-height); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; border-radius: 10px 10px 2px 2px; box-shadow: inset 0 3px 0 rgba(255,255,255,.28), 0 7px 18px rgba(0,0,0,.25); }
+.podium-step strong { font-size: 38px; line-height: 1; color: rgba(15,19,52,.85); text-shadow: 0 1px rgba(255,255,255,.25); }
+.podium-step small { font-size: 9px; font-weight: 900; letter-spacing: .8px; color: rgba(15,19,52,.85); }
+.place-1 .podium-step { background: linear-gradient(145deg,#fff0a0,#e6a91e); }
+.place-2 .podium-step { background: linear-gradient(145deg,#f3f5ff,#8995b5); }
+.place-3 .podium-step { background: linear-gradient(145deg,#f3b17d,#a85c31); }
+.place-1 .podium-medal { font-size: 34px; }
+@keyframes podiumReveal { from { opacity: 0; transform: translateY(90px) scale(.92); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@media (prefers-reduced-motion: reduce) { .podium-place { animation: none; opacity: 1; } }
