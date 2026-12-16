@@ -764,7 +764,7 @@
     const lt = app.lt, tr = lt.tr;
     const alive = tr.status === 'running';
     let h = '<div class="panel tournament-panel" style="min-width:min(760px,94vw)"><h2>Torneo</h2>' +
-      (tr.status === 'done' ? ltPodiumHTML(tr) : '') +
+      (tr.status === 'done' ? tournamentPodiumHTML(tr) : '') +
       (msg ? '<p>' + msg + '</p>' : '') + bracketHTML(tr);
     if (alive) h += '<button class="btn primary" data-act="lt-play">Jugar mi partido</button><button class="btn" data-act="lt-exit">Abandonar torneo</button>';
     else h += '<button class="btn primary" data-act="lt-exit">Volver al menú</button>';
@@ -772,23 +772,28 @@
     app.screen === 'game' ? showScreen('menu') : null;
     showPanel(h);
   }
-  function ltPodiumHTML(tr) {
-    const final = tr.rounds[tr.rounds.length - 1] && tr.rounds[tr.rounds.length - 1][0];
-    if (!final || tr.champion == null) return '';
-    const runnerUp = final.a === tr.champion ? final.b : final.a;
-    const semi = tr.rounds.length > 1 ? tr.rounds[tr.rounds.length - 2] : [];
-    const thirdCandidates = semi.filter((slot) => slot.w != null && slot.a != null && slot.b != null)
-      .map((slot) => {
-        const loser = slot.w === slot.a ? slot.b : slot.a;
-        const loserScore = slot.sc ? slot.sc[slot.a === loser ? 0 : 1] : 0;
-        const winnerScore = slot.sc ? slot.sc[slot.w === slot.a ? 0 : 1] : 0;
-        return { id: loser, score: loserScore, margin: winnerScore - loserScore };
-      })
-      .sort((a, b) => a.margin - b.margin || b.score - a.score);
-    const third = thirdCandidates.length ? thirdCandidates[0].id : tr.entrants
-      ? tr.entrants.findIndex((_, id) => id !== tr.champion && id !== runnerUp) : null;
-    const entrants = app.lt.entrants;
-    const playerLabel = (id) => esc(tr.names[id] || 'Jugador');
+  function tournamentPodiumHTML(tr) {
+    if (!tr || tr.status !== 'done' || tr.champion == null) return '';
+    let runnerUp = null, third = null;
+    if (tr.fmt === 'liga' && tr.table && tr.table.length) {
+      const ranking = tr.table;
+      runnerUp = ranking.find((row) => row.id !== tr.champion)?.id ?? null;
+      third = ranking.find((row) => row.id !== tr.champion && row.id !== runnerUp)?.id ?? null;
+    } else {
+      const finalRound = tr.rounds[tr.rounds.length - 1] || [];
+      const final = finalRound.find((slot) => slot.a === tr.champion || slot.b === tr.champion);
+      if (final) runnerUp = final.a === tr.champion ? final.b : final.a;
+      const semi = tr.rounds.length > 1 ? tr.rounds[tr.rounds.length - 2] : [];
+      const thirdCandidates = semi.filter((slot) => slot.w != null && slot.a != null && slot.b != null)
+        .map((slot) => {
+          const loser = slot.w === slot.a ? slot.b : slot.a;
+          const loserScore = slot.sc ? slot.sc[slot.a === loser ? 0 : 1] : 0;
+          const winnerScore = slot.sc ? slot.sc[slot.w === slot.a ? 0 : 1] : 0;
+          return { id: loser, score: loserScore, margin: winnerScore - loserScore };
+        }).sort((a, b) => a.margin - b.margin || b.score - a.score);
+      third = thirdCandidates.length ? thirdCandidates[0].id : null;
+    }
+    const playerLabel = (id) => id == null ? '—' : esc(tr.names[id] || 'Jugador');
     const card = (id, place, medal, height, delay) =>
       '<div class="podium-place place-' + place + '" style="--podium-height:' + height + 'px;--podium-delay:' + delay + 's">' +
         '<div class="podium-person"><span class="podium-medal">' + medal + '</span><b>' + playerLabel(id) + '</b></div>' +
@@ -900,7 +905,7 @@
     $('#pHostHint').textContent = !isHost ? 'Solo el anfitrión puede cambiar los ajustes e iniciar el torneo.' :
       p.members.length < (mode.value === '2' ? 4 : 2) ? 'Invita a tus amigos con el código o el enlace (2 jugadores para 1v1, 4 para 2v2).' : '';
     $('#pTourneyCard').classList.toggle('hidden', !tr);
-    if (tr) $('#pTourney').innerHTML = bracketHTML(tr);
+    if (tr) $('#pTourney').innerHTML = (tr.status === 'done' ? tournamentPodiumHTML(tr) : '') + bracketHTML(tr);
     $('#pLive').innerHTML = p.live.length
       ? p.live.map((m) => '<div class="livem"><span>' + esc(m.a) + ' <b>' + m.sc[0] + '–' + m.sc[1] + '</b> ' + esc(m.b) + '<br><small class="dim">' + esc(m.label) + '</small></span><button class="btn" data-act="spectate" data-id="' + m.mid + '">Ver</button></div>').join('')
       : '<p class="hint">Ningún partido ahora mismo.</p>';
