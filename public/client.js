@@ -883,7 +883,7 @@
     const p = app.party; if (!p) return;
     const me = p.you, isHost = p.host === me, tr = p.tourney, running = !!(tr && tr.status === 'running');
     $('#pCode').textContent = p.code;
-    $('#pCount').textContent = '(' + p.members.length + '/8)';
+    $('#pCount').textContent = '(' + p.members.length + '/32)';
     const meBusy = p.members.find((x) => x.id === me);
     const freeMembers = p.members.filter((member) => !member.busy).length;
     $('#pMembers').innerHTML = p.members.map((m) => {
