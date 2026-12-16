@@ -842,8 +842,8 @@
     else if (moving) { a1 = Math.sin(ph) * runAmp; a2 = -a1; } else { a1 = 0.08; a2 = -0.08; }
     const leg = (a, hx, shade) => {
       const soccerKick = p.ss && p.ss.k === 'soccer' && p.ss.ph === 'soccer-kick' && !shade;
-      const fx = soccerKick ? 8 + Math.sin(Math.min(1, p.ss.t / 0.24) * Math.PI / 2) * 18 : hx + Math.sin(a) * 26;
-      const fy = soccerKick ? -88 : -4 - (1 - Math.cos(a)) * 12;
+      const fx = soccerKick ? 12 + Math.sin(Math.min(1, p.ss.t / 0.24) * Math.PI / 2) * 34 : hx + Math.sin(a) * 26;
+      const fy = soccerKick ? -98 : -4 - (1 - Math.cos(a)) * 12;
       limb(ctx, hx, -38, fx, fy, 8, shade ? ch.skin : ch.skin);
       const shoe = customization.shoes === 'sky' ? '#36c9ff' : customization.shoes === 'fire' ? '#ff6a38' : customization.shoes === 'void' ? '#b67cff' : accent;
       ctx.fillStyle = '#18203e'; ctx.beginPath();
