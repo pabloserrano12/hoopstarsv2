@@ -943,12 +943,12 @@
       const p = g.players[b.held];
       let hy;
       if (p.special && p.special.kind === 'soccer' && ['soccer-lift', 'soccer-kick'].includes(p.special.phase)) {
-        hy = p.y - PH + 8 - (p.special.phase === 'soccer-lift' ? Math.sin(Math.min(1, p.special.t / 0.48) * Math.PI / 2) * 12 : 4);
+        hy = p.y - PH - 12 - (p.special.phase === 'soccer-lift' ? Math.sin(Math.min(1, p.special.t / 0.48) * Math.PI / 2) * 12 : 4);
       } else if (p.shoot) hy = p.y - PH - 6;
       else if (p.dunkT > 0) hy = p.y - PH - 24;
       else if (p.fakeT > 0) hy = p.y - PH + 8;
       else hy = p.y - 26 - Math.abs(Math.sin(g.t * 9)) * 20;
-      b.x = p.x + p.face * 16; b.y = hy; b.py = hy; b.vx = 0; b.vy = 0;
+      b.x = p.x + (p.special && p.special.kind === 'soccer' && ['soccer-lift', 'soccer-kick'].includes(p.special.phase) ? hoopFor(p).dir * 42 : p.face * 16); b.y = hy; b.py = hy; b.vx = 0; b.vy = 0;
       return;
     }
     if (b.noPickT > 0) b.noPickT -= dt;
