@@ -1562,16 +1562,23 @@
   // Medidor vertical de precisión: verde arriba y marcador blanco móvil.
   function drawShotMeter(ctx, p) {
     if (!p || (p.sm < 0 && !p.du)) return;
-    const w = 18, h = 88, x = p.x + 24 - w / 2, y = p.y - 90 - h - 12;
+    const w = 24, h = 120, x = p.x + 28 - w / 2, y = p.y - 90 - h - 12;
     const green = p.du ? 1 : Math.max(0, Math.min(1, p.sg || 0));
     ctx.save();
     ctx.fillStyle = 'rgba(12,16,27,.88)'; rr(ctx, x - 4, y - 4, w + 8, h + 8, 6); ctx.fill();
     ctx.fillStyle = '#777d87'; rr(ctx, x, y, w, h, 3); ctx.fill();
     if (green > 0) {
       ctx.fillStyle = '#42d879';
-      const bandH = (h - 4) * green;
-      const bandY = y + 2 + (h - 4) * (1 - 2 / 3) - bandH / 2;
-      ctx.fillRect(x + 2, bandY, w - 4, bandH);
+      const trackH = h - 4;
+      const bandH = trackH * green;
+      const greenCenterY = y + 2 + trackH * (1 - 2 / 3);
+      const greenY = greenCenterY - bandH / 2;
+      // Amarillo arriba y abajo: ambas franjas tienen exactamente la altura del verde.
+      ctx.fillStyle = '#f4c542';
+      ctx.fillRect(x + 2, greenY - bandH, w - 4, bandH);
+      ctx.fillRect(x + 2, greenY + bandH, w - 4, bandH);
+      ctx.fillStyle = '#42d879';
+      ctx.fillRect(x + 2, greenY, w - 4, bandH);
     }
     if (!p.du && p.sm >= 0) {
       const markerY = y + h - 2 - Math.max(0, Math.min(1, p.sm)) * (h - 4);
