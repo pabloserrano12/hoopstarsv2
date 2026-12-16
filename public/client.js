@@ -509,7 +509,7 @@
       let opened = false;
       ws.onopen = () => {
         opened = true; app.ws = ws; connP = null;
-        send({ t: 'hello', name: app.name, char: app.char, team: app.team, customBuild: app.buildMode === 'custom', build: app.build, animations: app.animations });
+        send({ t: 'hello', name: app.name, char: app.char, team: app.team, customBuild: app.buildMode === 'custom', build: app.build, animations: app.animations, customization: app.customization });
         setStatus('Conectado');
         clearInterval(pingT); pingT = setInterval(() => send({ t: 'ping' }), 20000);
         res();
