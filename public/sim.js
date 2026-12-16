@@ -943,7 +943,7 @@
       const p = g.players[b.held];
       let hy;
       if (p.special && p.special.kind === 'soccer' && ['soccer-lift', 'soccer-kick'].includes(p.special.phase)) {
-        hy = p.y - PH - (p.special.phase === 'soccer-lift' ? 42 + Math.sin(Math.min(1, p.special.t / 0.48) * Math.PI / 2) * 28 : 70);
+        hy = p.y - PH + 8 - (p.special.phase === 'soccer-lift' ? Math.sin(Math.min(1, p.special.t / 0.48) * Math.PI / 2) * 12 : 4);
       } else if (p.shoot) hy = p.y - PH - 6;
       else if (p.dunkT > 0) hy = p.y - PH - 24;
       else if (p.fakeT > 0) hy = p.y - PH + 8;
