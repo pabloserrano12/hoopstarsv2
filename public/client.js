@@ -763,12 +763,41 @@
   function ltShow(msg) {
     const lt = app.lt, tr = lt.tr;
     const alive = tr.status === 'running';
-    let h = '<div class="panel" style="min-width:min(760px,94vw)"><h2>Torneo</h2>' + (msg ? '<p>' + msg + '</p>' : '') + bracketHTML(tr);
+    let h = '<div class="panel tournament-panel" style="min-width:min(760px,94vw)"><h2>Torneo</h2>' +
+      (tr.status === 'done' ? ltPodiumHTML(tr) : '') +
+      (msg ? '<p>' + msg + '</p>' : '') + bracketHTML(tr);
     if (alive) h += '<button class="btn primary" data-act="lt-play">Jugar mi partido</button><button class="btn" data-act="lt-exit">Abandonar torneo</button>';
     else h += '<button class="btn primary" data-act="lt-exit">Volver al menú</button>';
     h += '</div>';
     app.screen === 'game' ? showScreen('menu') : null;
     showPanel(h);
+  }
+  function ltPodiumHTML(tr) {
+    const final = tr.rounds[tr.rounds.length - 1] && tr.rounds[tr.rounds.length - 1][0];
+    if (!final || tr.champion == null) return '';
+    const runnerUp = final.a === tr.champion ? final.b : final.a;
+    const semi = tr.rounds.length > 1 ? tr.rounds[tr.rounds.length - 2] : [];
+    const thirdCandidates = semi.filter((slot) => slot.w != null && slot.a != null && slot.b != null)
+      .map((slot) => {
+        const loser = slot.w === slot.a ? slot.b : slot.a;
+        const loserScore = slot.sc ? slot.sc[slot.a === loser ? 0 : 1] : 0;
+        const winnerScore = slot.sc ? slot.sc[slot.w === slot.a ? 0 : 1] : 0;
+        return { id: loser, score: loserScore, margin: winnerScore - loserScore };
+      })
+      .sort((a, b) => a.margin - b.margin || b.score - a.score);
+    const third = thirdCandidates.length ? thirdCandidates[0].id : tr.entrants
+      ? tr.entrants.findIndex((_, id) => id !== tr.champion && id !== runnerUp) : null;
+    const entrants = app.lt.entrants;
+    const playerLabel = (id) => esc(tr.names[id] || 'Jugador');
+    const card = (id, place, medal, height, delay) =>
+      '<div class="podium-place place-' + place + '" style="--podium-height:' + height + 'px;--podium-delay:' + delay + 's">' +
+        '<div class="podium-person"><span class="podium-medal">' + medal + '</span><b>' + playerLabel(id) + '</b></div>' +
+        '<div class="podium-step"><strong>' + place + '</strong><small>' + (place === 1 ? 'CAMPEÓN' : place === 2 ? 'SUBCAMPEÓN' : 'TERCER PUESTO') + '</small></div></div>';
+    return '<section class="tourney-podium"><h3>🏆 CLASIFICACIÓN FINAL</h3><div class="podium-stage">' +
+      card(runnerUp, 2, '🥈', 104, 0.85) +
+      card(tr.champion, 1, '🥇', 148, 1.7) +
+      card(third, 3, '🥉', 78, 0.05) +
+      '</div></section>';
   }
   function ltSim(slot) {
     if (slot.b == null) { slot.w = slot.a; return; }
@@ -792,7 +821,7 @@
       while (tr.status !== 'done') ltAdvance();
       msg = '<b>Has sido eliminado.</b>';
     } else if (tr.champion === 0) msg = '🏆 <b>¡Eres el campeón del torneo!</b>';
-    else msg = '<b>¡Pasas de ronda!</b>';
+    else msg = '<b>¡Torneo terminado! Aquí tienes el podio final.</b>';
     if (win && tr.champion === 0) R.sfx('win');
     app.mode = null; app.local = null;
     ltShow(msg);
