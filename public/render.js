@@ -1569,7 +1569,9 @@
     ctx.fillStyle = '#777d87'; rr(ctx, x, y, w, h, 3); ctx.fill();
     if (green > 0) {
       ctx.fillStyle = '#42d879';
-      ctx.fillRect(x + 2, y + 2, w - 4, (h - 4) * green);
+      const bandH = (h - 4) * green;
+      const bandY = y + 2 + (h - 4) * (1 - 2 / 3) - bandH / 2;
+      ctx.fillRect(x + 2, bandY, w - 4, bandH);
     }
     if (!p.du && p.sm >= 0) {
       const markerY = y + h - 2 - Math.max(0, Math.min(1, p.sm)) * (h - 4);
