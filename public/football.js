@@ -83,7 +83,6 @@
       else if (skill === 'guillermo') { power *= 1.28; lift = -lift + (player.y - CENTER_Y) * 0.4; }
       else if (skill === 'catapult-bomb') { power *= 1.62; lift -= 120; }
       else if (skill === 'serrano') { power *= 1.55; lift -= 40; }
-      else if (skill === 'guillermo') { power *= 1.38; lift -= 55; }
       else if (skill === 'gonzalo') { power *= 1.2; lift += (Math.random() - 0.5) * 180; }
       else if (skill === 'alex') { power *= 1.28; lift = (targetY - ball.y) * 0.85; }
       else if (skill === 'nico') { power *= 1.24; lift += player.y < CENTER_Y ? -80 : 80; }
@@ -115,12 +114,14 @@
     game.ball.y = player.y + 10;
     game.ball.vx = dx * 390;
     game.ball.vy = dy * 390;
+    game.ball.guaranteedGoal = false;
     event(game, { e: 'pass', p: player.i, to: target.i });
   }
 
   function awardGoal(game, scoringSide, scorer) {
     game.scores[scoringSide]++;
     game.lastScoringSide = scoringSide;
+    game.ball.guaranteedGoal = false;
     event(game, { e: 'score', goal: true, side: scoringSide, scorer });
     game.flash = 1;
     if (game.overtime) {
