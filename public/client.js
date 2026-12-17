@@ -962,7 +962,7 @@
   $('#sportMode').addEventListener('change', (e) => { app.sport = e.target.value === 'football' ? 'football' : 'basketball'; saveProfile(); renderMenu(); updateTouch(); });
 
   // ---------------------------------------------------------------- controles
-  const KEYMAP = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', ArrowDown: 'd', KeyW: 'w', KeyS: 's', KeyX: 'x', KeyL: 'x', KeyZ: 'z', KeyK: 'z', KeyC: 'c', KeyV: 'pass' };
+  const KEYMAP = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', ArrowDown: 'd', KeyW: 'w', KeyS: 's', KeyX: 'x', KeyZ: 'z', KeyK: 'z', KeyC: 'c', KeyV: 'pass' };
   const held = {}, touch = {}, lastTap = { l: 0, r: 0 };
   function resetInputs() { for (const k in held) delete held[k]; for (const k in touch) touch[k] = false; $$('#touch button').forEach((b) => b.classList.remove('on')); app.lastIn = ''; pushInput(); }
   function curInput() {
@@ -1039,7 +1039,7 @@
       '<tr><td><kbd>←</kbd> <kbd>→</kbd> · <kbd>A</kbd> <kbd>D</kbd></td><td>Mover al jugador por el campo</td></tr>' +
       '<tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>Subir y bajar con el jugador</td></tr>' +
       '<tr><td><kbd>W</kbd> <kbd>S</kbd></td><td>Mover el portero arriba y abajo</td></tr>' +
-      '<tr><td><kbd>X</kbd> · <kbd>L</kbd></td><td>Robar con entrada</td></tr>' +
+      '<tr><td><kbd>X</kbd></td><td>Robar con entrada</td></tr>' +
       '<tr><td><kbd>C</kbd></td><td>Chutar a portería</td></tr>' +
       '<tr><td><kbd>V</kbd></td><td>Pasar al compañero</td></tr>' +
       '<tr><td><kbd>Z</kbd> · <kbd>K</kbd></td><td>SUPER con la barra llena: gol garantizado</td></tr>' +
