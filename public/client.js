@@ -934,7 +934,7 @@
     $('#pStop').classList.toggle('hidden', !(isHost && running));
     $('#pParty2v2').disabled = running || freeMembers < 4;
     $('#pHostHint').textContent = !isHost ? 'Solo el anfitrión puede cambiar los ajustes e iniciar el torneo.' :
-      p.members.length < (mode.value === '2' ? 4 : 2) ? 'Invita a tus amigos con el código o el enlace (2 jugadores para 1v1, 4 para 2v2).' : '';
+      p.members.length < (mode.value === '2' ? 4 : 2) ? 'Invita a tus amigos con el código o el enlace (2 jugadores para 1v1, 4 para 2v2).' : p.settings.sport === 'mixed' ? 'Torneo mixto: rondas alternas de fútbol y baloncesto; la final siempre es baloncesto.' : '';
     $('#pTourneyCard').classList.toggle('hidden', !tr);
     if (tr) $('#pTourney').innerHTML = (tr.status === 'done' ? tournamentPodiumHTML(tr) : '') + bracketHTML(tr);
     $('#pLive').innerHTML = p.live.length
