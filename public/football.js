@@ -318,7 +318,7 @@
   }
 
   function snapshot(game) {
-    return {
+    const state = {
       sport: 'football', t: game.t, ph: game.phase, pt: game.phaseT, ot: game.overT,
       sc: game.scores.slice(), w: game.winner, tm: game.remaining, intro: 0,
       tp: game.phase === 'countdown' ? 1 : 0, overtime: game.overtime ? 1 : 0, flash: game.flash,
@@ -331,6 +331,8 @@
       b: { x: game.ball.x, y: game.ball.y, vx: game.ball.vx, vy: game.ball.vy, owner: game.ball.owner },
       ev: game.ev.slice(),
     };
+    game.ev = [];
+    return state;
   }
 
   function drawScene(ctx, view, dt) {
