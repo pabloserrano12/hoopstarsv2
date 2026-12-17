@@ -28,7 +28,7 @@ test('a ball entering the right goal awards a goal to the attacking left team', 
   const game = Football.createGame({ countdown: 0, duration: 30 });
   game.ball.owner = -1;
   game.ball.x = 925;
-  game.ball.y = 280;
+  game.ball.y = 208;
   game.ball.vx = 420;
   game.ball.vy = 0;
   Football.step(game, Football.DT);
@@ -65,6 +65,19 @@ test('CPU decision-making emits movement or play actions without throwing', () =
   assert.ok(game.players[1].inp);
 });
 
+
+test('goalkeepers track shots and can parry a central attempt', () => {
+  const game = Football.createGame({ countdown: 0 });
+  game.ball.owner = -1;
+  game.ball.x = 900;
+  game.ball.y = 280;
+  game.ball.vx = 420;
+  game.ball.vy = 0;
+  Football.step(game, Football.DT);
+  assert.deepEqual(game.scores, [0, 0]);
+  assert.ok(game.ev.some((item) => item.e === 'goal_save' && item.side === 1));
+  assert.ok(game.ball.vx < 0);
+});
 
 test('after conceding a goal, kickoff possession goes to the team that conceded', () => {
   const game = Football.createGame({ countdown: 0, players: [{ side: 0 }, { side: 1 }] });
