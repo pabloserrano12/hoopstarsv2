@@ -962,12 +962,12 @@
   $('#sportMode').addEventListener('change', (e) => { app.sport = e.target.value === 'football' ? 'football' : 'basketball'; saveProfile(); renderMenu(); updateTouch(); });
 
   // ---------------------------------------------------------------- controles
-  const KEYMAP = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', KeyX: 'x', KeyL: 'x', KeyZ: 'z', KeyK: 'z', KeyC: 'c', KeyB: 'pass', KeyV: 'tackle' };
+  const KEYMAP = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', ArrowDown: 'd', KeyW: 'w', KeyS: 's', KeyX: 'x', KeyL: 'x', KeyZ: 'z', KeyK: 'z', KeyC: 'c', KeyV: 'pass' };
   const held = {}, touch = {}, lastTap = { l: 0, r: 0 };
   function resetInputs() { for (const k in held) delete held[k]; for (const k in touch) touch[k] = false; $$('#touch button').forEach((b) => b.classList.remove('on')); app.lastIn = ''; pushInput(); }
   function curInput() {
-    const s = { l: false, r: false, u: false, d: false, x: false, z: false, c: false, pass: false, tackle: false };
-    for (const c in held) { const a = KEYMAP[c]; if (a) s[a] = true; }
+    const s = { l: false, r: false, u: false, d: false, x: false, z: false, c: false, pass: false, keeperUp: false, keeperDown: false };
+    for (const c in held) { const a = KEYMAP[c]; if (!a) continue; if (a === 'w') s[activeSport() === 'football' ? 'keeperUp' : 'u'] = true; else if (a === 's') s[activeSport() === 'football' ? 'keeperDown' : 'd'] = true; else s[a] = true; }
     for (const k in touch) if (touch[k]) s[k] = true;
     return s;
   }
@@ -1036,13 +1036,13 @@
   // -------------------------------------------------------------------- pausa
   function controlsHTML(backAct) {
     if (activeSport() === 'football') return '<div class="panel"><h2>Controles de fútbol</h2><table class="keys">' +
-      '<tr><td><kbd>←</kbd> <kbd>→</kbd> · <kbd>A</kbd> <kbd>D</kbd></td><td>Desplazarte por el campo</td></tr>' +
-      '<tr><td><kbd>↑</kbd> <kbd>↓</kbd> · <kbd>W</kbd> <kbd>S</kbd></td><td>Subir y bajar por el campo</td></tr>' +
-      '<tr><td><kbd>X</kbd> · <kbd>L</kbd></td><td>Robar el balón al rival que está cerca</td></tr>' +
+      '<tr><td><kbd>←</kbd> <kbd>→</kbd> · <kbd>A</kbd> <kbd>D</kbd></td><td>Mover al jugador por el campo</td></tr>' +
+      '<tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>Subir y bajar con el jugador</td></tr>' +
+      '<tr><td><kbd>W</kbd> <kbd>S</kbd></td><td>Mover el portero arriba y abajo</td></tr>' +
+      '<tr><td><kbd>X</kbd> · <kbd>L</kbd></td><td>Robar con entrada</td></tr>' +
       '<tr><td><kbd>C</kbd></td><td>Chutar a portería</td></tr>' +
-      '<tr><td><kbd>V</kbd></td><td>Entrada larga para quitar el balón</td></tr>' +
+      '<tr><td><kbd>V</kbd></td><td>Pasar al compañero</td></tr>' +
       '<tr><td><kbd>Z</kbd> · <kbd>K</kbd></td><td>SUPER con la barra llena: gol garantizado</td></tr>' +
-      '<tr><td><kbd>B</kbd></td><td>Pasar al compañero</td></tr>' +
       '<tr><td><kbd>Esc</kbd></td><td>Pausa</td></tr></table><button class="btn primary" data-act="' + backAct + '">Volver</button></div>';
     return '<div class="panel"><h2>Controles</h2><table class="keys">'
       '<tr><td><kbd>←</kbd> <kbd>→</kbd> · <kbd>A</kbd> <kbd>D</kbd></td><td>Moverte</td></tr>' +
@@ -1185,8 +1185,8 @@
           ctx.fillStyle = '#ffd34d'; ctx.fillText('👁 ESPECTADOR', W / 2, 86); ctx.restore();
         }
         if (app.mode === 'local' && app.local.training) {
-          ctx.save(); ctx.font = '700 13px Arial'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(0,0,0,.55)'; R.rr(ctx, W / 2 - 360, H - 30, 720, 22, 10); ctx.fill();
-          ctx.fillStyle = '#fff'; ctx.fillText(app.local.sport === 'football' ? 'ENTRENAMIENTO · Flechas para moverte · X chutar · C pasar · V entrada · Z habilidad · R reiniciar' : 'ENTRENAMIENTO · Mantén ↑ y suelta para tirar · ↓ amago · X robar · Z supertirada · R reiniciar', W / 2, H - 14); ctx.restore();
+          ctx.save(); ctx.font = '700 13px Arial'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(0,0,0,.55)'; R.rr(ctx, W / 2 - 95, H - 30, 190, 22, 10); ctx.fill();
+          ctx.fillStyle = '#fff'; ctx.fillText('ENTRENAMIENTO · R reiniciar', W / 2, H - 14); ctx.restore();
         }
       }
     } else if (app.screen === 'menu') {
