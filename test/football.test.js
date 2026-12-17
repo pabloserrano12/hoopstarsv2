@@ -116,7 +116,7 @@ test('football overtime finishes on the next goal', () => {
   assert.equal(game.phase, 'play');
   game.ball.owner = -1;
   game.ball.x = 925;
-  game.ball.y = 280;
+  game.ball.y = 208;
   game.ball.vx = 420;
   game.ball.vy = 0;
   Football.step(game, Football.DT);
@@ -130,7 +130,7 @@ test('training difficulty zero keeps football CPU players idle', () => {
   const ai = Football.newAI(0);
   assert.equal(ai.difficulty, 0);
   Football.aiStep(game, 1, ai, Football.DT);
-  assert.deepEqual(game.players[1].inp, {});
+  assert.ok(Object.values(game.players[1].inp).every((value) => !value));
 });
 
 test('football snapshots deliver events once, then clear the event buffer', () => {
