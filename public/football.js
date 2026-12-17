@@ -44,13 +44,13 @@
         i, name: String(raw.name || ('Jugador ' + (i + 1))), char: raw.char | 0,
         team: raw.team | 0, side, x: start.x, y: start.y, vx: 0, vy: 0,
         face: side === 0 ? 1 : -1, inp: {}, prev: {}, stats: playerStats(raw),
-        meter: 0, tackleCd: 0, skillT: 0, special: raw.customization && raw.customization.special || 'soccer',
+        meter: 0, stealCd: 0, tackleCd: 0, skillT: 0, special: raw.customization && raw.customization.special || 'soccer',
         customization: raw.customization || {}, dashT: 0,
       };
     });
     const countdown = options.countdown == null ? 3 : Math.max(0, Number(options.countdown) || 0);
     const game = {
-      sport: 'football', players, scores: [0, 0], keepers: [{ side: 0, x: LEFT + 14, y: CENTER_Y }, { side: 1, x: RIGHT - 14, y: CENTER_Y }], ball: { x: W / 2, y: CENTER_Y, vx: 0, vy: 0, owner: 0 },
+      sport: 'football', players, scores: [0, 0], keepers: [{ side: 0, x: LEFT + 14, y: CENTER_Y }, { side: 1, x: RIGHT - 14, y: CENTER_Y }], ball: { x: W / 2, y: CENTER_Y, vx: 0, vy: 0, owner: 0, guaranteedGoal: false },
       phase: countdown > 0 ? 'countdown' : 'play', phaseT: countdown, remaining: options.training ? Infinity : Math.max(10, Number(options.duration) || 60),
       duration: options.training ? Infinity : Math.max(10, Number(options.duration) || 60),
       elapsed: 0, overT: 0, winner: null, overtime: false, training: !!options.training,
@@ -65,7 +65,7 @@
   function setInput(target, state) {
     if (!target) return;
     state = state || {};
-    for (const key of ['l', 'r', 'u', 'd', 'x', 'z', 'pass', 'tackle']) target[key] = !!state[key];
+    for (const key of ['l', 'r', 'u', 'd', 'x', 'z', 'c', 'pass', 'tackle']) target[key] = !!state[key];
     target.dash = Number(state.dash) || 0;
   }
 
@@ -93,6 +93,7 @@
       else power *= 1.25;
     }
     ball.owner = -1;
+    ball.guaranteedGoal = !!special;
     ball.x = player.x + dir * 22;
     ball.y = player.y + 12;
     ball.vx = dir * power;
@@ -147,6 +148,7 @@
     game.ball.x = receiver.x + receiver.face * 20;
     game.ball.y = CENTER_Y;
     game.ball.vx = game.ball.vy = 0;
+    game.ball.guaranteedGoal = false;
     game.keepers.forEach((keeper) => { keeper.y = CENTER_Y; });
   }
 
@@ -182,6 +184,7 @@
     const ball = game.ball;
     for (const p of game.players) {
       const inp = p.inp || {};
+      p.stealCd = Math.max(0, p.stealCd - dt);
       p.tackleCd = Math.max(0, p.tackleCd - dt);
       p.skillT = Math.max(0, p.skillT - dt);
       const ax = (inp.r ? 1 : 0) - (inp.l ? 1 : 0);
@@ -207,14 +210,29 @@
       p.y = clamp(p.y + p.vy * dt, TOP + 16, BOTTOM - 16);
       if (p.meter < 100 && ball.owner === p.i) p.meter = Math.min(100, p.meter + dt * 3.2);
 
+      // X: robo corto y preciso cuando el rival tiene la posesión.
+      if (inp.x && !p.prev.x && p.stealCd <= 0) {
+        const owner = ball.owner >= 0 ? game.players[ball.owner] : null;
+        if (owner && owner.side !== p.side && len(owner.x - p.x, owner.y - p.y) < 46 * p.stats.steal) {
+          ball.owner = p.i; p.stealCd = 0.62; p.meter = Math.min(100, p.meter + 16);
+          owner.meter = Math.max(0, owner.meter - 8);
+          event(game, { e: 'steal', p: p.i, target: owner.i });
+        } else if (ball.owner < 0 && len(ball.x - p.x, ball.y - p.y) < 32) {
+          ball.owner = p.i; p.stealCd = 0.5; event(game, { e: 'control', p: p.i });
+        }
+      }
+
+      // V: entrada más larga; permite lanzarse hacia el rival o despejar un balón suelto.
       if (inp.tackle && !p.prev.tackle && p.tackleCd <= 0) {
         const owner = ball.owner >= 0 ? game.players[ball.owner] : null;
-        if (owner && owner.side !== p.side && len(owner.x - p.x, owner.y - p.y) < (p.special === 'mikel' ? 82 : p.special === 'nico' ? 88 : 57)) {
-          ball.owner = p.i; p.tackleCd = 0.9; p.meter = Math.min(100, p.meter + 24);
+        if (owner && owner.side !== p.side && len(owner.x - p.x, owner.y - p.y) < (p.special === 'mikel' ? 82 : p.special === 'nico' ? 88 : 70)) {
+          const [dx, dy] = norm(owner.x - p.x, owner.y - p.y);
+          p.vx += dx * 155; p.vy += dy * 95;
+          ball.owner = p.i; p.tackleCd = 1.05; p.meter = Math.min(100, p.meter + 24);
           owner.tackleCd = 0.55; owner.meter = Math.max(0, owner.meter - 12);
           event(game, { e: 'tackle', p: p.i, target: owner.i });
-        } else if (ball.owner < 0 && len(ball.x - p.x, ball.y - p.y) < 46) {
-          ball.owner = p.i; p.tackleCd = 0.8; event(game, { e: 'control', p: p.i });
+        } else if (ball.owner < 0 && len(ball.x - p.x, ball.y - p.y) < 52) {
+          ball.owner = p.i; p.tackleCd = 0.85; event(game, { e: 'control', p: p.i });
         }
       }
 
@@ -223,7 +241,7 @@
         event(game, { e: 'skill', p: p.i, kind: p.special });
         if (ball.owner === p.i) kick(game, p, true);
       }
-      if (inp.x && !p.prev.x && ball.owner === p.i) kick(game, p, false);
+      if (inp.c && !p.prev.c && ball.owner === p.i) kick(game, p, false);
       if (inp.pass && !p.prev.pass && ball.owner === p.i) pass(game, p);
       p.prev = Object.assign({}, inp);
     }
@@ -245,7 +263,7 @@
       ball.y += ball.vy * dt;
       const keeper = ball.vx > 0 ? game.keepers[1] : ball.vx < 0 ? game.keepers[0] : null;
       const inKeeperLane = keeper && (keeper.side === 1 ? ball.x >= RIGHT - 32 && ball.x <= RIGHT + 14 : ball.x <= LEFT + 32 && ball.x >= LEFT - 14);
-      if (inKeeperLane && Math.abs(ball.y - keeper.y) < 19) {
+      if (!ball.guaranteedGoal && inKeeperLane && Math.abs(ball.y - keeper.y) < 19) {
         ball.x = keeper.side === 1 ? RIGHT - 26 : LEFT + 26;
         ball.vx *= -0.62;
         ball.vy += (ball.y - keeper.y) * 5;
@@ -255,16 +273,18 @@
       ball.vy *= Math.pow(0.28, dt);
       if (ball.y < TOP + 8 || ball.y > BOTTOM - 8) { ball.y = clamp(ball.y, TOP + 8, BOTTOM - 8); ball.vy *= -0.72; }
       if (ball.x < LEFT + 6 || ball.x > RIGHT - 6) {
-        if (ball.y < GOAL_TOP || ball.y > GOAL_BOTTOM) { ball.x = clamp(ball.x, LEFT + 6, RIGHT - 6); ball.vx *= -0.72; }
+        if (!ball.guaranteedGoal && (ball.y < GOAL_TOP || ball.y > GOAL_BOTTOM)) { ball.x = clamp(ball.x, LEFT + 6, RIGHT - 6); ball.vx *= -0.72; }
       }
-      if (ball.x <= LEFT + 3 && ball.y >= GOAL_TOP && ball.y <= GOAL_BOTTOM) {
+      if (ball.x <= LEFT + 3 && (ball.guaranteedGoal || (ball.y >= GOAL_TOP && ball.y <= GOAL_BOTTOM))) {
+        if (ball.guaranteedGoal) ball.y = clamp(ball.y, GOAL_TOP + 8, GOAL_BOTTOM - 8);
         const scorer = ball.vx < 0 ? game.players.find((p) => p.side === 1)?.i : null;
         awardGoal(game, 1, scorer);
-      } else if (ball.x >= RIGHT - 3 && ball.y >= GOAL_TOP && ball.y <= GOAL_BOTTOM) {
+      } else if (ball.x >= RIGHT - 3 && (ball.guaranteedGoal || (ball.y >= GOAL_TOP && ball.y <= GOAL_BOTTOM))) {
+        if (ball.guaranteedGoal) ball.y = clamp(ball.y, GOAL_TOP + 8, GOAL_BOTTOM - 8);
         const scorer = ball.vx > 0 ? game.players.find((p) => p.side === 0)?.i : null;
         awardGoal(game, 0, scorer);
       }
-      if (ball.owner < 0 && len(ball.vx, ball.vy) < 390) {
+      if (ball.owner < 0 && !ball.guaranteedGoal && len(ball.vx, ball.vy) < 390) {
         const nearest = game.players.map((p) => ({ p, d: len(ball.x - p.x, ball.y - p.y) }))
           .sort((a, b) => a.d - b.d)[0];
         if (nearest && nearest.d < 27) {
@@ -303,14 +323,15 @@
     if (owner && owner.i === p.i) {
       move(goalX, p.i % 2 === 0 ? TOP + 70 : BOTTOM - 70);
       const distance = Math.abs(goalX - p.x);
-      if (distance < (ai.difficulty === 3 ? 460 : 350) && Math.random() < (ai.difficulty === 1 ? 0.025 : ai.difficulty === 2 ? 0.05 : 0.085)) inp.x = true;
+      if (distance < (ai.difficulty === 3 ? 460 : 350) && Math.random() < (ai.difficulty === 1 ? 0.025 : ai.difficulty === 2 ? 0.05 : 0.085)) inp.c = true;
       if (p.meter >= 100 && distance < 570 && Math.random() < 0.012 * ai.difficulty) inp.z = true;
       if (game.players.some((q) => q.side === p.side && q.i !== p.i && Math.abs(q.x - p.x) < 130) && Math.random() < 0.018) inp.pass = true;
     } else if (owner && owner.side === p.side) {
       move(clamp(owner.x + (p.side === 0 ? 150 : -150), LEFT + 40, RIGHT - 40), clamp(owner.y + 80, TOP + 30, BOTTOM - 30));
     } else if (owner) {
       move(owner.x, owner.y);
-      if (len(owner.x - p.x, owner.y - p.y) < 66) inp.tackle = true;
+      if (len(owner.x - p.x, owner.y - p.y) < 46) inp.x = true;
+      if (len(owner.x - p.x, owner.y - p.y) < 70) inp.tackle = true;
     } else {
       move(ball.x, ball.y);
       if (len(ball.x - p.x, ball.y - p.y) < 50) inp.tackle = true;
@@ -327,7 +348,7 @@
       keepers: game.keepers.map((keeper) => ({ side: keeper.side, x: keeper.x, y: keeper.y })),
       p: game.players.map((p) => ({
         x: p.x, y: p.y, vx: p.vx, vy: p.vy, f: p.face, side: p.side, m: p.meter,
-        skill: p.special, skillT: p.skillT, hasBall: game.ball.owner === p.i ? 1 : 0,
+        skill: p.special, skillT: p.skillT, stealCd: p.stealCd, hasBall: game.ball.owner === p.i ? 1 : 0,
         tackleCd: p.tackleCd,
       })),
       b: { x: game.ball.x, y: game.ball.y, vx: game.ball.vx, vy: game.ball.vy, owner: game.ball.owner },
@@ -448,5 +469,10 @@
     ctx.restore();
   }
 
-  return { W, H, DT, createGame, step, snapshot, setInput, newAI, aiStep, drawScene };
+  function tournamentRoundSport(roundIndex, totalRounds) {
+    if (roundIndex >= totalRounds - 1) return 'basketball';
+    return (totalRounds - 2 - roundIndex) % 2 === 0 ? 'football' : 'basketball';
+  }
+
+  return { W, H, DT, createGame, step, snapshot, setInput, newAI, aiStep, drawScene, tournamentRoundSport };
 });
