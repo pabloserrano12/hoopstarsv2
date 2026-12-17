@@ -251,3 +251,6 @@ kbd { background: #0f1334; border: 2px solid var(--line); border-bottom-width: 4
 .place-1 .podium-medal { font-size: 34px; }
 @keyframes podiumReveal { from { opacity: 0; transform: translateY(90px) scale(.92); } to { opacity: 1; transform: translateY(0) scale(1); } }
 @media (prefers-reduced-motion: reduce) { .podium-place { animation: none; opacity: 1; } }
+
+
+.tourney-sport { margin: 8px 0 14px; text-align: center; color: var(--accent2); font-weight: 900; letter-spacing: 1.4px; font-size: 13px; }
