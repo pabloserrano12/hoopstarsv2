@@ -167,9 +167,9 @@ test('X steals from a nearby opposing ball carrier', () => {
   assert.ok(game.ev.some((item) => item.e === 'steal' && item.p === thief.i));
 });
 
-test('X performs a stealing entry and V passes to a teammate', () => {
-  const game = Football.createGame({ countdown: 0, players: [{ side: 0 }, { side: 0 }, { side: 1 }, { side: 1 }] });
-  const thief = game.players[2];
+test('X performs a stealing entry', () => {
+  const game = Football.createGame({ countdown: 0 });
+  const thief = game.players[1];
   const carrier = game.players[0];
   thief.x = carrier.x + 60;
   thief.y = carrier.y;
@@ -177,10 +177,15 @@ test('X performs a stealing entry and V passes to a teammate', () => {
   Football.step(game, Football.DT);
   assert.equal(game.ball.owner, thief.i);
   assert.ok(game.ev.some((item) => item.e === 'steal' && item.p === thief.i));
-  Football.setInput(thief.inp, { pass: true });
+});
+
+test('V passes the ball to a teammate', () => {
+  const game = Football.createGame({ countdown: 0, players: [{ side: 0 }, { side: 0 }, { side: 1 }, { side: 1 }] });
+  const passer = game.players[0];
+  Football.setInput(passer.inp, { pass: true });
   Football.step(game, Football.DT);
   assert.equal(game.ball.owner, -1);
-  assert.ok(game.ev.some((item) => item.e === 'pass' && item.p === thief.i));
+  assert.ok(game.ev.some((item) => item.e === 'pass' && item.p === passer.i));
 });
 
 test('C shoots a normal football shot while Z SUPER guarantees a goal', () => {
