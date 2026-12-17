@@ -1,0 +1,66 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const Football = require('../public/football.js');
+
+test('football starts with two teams and a controlled kickoff', () => {
+  const game = Football.createGame({ countdown: 0, players: [{ name: 'A', team: 0 }, { name: 'B', team: 1 }] });
+  assert.equal(game.sport, 'football');
+  assert.equal(game.phase, 'play');
+  assert.equal(game.players.length, 2);
+  assert.equal(game.ball.owner, 0);
+  assert.equal(Football.snapshot(game).sport, 'football');
+});
+
+test('players move in two dimensions and the ball follows the carrier', () => {
+  const game = Football.createGame({ countdown: 0 });
+  const player = game.players[0];
+  const before = { x: player.x, y: player.y };
+  Football.setInput(player.inp, { r: true, u: true });
+  for (let i = 0; i < 12; i++) Football.step(game, Football.DT);
+  assert.ok(player.x > before.x);
+  assert.ok(player.y < before.y);
+  assert.equal(game.ball.owner, 0);
+  assert.ok(game.ball.x > player.x);
+});
+
+test('a ball entering the right goal awards a goal to the attacking left team', () => {
+  const game = Football.createGame({ countdown: 0, duration: 30 });
+  game.ball.owner = -1;
+  game.ball.x = 925;
+  game.ball.y = 280;
+  game.ball.vx = 420;
+  game.ball.vy = 0;
+  Football.step(game, Football.DT);
+  assert.deepEqual(game.scores, [1, 0]);
+  assert.ok(game.ev.some((item) => item.e === 'score' && item.goal));
+  assert.equal(game.phase, 'scored');
+});
+
+test('passing releases the ball toward a teammate', () => {
+  const game = Football.createGame({ countdown: 0, players: [{ side: 0 }, { side: 0 }, { side: 1 }, { side: 1 }] });
+  const player = game.players[0];
+  Football.setInput(player.inp, { pass: true });
+  Football.step(game, Football.DT);
+  assert.equal(game.ball.owner, -1);
+  assert.ok(game.ev.some((item) => item.e === 'pass' && item.p === player.i));
+});
+
+test('equipped special ability consumes the meter and launches a powered shot', () => {
+  const game = Football.createGame({ countdown: 0, players: [{ customization: { special: 'soccer' } }, { team: 1 }] });
+  const player = game.players[0];
+  player.meter = 100;
+  Football.setInput(player.inp, { z: true });
+  Football.step(game, Football.DT);
+  assert.equal(player.meter, 0);
+  assert.equal(game.ball.owner, -1);
+  assert.ok(game.ev.some((item) => item.e === 'skill' && item.kind === 'soccer'));
+  assert.ok(game.ev.some((item) => item.e === 'shot' && item.special === 'soccer'));
+});
+
+test('CPU decision-making emits movement or play actions without throwing', () => {
+  const game = Football.createGame({ countdown: 0, players: [{}, {}, {}, {}] });
+  const ai = Football.newAI(2);
+  assert.doesNotThrow(() => Football.aiStep(game, 1, ai, Football.DT));
+  assert.ok(game.players[1].inp);
+});
