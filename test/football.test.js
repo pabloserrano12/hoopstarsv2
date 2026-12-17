@@ -66,6 +66,19 @@ test('CPU decision-making emits movement or play actions without throwing', () =
 });
 
 
+test('W and S inputs manually move the controlled side goalkeeper', () => {
+  const game = Football.createGame({ countdown: 0 });
+  const keeper = game.keepers[0];
+  const before = keeper.y;
+  Football.setInput(game.players[0].inp, { keeperUp: true });
+  Football.step(game, Football.DT);
+  assert.ok(keeper.y < before);
+  const raised = keeper.y;
+  Football.setInput(game.players[0].inp, { keeperDown: true });
+  Football.step(game, Football.DT);
+  assert.ok(keeper.y > raised);
+});
+
 test('goalkeepers track shots and can parry a central attempt', () => {
   const game = Football.createGame({ countdown: 0 });
   game.ball.owner = -1;
@@ -154,15 +167,20 @@ test('X steals from a nearby opposing ball carrier', () => {
   assert.ok(game.ev.some((item) => item.e === 'steal' && item.p === thief.i));
 });
 
-test('V performs a longer entry to take the ball', () => {
-  const game = Football.createGame({ countdown: 0 });
-  const tackler = game.players[1];
-  tackler.x = game.players[0].x + 60;
-  tackler.y = game.players[0].y;
-  Football.setInput(tackler.inp, { tackle: true });
+test('X performs a stealing entry and V passes to a teammate', () => {
+  const game = Football.createGame({ countdown: 0, players: [{ side: 0 }, { side: 0 }, { side: 1 }, { side: 1 }] });
+  const thief = game.players[2];
+  const carrier = game.players[0];
+  thief.x = carrier.x + 60;
+  thief.y = carrier.y;
+  Football.setInput(thief.inp, { x: true });
   Football.step(game, Football.DT);
-  assert.equal(game.ball.owner, tackler.i);
-  assert.ok(game.ev.some((item) => item.e === 'tackle' && item.p === tackler.i));
+  assert.equal(game.ball.owner, thief.i);
+  assert.ok(game.ev.some((item) => item.e === 'steal' && item.p === thief.i));
+  Football.setInput(thief.inp, { pass: true });
+  Football.step(game, Football.DT);
+  assert.equal(game.ball.owner, -1);
+  assert.ok(game.ev.some((item) => item.e === 'pass' && item.p === thief.i));
 });
 
 test('C shoots a normal football shot while Z SUPER guarantees a goal', () => {
