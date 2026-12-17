@@ -113,6 +113,7 @@
 
   function awardGoal(game, scoringSide, scorer) {
     game.scores[scoringSide]++;
+    game.lastScoringSide = scoringSide;
     event(game, { e: 'score', goal: true, side: scoringSide, scorer });
     game.flash = 1;
     if (game.overtime) {
@@ -155,7 +156,7 @@
     }
     if (game.phase === 'scored') {
       game.phaseT -= dt;
-      if (game.phaseT <= 0) { game.phase = 'play'; resetKickoff(game, game.players.find((p) => p.side === 1)?.side || 1); }
+      if (game.phaseT <= 0) { game.phase = 'play'; resetKickoff(game, game.lastScoringSide === 0 ? 1 : 0); }
       game.ev = game.ev.slice(-20);
       return;
     }
