@@ -633,7 +633,8 @@
   function updateDisp(dt) {
     const s = app.snap, d = app.disp;
     if (!s || !d) return;
-    d.t = s.t; d.ph = s.ph; d.pt = s.pt; d.ot = s.ot; d.sc = s.sc; d.w = s.w; d.tr = s.tr; d.tp = s.tp; d.intro = s.intro; d.sp = s.sp; d.tm = s.tm; d.overtime = s.overtime; d.flash = s.flash; d.sport = s.sport;
+    d.t = s.t; d.ph = s.ph; d.pt = s.pt; d.ot = s.ot; d.sc = s.sc; d.w = s.w; d.tr = s.tr; d.tp = s.tp; d.intro = s.intro; d.sp = s.sp; d.tm = s.tm; d.overtime = s.overtime; d.flash = s.flash; d.sport = s.sport; d.ev = s.ev;
+    if (s.keepers) d.keepers = s.keepers.map((keeper) => Object.assign({}, keeper));
     const k = 1 - Math.exp(-dt * 26);
     for (let i = 0; i < s.p.length; i++) {
       const tp = s.p[i], dp = d.p[i];
@@ -703,7 +704,7 @@
       info[0] = Object.assign({}, info[0], { side: 0 }); info[1] = Object.assign({}, info[1], { side: 0 });
       info[2] = Object.assign({}, info[2], { side: 1 }); info[3] = Object.assign({}, info[3], { side: 1 });
     }
-    const countdown = o.training ? 3 : Sim.FIT_ENTRY_SECONDS + info.length * Sim.FIT_PLAYER_SECONDS;
+    const countdown = sport === 'football' || o.training ? 3 : Sim.FIT_ENTRY_SECONDS + info.length * Sim.FIT_PLAYER_SECONDS;
     const g = engine.createGame({ duration: o.training ? 60 : 60, training: !!o.training, players: info, countdown, intro: !o.training });
     const ai = info.map((player, index) => index === 0 ? null : engine.newAI(o.training ? 0 : (o.diff || 2)));
     app.local = { g, ai, engine, sport, acc: 0, info, kind: o.kind, diff: o.diff, training: !!o.training, endShown: false, opts: Object.assign({}, o, { size, sport }), matchKey: 'local:' + Date.now() };
@@ -778,7 +779,7 @@
   function ltShow(msg) {
     const lt = app.lt, tr = lt.tr;
     const alive = tr.status === 'running';
-    let h = '<div class="panel tournament-panel" style="min-width:min(760px,94vw)"><h2>Torneo</h2>' +
+    let h = '<div class="panel tournament-panel" style="min-width:min(760px,94vw)"><h2>Torneo de ' + (lt.sport === 'football' ? 'fútbol ⚽' : 'baloncesto 🏀') + '</h2>' +
       (tr.status === 'done' ? tournamentPodiumHTML(tr) : '') +
       (msg ? '<p>' + msg + '</p>' : '') + bracketHTML(tr);
     if (alive) h += '<button class="btn primary" data-act="lt-play">Jugar mi partido</button><button class="btn" data-act="lt-exit">Abandonar torneo</button>';
