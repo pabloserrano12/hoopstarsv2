@@ -80,12 +80,13 @@
     if (special) {
       if (skill === 'stick') { power *= 1.16; lift += 150; }
       else if (skill === 'bird') { power *= 1.12; lift -= 220; }
+      else if (skill === 'guillermo') { power *= 1.28; lift = -lift + (player.y - CENTER_Y) * 0.4; }
       else if (skill === 'catapult-bomb') { power *= 1.62; lift -= 120; }
       else if (skill === 'serrano') { power *= 1.55; lift -= 40; }
       else if (skill === 'guillermo') { power *= 1.38; lift -= 55; }
       else if (skill === 'gonzalo') { power *= 1.2; lift += (Math.random() - 0.5) * 180; }
       else if (skill === 'alex') { power *= 1.28; lift = (targetY - ball.y) * 0.85; }
-      else if (skill === 'nico') { power *= 1.34; lift += (player.y - CENTER_Y) * 0.55; }
+      else if (skill === 'nico') { power *= 1.24; lift += player.y < CENTER_Y ? -80 : 80; }
       else if (skill === 'antman') { power *= 1.3; lift *= 0.72; }
       else if (skill === 'mikel' || skill === 'herrer') power *= 1.18;
       else if (skill === 'soccer') { power *= 1.45; lift -= 65; }
@@ -190,7 +191,7 @@
       else if (p.side === 1 && p.x > W * 0.2) p.face = -1;
       const [mx, my] = norm(ax, ay);
       const moving = !!(ax || ay);
-      const boost = (inp.dash ? 1.22 : 1) * (p.skillT > 0 ? (p.special === 'antman' ? 1.42 : 1.22) : 1);
+      const boost = (inp.dash ? 1.22 : 1) * (p.skillT > 0 ? (p.special === 'antman' ? 1.42 : p.special === 'herrer' ? 1.32 : 1.22) : 1);
       const max = 205 * p.stats.speed * boost;
       const accel = 1050 * p.stats.speed;
       if (moving) {
@@ -208,7 +209,7 @@
 
       if (inp.tackle && !p.prev.tackle && p.tackleCd <= 0) {
         const owner = ball.owner >= 0 ? game.players[ball.owner] : null;
-        if (owner && owner.side !== p.side && len(owner.x - p.x, owner.y - p.y) < (p.special === 'mikel' || p.special === 'herrer' ? 78 : 57)) {
+        if (owner && owner.side !== p.side && len(owner.x - p.x, owner.y - p.y) < (p.special === 'mikel' ? 82 : p.special === 'nico' ? 88 : 57)) {
           ball.owner = p.i; p.tackleCd = 0.9; p.meter = Math.min(100, p.meter + 24);
           owner.tackleCd = 0.55; owner.meter = Math.max(0, owner.meter - 12);
           event(game, { e: 'tackle', p: p.i, target: owner.i });
