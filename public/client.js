@@ -624,7 +624,7 @@
     const fc = fxCtx();
     for (const e of s.ev) {
       recordShopEvent(e);
-      if (app.sport === 'football') { if (e.e === 'score') R.sfx('score'); else if (e.e === 'tackle') R.sfx('block'); else if (e.e === 'shot' || e.e === 'pass') R.sfx('shot'); else if (e.e === 'skill') R.sfx('super'); }
+      if (app.sport === 'football') { if (e.e === 'score') R.sfx('score'); else if (e.e === 'tackle' || e.e === 'steal') R.sfx('block'); else if (e.e === 'shot' || e.e === 'pass') R.sfx('shot'); else if (e.e === 'skill') R.sfx('super'); }
       else R.onEvent(e, fc);
     }
     app.snap = s;
@@ -727,7 +727,7 @@
       L.acc -= DT;
       for (const e of L.g.ev) {
         recordShopEvent(e);
-        if (L.sport === 'football') { if (e.e === 'score') R.sfx('score'); else if (e.e === 'tackle') R.sfx('block'); else if (e.e === 'shot' || e.e === 'pass') R.sfx('shot'); else if (e.e === 'skill') R.sfx('super'); }
+        if (L.sport === 'football') { if (e.e === 'score') R.sfx('score'); else if (e.e === 'tackle' || e.e === 'steal') R.sfx('block'); else if (e.e === 'shot' || e.e === 'pass') R.sfx('shot'); else if (e.e === 'skill') R.sfx('super'); }
         else R.onEvent(e, fc);
       }
       L.g.ev = [];
@@ -1035,7 +1035,7 @@
 
   // -------------------------------------------------------------------- pausa
   function controlsHTML(backAct) {
-    if (app.sport === 'football') return '<div class="panel"><h2>Controles de fútbol</h2><table class="keys">' +
+    if (activeSport() === 'football') return '<div class="panel"><h2>Controles de fútbol</h2><table class="keys">' +
       '<tr><td><kbd>←</kbd> <kbd>→</kbd> · <kbd>A</kbd> <kbd>D</kbd></td><td>Desplazarte por el campo</td></tr>' +
       '<tr><td><kbd>↑</kbd> <kbd>↓</kbd> · <kbd>W</kbd> <kbd>S</kbd></td><td>Subir y bajar por el campo</td></tr>' +
       '<tr><td><kbd>X</kbd> · <kbd>L</kbd></td><td>Robar el balón al rival que está cerca</td></tr>' +
