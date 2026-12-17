@@ -74,7 +74,7 @@
   function kick(game, player, special) {
     const ball = game.ball, dir = player.side === 0 ? 1 : -1;
     const skill = player.special || 'soccer';
-    const targetY = clamp(CENTER_Y + (player.y - CENTER_Y) * 0.48, GOAL_TOP + 12, GOAL_BOTTOM - 12);
+    const targetY = player.y < CENTER_Y ? GOAL_TOP + 18 : GOAL_BOTTOM - 18;
     let power = 510 * player.stats.shoot;
     let lift = (targetY - ball.y) * 1.55;
     if (special) {
@@ -228,9 +228,9 @@
     }
 
     for (const keeper of game.keepers) {
-      const approaching = ball.owner < 0 && (keeper.side === 0 ? ball.vx < 0 : ball.vx > 0) && Math.abs(keeper.x - ball.x) < 280;
+      const approaching = ball.owner < 0 && (keeper.side === 0 ? ball.vx < 0 : ball.vx > 0) && Math.abs(keeper.x - ball.x) < 120;
       const targetY = clamp(approaching ? ball.y : CENTER_Y, GOAL_TOP + 14, GOAL_BOTTOM - 14);
-      keeper.y += clamp(targetY - keeper.y, -110 * dt, 110 * dt);
+      keeper.y += clamp(targetY - keeper.y, -95 * dt, 95 * dt);
     }
 
     if (ball.owner >= 0) {
@@ -299,7 +299,7 @@
       if (Math.abs(ty - p.y) > 10) { if (ty < p.y) inp.u = true; else inp.d = true; }
     };
     if (owner && owner.i === p.i) {
-      move(goalX, CENTER_Y + (p.y - CENTER_Y) * 0.15);
+      move(goalX, p.i % 2 === 0 ? TOP + 70 : BOTTOM - 70);
       const distance = Math.abs(goalX - p.x);
       if (distance < (ai.difficulty === 3 ? 460 : 350) && Math.random() < (ai.difficulty === 1 ? 0.025 : ai.difficulty === 2 ? 0.05 : 0.085)) inp.x = true;
       if (p.meter >= 100 && distance < 570 && Math.random() < 0.012 * ai.difficulty) inp.z = true;
