@@ -1,0 +1,417 @@
+/* HoopStars V2 - fútbol 2D (simulación compartida cliente/servidor) */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./sim.js'));
+  else root.FootballSim = factory(root.Sim);
+})(typeof self !== 'undefined' ? self : this, function (Base) {
+  'use strict';
+
+  const W = 960, H = 540, DT = 1 / 60;
+  const TOP = 76, BOTTOM = 484, LEFT = 34, RIGHT = 926;
+  const GOAL_TOP = 206, GOAL_BOTTOM = 334, CENTER_Y = 280;
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const len = (x, y) => Math.hypot(x, y);
+  const norm = (x, y) => { const m = len(x, y) || 1; return [x / m, y / m]; };
+  const teams = Base && Base.TEAMS ? Base.TEAMS : [
+    { name: 'Azul', c1: '#42b8ff', c2: '#153c80' },
+    { name: 'Rojo', c1: '#ff596d', c2: '#7c1838' }
+  ];
+
+  function playerStats(info) {
+    const preset = Base && Base.CHARS ? Base.CHARS[info.char | 0] : null;
+    const build = info.customBuild && info.build ? info.build : null;
+    const speed = build ? 0.86 + (Number(build.speed) || 5) * 0.035 : (preset && preset.speed) || 1;
+    const steal = build ? 0.82 + (Number(build.steal) || 5) * 0.035 : (preset && preset.steal) || 1;
+    const shoot = build ? 0.82 + (Number(build.shoot) || 5) * 0.035 : (preset && preset.shoot) || 1;
+    return { speed: clamp(speed, 0.82, 1.18), steal: clamp(steal, 0.82, 1.18), shoot: clamp(shoot, 0.82, 1.18) };
+  }
+
+  function rosterPositions(count, index) {
+    const side = index < count / 2 ? 0 : 1;
+    const teamIndex = index % (count / 2);
+    const x = side === 0 ? (teamIndex ? 320 : 245) : (teamIndex ? 640 : 715);
+    const y = CENTER_Y + (teamIndex ? 76 : -76);
+    return { x, y, side };
+  }
+
+  function createGame(options) {
+    options = options || {};
+    const info = Array.isArray(options.players) && (options.players.length === 2 || options.players.length === 4)
+      ? options.players : [{ name: 'Jugador', team: 0 }, { name: 'CPU', team: 1 }];
+    const players = info.map((raw, i) => {
+      const start = rosterPositions(info.length, i);
+      const side = raw.side == null ? start.side : raw.side;
+      return {
+        i, name: String(raw.name || ('Jugador ' + (i + 1))), char: raw.char | 0,
+        team: raw.team | 0, side, x: start.x, y: start.y, vx: 0, vy: 0,
+        face: side === 0 ? 1 : -1, inp: {}, prev: {}, stats: playerStats(raw),
+        meter: 0, tackleCd: 0, skillT: 0, special: raw.customization && raw.customization.special || 'soccer',
+        customization: raw.customization || {}, dashT: 0,
+      };
+    });
+    const countdown = options.countdown == null ? 3 : Math.max(0, Number(options.countdown) || 0);
+    const game = {
+      sport: 'football', players, scores: [0, 0], ball: { x: W / 2, y: CENTER_Y, vx: 0, vy: 0, owner: 0 },
+      phase: countdown > 0 ? 'countdown' : 'play', phaseT: countdown, remaining: options.training ? Infinity : Math.max(10, Number(options.duration) || 60),
+      duration: options.training ? Infinity : Math.max(10, Number(options.duration) || 60),
+      elapsed: 0, overT: 0, winner: null, overtime: false, training: !!options.training,
+      ev: [], flash: 0, t: 0,
+    };
+    game.ball.owner = players[0].i;
+    game.ball.x = players[0].x + 20;
+    game.ball.y = players[0].y + 10;
+    return game;
+  }
+
+  function setInput(target, state) {
+    if (!target) return;
+    state = state || {};
+    for (const key of ['l', 'r', 'u', 'd', 'x', 'z', 'pass', 'tackle']) target[key] = !!state[key];
+    target.dash = Number(state.dash) || 0;
+  }
+
+  function event(game, data) { game.ev.push(Object.assign({ sport: 'football' }, data)); }
+
+  function kick(game, player, special) {
+    const ball = game.ball, dir = player.side === 0 ? 1 : -1;
+    const skill = player.special || 'soccer';
+    const targetY = clamp(CENTER_Y + (player.y - CENTER_Y) * 0.48, GOAL_TOP + 12, GOAL_BOTTOM - 12);
+    let power = 510 * player.stats.shoot;
+    let lift = (targetY - ball.y) * 1.55;
+    if (special) {
+      if (skill === 'bird') { power *= 1.12; lift -= 220; }
+      else if (skill === 'catapult-bomb' || skill === 'serrano') power *= 1.55;
+      else if (skill === 'gonzalo') { power *= 1.2; lift += (Math.random() - 0.5) * 180; }
+      else if (skill === 'alex') { power *= 1.28; lift = (targetY - ball.y) * 0.85; }
+      else if (skill === 'mikel' || skill === 'herrer') power *= 1.18;
+      else if (skill === 'soccer') { power *= 1.45; lift -= 65; }
+      else power *= 1.25;
+    }
+    ball.owner = -1;
+    ball.x = player.x + dir * 22;
+    ball.y = player.y + 12;
+    ball.vx = dir * power;
+    ball.vy = clamp(lift, -320, 320);
+    event(game, { e: 'shot', p: player.i, special: special ? skill : null });
+    player.meter = special ? 0 : Math.min(100, player.meter + 4);
+  }
+
+  function pass(game, player) {
+    const teammates = game.players.filter((p) => p.side === player.side && p.i !== player.i);
+    if (!teammates.length) return kick(game, player, false);
+    const target = teammates.reduce((best, p) => {
+      const score = len(p.x - player.x, p.y - player.y) - (p.side === 0 ? p.x - player.x : player.x - p.x) * 0.3;
+      return !best || score < best.score ? { p, score } : best;
+    }, null).p;
+    const [dx, dy] = norm(target.x - player.x, target.y - player.y);
+    game.ball.owner = -1;
+    game.ball.x = player.x + player.face * 20;
+    game.ball.y = player.y + 10;
+    game.ball.vx = dx * 390;
+    game.ball.vy = dy * 390;
+    event(game, { e: 'pass', p: player.i, to: target.i });
+  }
+
+  function awardGoal(game, scoringSide, scorer) {
+    game.scores[scoringSide]++;
+    event(game, { e: 'score', goal: true, side: scoringSide, scorer });
+    game.flash = 1;
+    if (game.overtime) {
+      game.winner = scoringSide;
+      game.phase = 'over';
+      game.overT = 0;
+      return;
+    }
+    game.phase = 'scored';
+    game.phaseT = 1.15;
+    game.ball.owner = -1;
+    game.ball.vx = game.ball.vy = 0;
+  }
+
+  function resetKickoff(game, concededSide) {
+    const half = game.players.length / 2;
+    game.players.forEach((p, i) => {
+      const pos = rosterPositions(game.players.length, i);
+      p.x = pos.x; p.y = pos.y; p.vx = p.vy = 0;
+      p.face = p.side === 0 ? 1 : -1;
+      p.prev = {};
+    });
+    const receiver = game.players.find((p) => p.side === concededSide) || game.players[0];
+    game.ball.owner = receiver.i;
+    game.ball.x = receiver.x + receiver.face * 20;
+    game.ball.y = CENTER_Y;
+    game.ball.vx = game.ball.vy = 0;
+  }
+
+  function step(game, dt) {
+    dt = clamp(Number(dt) || DT, 0, 0.05);
+    game.t += dt;
+    game.flash = Math.max(0, game.flash - dt * 1.8);
+    if (game.phase === 'over') { game.overT += dt; game.ev = []; return; }
+    if (game.phase === 'countdown') {
+      game.phaseT -= dt;
+      if (game.phaseT <= 0) { game.phase = 'play'; game.phaseT = 0; event(game, { e: 'kickoff' }); }
+      game.ev = game.ev.slice(-20);
+      return;
+    }
+    if (game.phase === 'scored') {
+      game.phaseT -= dt;
+      if (game.phaseT <= 0) { game.phase = 'play'; resetKickoff(game, game.players.find((p) => p.side === 1)?.side || 1); }
+      game.ev = game.ev.slice(-20);
+      return;
+    }
+    if (game.phase !== 'play') return;
+
+    if (!game.training && !game.overtime) {
+      game.remaining -= dt;
+      if (game.remaining <= 0) {
+        game.remaining = 0;
+        if (game.scores[0] === game.scores[1]) { game.overtime = true; event(game, { e: 'overtime' }); }
+        else { game.winner = game.scores[0] > game.scores[1] ? 0 : 1; game.phase = 'over'; game.overT = 0; }
+      }
+      if (game.phase !== 'play') { game.ev = game.ev.slice(-20); return; }
+    }
+
+    const ball = game.ball;
+    for (const p of game.players) {
+      const inp = p.inp || {};
+      p.tackleCd = Math.max(0, p.tackleCd - dt);
+      p.skillT = Math.max(0, p.skillT - dt);
+      const ax = (inp.r ? 1 : 0) - (inp.l ? 1 : 0);
+      const ay = (inp.d ? 1 : 0) - (inp.u ? 1 : 0);
+      if (ax) p.face = ax;
+      else if (p.side === 0 && p.x < W * 0.8) p.face = 1;
+      else if (p.side === 1 && p.x > W * 0.2) p.face = -1;
+      const [mx, my] = norm(ax, ay);
+      const moving = !!(ax || ay);
+      const boost = (inp.dash ? 1.22 : 1) * (p.skillT > 0 ? 1.22 : 1);
+      const max = 205 * p.stats.speed * boost;
+      const accel = 1050 * p.stats.speed;
+      if (moving) {
+        p.vx += mx * accel * dt;
+        p.vy += my * accel * dt;
+      } else {
+        p.vx *= Math.pow(0.08, dt);
+        p.vy *= Math.pow(0.08, dt);
+      }
+      const speed = len(p.vx, p.vy);
+      if (speed > max) { p.vx = p.vx / speed * max; p.vy = p.vy / speed * max; }
+      p.x = clamp(p.x + p.vx * dt, LEFT + 16, RIGHT - 16);
+      p.y = clamp(p.y + p.vy * dt, TOP + 16, BOTTOM - 16);
+      if (p.meter < 100 && ball.owner === p.i) p.meter = Math.min(100, p.meter + dt * 3.2);
+
+      if (inp.tackle && !p.prev.tackle && p.tackleCd <= 0) {
+        const owner = ball.owner >= 0 ? game.players[ball.owner] : null;
+        if (owner && owner.side !== p.side && len(owner.x - p.x, owner.y - p.y) < (p.special === 'mikel' ? 78 : 57)) {
+          ball.owner = p.i; p.tackleCd = 0.9; p.meter = Math.min(100, p.meter + 24);
+          owner.tackleCd = 0.55; owner.meter = Math.max(0, owner.meter - 12);
+          event(game, { e: 'tackle', p: p.i, target: owner.i });
+        } else if (ball.owner < 0 && len(ball.x - p.x, ball.y - p.y) < 46) {
+          ball.owner = p.i; p.tackleCd = 0.8; event(game, { e: 'control', p: p.i });
+        }
+      }
+
+      if (inp.z && !p.prev.z && p.meter >= 100) {
+        p.meter = 0; p.skillT = 2.8;
+        event(game, { e: 'skill', p: p.i, kind: p.special });
+        if (ball.owner === p.i) kick(game, p, true);
+      }
+      if (inp.x && !p.prev.x && ball.owner === p.i) kick(game, p, false);
+      if (inp.pass && !p.prev.pass && ball.owner === p.i) pass(game, p);
+      p.prev = Object.assign({}, inp);
+    }
+
+    if (ball.owner >= 0) {
+      const holder = game.players[ball.owner];
+      const dir = holder.face || (holder.side === 0 ? 1 : -1);
+      ball.x = holder.x + dir * 20;
+      ball.y = holder.y + 12 + Math.sin(game.t * 10) * 2;
+      ball.vx = holder.vx; ball.vy = holder.vy;
+    } else {
+      ball.x += ball.vx * dt;
+      ball.y += ball.vy * dt;
+      ball.vx *= Math.pow(0.28, dt);
+      ball.vy *= Math.pow(0.28, dt);
+      if (ball.y < TOP + 8 || ball.y > BOTTOM - 8) { ball.y = clamp(ball.y, TOP + 8, BOTTOM - 8); ball.vy *= -0.72; }
+      if (ball.x < LEFT + 6 || ball.x > RIGHT - 6) {
+        if (ball.y < GOAL_TOP || ball.y > GOAL_BOTTOM) { ball.x = clamp(ball.x, LEFT + 6, RIGHT - 6); ball.vx *= -0.72; }
+      }
+      if (ball.x <= LEFT + 3 && ball.y >= GOAL_TOP && ball.y <= GOAL_BOTTOM) {
+        const scorer = ball.vx < 0 ? game.players.find((p) => p.side === 1)?.i : null;
+        awardGoal(game, 1, scorer);
+      } else if (ball.x >= RIGHT - 3 && ball.y >= GOAL_TOP && ball.y <= GOAL_BOTTOM) {
+        const scorer = ball.vx > 0 ? game.players.find((p) => p.side === 0)?.i : null;
+        awardGoal(game, 0, scorer);
+      }
+      if (ball.owner < 0 && len(ball.vx, ball.vy) < 390) {
+        const nearest = game.players.map((p) => ({ p, d: len(ball.x - p.x, ball.y - p.y) }))
+          .sort((a, b) => a.d - b.d)[0];
+        if (nearest && nearest.d < 27) {
+          ball.owner = nearest.p.i;
+          event(game, { e: 'control', p: nearest.p.i });
+        }
+      }
+    }
+
+    if (game.phase === 'play' && game.flash <= 0.01) {
+      for (const p of game.players) {
+        const q = game.players.find((x) => x.i !== p.i && x.side !== p.side);
+        if (q && len(q.x - p.x, q.y - p.y) < 25) {
+          const [dx, dy] = norm(p.x - q.x, p.y - q.y);
+          p.x = clamp(p.x + dx * 0.5, LEFT + 16, RIGHT - 16);
+          p.y = clamp(p.y + dy * 0.5, TOP + 16, BOTTOM - 16);
+        }
+      }
+    }
+    game.ev = game.ev.slice(-24);
+  }
+
+  function newAI(difficulty) { return { difficulty: clamp(Number(difficulty) || 2, 1, 3), think: 0 }; }
+  function aiStep(game, index, ai, dt) {
+    const p = game.players[index];
+    if (!p || !ai) return;
+    ai.think -= dt;
+    const ball = game.ball, owner = ball.owner >= 0 ? game.players[ball.owner] : null;
+    const goalX = p.side === 0 ? RIGHT - 38 : LEFT + 38;
+    const inp = { l: false, r: false, u: false, d: false, x: false, z: false, pass: false, tackle: false };
+    const move = (tx, ty) => {
+      if (Math.abs(tx - p.x) > 10) { if (tx < p.x) inp.l = true; else inp.r = true; }
+      if (Math.abs(ty - p.y) > 10) { if (ty < p.y) inp.u = true; else inp.d = true; }
+    };
+    if (owner && owner.i === p.i) {
+      move(goalX, CENTER_Y + (p.y - CENTER_Y) * 0.15);
+      const distance = Math.abs(goalX - p.x);
+      if (distance < (ai.difficulty === 3 ? 460 : 350) && Math.random() < (ai.difficulty === 1 ? 0.025 : ai.difficulty === 2 ? 0.05 : 0.085)) inp.x = true;
+      if (p.meter >= 100 && distance < 570 && Math.random() < 0.012 * ai.difficulty) inp.z = true;
+      if (game.players.some((q) => q.side === p.side && q.i !== p.i && Math.abs(q.x - p.x) < 130) && Math.random() < 0.018) inp.pass = true;
+    } else if (owner && owner.side === p.side) {
+      move(clamp(owner.x + (p.side === 0 ? 150 : -150), LEFT + 40, RIGHT - 40), clamp(owner.y + 80, TOP + 30, BOTTOM - 30));
+    } else if (owner) {
+      move(owner.x, owner.y);
+      if (len(owner.x - p.x, owner.y - p.y) < 66) inp.tackle = true;
+    } else {
+      move(ball.x, ball.y);
+      if (len(ball.x - p.x, ball.y - p.y) < 50) inp.tackle = true;
+    }
+    if (Math.abs(goalX - p.x) > 300 && Math.random() < 0.025 * ai.difficulty) inp.dash = p.side === 0 ? 1 : -1;
+    setInput(p.inp, inp);
+  }
+
+  function snapshot(game) {
+    return {
+      sport: 'football', t: game.t, ph: game.phase, pt: game.phaseT, ot: game.overT,
+      sc: game.scores.slice(), w: game.winner, tm: game.remaining, intro: 0,
+      tp: game.phase === 'countdown' ? 1 : 0, overtime: game.overtime ? 1 : 0, flash: game.flash,
+      p: game.players.map((p) => ({
+        x: p.x, y: p.y, vx: p.vx, vy: p.vy, f: p.face, side: p.side, m: p.meter,
+        skill: p.special, skillT: p.skillT, hasBall: game.ball.owner === p.i ? 1 : 0,
+        tackleCd: p.tackleCd,
+      })),
+      b: { x: game.ball.x, y: game.ball.y, vx: game.ball.vx, vy: game.ball.vy, owner: game.ball.owner },
+      ev: game.ev.slice(),
+    };
+  }
+
+  function drawScene(ctx, view, dt) {
+    const s = view.s, info = view.info || [];
+    const colors = (playerIndex) => {
+      const p = info[playerIndex] || {};
+      return teams[(p.team | 0) % teams.length] || teams[0];
+    };
+    const rounded = (x, y, w, h, r) => {
+      ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fill();
+    };
+    ctx.save();
+    ctx.fillStyle = '#0b241e'; ctx.fillRect(0, 0, W, H);
+    const field = ctx.createLinearGradient(0, TOP, 0, BOTTOM);
+    field.addColorStop(0, '#267f4a'); field.addColorStop(1, '#155b39');
+    ctx.fillStyle = field; ctx.fillRect(LEFT, TOP, RIGHT - LEFT, BOTTOM - TOP);
+    for (let i = 0; i < 10; i++) {
+      ctx.fillStyle = i % 2 ? 'rgba(255,255,255,.025)' : 'rgba(0,0,0,.045)';
+      ctx.fillRect(LEFT + i * (RIGHT - LEFT) / 10, TOP, (RIGHT - LEFT) / 10, BOTTOM - TOP);
+    }
+    ctx.strokeStyle = 'rgba(255,255,255,.78)'; ctx.lineWidth = 3;
+    ctx.strokeRect(LEFT, TOP, RIGHT - LEFT, BOTTOM - TOP);
+    ctx.beginPath(); ctx.moveTo(W / 2, TOP); ctx.lineTo(W / 2, BOTTOM); ctx.stroke();
+    ctx.beginPath(); ctx.arc(W / 2, CENTER_Y, 68, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(W / 2, CENTER_Y, 4, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeRect(LEFT, CENTER_Y - 112, 134, 224);
+    ctx.strokeRect(RIGHT - 134, CENTER_Y - 112, 134, 224);
+    ctx.strokeRect(LEFT, CENTER_Y - 62, 54, 124);
+    ctx.strokeRect(RIGHT - 54, CENTER_Y - 62, 54, 124);
+    ctx.beginPath(); ctx.arc(LEFT + 134, CENTER_Y, 3, 0, Math.PI * 2); ctx.arc(RIGHT - 134, CENTER_Y, 3, 0, Math.PI * 2); ctx.fill();
+    const goal = (x, dir) => {
+      ctx.fillStyle = 'rgba(225,245,255,.12)'; ctx.fillRect(dir < 0 ? x - 24 : x, GOAL_TOP, 24, GOAL_BOTTOM - GOAL_TOP);
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 5; ctx.beginPath();
+      ctx.moveTo(x, GOAL_TOP); ctx.lineTo(x + (dir < 0 ? -24 : 24), GOAL_TOP);
+      ctx.lineTo(x + (dir < 0 ? -24 : 24), GOAL_BOTTOM); ctx.lineTo(x, GOAL_BOTTOM); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 1;
+      for (let y = GOAL_TOP + 9; y < GOAL_BOTTOM; y += 14) {
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (dir < 0 ? -24 : 24), y); ctx.stroke();
+      }
+    };
+    goal(LEFT, -1); goal(RIGHT, 1);
+
+    // Marcador y cronómetro.
+    ctx.fillStyle = 'rgba(7,14,24,.88)'; rounded(320, 12, 320, 52, 14);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#72d99b'; ctx.font = '900 12px Arial'; ctx.fillText('HOOPSTARS · FÚTBOL', W / 2, 23);
+    const score = s.sc || [0, 0];
+    ctx.fillStyle = '#fff'; ctx.font = '900 23px Arial Black, Arial';
+    ctx.fillText(score[0] + '  –  ' + score[1], W / 2, 48);
+    const clock = Number.isFinite(s.tm) ? Math.max(0, Math.ceil(s.tm)) + 's' : '∞';
+    ctx.textAlign = 'left'; ctx.fillStyle = '#fff'; ctx.font = '900 15px Arial';
+    ctx.fillText(clock, 44, 49);
+    ctx.textAlign = 'right'; ctx.fillText(s.overtime ? 'GOL DE ORO' : '60 HZ', 916, 49);
+
+    // Jugadores.
+    (s.p || []).forEach((p, i) => {
+      const palette = colors(i);
+      const radius = 16;
+      ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(p.x, p.y + 14, 19, 8, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = palette.c2 || '#18345a'; ctx.beginPath(); ctx.arc(p.x, p.y, radius + 2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = palette.c1 || '#42b8ff'; ctx.beginPath(); ctx.arc(p.x, p.y, radius - 2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.beginPath(); ctx.arc(p.x + (p.f || 1) * 5, p.y - 4, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.font = '800 10px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      const name = String(info[i] && info[i].name || ('J' + (i + 1))).slice(0, 13);
+      ctx.fillText(name, p.x, p.y + 21);
+      if (p.hasBall || p.m > 0) {
+        ctx.fillStyle = 'rgba(0,0,0,.55)'; rounded(p.x - 18, p.y + 34, 36, 4, 2);
+        ctx.fillStyle = p.m >= 100 ? '#ffe27a' : '#74e7a5'; rounded(p.x - 18, p.y + 34, 36 * clamp(p.m / 100, 0, 1), 4, 2);
+      }
+      if (p.skillT > 0) {
+        ctx.strokeStyle = '#ffe27a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, 23, 0, Math.PI * 2); ctx.stroke();
+      }
+    });
+
+    // Balón clásico con paneles negros.
+    const ball = s.b || { x: W / 2, y: CENTER_Y };
+    ctx.fillStyle = 'rgba(0,0,0,.26)'; ctx.beginPath(); ctx.ellipse(ball.x, ball.y + 10, 10, 4, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.strokeStyle = '#1c2633'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(ball.x, ball.y, 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#1d2938'; ctx.beginPath();
+    for (let i = 0; i < 5; i++) {
+      const a = -Math.PI / 2 + i * Math.PI * 2 / 5 + s.t * 3;
+      const x = ball.x + Math.cos(a) * 3.5, y = ball.y + Math.sin(a) * 3.5;
+      if (!i) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.closePath(); ctx.fill();
+    if (s.flash > 0) {
+      ctx.fillStyle = 'rgba(255,255,255,' + (s.flash * 0.2) + ')'; ctx.fillRect(0, 0, W, H);
+      ctx.textAlign = 'center'; ctx.font = '900 42px Arial Black, Arial'; ctx.fillStyle = '#fff';
+      ctx.shadowColor = '#ffe27a'; ctx.shadowBlur = 20; ctx.fillText('¡GOOOOOOL!', W / 2, H / 2 - 12); ctx.shadowBlur = 0;
+    }
+    if (s.ph === 'countdown') {
+      ctx.fillStyle = 'rgba(0,0,0,.38)'; ctx.fillRect(0, 0, W, H);
+      ctx.textAlign = 'center'; ctx.font = '900 62px Arial Black, Arial'; ctx.fillStyle = '#fff';
+      ctx.fillText(Math.max(1, Math.ceil(s.pt)), W / 2, H / 2 + 20);
+    }
+    if (s.ph === 'over') {
+      ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.fillRect(0, 0, W, H);
+      ctx.textAlign = 'center'; ctx.font = '900 34px Arial Black, Arial'; ctx.fillStyle = '#fff';
+      ctx.fillText('FINAL DEL PARTIDO', W / 2, H / 2);
+    }
+    ctx.restore();
+  }
+
+  return { W, H, DT, createGame, step, snapshot, setInput, newAI, aiStep, drawScene };
+});
