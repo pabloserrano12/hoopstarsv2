@@ -40,6 +40,10 @@
       </div>
     </div>
 
+    <label class="setrow sport-select">Deporte
+      <select id="sportMode"><option value="basketball">🏀 Baloncesto</option><option value="football">⚽ Fútbol</option></select>
+    </label>
+
     <div class="grid">
       <div class="card">
         <h3>🌐 Online</h3>
@@ -94,6 +98,9 @@
       </div>
       <div class="card">
         <h3>Ajustes del torneo</h3>
+        <label class="setrow">Deporte
+          <select id="pSport"><option value="basketball">🏀 Baloncesto</option><option value="football">⚽ Fútbol</option></select>
+        </label>
         <label class="setrow">Duración de cada partido
           <select id="pDur"><option value="30">30 s</option><option value="60">60 s</option><option value="90">90 s</option><option value="120">120 s</option></select>
         </label>
@@ -137,12 +144,17 @@
     <div id="touch" class="hidden">
       <div class="tl">
         <button data-k="l">◀</button><button data-k="r">▶</button>
+        <button data-k="u" class="football-dir">▲</button><button data-k="d" class="football-dir">▼</button>
       </div>
       <div class="tr">
-        <button data-k="z" class="big sup">Z<small>SUPER</small></button>
-        <button data-k="x" class="big">X<small>ROBAR</small></button>
-        <button data-k="d" class="big">↓<small>AMAGO</small></button>
-        <button data-k="u" class="big hot">↑<small>TIRO</small></button>
+        <button data-k="z" class="big sup basketball-only">Z<small>SUPER</small></button>
+        <button data-k="x" class="big basketball-only">X<small>ROBAR</small></button>
+        <button data-k="d" class="big basketball-only">↓<small>AMAGO</small></button>
+        <button data-k="u" class="big hot basketball-only">↑<small>TIRO</small></button>
+        <button data-k="x" class="big hot football-only">X<small>CHUTAR</small></button>
+        <button data-k="pass" class="big football-only">C<small>PASAR</small></button>
+        <button data-k="tackle" class="big football-only">V<small>ENTRADA</small></button>
+        <button data-k="z" class="big sup football-only">Z<small>HABILIDAD</small></button>
       </div>
     </div>
   </div>
@@ -152,6 +164,7 @@
 <div id="toast" class="hidden"></div>
 
 <script src="sim.js"></script>
+<script src="football.js"></script>
 <script src="render.js"></script>
 <script src="client.js"></script>
 </body>

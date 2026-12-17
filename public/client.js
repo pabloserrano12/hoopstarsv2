@@ -9,7 +9,7 @@
 
   // ---------------------------------------------------------------- estado
   const app = {
-    name: '', char: 0, team: 0, buildMode: 'preset', build: Sim.normalizeBuild(), animations: Sim.normalizeAnimations(),
+    name: '', char: 0, team: 0, sport: 'basketball', buildMode: 'preset', build: Sim.normalizeBuild(), animations: Sim.normalizeAnimations(),
     ws: null, myId: null, party: null, screen: 'menu', mode: null,
     match: null, you: -1, snap: null, disp: null, local: null, lt: null, paused: false, ended: false,
     lastIn: '', lastCd: null, muted: false, account: null, accountToken: '',
@@ -59,6 +59,7 @@
     try {
       const p = JSON.parse(localStorage.getItem('hoopstars.profile') || '{}');
       app.name = (p.name || '').slice(0, 14);
+      app.sport = p.sport === 'football' ? 'football' : 'basketball';
       app.char = (p.char | 0) % CHARS.length;
       app.team = (p.team | 0) % TEAMS.length;
       app.buildMode = p.buildMode === 'custom' ? 'custom' : 'preset';
@@ -74,13 +75,13 @@
   }
   function saveProfile() {
     const customBuild = app.buildMode === 'custom';
-    try { localStorage.setItem('hoopstars.profile', JSON.stringify({ name: app.name, char: app.char, team: app.team, buildMode: app.buildMode, build: app.build, animations: app.animations, muted: app.muted, shop: app.shop, customization: app.customization })); } catch (e) { /* ignore */ }
+    try { localStorage.setItem('hoopstars.profile', JSON.stringify({ name: app.name, char: app.char, team: app.team, sport: app.sport, buildMode: app.buildMode, build: app.build, animations: app.animations, muted: app.muted, shop: app.shop, customization: app.customization })); } catch (e) { /* ignore */ }
     send({ t: 'profile', name: app.name, char: app.char, team: app.team, customBuild, build: app.build, animations: app.animations, customization: app.customization });
     syncAccountProfile();
   }
   function accountProfileData() {
     return {
-      name: app.name, char: app.char, team: app.team,
+      name: app.name, char: app.char, team: app.team, sport: app.sport,
       buildMode: app.buildMode, build: app.build, animations: app.animations, muted: app.muted,
       shop: app.shop, customization: app.customization,
     };
@@ -103,6 +104,7 @@
   function applyAccountProfile(profile) {
     if (!profile || typeof profile !== 'object') return;
     app.name = String(profile.name || app.account.username || 'Jugador').slice(0, 14);
+    app.sport = profile.sport === 'football' ? 'football' : 'basketball';
     app.char = ((profile.char | 0) % CHARS.length + CHARS.length) % CHARS.length;
     app.team = ((profile.team | 0) % TEAMS.length + TEAMS.length) % TEAMS.length;
     app.buildMode = profile.buildMode === 'custom' ? 'custom' : 'preset';
@@ -253,8 +255,10 @@
       '<svg class="shop-bag" viewBox="0 0 32 32" aria-hidden="true"><path d="M5 11h22l-2 17H7L5 11Z" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M11 12V9a5 5 0 0 1 10 0v3" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M11 17h10" stroke="currentColor" stroke-width="2"/></svg>' +
       '<span>TIENDA DE PERSONALIZACIÓN</span><b><svg class="currency-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M14.8 8.3c-.6-.7-1.6-1.1-2.8-1.1-1.5 0-2.5.7-2.5 1.8 0 2.8 5.2 1.1 5.2 4.1 0 1.2-1.1 2-2.8 2-1.3 0-2.4-.5-3.1-1.3M12 5.5v13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg> ' + app.shop.coins + '</b><small>Uniformes · colores · frases · público</small>';
     $('#muteBtn').textContent = app.muted ? '🔇 Sonido' : '🔊 Sonido';
-    $('#onlineQueueBtn').textContent = +$('#onlineMode').value === 2 ? 'Partida rápida 2v2' : 'Partida rápida 1v1';
-    $('#cpuQuickBtn').textContent = +$('#cpuMode').value === 2 ? 'Partida rápida 2v2 vs CPU' : 'Partida rápida vs CPU';
+    $('#sportMode').value = app.sport;
+    const sportLabel = app.sport === 'football' ? 'fútbol' : 'baloncesto';
+    $('#onlineQueueBtn').textContent = (app.sport === 'football' ? '⚽ ' : '🏀 ') + (+$('#onlineMode').value === 2 ? 'Partida rápida 2v2' : 'Partida rápida 1v1') + ' · ' + sportLabel;
+    $('#cpuQuickBtn').textContent = (app.sport === 'football' ? '⚽ ' : '🏀 ') + (+$('#cpuMode').value === 2 ? 'Partida rápida 2v2 vs CPU' : 'Partida rápida vs CPU') + ' · ' + sportLabel;
   }
   function shopArtwork(category, item) {
     const color = /^#[\da-f]{6}$/i.test(item.accent) ? item.accent : '#9fb2da';
@@ -543,7 +547,7 @@
         break;
       case 'toast': toast(m.msg); break;
       case 'queue':
-        if (m.state === 'waiting') showPanel('<div class="panel"><h2>Buscando rival…</h2><p>Esperando jugadores para ' + (m.size === 4 ? 'una partida 2v2' : 'un partido 1v1') + ' online.</p><p>⏳</p><button class="btn danger" data-act="queue-cancel">Cancelar</button></div>');
+        if (m.state === 'waiting') showPanel('<div class="panel"><h2>Buscando rival…</h2><p>Esperando jugadores para ' + (m.size === 4 ? 'una partida 2v2' : 'un partido 1v1') + ' de ' + (m.sport === 'football' ? 'fútbol' : 'baloncesto') + ' online.</p><p>⏳</p><button class="btn danger" data-act="queue-cancel">Cancelar</button></div>');
         break;
       case 'match_start': startOnlineMatch(m); break;
       case 'snap': onSnap(m); break;
@@ -555,7 +559,7 @@
       case 'party_left': app.party = null; hidePanel(); showScreen('menu'); break;
       case 'chat': addChat(m.name, m.text); break;
       case 'challenge':
-        showPanel('<div class="panel"><h2>¡Reto!</h2><p><b>' + esc(m.name) + '</b> te reta a un 1v1 de ' + m.dur + ' s.</p>' +
+        showPanel('<div class="panel"><h2>¡Reto!</h2><p><b>' + esc(m.name) + '</b> te reta a un 1v1 de ' + (m.sport === 'football' ? 'fútbol' : 'baloncesto') + ' de ' + m.dur + ' s.</p>' +
           '<button class="btn primary" data-act="chal-yes" data-id="' + m.from + '">Aceptar</button><button class="btn" data-act="chal-no" data-id="' + m.from + '">Rechazar</button></div>');
         break;
       case 'rematch_req': { const el = $('#rmInfo'); if (el) el.textContent = 'Tu rival quiere la revancha.'; else toast('Tu rival quiere la revancha.'); break; }
@@ -567,7 +571,7 @@
   // ----------------------------------------------------------- partida online
   function startOnlineMatch(m) {
     hidePanel();
-    app.mode = 'online'; app.match = m; app.you = m.you; app.snap = null; app.disp = null; app.ended = false; app.paused = false;
+    app.mode = 'online'; app.match = m; app.sport = m.sport === 'football' ? 'football' : 'basketball'; app.you = m.you; app.snap = null; app.disp = null; app.ended = false; app.paused = false;
     app.local = null; app.lastIn = ''; app.lastCd = null;
     R.resetFx(); resetInputs();
     showScreen('game');
@@ -617,7 +621,11 @@
     if (app.mode !== 'online' || !app.match || m.mid !== app.match.mid) return;
     const s = m.s;
     const fc = fxCtx();
-    for (const e of s.ev) { recordShopEvent(e); R.onEvent(e, fc); }
+    for (const e of s.ev) {
+      recordShopEvent(e);
+      if (app.sport === 'football') { if (e.e === 'score') R.sfx('score'); else if (e.e === 'tackle') R.sfx('block'); else if (e.e === 'shot' || e.e === 'pass') R.sfx('shot'); else if (e.e === 'skill') R.sfx('super'); }
+      else R.onEvent(e, fc);
+    }
     app.snap = s;
     if (!app.disp) app.disp = JSON.parse(JSON.stringify(s));
   }
@@ -625,7 +633,8 @@
   function updateDisp(dt) {
     const s = app.snap, d = app.disp;
     if (!s || !d) return;
-    d.t = s.t; d.ph = s.ph; d.pt = s.pt; d.ot = s.ot; d.sc = s.sc; d.w = s.w; d.tr = s.tr; d.tp = s.tp; d.intro = s.intro; d.sp = s.sp;
+    d.t = s.t; d.ph = s.ph; d.pt = s.pt; d.ot = s.ot; d.sc = s.sc; d.w = s.w; d.tr = s.tr; d.tp = s.tp; d.intro = s.intro; d.sp = s.sp; d.tm = s.tm; d.overtime = s.overtime; d.flash = s.flash; d.sport = s.sport; d.ev = s.ev;
+    if (s.keepers) d.keepers = s.keepers.map((keeper) => Object.assign({}, keeper));
     const k = 1 - Math.exp(-dt * 26);
     for (let i = 0; i < s.p.length; i++) {
       const tp = s.p[i], dp = d.p[i];
@@ -679,6 +688,8 @@
 
   function startLocal(o) {
     hidePanel();
+    const sport = o.sport === 'football' || (!o.sport && app.sport === 'football') ? 'football' : 'basketball';
+    const engine = sport === 'football' ? FootballSim : Sim;
     const size = o.size === 2 || (o.players && o.players.length === 4) ? 2 : 1;
     let info = o.players ? o.players.map((player) => Object.assign({}, player)) : [myInfo(), o.opp || randOpp(app.team)];
     if (size === 2 && !o.players) {
@@ -693,10 +704,10 @@
       info[0] = Object.assign({}, info[0], { side: 0 }); info[1] = Object.assign({}, info[1], { side: 0 });
       info[2] = Object.assign({}, info[2], { side: 1 }); info[3] = Object.assign({}, info[3], { side: 1 });
     }
-    const countdown = o.training ? 3 : Sim.FIT_ENTRY_SECONDS + info.length * Sim.FIT_PLAYER_SECONDS;
-    const g = Sim.createGame({ duration: o.training ? 60 : 60, training: !!o.training, players: info, countdown, intro: !o.training });
-    const ai = info.map((player, index) => index === 0 ? null : Sim.newAI(o.training ? 0 : (o.diff || 2)));
-    app.local = { g, ai, acc: 0, info, kind: o.kind, diff: o.diff, training: !!o.training, endShown: false, opts: Object.assign({}, o, { size }), matchKey: 'local:' + Date.now() };
+    const countdown = sport === 'football' || o.training ? 3 : Sim.FIT_ENTRY_SECONDS + info.length * Sim.FIT_PLAYER_SECONDS;
+    const g = engine.createGame({ duration: o.training ? 60 : 60, training: !!o.training, players: info, countdown, intro: !o.training });
+    const ai = info.map((player, index) => index === 0 ? null : engine.newAI(o.training ? 0 : (o.diff || 2)));
+    app.local = { g, ai, engine, sport, acc: 0, info, kind: o.kind, diff: o.diff, training: !!o.training, endShown: false, opts: Object.assign({}, o, { size, sport }), matchKey: 'local:' + Date.now() };
     app.mode = 'local'; app.match = null; app.you = 0; app.paused = false; app.ended = false; app.lastCd = null;
     R.resetFx(); resetInputs();
     showScreen('game');
@@ -709,10 +720,14 @@
     L.acc = Math.min(0.1, L.acc + dt);
     const fc = fxCtx();
     while (L.acc >= DT) {
-      for (let i = 1; i < L.ai.length; i++) Sim.aiStep(L.g, i, L.ai[i], DT);
-      Sim.step(L.g, DT);
+      for (let i = 1; i < L.ai.length; i++) L.engine.aiStep(L.g, i, L.ai[i], DT);
+      L.engine.step(L.g, DT);
       L.acc -= DT;
-      for (const e of L.g.ev) { recordShopEvent(e); R.onEvent(e, fc); }
+      for (const e of L.g.ev) {
+        recordShopEvent(e);
+        if (L.sport === 'football') { if (e.e === 'score') R.sfx('score'); else if (e.e === 'tackle') R.sfx('block'); else if (e.e === 'shot' || e.e === 'pass') R.sfx('shot'); else if (e.e === 'skill') R.sfx('super'); }
+        else R.onEvent(e, fc);
+      }
       L.g.ev = [];
     }
     if (L.g.phase === 'over' && L.g.overT > 1.8 && !L.endShown) { L.endShown = true; onLocalEnd(); }
@@ -734,6 +749,7 @@
   // ------------------------------------------------------- torneo local (vs CPU)
   const pairUp = (list) => { const r = []; for (let i = 0; i < list.length; i += 2) r.push({ a: list[i], b: list[i + 1] == null ? null : list[i + 1], w: null, sc: null }); return r; };
   function ltStart() {
+    const sport = $('#sportMode').value === 'football' ? 'football' : 'basketball';
     const diff = +$('#diffSel').value;
     const size = +$('#cpuMode').value === 2 ? 2 : 1;
     const pool = ['Max', 'Luna', 'Rayo', 'Kira', 'Dani', 'Zeta', 'Toni', 'Nova', 'Biel', 'Ari', 'Leo', 'Mia'];
@@ -756,14 +772,14 @@
     }
     const order = [0, ...entrants.slice(1).map((_, i) => i + 1).sort(() => Math.random() - 0.5)];
     const names = {}; entrants.forEach((entry, i) => { names[i] = entry.name; });
-    app.lt = { entrants, diff, size, tr: { fmt: 'elim', status: 'running', round: 0, champion: null, names, rounds: [pairUp(order)], nextIn: 0 } };
+    app.lt = { entrants, diff, size, sport, tr: { fmt: 'elim', status: 'running', round: 0, champion: null, names, rounds: [pairUp(order)], nextIn: 0 } };
     ltShow();
   }
   function ltMySlot() { const tr = app.lt.tr; return tr.rounds[tr.round].find((s) => s.a === 0 || s.b === 0); }
   function ltShow(msg) {
     const lt = app.lt, tr = lt.tr;
     const alive = tr.status === 'running';
-    let h = '<div class="panel tournament-panel" style="min-width:min(760px,94vw)"><h2>Torneo</h2>' +
+    let h = '<div class="panel tournament-panel" style="min-width:min(760px,94vw)"><h2>Torneo de ' + (lt.sport === 'football' ? 'fútbol ⚽' : 'baloncesto 🏀') + '</h2>' +
       (tr.status === 'done' ? tournamentPodiumHTML(tr) : '') +
       (msg ? '<p>' + msg + '</p>' : '') + bracketHTML(tr);
     if (alive) h += '<button class="btn primary" data-act="lt-play">Jugar mi partido</button><button class="btn" data-act="lt-exit">Abandonar torneo</button>';
@@ -807,7 +823,8 @@
   function ltSim(slot) {
     if (slot.b == null) { slot.w = slot.a; return; }
     const aw = Math.random() < 0.5;
-    const hi = 18 + Math.floor(Math.random() * 14), lo = Math.max(4, hi - 2 - Math.floor(Math.random() * 12));
+    const hi = app.lt.sport === 'football' ? 1 + Math.floor(Math.random() * 5) : 18 + Math.floor(Math.random() * 14);
+    const lo = app.lt.sport === 'football' ? Math.floor(Math.random() * Math.max(1, hi)) : Math.max(4, hi - 2 - Math.floor(Math.random() * 12));
     slot.w = aw ? slot.a : slot.b; slot.sc = aw ? [hi, lo] : [lo, hi];
   }
   function ltAdvance() {
@@ -838,7 +855,7 @@
       ...lt.entrants[0].players.map((player) => Object.assign({}, player, { side: 0 })),
       ...lt.entrants[oppId].players.map((player) => Object.assign({}, player, { side: 1 })),
     ];
-    startLocal({ kind: 'tourney', size: lt.size, diff: lt.diff, players });
+    startLocal({ kind: 'tourney', size: lt.size, diff: lt.diff, players, sport: lt.sport });
   }
 
   // ----------------------------------------------------------------- bracket
@@ -850,7 +867,7 @@
     return '<div class="bm' + (s.live ? ' live' : '') + '">' + rowA + rowB + '</div>';
   }
   function bracketHTML(tr) {
-    let h = '';
+    let h = tr.sport ? '<p class="tourney-sport">' + (tr.sport === 'football' ? '⚽ TORNEO DE FÚTBOL' : '🏀 TORNEO DE BALONCESTO') + '</p>' : '';
     if (tr.champion != null) h += '<div class="champ">🏆 ' + nameOf(tr, tr.champion) + '</div>';
     if (tr.fmt === 'elim') {
       h += '<div class="bracket">';
@@ -893,11 +910,12 @@
         '</span>' + (m.id === p.host ? '<span class="tag">👑</span>' : '') + (m.id === me ? '<span class="tag">(tú)</span>' : '') + (m.busy ? '<span class="tag busy">jugando</span>' : '') +
         (canChal ? '<button class="btn small" data-act="challenge" data-id="' + m.id + '">Retar</button>' : '') + '</div>';
     }).join('');
-    const dur = $('#pDur'), fmt = $('#pFmt'), mode = $('#pMode');
+    const dur = $('#pDur'), fmt = $('#pFmt'), mode = $('#pMode'), sport = $('#pSport');
     if (document.activeElement !== dur) dur.value = String(p.settings.dur);
     if (document.activeElement !== fmt) fmt.value = p.settings.fmt;
     if (document.activeElement !== mode) mode.value = String(p.settings.mode || 1);
-    dur.disabled = fmt.disabled = mode.disabled = !isHost || running;
+    if (document.activeElement !== sport) sport.value = p.settings.sport || 'basketball';
+    dur.disabled = fmt.disabled = mode.disabled = sport.disabled = !isHost || running;
     $('#pStart').classList.toggle('hidden', !isHost || running);
     $('#pStart').disabled = p.members.length < (mode.value === '2' ? 4 : 2);
     $('#pStop').classList.toggle('hidden', !(isHost && running));
@@ -927,20 +945,22 @@
   $('#pDur').addEventListener('change', (e) => send({ t: 'party_set', dur: +e.target.value }));
   $('#pFmt').addEventListener('change', (e) => send({ t: 'party_set', fmt: e.target.value }));
   $('#pMode').addEventListener('change', (e) => send({ t: 'party_set', mode: +e.target.value }));
+  $('#pSport').addEventListener('change', (e) => send({ t: 'party_set', sport: e.target.value }));
+  $('#sportMode').addEventListener('change', (e) => { app.sport = e.target.value === 'football' ? 'football' : 'basketball'; saveProfile(); renderMenu(); updateTouch(); });
 
   // ---------------------------------------------------------------- controles
-  const KEYMAP = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', KeyX: 'x', KeyL: 'x', KeyZ: 'z', KeyK: 'z' };
+  const KEYMAP = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', KeyX: 'x', KeyL: 'x', KeyZ: 'z', KeyK: 'z', KeyC: 'pass', KeyV: 'tackle' };
   const held = {}, touch = {}, lastTap = { l: 0, r: 0 };
   function resetInputs() { for (const k in held) delete held[k]; for (const k in touch) touch[k] = false; $$('#touch button').forEach((b) => b.classList.remove('on')); app.lastIn = ''; pushInput(); }
   function curInput() {
-    const s = { l: false, r: false, u: false, d: false, x: false, z: false };
+    const s = { l: false, r: false, u: false, d: false, x: false, z: false, pass: false, tackle: false };
     for (const c in held) { const a = KEYMAP[c]; if (a) s[a] = true; }
     for (const k in touch) if (touch[k]) s[k] = true;
     return s;
   }
   function pushInput(dash) {
     const s = curInput(); if (dash) s.dash = dash;
-    if (app.mode === 'local' && app.local && !app.paused) Sim.setInput(app.local.g.players[0].inp, s);
+    if (app.mode === 'local' && app.local && !app.paused) app.local.engine.setInput(app.local.g.players[0].inp, s);
     else if (app.mode === 'online' && app.you >= 0) {
       const k = JSON.stringify(s);
       if (dash || k !== app.lastIn) { app.lastIn = k; send(Object.assign({ t: 'in' }, s)); }
@@ -976,7 +996,7 @@
 
   // táctil
   const isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
-  function updateTouch() { $('#touch').classList.toggle('hidden', !(isTouch && app.screen === 'game')); }
+  function updateTouch() { $('#touch').classList.toggle('hidden', !(isTouch && app.screen === 'game')); $('#touch').classList.toggle('football', app.sport === 'football'); }
   $$('#touch button').forEach((b) => {
     const k = b.dataset.k;
     const down = (e) => {
@@ -996,7 +1016,15 @@
 
   // -------------------------------------------------------------------- pausa
   function controlsHTML(backAct) {
-    return '<div class="panel"><h2>Controles</h2><table class="keys">' +
+    if (app.sport === 'football') return '<div class="panel"><h2>Controles de fútbol</h2><table class="keys">' +
+      '<tr><td><kbd>←</kbd> <kbd>→</kbd> · <kbd>A</kbd> <kbd>D</kbd></td><td>Desplazarte por el campo</td></tr>' +
+      '<tr><td><kbd>↑</kbd> <kbd>↓</kbd> · <kbd>W</kbd> <kbd>S</kbd></td><td>Subir y bajar por el campo</td></tr>' +
+      '<tr><td><kbd>X</kbd> · <kbd>L</kbd></td><td>Chutar a portería cuando tienes el balón</td></tr>' +
+      '<tr><td><kbd>C</kbd></td><td>Pasar al compañero</td></tr>' +
+      '<tr><td><kbd>V</kbd></td><td>Entrar para robar o recuperar el balón</td></tr>' +
+      '<tr><td><kbd>Z</kbd> · <kbd>K</kbd></td><td>Habilidad especial cuando la barra está llena</td></tr>' +
+      '<tr><td><kbd>Esc</kbd></td><td>Pausa</td></tr></table><button class="btn primary" data-act="' + backAct + '">Volver</button></div>';
+    return '<div class="panel"><h2>Controles</h2><table class="keys">'
       '<tr><td><kbd>←</kbd> <kbd>→</kbd> · <kbd>A</kbd> <kbd>D</kbd></td><td>Moverte</td></tr>' +
       '<tr><td><kbd>↑</kbd> · <kbd>W</kbd></td><td>Mantén para cargar el tiro y suelta para fijar la precisión. Sin balón: saltar para bloquear.</td></tr>' +
       '<tr><td><kbd>↓</kbd> · <kbd>S</kbd></td><td>Amagar (con balón). Sin balón: brazos arriba para defender y bloquear.</td></tr>' +
@@ -1056,7 +1084,7 @@
       case 'pause': togglePause(); break;
       case 'resume': hidePanel(); app.paused = false; resetInputs(); break;
 
-      case 'quick-online': connect().then(() => send({ t: 'queue', size: +$('#onlineMode').value === 2 ? 4 : 2 })).catch(() => toast('No se pudo conectar con el servidor.')); break;
+      case 'quick-online': connect().then(() => send({ t: 'queue', size: +$('#onlineMode').value === 2 ? 4 : 2, sport: app.sport })).catch(() => toast('No se pudo conectar con el servidor.')); break;
       case 'queue-cancel': send({ t: 'unqueue' }); hidePanel(); break;
       case 'party-create': connect().then(() => send({ t: 'party_create' })).catch(() => toast('No se pudo conectar con el servidor.')); break;
       case 'party-join': {
@@ -1087,7 +1115,7 @@
       case 'leave-match': send({ t: 'leave_match' }); exitToMenu(); break;
       case 'back-party': send(app.you < 0 ? { t: 'unspectate' } : { t: 'leave_match' }); exitToMenu(); break;
 
-      case 'quick-cpu': startLocal({ kind: 'quick', diff: +$('#diffSel').value, size: +$('#cpuMode').value }); break;
+      case 'quick-cpu': startLocal({ kind: 'quick', diff: +$('#diffSel').value, size: +$('#cpuMode').value, sport: app.sport }); break;
       case 'training': startLocal({ kind: 'training', training: true }); break;
       case 'local-rematch': startLocal(app.local ? app.local.opts : { kind: 'quick', diff: 2 }); break;
       case 'exit-local': exitToMenu(); break;
@@ -1109,10 +1137,10 @@
   function getView(t) {
     if (app.mode === 'local' && app.local) {
       const L = app.local;
-      return { s: Sim.snapshot(L.g), info: L.info, you: 0, t, cdSub: L.training ? 'Entrenamiento' : (L.kind === 'tourney' ? 'Torneo' : '¡Suerte!') };
+      return { s: L.engine.snapshot(L.g), info: L.info, you: 0, sport: L.sport, t, cdSub: L.training ? 'Entrenamiento' : (L.kind === 'tourney' ? 'Torneo' : '¡Suerte!') };
     }
     if (app.mode === 'online' && app.disp && app.match) {
-      return { s: app.disp, info: app.match.players, you: app.you, t, cdSub: app.you < 0 ? 'Espectador' : app.match.label };
+      return { s: app.disp, info: app.match.players, you: app.you, sport: app.sport, t, cdSub: app.you < 0 ? 'Espectador' : app.match.label };
     }
     return null;
   }
@@ -1126,7 +1154,7 @@
       const v = getView(t);
       if (v) {
         $('#touch').classList.toggle('intro-active', !!v.s.intro);
-        R.drawScene(ctx, v, dt);
+        if (v.sport === 'football') FootballSim.drawScene(ctx, v, dt); else R.drawScene(ctx, v, dt);
         const s = v.s;
         if (s.ph === 'countdown' && s.tp && !s.intro) {
           const n = Math.ceil(s.pt);
@@ -1138,7 +1166,7 @@
         }
         if (app.mode === 'local' && app.local.training) {
           ctx.save(); ctx.font = '700 13px Arial'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(0,0,0,.55)'; R.rr(ctx, W / 2 - 360, H - 30, 720, 22, 10); ctx.fill();
-          ctx.fillStyle = '#fff'; ctx.fillText('ENTRENAMIENTO · Mantén ↑ y suelta para tirar · ↓ amago · X robar · Z supertirada · R reiniciar', W / 2, H - 14); ctx.restore();
+          ctx.fillStyle = '#fff'; ctx.fillText(app.local.sport === 'football' ? 'ENTRENAMIENTO · Flechas para moverte · X chutar · C pasar · V entrada · Z habilidad · R reiniciar' : 'ENTRENAMIENTO · Mantén ↑ y suelta para tirar · ↓ amago · X robar · Z supertirada · R reiniciar', W / 2, H - 14); ctx.restore();
         }
       }
     } else if (app.screen === 'menu') {

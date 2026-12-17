@@ -1,6 +1,8 @@
-# HoopStars V2 🏀
+# HoopStars V2 🏀⚽
 
-Baloncesto callejero 1v1 y 2v2 para el navegador, con **partidas online (un jugador por ordenador)**, **parties con código**, **retos amistosos**, **torneos**, presentación de jugadores y una tienda de personalización.
+Baloncesto y fútbol arcade 1v1 y 2v2 para el navegador, con **partidas online**, **parties con código**, **retos amistosos**, **torneos**, presentación de jugadores y una tienda de personalización.
+
+Elige el deporte en la página principal. La elección se aplica a los partidos rápidos y a los torneos contra CPU. En una party, el anfitrión elige el deporte en los ajustes del torneo; los partidos, retos y rondas usan esa modalidad.
 
 Sin dependencias: solo Node.js (≥ 18). El servidor incluye su propio WebSocket.
 
@@ -17,6 +19,19 @@ Sin dependencias: solo Node.js (≥ 18). El servidor incluye su propio WebSocket
 | Pausa / menú | `Esc` |
 
 En móvil y tablet aparecen botones táctiles (doble toque en ◀ ▶ para correr).
+
+### Fútbol
+
+| Acción | Teclas |
+|---|---|
+| Moverse por el campo | `←` `→` `↑` `↓` (o `W` `A` `S` `D`) |
+| Chutar | `X` (o `L`) |
+| Pasar al compañero | `C` |
+| Entrada para robar / recuperar | `V` |
+| Habilidad especial SUPER | `Z` (o `K`) |
+| Pausa / menú | `Esc` |
+
+El fútbol tiene campo en dos dimensiones, posesión, pases, entradas, porteros que se desplazan para intentar detener los tiros, goles, reloj y prórroga a gol de oro. La barra SUPER se carga mientras conservas la pelota; al activarla, la habilidad equipada modifica el tiro o el movimiento. Las habilidades de la tienda —como Bird, Catapult, Gonzalo, Alex, Antman, Hugi/Soccer y las demás técnicas— tienen efectos propios en este modo. En móvil aparecen controles táctiles específicos para fútbol.
 
 ## Reglas
 
