@@ -64,3 +64,49 @@ test('CPU decision-making emits movement or play actions without throwing', () =
   assert.doesNotThrow(() => Football.aiStep(game, 1, ai, Football.DT));
   assert.ok(game.players[1].inp);
 });
+
+
+test('after conceding a goal, kickoff possession goes to the team that conceded', () => {
+  const game = Football.createGame({ countdown: 0, players: [{ side: 0 }, { side: 1 }] });
+  game.ball.owner = -1;
+  game.ball.x = 925;
+  game.ball.y = 280;
+  game.ball.vx = 420;
+  game.ball.vy = 0;
+  Football.step(game, Football.DT);
+  assert.deepEqual(game.scores, [1, 0]);
+  for (let i = 0; i < 80 && game.phase === 'scored'; i++) Football.step(game, Football.DT);
+  assert.equal(game.phase, 'play');
+  assert.equal(game.players[game.ball.owner].side, 1);
+});
+
+test('each equipped football special produces its own powered kick', () => {
+  for (const special of ['stick', 'bird', 'catapult-bomb', 'guillermo', 'gonzalo', 'serrano', 'mikel', 'herrer', 'alex', 'nico', 'antman', 'soccer']) {
+    const game = Football.createGame({ countdown: 0, players: [{ customization: { special } }, { team: 1 }] });
+    const player = game.players[0];
+    player.meter = 100;
+    Football.setInput(player.inp, { z: true });
+    Football.step(game, Football.DT);
+    assert.ok(game.ev.some((item) => item.e === 'skill' && item.kind === special), special + ' skill event');
+    assert.ok(game.ev.some((item) => item.e === 'shot' && item.special === special), special + ' kick event');
+    assert.equal(game.ball.owner, -1, special + ' should release the ball');
+    assert.equal(player.meter, 0, special + ' should spend the meter');
+  }
+});
+
+test('football overtime finishes on the next goal', () => {
+  const game = Football.createGame({ countdown: 0, duration: 10 });
+  game.remaining = Football.DT / 2;
+  game.scores = [2, 2];
+  Football.step(game, Football.DT);
+  assert.equal(game.overtime, true);
+  assert.equal(game.phase, 'play');
+  game.ball.owner = -1;
+  game.ball.x = 925;
+  game.ball.y = 280;
+  game.ball.vx = 420;
+  game.ball.vy = 0;
+  Football.step(game, Football.DT);
+  assert.equal(game.phase, 'over');
+  assert.equal(game.winner, 0);
+});
