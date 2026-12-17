@@ -50,7 +50,7 @@
     });
     const countdown = options.countdown == null ? 3 : Math.max(0, Number(options.countdown) || 0);
     const game = {
-      sport: 'football', players, scores: [0, 0], ball: { x: W / 2, y: CENTER_Y, vx: 0, vy: 0, owner: 0 },
+      sport: 'football', players, scores: [0, 0], keepers: [{ side: 0, x: LEFT + 14, y: CENTER_Y }, { side: 1, x: RIGHT - 14, y: CENTER_Y }], ball: { x: W / 2, y: CENTER_Y, vx: 0, vy: 0, owner: 0 },
       phase: countdown > 0 ? 'countdown' : 'play', phaseT: countdown, remaining: options.training ? Infinity : Math.max(10, Number(options.duration) || 60),
       duration: options.training ? Infinity : Math.max(10, Number(options.duration) || 60),
       elapsed: 0, overT: 0, winner: null, overtime: false, training: !!options.training,
@@ -146,6 +146,7 @@
     game.ball.x = receiver.x + receiver.face * 20;
     game.ball.y = CENTER_Y;
     game.ball.vx = game.ball.vy = 0;
+    game.keepers.forEach((keeper) => { keeper.y = CENTER_Y; });
   }
 
   function step(game, dt) {
@@ -226,6 +227,12 @@
       p.prev = Object.assign({}, inp);
     }
 
+    for (const keeper of game.keepers) {
+      const approaching = ball.owner < 0 && (keeper.side === 0 ? ball.vx < 0 : ball.vx > 0) && Math.abs(keeper.x - ball.x) < 280;
+      const targetY = clamp(approaching ? ball.y : CENTER_Y, GOAL_TOP + 14, GOAL_BOTTOM - 14);
+      keeper.y += clamp(targetY - keeper.y, -110 * dt, 110 * dt);
+    }
+
     if (ball.owner >= 0) {
       const holder = game.players[ball.owner];
       const dir = holder.face || (holder.side === 0 ? 1 : -1);
@@ -235,6 +242,14 @@
     } else {
       ball.x += ball.vx * dt;
       ball.y += ball.vy * dt;
+      const keeper = ball.vx > 0 ? game.keepers[1] : ball.vx < 0 ? game.keepers[0] : null;
+      const inKeeperLane = keeper && (keeper.side === 1 ? ball.x >= RIGHT - 32 && ball.x <= RIGHT + 14 : ball.x <= LEFT + 32 && ball.x >= LEFT - 14);
+      if (inKeeperLane && Math.abs(ball.y - keeper.y) < 19) {
+        ball.x = keeper.side === 1 ? RIGHT - 26 : LEFT + 26;
+        ball.vx *= -0.62;
+        ball.vy += (ball.y - keeper.y) * 5;
+        event(game, { e: 'goal_save', side: keeper.side });
+      }
       ball.vx *= Math.pow(0.28, dt);
       ball.vy *= Math.pow(0.28, dt);
       if (ball.y < TOP + 8 || ball.y > BOTTOM - 8) { ball.y = clamp(ball.y, TOP + 8, BOTTOM - 8); ball.vy *= -0.72; }
@@ -307,6 +322,7 @@
       sport: 'football', t: game.t, ph: game.phase, pt: game.phaseT, ot: game.overT,
       sc: game.scores.slice(), w: game.winner, tm: game.remaining, intro: 0,
       tp: game.phase === 'countdown' ? 1 : 0, overtime: game.overtime ? 1 : 0, flash: game.flash,
+      keepers: game.keepers.map((keeper) => ({ side: keeper.side, x: keeper.x, y: keeper.y })),
       p: game.players.map((p) => ({
         x: p.x, y: p.y, vx: p.vx, vy: p.vy, f: p.face, side: p.side, m: p.meter,
         skill: p.special, skillT: p.skillT, hasBall: game.ball.owner === p.i ? 1 : 0,
@@ -368,6 +384,15 @@
     ctx.textAlign = 'left'; ctx.fillStyle = '#fff'; ctx.font = '900 15px Arial';
     ctx.fillText(clock, 44, 49);
     ctx.textAlign = 'right'; ctx.fillText(s.overtime ? 'GOL DE ORO' : '60 HZ', 916, 49);
+
+    // Porteros, con movimiento lateral para cubrir el arco.
+    (s.keepers || []).forEach((keeper) => {
+      const palette = colors((s.p || []).findIndex((p) => p.side === keeper.side));
+      ctx.fillStyle = 'rgba(0,0,0,.24)'; ctx.beginPath(); ctx.ellipse(keeper.x, keeper.y + 13, 17, 7, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = palette.c2 || '#18345a'; rounded(keeper.x - 11, keeper.y - 17, 22, 34, 8);
+      ctx.fillStyle = palette.c1 || '#42b8ff'; rounded(keeper.x - 8, keeper.y - 13, 16, 26, 6);
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(keeper.x, keeper.y - 20, 7, 0, Math.PI * 2); ctx.fill();
+    });
 
     // Jugadores.
     (s.p || []).forEach((p, i) => {
