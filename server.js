@@ -566,7 +566,7 @@ function partyState(p) {
       return o;
     };
     tr = {
-      fmt: t.fmt, status: t.status, round: t.round, champion: t.champion, names: t.names,
+      fmt: t.fmt, sport: t.sport, status: t.status, round: t.round, champion: t.champion, names: t.names,
       rounds: t.rounds.map((r) => r.map(slotOut)),
       table: t.table ? Object.values(t.table).sort(sortTable) : null,
       nextIn: t.nextAt ? Math.max(0, Math.ceil((t.nextAt - Date.now()) / 1000)) : 0,
