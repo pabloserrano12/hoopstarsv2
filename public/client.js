@@ -547,7 +547,7 @@
         break;
       case 'toast': toast(m.msg); break;
       case 'queue':
-        if (m.state === 'waiting') showPanel('<div class="panel"><h2>Buscando rival…</h2><p>Esperando jugadores para ' + (m.size === 4 ? 'una partida 2v2' : 'un partido 1v1') + ' online.</p><p>⏳</p><button class="btn danger" data-act="queue-cancel">Cancelar</button></div>');
+        if (m.state === 'waiting') showPanel('<div class="panel"><h2>Buscando rival…</h2><p>Esperando jugadores para ' + (m.size === 4 ? 'una partida 2v2' : 'un partido 1v1') + ' de ' + (m.sport === 'football' ? 'fútbol' : 'baloncesto') + ' online.</p><p>⏳</p><button class="btn danger" data-act="queue-cancel">Cancelar</button></div>');
         break;
       case 'match_start': startOnlineMatch(m); break;
       case 'snap': onSnap(m); break;
@@ -559,7 +559,7 @@
       case 'party_left': app.party = null; hidePanel(); showScreen('menu'); break;
       case 'chat': addChat(m.name, m.text); break;
       case 'challenge':
-        showPanel('<div class="panel"><h2>¡Reto!</h2><p><b>' + esc(m.name) + '</b> te reta a un 1v1 de ' + m.dur + ' s.</p>' +
+        showPanel('<div class="panel"><h2>¡Reto!</h2><p><b>' + esc(m.name) + '</b> te reta a un 1v1 de ' + (m.sport === 'football' ? 'fútbol' : 'baloncesto') + ' de ' + m.dur + ' s.</p>' +
           '<button class="btn primary" data-act="chal-yes" data-id="' + m.from + '">Aceptar</button><button class="btn" data-act="chal-no" data-id="' + m.from + '">Rechazar</button></div>');
         break;
       case 'rematch_req': { const el = $('#rmInfo'); if (el) el.textContent = 'Tu rival quiere la revancha.'; else toast('Tu rival quiere la revancha.'); break; }
@@ -748,7 +748,7 @@
   // ------------------------------------------------------- torneo local (vs CPU)
   const pairUp = (list) => { const r = []; for (let i = 0; i < list.length; i += 2) r.push({ a: list[i], b: list[i + 1] == null ? null : list[i + 1], w: null, sc: null }); return r; };
   function ltStart() {
-    const sport = app.sport;
+    const sport = $('#sportMode').value === 'football' ? 'football' : 'basketball';
     const diff = +$('#diffSel').value;
     const size = +$('#cpuMode').value === 2 ? 2 : 1;
     const pool = ['Max', 'Luna', 'Rayo', 'Kira', 'Dani', 'Zeta', 'Toni', 'Nova', 'Biel', 'Ari', 'Leo', 'Mia'];
@@ -1165,7 +1165,7 @@
         }
         if (app.mode === 'local' && app.local.training) {
           ctx.save(); ctx.font = '700 13px Arial'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(0,0,0,.55)'; R.rr(ctx, W / 2 - 360, H - 30, 720, 22, 10); ctx.fill();
-          ctx.fillStyle = '#fff'; ctx.fillText('ENTRENAMIENTO · Mantén ↑ y suelta para tirar · ↓ amago · X robar · Z supertirada · R reiniciar', W / 2, H - 14); ctx.restore();
+          ctx.fillStyle = '#fff'; ctx.fillText(app.local.sport === 'football' ? 'ENTRENAMIENTO · Flechas para moverte · X chutar · C pasar · V entrada · Z habilidad · R reiniciar' : 'ENTRENAMIENTO · Mantén ↑ y suelta para tirar · ↓ amago · X robar · Z supertirada · R reiniciar', W / 2, H - 14); ctx.restore();
         }
       }
     } else if (app.screen === 'menu') {
