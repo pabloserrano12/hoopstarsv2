@@ -254,3 +254,71 @@ kbd { background: #0f1334; border: 2px solid var(--line); border-bottom-width: 4
 
 
 .tourney-sport { margin: 8px 0 14px; text-align: center; color: var(--accent2); font-weight: 900; letter-spacing: 1.4px; font-size: 13px; }
+
+
+/* Campo con leyenda fija de controles debajo, tanto en entrenamiento como en partidos. */
+#game {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+#stage {
+  position: relative;
+  inset: auto;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+}
+#cv {
+  flex: none;
+  width: min(100%, calc((100vh - 72px) * 16 / 9));
+  height: auto;
+  max-width: 100%;
+  max-height: calc(100vh - 72px);
+}
+#hud-top { top: 8px; }
+#gameControls {
+  flex: none;
+  width: min(100%, calc((100vh - 72px) * 16 / 9));
+  min-height: 58px;
+  padding: 7px 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 7px 14px;
+  background: #101638;
+  border-top: 2px solid var(--line);
+  color: #e7eaff;
+  font-size: 12px;
+  line-height: 1.25;
+}
+.game-controls-set {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 7px 14px;
+}
+.game-controls-set > b { color: var(--accent2); letter-spacing: .8px; }
+.game-controls-set > span { white-space: nowrap; }
+.game-controls kbd {
+  padding: 1px 5px;
+  border-radius: 5px;
+  font-size: 11px;
+}
+.game-controls-note { color: var(--dim); white-space: nowrap; }
+.tournament-sport-select {
+  padding: 8px 10px;
+  margin: 8px 0;
+  border-radius: 10px;
+  background: rgba(15,19,52,.65);
+}
+.tournament-sport-select select { min-width: 195px; }
+@media (max-width: 680px) {
+  #gameControls { min-height: 66px; padding: 6px 5px; gap: 4px 8px; font-size: 10px; }
+  .game-controls-set { gap: 4px 8px; }
+  .game-controls kbd { font-size: 10px; padding: 1px 3px; }
+  .game-controls-note { font-size: 10px; }
+}
