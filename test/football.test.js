@@ -184,6 +184,17 @@ test('C shoots a normal football shot while Z SUPER guarantees a goal', () => {
   for (let i = 0; i < 80 && special.phase === 'play'; i++) Football.step(special, Football.DT);
   assert.equal(special.scores[0], 1);
   assert.ok(['scored', 'over'].includes(special.phase));
+
+  const otherSide = Football.createGame({ countdown: 0 });
+  otherSide.players[1].x = 250;
+  otherSide.players[1].y = 300;
+  otherSide.ball.owner = 1;
+  otherSide.players[1].meter = 100;
+  Football.setInput(otherSide.players[1].inp, { z: true });
+  Football.step(otherSide, Football.DT);
+  for (let i = 0; i < 80 && otherSide.phase === 'play'; i++) Football.step(otherSide, Football.DT);
+  assert.equal(otherSide.scores[1], 1);
+  assert.ok(['scored', 'over'].includes(otherSide.phase));
 });
 
 test('mixed tournament rounds alternate and always finish with basketball', () => {
