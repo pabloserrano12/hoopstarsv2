@@ -286,10 +286,11 @@
     game.ev = game.ev.slice(-24);
   }
 
-  function newAI(difficulty) { return { difficulty: clamp(Number(difficulty) || 2, 1, 3), think: 0 }; }
+  function newAI(difficulty) { const value = Number(difficulty); return { difficulty: Number.isFinite(value) ? clamp(value, 0, 3) : 2, think: 0 }; }
   function aiStep(game, index, ai, dt) {
     const p = game.players[index];
     if (!p || !ai) return;
+    if (ai.difficulty === 0) { setInput(p.inp, {}); return; }
     ai.think -= dt;
     const ball = game.ball, owner = ball.owner >= 0 ? game.players[ball.owner] : null;
     const goalX = p.side === 0 ? RIGHT - 38 : LEFT + 38;
