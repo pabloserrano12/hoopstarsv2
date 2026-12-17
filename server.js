@@ -250,7 +250,7 @@ function handle(c, m) {
     case 'in': {
       const mt = c.match;
       if (mt && !mt.ended && c.slot >= 0) {
-        mt.engine.setInput(mt.g.players[c.slot].inp, { l: m.l, r: m.r, u: m.u, d: m.d, x: m.x, z: m.z, pass: m.pass, tackle: m.tackle, dash: m.dash | 0 });
+        mt.engine.setInput(mt.g.players[c.slot].inp, { l: m.l, r: m.r, u: m.u, d: m.d, x: m.x, z: m.z, c: m.c, pass: m.pass, tackle: m.tackle, dash: m.dash | 0 });
       }
       break;
     }
@@ -295,7 +295,8 @@ function handle(c, m) {
       if (DURS.includes(m.dur | 0)) p.settings.dur = m.dur | 0;
       if (m.fmt === 'elim' || m.fmt === 'liga') p.settings.fmt = m.fmt;
       if (m.mode === 1 || m.mode === 2) p.settings.mode = m.mode;
-      if (m.sport === 'football' || m.sport === 'basketball') p.settings.sport = m.sport;
+      if (m.sport === 'football' || m.sport === 'basketball' || m.sport === 'mixed') p.settings.sport = m.sport;
+      if (p.settings.sport === 'mixed') p.settings.fmt = 'elim';
       broadcastParty(p);
       break;
     }
@@ -567,6 +568,7 @@ function partyState(p) {
     };
     tr = {
       fmt: t.fmt, sport: t.sport, status: t.status, round: t.round, champion: t.champion, names: t.names,
+      roundSports: t.roundSports.slice(), totalRounds: t.totalRounds,
       rounds: t.rounds.map((r) => r.map(slotOut)),
       table: t.table ? Object.values(t.table).sort(sortTable) : null,
       nextIn: t.nextAt ? Math.max(0, Math.ceil((t.nextAt - Date.now()) / 1000)) : 0,
@@ -574,7 +576,7 @@ function partyState(p) {
   }
   const live = [];
   for (const m of matches.values()) if (m.party === p && !m.ended) {
-    live.push({ mid: m.id, a: matchTeamName(m, 0), b: matchTeamName(m, 1), sc: m.g.scores.slice(), label: m.label });
+    live.push({ mid: m.id, a: matchTeamName(m, 0), b: matchTeamName(m, 1), sc: m.g.scores.slice(), label: m.label, sport: m.sport });
   }
   return {
     t: 'party', code: p.code, host: p.host, settings: p.settings,
@@ -622,7 +624,8 @@ function startTourney(p) {
   const mode = p.settings.mode === 2 ? 2 : 1;
   const entries = [];
   const teams = {};
-  const t = { fmt: p.settings.fmt, mode, sport: p.settings.sport === 'football' ? 'football' : 'basketball', teams, status: 'running', names: {}, rounds: [], round: -1, champion: null, dur: durOf(p.settings.dur), table: null, nextAt: 0 };
+  const selectedSport = ['football', 'basketball', 'mixed'].includes(p.settings.sport) ? p.settings.sport : 'basketball';
+  const t = { fmt: selectedSport === 'mixed' ? 'elim' : p.settings.fmt, mode, sport: selectedSport, teams, status: 'running', names: {}, rounds: [], round: -1, champion: null, dur: durOf(p.settings.dur), table: null, nextAt: 0, totalRounds: 0, roundSports: [] };
   if (mode === 2) {
     for (let i = 0; i + 1 < members.length; i += 2) {
       const id = entries.length;
@@ -640,8 +643,11 @@ function startTourney(p) {
     for (const id of entries) t.table[id] = { id, name: t.names[id], pj: 0, pg: 0, pp: 0, pf: 0, pc: 0, pts: 0 };
     t.rounds = roundRobin(entries).map((r) => r.map(([x, y]) => (x == null ? mkSlot(y, null) : mkSlot(x, y))));
   }
+  t.totalRounds = t.fmt === 'elim' ? Math.ceil(Math.log2(Math.max(2, entries.length))) : t.rounds.length;
+  p.settings.fmt = t.fmt;
   p.t = t;
-  sys(p, '¡Empieza el torneo de ' + (t.sport === 'football' ? 'fútbol' : 'baloncesto') + ' ' + (mode === 2 ? '2v2' : '1v1') + '! (' + (t.fmt === 'elim' ? 'eliminatoria' : 'liga') + ')');
+  const sportLabel = t.sport === 'mixed' ? 'mixto (rondas alternas y final de baloncesto)' : (t.sport === 'football' ? 'fútbol' : 'baloncesto');
+  sys(p, '¡Empieza el torneo ' + sportLabel + ' ' + (mode === 2 ? '2v2' : '1v1') + '! (' + (t.fmt === 'elim' ? 'eliminatoria' : 'liga') + ')');
   runRound(p, 0);
 }
 
@@ -674,7 +680,10 @@ function runRound(p, idx) {
   if (!t || t.status !== 'running') return;
   t.round = idx; t.nextAt = 0;
   const slots = t.rounds[idx];
-  sys(p, (t.fmt === 'elim' ? 'Ronda ' : 'Jornada ') + (idx + 1) + ' (' + slots.filter((s) => s.b != null).length + ' partidos)');
+  const roundSport = t.sport === 'mixed' ? Football.tournamentRoundSport(idx, t.totalRounds) : t.sport;
+  t.roundSports[idx] = roundSport;
+  const sportLabel = roundSport === 'football' ? '⚽ fútbol' : '🏀 baloncesto';
+  sys(p, (t.fmt === 'elim' ? 'Ronda ' : 'Jornada ') + (idx + 1) + ' · ' + sportLabel + ' (' + slots.filter((s) => s.b != null).length + ' partidos)');
   for (const slot of slots) {
     if (slot.b == null) { slot.w = slot.a; continue; }
     const sideA = tournamentPlayers(p, t, slot.a), sideB = tournamentPlayers(p, t, slot.b);
@@ -686,8 +695,8 @@ function runRound(p, idx) {
       continue;
     }
     const m = startMatch([...sideA, ...sideB], null, {
-      kind: 'tourney', party: p, dur: t.dur, sport: t.sport,
-      label: (t.fmt === 'elim' ? 'Ronda ' : 'Jornada ') + (idx + 1),
+      kind: 'tourney', party: p, dur: t.dur, sport: roundSport,
+      label: (t.fmt === 'elim' ? 'Ronda ' : 'Jornada ') + (idx + 1) + ' · ' + (roundSport === 'football' ? 'Fútbol' : 'Baloncesto'),
       onEnd: (winSlot, sc) => { recordResult(p, t, slot, winSlot, sc); roundCheck(p, idx); },
     });
     slot.mid = m.id;

@@ -25,13 +25,14 @@ En móvil y tablet aparecen botones táctiles (doble toque en ◀ ▶ para corre
 | Acción | Teclas |
 |---|---|
 | Moverse por el campo | `←` `→` `↑` `↓` (o `W` `A` `S` `D`) |
-| Chutar | `X` (o `L`) |
-| Pasar al compañero | `C` |
-| Entrada para robar / recuperar | `V` |
-| Habilidad especial SUPER | `Z` (o `K`) |
+| Robar el balón | `X` (o `L`) |
+| Chutar | `C` |
+| Entrada | `V` |
+| SUPER (gol garantizado, con la barra llena) | `Z` (o `K`) |
+| Pasar al compañero | `B` |
 | Pausa / menú | `Esc` |
 
-El fútbol tiene campo en dos dimensiones, posesión, pases, entradas, porteros que se desplazan para intentar detener los tiros, goles, reloj y prórroga a gol de oro. La barra SUPER se carga mientras conservas la pelota; al activarla, la habilidad equipada modifica el tiro o el movimiento. Las habilidades de la tienda —como Bird, Catapult, Gonzalo, Alex, Antman, Hugi/Soccer y las demás técnicas— tienen efectos propios en este modo. En móvil aparecen controles táctiles específicos para fútbol.
+El fútbol tiene campo en dos dimensiones, posesión, pases, entradas, porteros que se desplazan para intentar detener los tiros, goles, reloj y prórroga a gol de oro. La barra SUPER se carga mientras conservas la pelota; al activarla, la habilidad equipada modifica el tiro o el movimiento. Las habilidades de la tienda —como Bird, Catapult, Gonzalo, Alex, Antman, Hugi/Soccer y las demás técnicas— tienen efectos propios en este modo. En móvil aparecen controles táctiles específicos para fútbol. La leyenda de controles permanece siempre debajo del campo. Los torneos pueden ser de baloncesto, fútbol o mixtos: en el mixto se alternan rondas de ambos deportes y la final siempre se juega en baloncesto.
 
 ## Reglas
 

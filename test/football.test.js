@@ -141,3 +141,70 @@ test('football snapshots deliver events once, then clear the event buffer', () =
   assert.equal(first.ev.length, 1);
   assert.deepEqual(second.ev, []);
 });
+
+
+test('X steals from a nearby opposing ball carrier', () => {
+  const game = Football.createGame({ countdown: 0 });
+  const thief = game.players[1];
+  thief.x = game.players[0].x + 30;
+  thief.y = game.players[0].y;
+  Football.setInput(thief.inp, { x: true });
+  Football.step(game, Football.DT);
+  assert.equal(game.ball.owner, thief.i);
+  assert.ok(game.ev.some((item) => item.e === 'steal' && item.p === thief.i));
+});
+
+test('V performs a longer entry to take the ball', () => {
+  const game = Football.createGame({ countdown: 0 });
+  const tackler = game.players[1];
+  tackler.x = game.players[0].x + 60;
+  tackler.y = game.players[0].y;
+  Football.setInput(tackler.inp, { tackle: true });
+  Football.step(game, Football.DT);
+  assert.equal(game.ball.owner, tackler.i);
+  assert.ok(game.ev.some((item) => item.e === 'tackle' && item.p === tackler.i));
+});
+
+test('C shoots a normal football shot while Z SUPER guarantees a goal', () => {
+  const normal = Football.createGame({ countdown: 0 });
+  Football.setInput(normal.players[0].inp, { c: true });
+  Football.step(normal, Football.DT);
+  assert.equal(normal.ball.owner, -1);
+  assert.equal(normal.ball.guaranteedGoal, false);
+  assert.ok(normal.ev.some((item) => item.e === 'shot' && item.special === null));
+
+  const special = Football.createGame({ countdown: 0 });
+  special.players[0].x = 700;
+  special.players[0].y = 300;
+  special.ball.owner = 0;
+  special.players[0].meter = 100;
+  Football.setInput(special.players[0].inp, { z: true });
+  Football.step(special, Football.DT);
+  assert.equal(special.ball.guaranteedGoal, true);
+  for (let i = 0; i < 80 && special.phase === 'play'; i++) Football.step(special, Football.DT);
+  assert.equal(special.scores[0], 1);
+  assert.ok(['scored', 'over'].includes(special.phase));
+
+  const otherSide = Football.createGame({ countdown: 0 });
+  otherSide.players[1].x = 250;
+  otherSide.players[1].y = 300;
+  otherSide.ball.owner = 1;
+  otherSide.players[1].meter = 100;
+  Football.setInput(otherSide.players[1].inp, { z: true });
+  Football.step(otherSide, Football.DT);
+  for (let i = 0; i < 80 && otherSide.phase === 'play'; i++) Football.step(otherSide, Football.DT);
+  assert.equal(otherSide.scores[1], 1);
+  assert.ok(['scored', 'over'].includes(otherSide.phase));
+});
+
+test('mixed tournament rounds alternate and always finish with basketball', () => {
+  assert.deepEqual(
+    [0, 1, 2].map((round) => Football.tournamentRoundSport(round, 3)),
+    ['basketball', 'football', 'basketball']
+  );
+  assert.deepEqual(
+    [0, 1].map((round) => Football.tournamentRoundSport(round, 2)),
+    ['football', 'basketball']
+  );
+  assert.equal(Football.tournamentRoundSport(0, 1), 'basketball');
+});
