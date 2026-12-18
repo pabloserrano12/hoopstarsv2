@@ -13,33 +13,23 @@
 <!-- ============ MENÚ ============ -->
 <section id="menu" class="screen">
   <div class="menu-wrap">
-    <h1 class="logo">HOOP<span>STARS</span><small>V2</small></h1>
-    <div class="account-bar" id="accountBar">
-      <button class="btn small" data-act="account-register">Crear cuenta</button>
-      <button class="btn small ghost" data-act="account-login">Iniciar sesión</button>
-    </div>
-
-    <div class="card profile">
-      <div class="prev"><canvas id="prevCv" width="140" height="150"></canvas></div>
-      <div class="pf">
-        <label>Tu nombre <input id="nameIn" maxlength="14" placeholder="Jugador" autocomplete="off"></label>
-        <label class="build-mode">Tipo de jugador
-          <select id="buildMode"><option value="preset">Jugador predefinido</option><option value="custom">Crear mi build</option></select>
-        </label>
-        <div class="row">
-          <button class="mini" data-act="char-" aria-label="Personaje anterior">◀</button>
-          <div class="charinfo"><b id="charName">Rex</b><span id="charDesc"></span></div>
-          <button class="mini" data-act="char+" aria-label="Personaje siguiente">▶</button>
-        </div>
-        <div class="stats" id="charStats"></div>
-        <div class="build-editor hidden" id="buildEditor"></div>
-        <label class="team-select">Equipo
-          <select id="teamSelect"></select>
-        </label>
-        <button class="btn small garage-open" id="shopMenuBtn" data-act="shop">Tienda de personalización</button>
+    <header class="menu-header">
+      <h1 class="logo">HOOP<span>STARS</span><small>V2</small></h1>
+      <div class="account-bar" id="accountBar">
+        <button class="btn small" data-act="account-register">Crear cuenta</button>
+        <button class="btn small ghost" data-act="account-login">Iniciar sesión</button>
       </div>
-    </div>
+    </header>
 
+    <nav class="menu-nav" aria-label="Secciones principales">
+      <button class="menu-nav-btn active" type="button" data-menu-page="play">Jugar</button>
+      <button class="menu-nav-btn" type="button" data-menu-page="player">Mi jugador</button>
+      <button class="menu-nav-btn" type="button" data-menu-page="options">Opciones</button>
+    </nav>
+
+    <main class="menu-pages">
+      <section class="menu-page" data-menu-section="play">
+        <div class="page-heading"><span>HOOPSTARS ARENA</span><h2>Elige cómo jugar</h2><p>Entra en una partida o crea tu propio torneo.</p></div>
     <label class="setrow sport-select">Deporte
       <select id="sportMode"><option value="basketball">🏀 Baloncesto</option><option value="football">⚽ Fútbol</option></select>
     </label>
@@ -74,13 +64,45 @@
         <button class="btn" data-act="training">Entrenamiento</button>
       </div>
     </div>
-    <div class="foot">
+
+      </section>
+      <section class="menu-page hidden" data-menu-section="player">
+        <div class="page-heading"><span>PERFIL</span><h2>Tu jugador</h2><p>Personaliza tu identidad y prepara tu equipo.</p></div>
+    <div class="card profile">
+      <div class="prev"><canvas id="prevCv" width="140" height="150"></canvas></div>
+      <div class="pf">
+        <label>Tu nombre <input id="nameIn" maxlength="14" placeholder="Jugador" autocomplete="off"></label>
+        <label class="build-mode">Tipo de jugador
+          <select id="buildMode"><option value="preset">Jugador predefinido</option><option value="custom">Crear mi build</option></select>
+        </label>
+        <div class="row">
+          <button class="mini" data-act="char-" aria-label="Personaje anterior">◀</button>
+          <div class="charinfo"><b id="charName">Rex</b><span id="charDesc"></span></div>
+          <button class="mini" data-act="char+" aria-label="Personaje siguiente">▶</button>
+        </div>
+        <div class="stats" id="charStats"></div>
+        <div class="build-editor hidden" id="buildEditor"></div>
+        <label class="team-select">Equipo
+          <select id="teamSelect"></select>
+        </label>
+        <button class="btn small garage-open" id="shopMenuBtn" data-act="shop">Tienda de personalización</button>
+      </div>
+    </div>
+      </section>
+      <section class="menu-page hidden" data-menu-section="options">
+        <div class="page-heading"><span>PREFERENCIAS</span><h2>Opciones</h2><p>Configura tu experiencia de juego.</p></div>
+        <div class="card options-card">
+          <h3>Sonido y controles</h3>
+          <p>Consulta las teclas de juego o activa y desactiva el sonido.</p>
+          <div class="foot">
       <button class="btn ghost" data-act="controls">⌨️ Controles</button>
       <button class="btn ghost" data-act="mute" id="muteBtn">🔊 Sonido</button>
-    </div>
+          </div>
+        </div>
+      </section>
+    </main>
   </div>
 </section>
-
 <!-- ============ PARTY ============ -->
 <section id="party" class="screen hidden">
   <div class="party-wrap">
