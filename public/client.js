@@ -257,7 +257,6 @@
     $('#muteBtn').textContent = app.muted ? '🔇 Sonido' : '🔊 Sonido';
     $('#sportMode').value = app.sport;
     const sportLabel = app.sport === 'football' ? 'fútbol' : 'baloncesto';
-    $('#onlineQueueBtn').textContent = (app.sport === 'football' ? '⚽ ' : '🏀 ') + (+$('#onlineMode').value === 2 ? 'Partida rápida 2v2' : 'Partida rápida 1v1') + ' · ' + sportLabel;
     $('#cpuQuickBtn').textContent = (app.sport === 'football' ? '⚽ ' : '🏀 ') + (+$('#cpuMode').value === 2 ? 'Partida rápida 2v2 vs CPU' : 'Partida rápida vs CPU') + ' · ' + sportLabel;
   }
   function shopArtwork(category, item) {
@@ -1145,6 +1144,18 @@
       default: break;
     }
   }
+  function setMenuSubpage(page) {
+    const isHome = page === 'home';
+    const hub = $('.mode-hub');
+    const heading = $('[data-menu-section="play"] > .page-heading');
+    if (hub) hub.classList.toggle('hidden', !isHome);
+    if (heading) heading.classList.toggle('hidden', !isHome);
+    document.querySelectorAll('[data-menu-subsection]').forEach((section) => {
+      section.classList.toggle('hidden', section.dataset.menuSubsection !== page);
+    });
+    const menu = $('#menu');
+    if (menu) menu.scrollTop = 0;
+  }
   function setMenuPage(page) {
     const allowed = ['play', 'player', 'options'];
     if (!allowed.includes(page)) return;
@@ -1156,11 +1167,17 @@
       button.classList.toggle('active', active);
       button.setAttribute('aria-current', active ? 'page' : 'false');
     });
+    if (page === 'play') setMenuSubpage('home');
     const menu = $('#menu');
     if (menu) menu.scrollTop = 0;
   }
 
   document.addEventListener('click', (e) => {
+    const subpageButton = e.target.closest('[data-menu-subpage]');
+    if (subpageButton) {
+      setMenuSubpage(subpageButton.dataset.menuSubpage);
+      return;
+    }
     const pageButton = e.target.closest('[data-menu-page]');
     if (pageButton) {
       setMenuPage(pageButton.dataset.menuPage);
