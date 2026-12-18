@@ -1057,8 +1057,10 @@
   // El desbloqueo de audio es opcional: nunca debe interrumpir el movimiento.
   document.addEventListener('keydown', (e) => {
     try { if (window.R && typeof window.R.unlock === 'function') window.R.unlock(); } catch (error) { /* El audio no bloquea los controles. */ }
-    if (inField(e)) return;
     if (app.screen !== 'game') return;
+    // Un selector del menú puede conservar el foco aunque el menú ya esté oculto.
+    // Solo ignorar teclas si el campo pertenece a la propia pantalla de juego.
+    if (inField(e) && e.target.closest && e.target.closest('#game')) return;
     if (e.code === 'Escape') { e.preventDefault(); if (!e.repeat) togglePause(); return; }
     if (e.code === 'KeyR' && app.mode === 'local' && app.local && app.local.training && !e.repeat) { startLocal(app.local.opts); return; }
     const code = e.code || ({ ArrowLeft: 'ArrowLeft', ArrowRight: 'ArrowRight', ArrowUp: 'ArrowUp', ArrowDown: 'ArrowDown' }[e.key]);
