@@ -50,7 +50,24 @@
       return;
     }
     const el = target.closest('[data-act]');
-    if (el) act(el.dataset.act, el);
+    if (el) {
+      e.preventDefault();
+      try {
+        act(el.dataset.act, el);
+      } catch (error) {
+        console.error('HoopStars action failed:', el.dataset.act, error);
+        const status = document.getElementById('netStatus');
+        if (el.dataset.act === 'party-create' || el.dataset.act === 'party-join') {
+          if (status) status.textContent = 'No se pudo iniciar la conexión. Inténtalo de nuevo.';
+        } else {
+          const toastEl = document.getElementById('toast');
+          if (toastEl) {
+            toastEl.textContent = 'No se pudo iniciar la acción. Revisa la consola para más detalles.';
+            toastEl.classList.remove('hidden');
+          }
+        }
+      }
+    }
   }, true);
 
   const cv = $('#cv'), ctx = cv.getContext('2d');
@@ -1133,7 +1150,10 @@
   }
 
   function act(a, el) {
-    R.unlock();
+    // El sonido nunca debe bloquear una acción de juego o de red.
+    if (window.R && typeof window.R.unlock === 'function') {
+      try { window.R.unlock(); } catch (error) { console.warn('Audio unlock failed:', error); }
+    }
     switch (a) {
       case 'char-': app.char = (app.char + CHARS.length - 1) % CHARS.length; saveProfile(); renderMenu(); break;
       case 'char+': app.char = (app.char + 1) % CHARS.length; saveProfile(); renderMenu(); break;
