@@ -1053,29 +1053,33 @@
   }
   const inField = (e) => /^(INPUT|SELECT|TEXTAREA)$/.test((e.target && e.target.tagName) || '');
 
-  window.addEventListener('keydown', (e) => {
-    R.unlock();
+  // Capturar las teclas antes de los controles del navegador o de otros elementos.
+  // El desbloqueo de audio es opcional: nunca debe interrumpir el movimiento.
+  document.addEventListener('keydown', (e) => {
+    try { if (window.R && typeof window.R.unlock === 'function') window.R.unlock(); } catch (error) { /* El audio no bloquea los controles. */ }
     if (inField(e)) return;
     if (app.screen !== 'game') return;
     if (e.code === 'Escape') { e.preventDefault(); if (!e.repeat) togglePause(); return; }
     if (e.code === 'KeyR' && app.mode === 'local' && app.local && app.local.training && !e.repeat) { startLocal(app.local.opts); return; }
-    const a = KEYMAP[e.code];
+    const code = e.code || ({ ArrowLeft: 'ArrowLeft', ArrowRight: 'ArrowRight', ArrowUp: 'ArrowUp', ArrowDown: 'ArrowDown' }[e.key]);
+    const a = KEYMAP[code] || KEYMAP[e.key];
     if (!a) return;
     e.preventDefault();
     if (e.repeat) return;
-    held[e.code] = true;
+    held[code] = true;
     let dash = 0;
     if (a === 'l' || a === 'r') {
       const now = performance.now();
       if (now - lastTap[a] < 260) { dash = a === 'r' ? 1 : -1; lastTap[a] = 0; } else lastTap[a] = now;
     }
     pushInput(dash);
-  });
-  window.addEventListener('keyup', (e) => {
-    if (!KEYMAP[e.code]) return;
-    delete held[e.code];
+  }, true);
+  document.addEventListener('keyup', (e) => {
+    const code = e.code || e.key;
+    if (!KEYMAP[code]) return;
+    delete held[code];
     if (app.screen === 'game') { e.preventDefault(); pushInput(); }
-  });
+  }, true);
   window.addEventListener('blur', () => { resetInputs(); });
   window.addEventListener('pointerdown', () => R.unlock(), { once: false });
 
