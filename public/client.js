@@ -5,6 +5,28 @@
   const $ = (s) => document.querySelector(s);
   const $$ = (s) => [...document.querySelectorAll(s)];
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  // Registrar la navegación al principio: así sigue activa incluso si
+  // otra parte de la inicialización del juego falla más adelante.
+  document.addEventListener('click', (e) => {
+    const target = e.target instanceof Element ? e.target : e.target?.parentElement;
+    if (!target) return;
+    const subpageButton = target.closest('[data-menu-subpage]');
+    if (subpageButton) {
+      e.preventDefault();
+      setMenuSubpage(subpageButton.dataset.menuSubpage);
+      return;
+    }
+    const pageButton = target.closest('[data-menu-page]');
+    if (pageButton) {
+      e.preventDefault();
+      setMenuPage(pageButton.dataset.menuPage);
+      return;
+    }
+    const el = target.closest('[data-act]');
+    if (el) act(el.dataset.act, el);
+  }, true);
+
   const cv = $('#cv'), ctx = cv.getContext('2d');
 
   // ---------------------------------------------------------------- estado
@@ -1172,26 +1194,7 @@
     if (menu) menu.scrollTop = 0;
   }
 
-  // Capturamos la navegación en fase de captura para que ningún manejador
-  // de los elementos interiores pueda bloquear el cambio de sección.
-  document.addEventListener('click', (e) => {
-    const target = e.target instanceof Element ? e.target : e.target?.parentElement;
-    if (!target) return;
-    const subpageButton = target.closest('[data-menu-subpage]');
-    if (subpageButton) {
-      e.preventDefault();
-      setMenuSubpage(subpageButton.dataset.menuSubpage);
-      return;
-    }
-    const pageButton = target.closest('[data-menu-page]');
-    if (pageButton) {
-      e.preventDefault();
-      setMenuPage(pageButton.dataset.menuPage);
-      return;
-    }
-    const el = target.closest('[data-act]');
-    if (el) act(el.dataset.act, el);
-  }, true);
+
 
   // ------------------------------------------------------------ bucle principal
   let rafOn = false, last = 0;
