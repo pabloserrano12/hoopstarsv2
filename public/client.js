@@ -11,6 +11,32 @@
   document.addEventListener('click', (e) => {
     const target = e.target instanceof Element ? e.target : e.target?.parentElement;
     if (!target) return;
+    const cycleButton = target.closest('[data-local-cycle]');
+    if (cycleButton) {
+      e.preventDefault();
+      const select = document.getElementById(cycleButton.dataset.localCycle);
+      const display = document.getElementById(cycleButton.dataset.localCycle + 'Value');
+      if (!select || !display) return;
+      const options = Array.from(select.options);
+      const current = Math.max(0, options.findIndex(option => option.value === select.value));
+      const direction = Number(cycleButton.dataset.direction) || 1;
+      const next = (current + direction + options.length) % options.length;
+      const incoming = options[next];
+      display.classList.remove('picker-enter-left','picker-enter-right','picker-exit-left','picker-exit-right');
+      display.classList.add(direction > 0 ? 'picker-exit-left' : 'picker-exit-right');
+      window.setTimeout(() => {
+        display.textContent = incoming.textContent.trim();
+        display.classList.remove('picker-exit-left','picker-exit-right');
+        void display.offsetWidth;
+        display.classList.add(direction > 0 ? 'picker-enter-right' : 'picker-enter-left');
+      }, 110);
+      select.value = incoming.value;
+      if (select.id === 'localMode') {
+        const hint = document.getElementById('localModeHint');
+        if (hint) hint.textContent = incoming.value === 'tourney' ? 'Compite en un cuadro de torneo contra la CPU.' : 'Partido individual contra la CPU.';
+      }
+      return;
+    }
     const subpageButton = target.closest('[data-menu-subpage]');
     if (subpageButton) {
       e.preventDefault();
