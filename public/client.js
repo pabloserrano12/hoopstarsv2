@@ -22,10 +22,14 @@
       const direction = Number(cycleButton.dataset.direction) || 1;
       const next = (current + direction + options.length) % options.length;
       const incoming = options[next];
-      display.classList.remove('picker-enter-left','picker-enter-right');
-      void display.offsetWidth;
-      display.classList.add(direction > 0 ? 'picker-enter-right' : 'picker-enter-left');
-      display.textContent = incoming.textContent.trim();
+      display.classList.remove('picker-enter-left','picker-enter-right','picker-exit-left','picker-exit-right');
+      display.classList.add(direction > 0 ? 'picker-exit-left' : 'picker-exit-right');
+      window.setTimeout(() => {
+        display.textContent = incoming.textContent.trim();
+        display.classList.remove('picker-exit-left','picker-exit-right');
+        void display.offsetWidth;
+        display.classList.add(direction > 0 ? 'picker-enter-right' : 'picker-enter-left');
+      }, 110);
       select.value = incoming.value;
       if (select.id === 'localMode') {
         const hint = document.getElementById('localModeHint');
