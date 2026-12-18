@@ -3,7 +3,9 @@
   'use strict';
   const { W, H, FLOOR, TEAMS, CHARS, DT } = Sim;
   const $ = (s) => document.querySelector(s);
-  const $$ = (s) => [...document.querySelectorAll(s)];
+  const $ = (s) => [...document.querySelectorAll(s)];
+  // Detectar dispositivos táctiles antes de cualquier inicialización de pantallas.
+  const isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   // Registrar la navegación al principio: así sigue activa incluso si
@@ -1076,7 +1078,6 @@
   window.addEventListener('pointerdown', () => R.unlock(), { once: false });
 
   // táctil
-  const isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
   function activeSport() { return app.mode === 'local' && app.local ? app.local.sport : app.sport; }
   function updateGameControls() {
     const football = activeSport() === 'football';
