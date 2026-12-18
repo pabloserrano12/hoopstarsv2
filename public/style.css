@@ -322,3 +322,53 @@ kbd { background: #0f1334; border: 2px solid var(--line); border-bottom-width: 4
   .game-controls kbd { font-size: 10px; padding: 1px 3px; }
   .game-controls-note { font-size: 10px; }
 }
+
+
+/* Navegación principal: páginas claras y jerarquía visual consistente. */
+.menu-header { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.menu-header .logo { margin-bottom: 4px; }
+.menu-nav {
+  position: sticky; top: 0; z-index: 8; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px; margin: 14px 0 20px; padding: 7px; border: 1px solid rgba(154,163,214,.22);
+  border-radius: 14px; background: rgba(11,14,36,.94); backdrop-filter: blur(12px);
+}
+.menu-nav-btn {
+  min-height: 44px; border: 1px solid transparent; border-radius: 10px; padding: 9px 12px;
+  background: transparent; color: var(--dim); font-size: 14px; font-weight: 800; letter-spacing: .02em;
+  transition: background .16s ease, color .16s ease, border-color .16s ease;
+}
+.menu-nav-btn:hover { background: rgba(50,59,134,.35); color: var(--text); }
+.menu-nav-btn.active { color: #201000; background: linear-gradient(180deg,#ffad42,#f17b16); border-color: #ffc16b; }
+.menu-page { animation: menuPageIn .18s ease-out; }
+.menu-page.hidden { display: none !important; }
+@keyframes menuPageIn { from { opacity: .65; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+.page-heading { margin: 0 auto 18px; text-align: center; }
+.page-heading > span { color: var(--accent2); font-size: 10px; font-weight: 900; letter-spacing: .2em; }
+.page-heading h2 { margin: 5px 0 4px; font-size: clamp(24px,4vw,32px); letter-spacing: -.03em; }
+.page-heading p, .options-card > p { margin: 0; color: var(--dim); font-size: 13px; line-height: 1.5; }
+.menu-page .grid { margin-top: 16px; gap: 16px; }
+.menu-page .grid > .card { padding: 18px; }
+.menu-page .grid > .card h3 { margin-bottom: 14px; font-size: 18px; }
+.menu-page .btn { margin: 10px 0 0; min-height: 44px; }
+.menu-page .setrow { margin: 12px 0; }
+.menu-page .joinrow { margin-top: 12px; }
+.menu-page .profile { align-items: flex-start; gap: 20px; padding: 20px; }
+.menu-page .pf { display: flex; flex-direction: column; gap: 10px; }
+.menu-page .pf .row { margin-top: 2px; }
+.menu-page .pf .garage-open { margin-top: 8px !important; }
+.options-card { max-width: 560px; margin: 0 auto; padding: 20px; }
+.options-card .foot { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 18px; }
+.options-card .foot .btn { margin: 0; }
+.menu-page button:focus-visible, .menu-nav button:focus-visible, .menu-page input:focus-visible, .menu-page select:focus-visible {
+  outline: 3px solid var(--accent2); outline-offset: 3px;
+}
+@media (max-width: 700px) {
+  .menu-wrap { padding: 14px 12px 28px; }
+  .menu-nav { margin: 10px 0 16px; }
+  .menu-nav-btn { min-height: 42px; padding: 8px 4px; font-size: 13px; }
+  .menu-page .grid { gap: 12px; }
+  .menu-page .grid > .card { padding: 16px; }
+  .menu-page .profile { gap: 12px; }
+  .options-card .foot { grid-template-columns: 1fr; }
+  .menu-page .joinrow { align-items: stretch; }
+}
