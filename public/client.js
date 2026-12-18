@@ -1331,4 +1331,12 @@
     history.replaceState(null, '', location.pathname);
     if (code.length === 4) connect().then(() => send({ t: 'party_join', code })).catch(() => toast('No se pudo conectar con el servidor.'));
   }
+
+  // API de diagnóstico disponible solo en ejecuciones E2E explícitas.
+  if (new URLSearchParams(location.search).has('e2e')) {
+    window.__HOOPSTARS_E2E__ = {
+      startLocal: () => startLocal({ sport: 'basketball', training: true, diff: 0, size: 1, kind: 'quick' }),
+      state: () => ({ screen: app.screen, mode: app.mode, phase: app.local && app.local.g.phase, x: app.local && app.local.g.players[0].x }),
+    };
+  }
 })();

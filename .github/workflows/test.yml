@@ -1,4 +1,4 @@
-name: Node tests
+name: Node and browser tests
 
 on:
   pull_request:
@@ -23,3 +23,22 @@ jobs:
           node --check public/render.js
       - name: Run football simulation tests
         run: npm run test:football
+
+  browser-keyboard:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install browser test dependencies
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Test real keyboard movement on deployed game
+        env:
+          GAME_URL: https://hoopstarsv2.onrender.com/?e2e=1
+        run: node test/browser-keyboard.test.js
