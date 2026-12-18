@@ -1165,9 +1165,6 @@
         const diff = +$('#localDiff').value;
         const size = +$('#localSize').value;
         if (mode === 'tourney') {
-          $('#ltSport').value = sport;
-          $('#diffSel').value = String(diff);
-          $('#cpuMode').value = String(size);
           ltStart();
         } else if (sport === 'mixed') {
           toast('El modo mixto está disponible en Torneo vs CPU. Cambia el modo para jugarlo.');
