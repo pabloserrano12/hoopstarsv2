@@ -441,3 +441,17 @@ kbd { background: #0f1334; border: 2px solid var(--line); border-bottom-width: 4
   .player-editor-panel { padding:16px; }
   .settings-layout { grid-template-columns:1fr; }
 }
+
+
+/* Local match setup: clean, borderless option table */
+.local-settings-list { max-width:650px; margin:22px auto 18px; padding:0 10px; }
+.local-setting-row { min-height:66px; display:grid; grid-template-columns:minmax(150px,1fr) minmax(190px,1.15fr); align-items:center; gap:18px; border-bottom:1px solid rgba(164,176,226,.17); padding:10px 8px; }
+.local-setting-row:first-child { border-top:1px solid rgba(164,176,226,.17); }
+.local-setting-label { color:var(--dim); font-size:11px; font-weight:900; letter-spacing:.13em; }
+.local-select-wrap { display:block; position:relative; }
+.local-select-wrap::before { content:'‹'; position:absolute; left:13px; top:50%; transform:translateY(-53%); color:var(--accent2); font-size:22px; font-weight:900; pointer-events:none; z-index:1; }
+.local-select-wrap::after { content:'›'; position:absolute; right:13px; top:50%; transform:translateY(-53%); color:var(--accent2); font-size:22px; font-weight:900; pointer-events:none; z-index:1; }
+.local-select-wrap select { width:100%; min-height:43px; padding:8px 38px; border:0; border-radius:8px; color:var(--text); background:rgba(255,255,255,.055); text-align:center; text-align-last:center; font-weight:800; cursor:pointer; }
+.local-start-btn { display:block; width:min(340px,100%); margin:22px auto 8px; }
+.local-mode-hint { color:var(--dim); text-align:center; font-size:12px; margin:8px 0 0; }
+@media(max-width:560px) { .local-setting-row { grid-template-columns:1fr; gap:7px; padding:12px 4px; } .local-setting-label { font-size:10px; } }

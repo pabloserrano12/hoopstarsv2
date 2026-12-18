@@ -772,9 +772,12 @@
   // ------------------------------------------------------- torneo local (vs CPU)
   const pairUp = (list) => { const r = []; for (let i = 0; i < list.length; i += 2) r.push({ a: list[i], b: list[i + 1] == null ? null : list[i + 1], w: null, sc: null }); return r; };
   function ltStart() {
-    const sport = ['football', 'basketball', 'mixed'].includes($('#ltSport').value) ? $('#ltSport').value : 'basketball';
-    const diff = +$('#diffSel').value;
-    const size = +$('#cpuMode').value === 2 ? 2 : 1;
+    const sportControl = $('#localSport') || $('#ltSport');
+    const diffControl = $('#localDiff') || $('#diffSel');
+    const sizeControl = $('#localSize') || $('#cpuMode');
+    const sport = sportControl && ['football', 'basketball', 'mixed'].includes(sportControl.value) ? sportControl.value : 'basketball';
+    const diff = +(diffControl ? diffControl.value : 2);
+    const size = +(sizeControl ? sizeControl.value : 1) === 2 ? 2 : 1;
     const pool = ['Max', 'Luna', 'Rayo', 'Kira', 'Dani', 'Zeta', 'Toni', 'Nova', 'Biel', 'Ari', 'Leo', 'Mia'];
     pool.sort(() => Math.random() - 0.5);
     const entrants = [];
@@ -1156,6 +1159,22 @@
       case 'leave-match': send({ t: 'leave_match' }); exitToMenu(); break;
       case 'back-party': send(app.you < 0 ? { t: 'unspectate' } : { t: 'leave_match' }); exitToMenu(); break;
 
+      case 'local-start': {
+        const sport = $('#localSport').value;
+        const mode = $('#localMode').value;
+        const diff = +$('#localDiff').value;
+        const size = +$('#localSize').value;
+        if (mode === 'tourney') {
+          ltStart();
+        } else if (sport === 'mixed') {
+          toast('El modo mixto está disponible en Torneo vs CPU. Cambia el modo para jugarlo.');
+        } else {
+          app.sport = sport;
+          saveProfile();
+          startLocal({ kind: 'quick', diff, size, sport });
+        }
+        break;
+      }
       case 'quick-cpu': startLocal({ kind: 'quick', diff: +$('#diffSel').value, size: +$('#cpuMode').value, sport: app.sport }); break;
       case 'training': startLocal({ kind: 'training', training: true }); break;
       case 'local-rematch': startLocal(app.local ? app.local.opts : { kind: 'quick', diff: 2 }); break;

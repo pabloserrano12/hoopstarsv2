@@ -40,12 +40,15 @@
         </div>
         <section class="menu-subpage hidden" data-menu-subsection="local">
           <button class="back-link" type="button" data-menu-subpage="home">← Volver a Jugar</button>
-          <div class="page-heading"><span>PARTIDAS LOCALES</span><h2>Un jugador</h2><p>Elige tu experiencia contra la CPU o practica.</p></div>
-          <div class="local-mode-list">
-            <article class="mode-option"><div><b>Partida rápida vs CPU</b><small>Un partido individual contra la máquina.</small></div><div class="mode-option-controls"><label>Formato<select id="cpuMode"><option value="1">1 contra 1</option><option value="2">2 contra 2</option></select></label><label>Dificultad<select id="diffSel"><option value="1">Fácil</option><option value="2" selected>Normal</option><option value="3">Difícil</option></select></label><button id="cpuQuickBtn" class="btn primary" data-act="quick-cpu">Jugar partido</button></div></article>
-            <article class="mode-option"><div><b>Torneo vs CPU</b><small>Compite en un cuadro de torneo.</small></div><label>Deporte<select id="ltSport"><option value="basketball">🏀 Baloncesto</option><option value="football">⚽ Fútbol</option><option value="mixed">🔀 Mixto · final baloncesto</option></select></label><button class="btn" data-act="tourney-cpu">Crear torneo</button></article>
-            <article class="mode-option"><div><b>Entrenamiento</b><small>Practica movimientos y tiros sin presión.</small></div><button class="btn" data-act="training">Entrar a entrenar</button></article>
+          <div class="page-heading"><span>PARTIDAS LOCALES</span><h2>Configura tu partido</h2><p>Elige las reglas y empieza a jugar contra la CPU.</p></div>
+          <div class="local-settings-list">
+            <div class="local-setting-row"><span class="local-setting-label">DEPORTE</span><label class="local-select-wrap"><select id="localSport" aria-label="Deporte"><option value="basketball">🏀 Baloncesto</option><option value="football">⚽ Fútbol</option><option value="mixed">🔀 Mixto</option></select></label></div>
+            <div class="local-setting-row"><span class="local-setting-label">MODO</span><label class="local-select-wrap"><select id="localMode" aria-label="Modo de juego"><option value="quick">Partida vs CPU</option><option value="tourney">Torneo vs CPU</option></select></label></div>
+            <div class="local-setting-row"><span class="local-setting-label">DIFICULTAD CPU</span><label class="local-select-wrap"><select id="localDiff" aria-label="Dificultad de la CPU"><option value="1">Fácil</option><option value="2" selected>Normal</option><option value="3">Difícil</option></select></label></div>
+            <div class="local-setting-row"><span class="local-setting-label">FORMATO</span><label class="local-select-wrap"><select id="localSize" aria-label="Formato"><option value="1">1v1</option><option value="2">2v2</option></select></label></div>
           </div>
+          <button class="btn primary local-start-btn" type="button" data-act="local-start">JUGAR AHORA →</button>
+          <p class="local-mode-hint" id="localModeHint">Partido individual contra la CPU.</p>
         </section>
         <section class="menu-subpage hidden" data-menu-subsection="online">
           <button class="back-link" type="button" data-menu-subpage="home">← Volver a Jugar</button>
