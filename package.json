@@ -1,13 +1,14 @@
 {
   "name": "hoopstars-v2",
   "version": "1.0.0",
-  "description": "Baloncesto y fútbol arcade 1v1 y 2v2 online con parties, torneos y habilidades especiales",
+  "description": "Baloncesto y f\u00fatbol arcade 1v1 y 2v2 online con parties, torneos y habilidades especiales",
   "private": true,
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node --test",
-    "test:football": "node --test test/football.test.js"
+    "test": "node --test test/sim.test.js test/render.test.js test/football.test.js",
+    "test:football": "node --test test/football.test.js",
+    "test:e2e": "node --test test/browser-keyboard.test.js"
   },
   "engines": {
     "node": ">=18"

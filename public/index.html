@@ -48,6 +48,7 @@
             <div class="local-setting-row"><span class="local-setting-label">FORMATO</span><div class="local-picker" data-local-picker="size"><button class="local-arrow" type="button" data-local-cycle="localSize" data-direction="-1" aria-label="Anterior">◀</button><span class="local-picker-value" id="localSizeValue" aria-live="polite">1v1</span><button class="local-arrow" type="button" data-local-cycle="localSize" data-direction="1" aria-label="Siguiente">▶</button><select class="local-picker-source" id="localSize" tabindex="-1" aria-hidden="true"><option value="1">1v1</option><option value="2">2v2</option></select></div></div>
           </div>
           <button class="btn primary local-start-btn" type="button" data-act="local-start">JUGAR AHORA →</button>
+          <button class="btn ghost local-start-btn" type="button" data-act="training">ENTRENAMIENTO (sin rival)</button>
           <p class="local-mode-hint" id="localModeHint">Partido individual contra la CPU.</p>
         </section>
         <section class="menu-subpage hidden" data-menu-subsection="online">
@@ -65,7 +66,8 @@
         <div class="player-builder">
           <div class="player-preview-panel">
             <div class="player-preview-label">VISTA PREVIA · TU JUGADOR</div>
-            <div class="player-preview-stage"><canvas id="prevCv" width="360" height="500"></canvas></div>
+            <div class="player-preview-stage"><canvas id="prevCv" class="rot-canvas" width="360" height="500"></canvas></div>
+            <div class="rot-bar"><button type="button" class="mini" data-rot-step="-1" aria-label="Girar a la izquierda">⟲</button><small>Arrastra para girar · posición anatómica</small><button type="button" class="mini" data-rot-step="1" aria-label="Girar a la derecha">⟳</button></div>
             <div class="player-nameplate"><span>MI JUGADOR</span><input id="nameIn" maxlength="14" placeholder="TU NOMBRE" autocomplete="off" aria-label="Nombre del jugador"></div>
           </div>
           <div class="player-editor-panel">
@@ -201,6 +203,6 @@
 <script src="sim.js"></script>
 <script src="football.js"></script>
 <script src="render.js"></script>
-<script src="client.js?v=keyboard-input-89"></script>
+<script src="client.js?v=init-fix-90"></script>
 </body>
 </html>

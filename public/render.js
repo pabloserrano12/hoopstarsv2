@@ -840,6 +840,7 @@
       a2 = anim.jump === 'scissor' ? -0.8 : -0.25;
       if (p.sh) { a1 = 0.15; a2 = -0.1; }
     }
+    else if (opt.apose) { a1 = 0.3; a2 = -0.3; }
     else if (moving) { a1 = Math.sin(ph) * runAmp; a2 = -a1; } else { a1 = 0.08; a2 = -0.08; }
     const leg = (a, hx, shade) => {
       const soccerKick = p.ss && p.ss.k === 'soccer' && !shade;
@@ -883,7 +884,8 @@
     const bx = opt.ball ? (opt.ball.x - p.x) * (p.f < 0 ? -1 : 1) : 16;
     let by = opt.ball ? opt.ball.y - p.y : -30;
     if (p.b && !air && anim.dribble === 'low') by += 14;
-    if (p.ss && p.ss.k === 'nico') {
+    if (opt.apose) { nh = [27, -40]; fh = [-27, -40]; }
+    else if (p.ss && p.ss.k === 'nico') {
       const push = p.ss.ph === 'elbow-push' ? Math.min(1, p.ss.t / 0.24) : 0.25;
       nh = [66 + push * 20, -72]; fh = [-12, -48];
     } else if (p.ss && p.ss.k === 'alex-victim') {
@@ -1671,18 +1673,27 @@
     }
   };
 
-  R.drawPreview = function (cv, charIdx, teamIdx, t, animations, customization) {
+  // Vista previa en posición anatómica (A-pose). `view.angle` gira el modelo
+  // como una plataforma giratoria: 0 = perfil derecho, π = perfil izquierdo.
+  R.drawPreview = function (cv, charIdx, teamIdx, t, animations, customization, view) {
     const ctx = cv.getContext('2d');
     ctx.clearRect(0, 0, cv.width, cv.height);
+    const angle = view && view.angle != null ? view.angle : 0;
+    let c = Math.cos(angle);
+    if (Math.abs(c) < 0.16) c = c < 0 ? -0.16 : 0.16;
     ctx.save();
-    ctx.translate(cv.width / 2 - 8, cv.height - 14); ctx.scale(1.15, 1.15);
-    ctx.translate(-0, 0);
-    // dibujar con coordenadas relativas: emular FLOOR
-    const p = { x: 0, y: 0, vx: 80, vy: 0, f: 1, b: 0, sh: 0, st: 0, du: 1, fk: 0, dh: 0, sl: 0, sn: 0, sa: 0, m: 0 };
-    // drawPlayer usa FLOOR como referencia del suelo: desplazamos el origen
+    // plataforma
+    const cx = cv.width / 2, base = cv.height - 36;
+    const g = ctx.createRadialGradient(cx, base, 4, cx, base, cv.width * 0.42);
+    g.addColorStop(0, 'rgba(255,211,77,.55)'); g.addColorStop(1, 'rgba(255,211,77,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(cx, base + 8, cv.width * 0.42, 24, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.28)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.ellipse(cx, base + 8, cv.width * 0.3, 14, 0, 0, Math.PI * 2); ctx.stroke();
+    const k = Math.min(cv.width / 300, cv.height / 360) * 2.05;
+    ctx.translate(cx, base); ctx.scale(k * c, k);
     ctx.translate(0, -FLOOR);
-    p.x = 0; p.y = FLOOR;
-    R.drawPlayer(ctx, p, { char: charIdx, team: teamIdx, name: '', animations, customization }, t, { noTag: true });
+    const p = { x: 0, y: FLOOR, vx: 0, vy: 0, f: 1, b: 0, sh: 0, st: 0, du: 0, fk: 0, dh: 0, sl: 0, sn: 0, sa: 0, m: 0 };
+    R.drawPlayer(ctx, p, { char: charIdx, team: teamIdx, name: '', animations, customization }, t, { noTag: true, apose: true });
     ctx.restore();
   };
 
