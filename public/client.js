@@ -56,13 +56,14 @@
         act(el.dataset.act, el);
       } catch (error) {
         console.error('HoopStars action failed:', el.dataset.act, error);
+        const detail = error && error.message ? error.message : String(error);
         const status = document.getElementById('netStatus');
         if (el.dataset.act === 'party-create' || el.dataset.act === 'party-join') {
-          if (status) status.textContent = 'No se pudo iniciar la conexión. Inténtalo de nuevo.';
+          if (status) status.textContent = 'Error: ' + detail;
         } else {
           const toastEl = document.getElementById('toast');
           if (toastEl) {
-            toastEl.textContent = 'No se pudo iniciar la acción. Revisa la consola para más detalles.';
+            toastEl.textContent = 'Error al iniciar: ' + detail;
             toastEl.classList.remove('hidden');
           }
         }
