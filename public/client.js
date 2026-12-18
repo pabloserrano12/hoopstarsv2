@@ -9,6 +9,7 @@
   const KEYMAP = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', ArrowDown: 'd', KeyW: 'w', KeyS: 's', KeyX: 'x', KeyZ: 'z', KeyK: 'z', KeyC: 'c', KeyV: 'pass' };
   const held = {}, touch = {}, lastTap = { l: 0, r: 0 };
   // Estado del bucle de renderizado disponible antes de cualquier inicio de partida.
+  let rafOn = false, last = 0;
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   // Registrar la navegación al principio: así sigue activa incluso si
@@ -1265,7 +1266,6 @@
 
 
   // ------------------------------------------------------------ bucle principal
-  let rafOn = false, last = 0;
   function startLoop() { if (!rafOn) { rafOn = true; last = performance.now(); requestAnimationFrame(frame); } }
 
   function getView(t) {
