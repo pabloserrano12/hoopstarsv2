@@ -469,3 +469,9 @@ kbd { background: #0f1334; border: 2px solid var(--line); border-bottom-width: 4
 @keyframes pickerFromRight { from { opacity:0; filter:blur(7px); transform:translateX(24px); } to { opacity:1; filter:blur(0); transform:translateX(0); } }
 @keyframes pickerFromLeft { from { opacity:0; filter:blur(7px); transform:translateX(-24px); } to { opacity:1; filter:blur(0); transform:translateX(0); } }
 @media(prefers-reduced-motion:reduce) { .picker-enter-right,.picker-enter-left { animation:none; } .local-arrow { transition:none; } }
+
+.picker-exit-left { animation:pickerToLeft .11s ease-in both; }
+.picker-exit-right { animation:pickerToRight .11s ease-in both; }
+@keyframes pickerToLeft { to { opacity:0; filter:blur(7px); transform:translateX(-24px); } }
+@keyframes pickerToRight { to { opacity:0; filter:blur(7px); transform:translateX(24px); } }
+@media(prefers-reduced-motion:reduce) { .picker-exit-left,.picker-exit-right { animation:none; } }
