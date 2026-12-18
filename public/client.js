@@ -1145,7 +1145,27 @@
       default: break;
     }
   }
+  function setMenuPage(page) {
+    const allowed = ['play', 'player', 'options'];
+    if (!allowed.includes(page)) return;
+    document.querySelectorAll('[data-menu-section]').forEach((section) => {
+      section.classList.toggle('hidden', section.dataset.menuSection !== page);
+    });
+    document.querySelectorAll('[data-menu-page]').forEach((button) => {
+      const active = button.dataset.menuPage === page;
+      button.classList.toggle('active', active);
+      button.setAttribute('aria-current', active ? 'page' : 'false');
+    });
+    const menu = $('#menu');
+    if (menu) menu.scrollTop = 0;
+  }
+
   document.addEventListener('click', (e) => {
+    const pageButton = e.target.closest('[data-menu-page]');
+    if (pageButton) {
+      setMenuPage(pageButton.dataset.menuPage);
+      return;
+    }
     const el = e.target.closest('[data-act]');
     if (el) act(el.dataset.act, el);
   });
