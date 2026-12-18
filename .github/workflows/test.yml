@@ -25,6 +25,7 @@ jobs:
         run: npm run test:football
 
   browser-keyboard:
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
