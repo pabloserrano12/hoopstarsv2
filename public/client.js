@@ -1172,20 +1172,26 @@
     if (menu) menu.scrollTop = 0;
   }
 
+  // Capturamos la navegación en fase de captura para que ningún manejador
+  // de los elementos interiores pueda bloquear el cambio de sección.
   document.addEventListener('click', (e) => {
-    const subpageButton = e.target.closest('[data-menu-subpage]');
+    const target = e.target instanceof Element ? e.target : e.target?.parentElement;
+    if (!target) return;
+    const subpageButton = target.closest('[data-menu-subpage]');
     if (subpageButton) {
+      e.preventDefault();
       setMenuSubpage(subpageButton.dataset.menuSubpage);
       return;
     }
-    const pageButton = e.target.closest('[data-menu-page]');
+    const pageButton = target.closest('[data-menu-page]');
     if (pageButton) {
+      e.preventDefault();
       setMenuPage(pageButton.dataset.menuPage);
       return;
     }
-    const el = e.target.closest('[data-act]');
+    const el = target.closest('[data-act]');
     if (el) act(el.dataset.act, el);
-  });
+  }, true);
 
   // ------------------------------------------------------------ bucle principal
   let rafOn = false, last = 0;
