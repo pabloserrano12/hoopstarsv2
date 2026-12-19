@@ -1178,10 +1178,23 @@
      ctx.strokeStyle = moment === 'gold' ? '#fff1a8' : '#6b2f06'; ctx.lineWidth = 1.5;
     }
     if (moment !== 'bucket') {
-    ctx.beginPath(); ctx.moveTo(-11, 0); ctx.lineTo(11, 0); ctx.moveTo(0, -11); ctx.lineTo(0, 11);
-    ctx.arc(-11, 0, 11, -0.9, 0.9); ctx.moveTo(11, 0); ctx.arc(11, 0, 11, Math.PI - 0.9, Math.PI + 0.9);
-    ctx.stroke();
-    ctx.strokeStyle = moment === 'gold' ? '#9a6508' : '#3a1800'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(0, 0, 11, 0, TAU); ctx.stroke();
+      // Classic basketball seams: horizontal + vertical lines and two opposing curves.
+      ctx.strokeStyle = '#17120f';
+      ctx.lineWidth = 1.5;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-10.5, 0); ctx.lineTo(10.5, 0);
+      ctx.moveTo(0, -10.5); ctx.lineTo(0, 10.5);
+      // Curves face each other, creating the familiar )( basketball panel pattern.
+      ctx.moveTo(-3.2, -10.4);
+      ctx.bezierCurveTo(2.4, -7.2, 2.4, 7.2, -3.2, 10.4);
+      ctx.moveTo(3.2, -10.4);
+      ctx.bezierCurveTo(-2.4, -7.2, -2.4, 7.2, 3.2, 10.4);
+      ctx.stroke();
+      ctx.strokeStyle = moment === 'gold' ? '#9a6508' : '#6b2f06';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(0, 0, 11, 0, TAU); ctx.stroke();
     }
     ctx.restore();
   };
