@@ -284,7 +284,8 @@
       t: 0, time: dur, dur, phase: 'countdown', phaseT: opts.countdown != null ? opts.countdown : 3,
       intro: opts.intro === true, ot: false, buzz: false, buzzT: 0, winner: -1, overT: 0, last: -1,
       training: !!opts.training, tip: true,
-      scores: [0, 0],
+      scores: [0, 0], persona: pl.map(() => PERSONAS[Math.floor(rnd() * PERSONAS.length)]), used: {}, maxDef: [0, 0],
+      cine: null, beat: null, cw: null, cap: null,
       special: null, specialSeq: 0,
       fxCounters: {},
       players: pl.map((cfg, i) => mkPlayer(i, cfg, pl.length === 4 ? (i < 2 ? 0 : 1) : i)), ball: mkBall(), ev: [],
@@ -1034,7 +1035,7 @@
   }
 
   // ----------------------------------------------------------------- paso
-  function step(g, dt) {
+  function stepCore(g, dt) {
     g.t += dt;
     advanceGameSpecial(g, dt);
     const ph = g.phase;
@@ -1087,6 +1088,206 @@
     }
   }
 
+
+  // ================================================================ CINEMÁTICAS
+  // Todo se decide a partir del estado real de la simulación: ninguna jugada se inventa.
+  // Mientras hay una cinemática o un "beat" el reloj del partido NO avanza.
+  const PERSONAS = ['confident', 'sarcastic', 'competitive', 'respectful', 'cocky', 'calm', 'frustrated', 'playful'];
+  const LINES = {
+    taunt: {
+      confident: ["Relax. I've got this.", 'This one is already mine.', 'Watch how it is done.'],
+      sarcastic: ['Next time, bring someone better.', "Don't worry, second place is nice too.", 'Cute effort. Really.'],
+      cocky: ['Hope you are taking notes.', 'I could do this blindfolded.', 'Is that all you have got?'],
+      playful: ['Want me to slow down for you?', 'The rim says hi.', 'Say cheese, the scoreboard looks great.'],
+      calm: ['Take a breath. It is almost over.', 'Nothing personal.', 'Just another night.'],
+      competitive: ['Good game. But I am not done.', 'Still hungry. One more.', 'You push me, I get better.'],
+      respectful: ['Good fight. Let me finish this clean.', 'Respect. But I am taking this.', 'You played hard. So do I.'],
+      frustrated: ['Finally. About time this went my way.', 'Do not make me do it twice.', 'Enough. Watch this.'],
+    },
+    open: {
+      confident: ['I was born for this moment.', 'Clock is ticking. I am not worried.'],
+      sarcastic: ['You look nervous. Something wrong?', 'Go ahead, try to stop me.'],
+      cocky: ["You really think you've got this?", 'Last chance to look away.'],
+      playful: ['Ready to lose in style?', 'Smile. This is going on the highlights.'],
+      calm: ['Quiet. Just breathe.', 'Stay in front of me.'],
+      competitive: ['Whoever wants it more wins.', 'No gifts. Earn it.'],
+      respectful: ['Best game I have had in a while.', 'Whatever happens, good game.'],
+      frustrated: ['Not letting this slip again.', 'I am done losing close ones.'],
+    },
+    reply: {
+      confident: ['I know I do.', 'I am not going anywhere.'],
+      sarcastic: ['Wow, so dramatic.', 'Take your time. I will wait.'],
+      cocky: ['You will miss. They always do.', 'Not on my watch.'],
+      playful: ['Oh, you want to dance?', 'Bold of you to shoot.'],
+      calm: ['Then show me.', 'Let us see it.'],
+      competitive: ['Bring it.', 'Let us settle this.'],
+      respectful: ['Same here. Make it count.', 'Good game. Now let us finish it.'],
+      frustrated: ['Shut up and shoot.', 'Not tonight.'],
+    },
+    close: ['Here we go.', 'Watch this.', 'Let us go.', 'This is it.'],
+    ot: {
+      open: ['Overtime. First bucket wins.', 'Sudden death. No second chances.', 'One shot. That is all it takes.'],
+      reply: ['Then let us end it.', 'I am ready. Are you?', 'Come and get it.'],
+    },
+    react: {
+      confident: ['Not today.'], sarcastic: ['Nice try.'], cocky: ['Get that outta here.'], playful: ['Oops, wrong house!'],
+      calm: ['Expected.'], competitive: ['My ball now.'], respectful: ['Good effort.'], frustrated: ['Finally!'],
+    },
+    win: {
+      dominant: ['Easy. Send me a real challenge next time.', 'Class is in session. Class dismissed.', 'That was not even my best.'],
+      close: ['That was so close. That was incredible!', 'My heart is still pounding!', 'One bucket. That is all it took!'],
+      comeback: ['Never count me out.', 'Phew. I thought that was gone.', 'Down, but never out.'],
+      respect: ['Great game. You made me work for it.', 'That was a real battle. Thank you.'],
+      ot: ['Overtime! What a war!', 'That is why we play this game.'],
+    },
+    lose: {
+      dominant: ['Rematch. Right now.', 'I will be back.', 'Lucky night, that is all.'],
+      close: ['So close. So close.', 'One shot away.', 'Next one is mine.'],
+      comeback: ['How did we lose that?', 'We had it.', 'That one hurts.'],
+      respect: ['Good game. You earned it.', 'Respect. See you next time.'],
+      ot: ['Overtime. Heartbreaking.', 'Give me one more shot.'],
+    },
+  };
+  function pickLine(g, arr) {
+    const fresh = arr.filter((x) => !g.used[x]);
+    const pool = fresh.length ? fresh : arr;
+    const line = pool[Math.floor(rnd() * pool.length)];
+    g.used[line] = 1;
+    return line;
+  }
+  const clearEdges = (p) => { for (const k of ['pl', 'pr', 'pu', 'pd', 'px', 'pz']) p.inp[k] = false; p.inp.dash = 0; };
+  function layoutLines(lines, start) {
+    let at = start;
+    for (const l of lines) { l.at = at; l.d = Math.max(1.6, l.txt.length * 0.06 + 0.9); at += l.d + 0.2; }
+    return at;
+  }
+  function startCine(g, kind, h, o) {
+    const P = (i) => g.persona[i];
+    let lines;
+    if (kind === 'dominance') lines = [{ p: h.i, txt: pickLine(g, LINES.taunt[P(h.i)]) }];
+    else if (kind === 'overtime') lines = [{ p: h.i, txt: pickLine(g, LINES.ot.open) }, { p: o.i, txt: pickLine(g, LINES.ot.reply) }];
+    else {
+      lines = [{ p: h.i, txt: pickLine(g, LINES.open[P(h.i)]) }, { p: o.i, txt: pickLine(g, LINES.reply[P(o.i)]) }];
+      if (rnd() < 0.5) lines.push({ p: h.i, txt: pickLine(g, LINES.close) });
+    }
+    const end = layoutLines(lines, 1.1);
+    g.cine = { k: kind, t: 0, d: end + 0.9, l: lines, a: h.i, b: o.i };
+    g.ev.push({ e: 'cine', k: kind });
+  }
+  function endPreCine(g) {
+    const c = g.cine;
+    g.cine = null;
+    for (const p of g.players) clearEdges(p);
+    g.cw = { k: c.k, a: c.a, t: 0, missed: false };
+  }
+  function setCap(g, txt, p, q) { g.cap = { x: txt, p, t: 0, d: 2.4, q: q || '' }; }
+  function maybeStartCine(g) {
+    if (g.cine || g.cw || g.training || g.phase !== 'play') return;
+    const b = g.ball;
+    if (b.held < 0 || b.flight || g.special) return;
+    const h = g.players[b.held];
+    if (!h.ground || h.shoot || h.dunkT > 0 || h.stunT > 0 || h.special) return;
+    const foes = g.players.filter((p) => p.side !== h.side);
+    const o = foes.reduce((n, p) => !n || Math.abs(p.x - h.x) < Math.abs(n.x - h.x) ? p : n, null);
+    if (!o) return;
+    const lead = g.scores[h.side] - g.scores[1 - h.side];
+    if (g.ot) {
+      if (!g.cineOT && (g.otT || 0) > 0.4) { g.cineOT = true; startCine(g, 'overtime', h, o); }
+      return;
+    }
+    if (g.cineReg || g.buzz) return;
+    if (g.time <= 14 && g.time > 5 && lead >= 8) { g.cineReg = true; startCine(g, 'dominance', h, o); }
+    else if (g.time <= 8 && g.time > 2.5 && Math.abs(g.scores[0] - g.scores[1]) <= 3) { g.cineReg = true; startCine(g, 'clutch', h, o); }
+  }
+  function onCineEvent(g, e) {
+    const w = g.cw;
+    if (!w) return;
+    if (e.e === 'shot') {
+      if (!g.beat) g.beat = { tag: 'shot', p: e.p, t: 0, dur: 3.2, slow: 0.35 };
+      w.shot = true;
+    } else if (e.e === 'block' || e.e === 'dunk_block') {
+      const who = e.e === 'block' ? e.p : e.blocker;
+      g.beat = { tag: 'block', p: who, t: 0, dur: 1.7, slow: 0.25 };
+      setCap(g, 'REJECTED!', who, pickLine(g, LINES.react[g.persona[who]]));
+      w.shot = false;
+    } else if (e.e === 'steal') {
+      g.beat = { tag: 'steal', p: e.p, t: 0, dur: 1.5, slow: 0.3 };
+      setCap(g, 'STOLEN!', e.p, pickLine(g, LINES.react[g.persona[e.p]]));
+    } else if (e.e === 'pick' && w.missed) {
+      g.beat = { tag: 'rebound', p: e.p, t: 0, dur: 1.4, slow: 0.35 };
+      setCap(g, 'REBOUND!', e.p, '');
+      w.missed = false;
+    } else if (e.e === 'score') {
+      g.beat = null;
+      g.phaseT = Math.max(g.phaseT, 2.6);
+      const ending = g.buzz || g.ot;
+      setCap(g, ending ? 'GAME WINNER!' : (w.k === 'dominance' ? 'ICE COLD' : 'CLUTCH BASKET!'), e.scorer, '');
+      g.cw = null;
+    }
+  }
+  function updateBeat(g, rdt) {
+    const b = g.beat;
+    if (!b) return 1;
+    b.t += rdt;
+    if (b.t >= b.dur) { g.beat = null; return 1; }
+    if (b.tag === 'shot' && !g.ball.flight && g.ball.held < 0 && g.phase === 'play') {
+      const who = b.p;
+      g.beat = { tag: 'miss', p: who, t: 0, dur: 1.1, slow: 0.4 };
+      setCap(g, 'NO GOOD!', who, '');
+      if (g.cw) g.cw.missed = true;
+      return g.beat.slow;
+    }
+    return b.slow;
+  }
+  function startVictory(g) {
+    const a = g.scores[0], b = g.scores[1];
+    const win = g.winner, lose = 1 - win;
+    const pw = g.players.find((p) => p.side === win), pl = g.players.find((p) => p.side === lose);
+    const margin = Math.abs(a - b);
+    let style;
+    if (g.ot) style = 'ot';
+    else if (g.maxDef[win] >= 6 && margin <= 4) style = 'comeback';
+    else if (margin >= 8) style = 'dominant';
+    else if (margin <= 3) style = 'close';
+    else style = 'respect';
+    if (style !== 'dominant' && g.persona[pw.i] === 'respectful' && g.persona[pl.i] === 'respectful') style = 'respect';
+    const lines = [{ p: pw.i, txt: pickLine(g, LINES.win[style]) }, { p: pl.i, txt: pickLine(g, LINES.lose[style]) }];
+    lines[0].at = 1.0; lines[0].d = Math.max(1.6, lines[0].txt.length * 0.06 + 0.9);
+    lines[1].at = lines[0].at + lines[0].d + 0.2; lines[1].d = Math.max(1.6, lines[1].txt.length * 0.06 + 0.9);
+    g.cine = { k: 'victory', t: 0, d: lines[1].at + lines[1].d + 1.4, l: lines, a: pw.i, b: pl.i, st: style, card: lines[1].at + 0.3 };
+    g.ev.push({ e: 'cine', k: 'victory', st: style });
+  }
+  function victoryPose(g) {
+    const c = g.cine, pw = g.players[c.a], pl = g.players[c.b];
+    if (c.st !== 'respect') pw.stanceT = Math.max(pw.stanceT, 1);
+    pl.stunT = Math.max(pl.stunT, 1);
+    pw.face = pl.x >= pw.x ? 1 : -1; pl.face = -pw.face;
+    if (c.st !== 'respect' && c.st !== 'comeback' && pw.ground && (g.cine.t % 1.2) < 0.03) pw.vy = -430;
+  }
+
+  function step(g, rdt) {
+    if (g.training) return stepCore(g, rdt);
+    if (g.cine && g.cine.k !== 'victory') {
+      g.t += rdt; g.cine.t += rdt;
+      for (const p of g.players) clearEdges(p);
+      if (g.cine.t >= g.cine.d) endPreCine(g);
+      return;
+    }
+    if (g.cap) { g.cap.t += rdt; if (g.cap.t >= g.cap.d) g.cap = null; }
+    if (g.cw) { g.cw.t += rdt; if (g.cw.t > 18 || g.phase === 'over') g.cw = null; }
+    const slow = updateBeat(g, rdt);
+    const time0 = g.time, n0 = g.ev.length;
+    stepCore(g, rdt * slow);
+    if (g.beat) g.time = time0;
+    for (let i = n0; i < g.ev.length; i++) onCineEvent(g, g.ev[i]);
+    for (const side of [0, 1]) g.maxDef[side] = Math.max(g.maxDef[side], g.scores[1 - side] - g.scores[side]);
+    if (g.phase === 'over') {
+      if (!g.cine) startVictory(g);
+      g.cine.t += rdt;
+      victoryPose(g);
+    } else maybeStartCine(g);
+  }
+
   function snapshot(g) {
     const r1 = (v) => Math.round(v * 10) / 10;
     const s = {
@@ -1105,6 +1306,9 @@
       })),
       b: { x: r1(g.ball.x), y: r1(g.ball.y), h: g.ball.held, fl: g.ball.flight ? 1 : 0, sp: g.ball.sup ? 1 : 0,
         vx: Math.round(g.ball.vx), vy: Math.round(g.ball.vy), sk: g.ball.specialKind, sf: g.ball.specialPhase },
+      cn: g.cine ? { k: g.cine.k, t: r1(g.cine.t), d: r1(g.cine.d), a: g.cine.a, b: g.cine.b, st: g.cine.st || '', card: g.cine.card || 0, l: g.cine.l.map((x) => [x.p, x.txt, r1(x.at), r1(x.d)]) } : null,
+      bt: g.beat ? { tag: g.beat.tag, p: g.beat.p, t: r1(g.beat.t), d: g.beat.dur } : null,
+      cp: g.cap ? { x: g.cap.x, p: g.cap.p, t: r1(g.cap.t), d: g.cap.d, q: g.cap.q } : null,
       ev: g.ev,
     };
     g.ev = [];
@@ -1179,6 +1383,6 @@
     ANIMATION_PACKS, COMMENTARY_CALLS, SHOP_CATALOG, ANIMATION_OPTIONS, DEFAULT_ANIMATIONS, normalizeAnimations, animationPack, packAnimation, packMoment,
     BUILD_STATS, BUILD_POINTS, BUILD_MIN, BUILD_MAX, DEFAULT_BUILD, normalizeBuild, buildStats,
     DEFAULT_CUSTOMIZATION, normalizeCustomization,
-    createGame, step, snapshot, setInput, newAI, aiStep,
+    createGame, step, snapshot, PERSONAS, LINES, setInput, newAI, aiStep,
   };
 });

@@ -752,7 +752,7 @@
   function updateDisp(dt) {
     const s = app.snap, d = app.disp;
     if (!s || !d) return;
-    d.t = s.t; d.ph = s.ph; d.pt = s.pt; d.ot = s.ot; d.sc = s.sc; d.w = s.w; d.tr = s.tr; d.tp = s.tp; d.intro = s.intro; d.sp = s.sp; d.tm = s.tm; d.overtime = s.overtime; d.flash = s.flash; d.sport = s.sport; d.ev = s.ev;
+    d.t = s.t; d.ph = s.ph; d.pt = s.pt; d.ot = s.ot; d.sc = s.sc; d.w = s.w; d.tr = s.tr; d.tp = s.tp; d.intro = s.intro; d.sp = s.sp; d.cn = s.cn; d.bt = s.bt; d.cp = s.cp; d.tm = s.tm; d.overtime = s.overtime; d.flash = s.flash; d.sport = s.sport; d.ev = s.ev;
     if (s.keepers) d.keepers = s.keepers.map((keeper) => Object.assign({}, keeper));
     const k = 1 - Math.exp(-dt * 26);
     for (let i = 0; i < s.p.length; i++) {
@@ -850,7 +850,7 @@
       }
       L.g.ev = [];
     }
-    if (L.g.phase === 'over' && L.g.overT > 1.8 && !L.endShown) { L.endShown = true; onLocalEnd(); }
+    if (L.g.phase === 'over' && L.g.overT > (L.g.cine ? L.g.cine.d + 0.8 : 1.8) && !L.endShown) { L.endShown = true; onLocalEnd(); }
   }
 
   function onLocalEnd() {
@@ -1417,7 +1417,7 @@
   // API de diagnóstico disponible solo en ejecuciones E2E explícitas.
   if (new URLSearchParams(location.search).has('e2e')) {
     window.__HOOPSTARS_E2E__ = {
-      startLocal: () => startLocal({ sport: 'basketball', training: true, diff: 0, size: 1, kind: 'quick' }),
+      game: () => app.local && app.local.g, startLocal: () => startLocal({ sport: 'basketball', training: true, diff: 0, size: 1, kind: 'quick' }),
       state: () => ({ screen: app.screen, mode: app.mode, phase: app.local && app.local.g.phase, x: app.local && app.local.g.players[0].x }),
     };
   }

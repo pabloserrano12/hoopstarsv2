@@ -1594,6 +1594,111 @@
   }
 
   // dibuja toda la escena desde un "view" = {s, info, you, t, ball}
+
+  // ================================================================ CÁMARA Y CINEMÁTICAS
+  const cam = { cx: W / 2, cy: H / 2, z: 1, bars: 0 };
+  R.cam = cam;
+  function cineTarget(s) {
+    const P = s.p, home = { cx: W / 2, cy: H / 2, z: 1 };
+    if (s.cn) {
+      const c = s.cn, a = P[c.a], b = P[c.b];
+      if (!a || !b) return home;
+      if (c.k === 'victory') {
+        const near = Math.abs(a.x - b.x) < 300;
+        return { cx: near ? a.x * 0.65 + b.x * 0.35 : a.x, cy: a.y - 70, z: near ? 1.9 : 2.2 };
+      }
+      if (c.k === 'dominance') return { cx: a.x * 0.8 + b.x * 0.2, cy: a.y - 70, z: 2.0 };
+      const span = Math.abs(a.x - b.x) + 280;
+      return { cx: (a.x + b.x) / 2, cy: Math.min(a.y, b.y) - 60, z: Math.max(1.35, Math.min(2.0, W / span)) };
+    }
+    if (s.bt && P[s.bt.p]) {
+      const p = P[s.bt.p], bl = s.b;
+      if (s.bt.tag === 'shot' || s.bt.tag === 'miss') return { cx: bl.x * 0.65 + p.x * 0.35, cy: Math.min(bl.y, p.y - 80) - 10, z: 1.5 };
+      return { cx: p.x, cy: p.y - 80, z: 1.75 };
+    }
+    if (s.cp && P[s.cp.p] && s.cp.t < 1.8) return { cx: P[s.cp.p].x, cy: P[s.cp.p].y - 80, z: 1.45 };
+    return home;
+  }
+  R.cineBegin = function (ctx, s, dt) {
+    const tg = cineTarget(s);
+    const k = 1 - Math.exp(-dt * (tg.z > 1 ? 4.5 : 3));
+    cam.cx += (tg.cx - cam.cx) * k; cam.cy += (tg.cy - cam.cy) * k; cam.z += (tg.z - cam.z) * k;
+    const want = s.cn ? 1 : s.bt ? 0.55 : 0;
+    cam.bars += (want - cam.bars) * (1 - Math.exp(-dt * 6));
+    if (cam.z < 1.005 && !s.cn && !s.bt) { cam.z = 1; return false; }
+    const z = cam.z;
+    const cx = Math.max(W / (2 * z), Math.min(W - W / (2 * z), cam.cx));
+    const cy = Math.max(H / (2 * z), Math.min(H - H / (2 * z), cam.cy));
+    cam.ax = cx; cam.ay = cy;
+    ctx.translate(W / 2, H / 2); ctx.scale(z, z); ctx.translate(-cx, -cy);
+    return true;
+  };
+  const toScreen = (x, y) => {
+    const z = cam.z || 1, cx = cam.ax != null && z > 1.005 ? cam.ax : W / 2, cy = cam.ay != null && z > 1.005 ? cam.ay : H / 2;
+    return [W / 2 + (x - cx) * z, H / 2 + (y - cy) * z];
+  };
+  function bubble(ctx, text, x, y, col) {
+    ctx.save();
+    ctx.font = '800 22px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const w = Math.min(W - 30, ctx.measureText(text).width + 36), h = 44;
+    const bx = Math.max(15 + w / 2, Math.min(W - 15 - w / 2, x)), by = Math.max(h, y);
+    ctx.fillStyle = 'rgba(255,255,255,.97)'; ctx.strokeStyle = col; ctx.lineWidth = 4;
+    R.rr(ctx, bx - w / 2, by - h, w, h, 16); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x - 9, by - 1); ctx.lineTo(x, by + 14); ctx.lineTo(x + 9, by - 1); ctx.closePath(); ctx.fillStyle = 'rgba(255,255,255,.97)'; ctx.fill();
+    ctx.fillStyle = '#111a3b'; ctx.fillText(text, bx, by - h / 2 + 1);
+    ctx.restore();
+  }
+  R.cineBars = function (ctx) {
+    if (cam.bars < 0.01) return;
+    const bh = H * 0.045 * cam.bars;
+    ctx.fillStyle = '#000'; ctx.fillRect(0, H - bh, W, bh);
+    ctx.fillRect(0, 0, W, bh * 0.4);
+  };
+  R.drawCine = function (ctx, v) {
+    const s = v.s, info = v.info || [];
+    const col = (i) => { const inf = info[i]; return inf && TEAMS[inf.team % TEAMS.length] ? TEAMS[inf.team % TEAMS.length].c1 : '#ff8a1a'; };
+    if (s.cn) {
+      const c = s.cn;
+      for (const [pi, txt, at, d] of c.l) {
+        if (c.t < at || c.t > at + d) continue;
+        const p = s.p[pi]; if (!p) continue;
+        const [sx, sy] = toScreen(p.x, p.y - 118);
+        bubble(ctx, txt, sx, sy - 36, col(pi));
+      }
+      if (c.k !== 'victory' && c.t < 1.0) {
+        ctx.save(); ctx.globalAlpha = Math.min(1, c.t / 0.3) * (1 - Math.max(0, (c.t - 0.7) / 0.3));
+        ctx.font = '900 44px "Arial Black",Arial'; ctx.textAlign = 'center'; ctx.lineWidth = 7; ctx.strokeStyle = '#111a3b'; ctx.fillStyle = '#ffd34d';
+        const lab = c.k === 'dominance' ? 'TOTAL CONTROL' : c.k === 'overtime' ? 'OVERTIME' : 'CLUTCH TIME';
+        ctx.strokeText(lab, W / 2, H * 0.3); ctx.fillText(lab, W / 2, H * 0.3); ctx.restore();
+      }
+      if (c.k === 'victory' && c.t >= c.card) {
+        const a = Math.min(1, (c.t - c.card) / 0.5);
+        const label = { dominant: 'DOMINANT WIN', close: 'THRILLER', comeback: 'COMEBACK', respect: 'GOOD GAME', ot: 'OVERTIME WIN' }[c.st] || 'FINAL';
+        const wn = info[c.a] ? info[c.a].name : '', ln = info[c.b] ? info[c.b].name : '';
+        ctx.save(); ctx.globalAlpha = a; ctx.translate(0, (1 - a) * 24);
+        ctx.fillStyle = 'rgba(8,11,34,.9)'; R.rr(ctx, W / 2 - 230, H * 0.64, 460, 98, 16); ctx.fill();
+        ctx.strokeStyle = '#ffd34d'; ctx.lineWidth = 3; ctx.stroke();
+        ctx.textAlign = 'center'; ctx.fillStyle = '#ffd34d'; ctx.font = '900 14px Arial'; ctx.fillText('FINAL · ' + label, W / 2, H * 0.64 + 24);
+        ctx.fillStyle = '#fff'; ctx.font = '900 34px "Arial Black",Arial';
+        const wi = s.w >= 0 ? s.w : 0;
+        ctx.fillText(s.sc[wi] + ' – ' + s.sc[1 - wi], W / 2, H * 0.64 + 62);
+        ctx.font = '700 14px Arial'; ctx.fillStyle = '#9aa3d6'; ctx.fillText(wn + '  beat  ' + ln, W / 2, H * 0.64 + 85);
+        ctx.restore();
+      }
+    }
+    if (s.cp) {
+      const cp = s.cp, a = Math.min(1, cp.t / 0.2) * (1 - Math.max(0, (cp.t - (cp.d - 0.5)) / 0.5));
+      const pop = 1 + Math.max(0, 0.25 - cp.t) * 1.2;
+      ctx.save(); ctx.globalAlpha = a; ctx.translate(W / 2, H * 0.27); ctx.scale(pop, pop);
+      ctx.font = '900 56px "Arial Black",Arial'; ctx.textAlign = 'center'; ctx.lineWidth = 9; ctx.strokeStyle = '#111a3b'; ctx.fillStyle = '#ff8a1a';
+      ctx.strokeText(cp.x, 0, 0); ctx.fillText(cp.x, 0, 0); ctx.restore();
+      if (cp.q && cp.t > 0.35 && cp.t < cp.d - 0.3 && s.p[cp.p]) {
+        const [sx, sy] = toScreen(s.p[cp.p].x, s.p[cp.p].y - 118);
+        bubble(ctx, cp.q, sx, sy - 36, col(cp.p));
+      }
+    }
+  };
+
   R.drawScene = function (ctx, v, dt) {
     const s = v.s, f = R.fx;
     R.updateFx(dt);
@@ -1648,6 +1753,7 @@
       return;
     }
     ctx.save();
+    R.cineBegin(ctx, s, dt || 0.016);
     if (f.shake > 0) ctx.translate((Math.random() - 0.5) * f.shake, (Math.random() - 0.5) * f.shake);
     R.drawCourt(ctx, v.t, v.info);
     drawSpecialEnvironment(ctx, s.sp);
@@ -1665,12 +1771,14 @@
     R.drawFx(ctx);
     drawBoardShards(ctx, f.boardBreak);
     ctx.restore();
+    R.cineBars(ctx);
     R.drawHUD(ctx, s, v.info, { t: v.t });
+    R.drawCine(ctx, v);
     if (s.ph === 'countdown') {
       if (s.intro && v.info && v.info.length) R.drawFitCheck(ctx, s, v.info, v.t);
       else if (s.tp && s.pt > 0.01) R.bigText(ctx, String(Math.max(1, Math.ceil(s.pt))), v.cdSub || '¡Prepárate!', '#ffd34d');
       else if (!s.tr && !s.tp && s.pt < 0.6 && s.pt > 0) R.bigText(ctx, '¡YA!', '', '#7be3a1');
-    } else if (s.ph === 'over') {
+    } else if (s.ph === 'over' && !s.cn) {
       const wn = v.info[s.w];
       R.bigText(ctx, '¡FINAL!', wn ? wn.name + ' gana' : '', '#ffd34d');
     }

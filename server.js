@@ -498,7 +498,7 @@ setInterval(() => {
     for (const m of matches.values()) {
       if (m.ended) continue;
       m.engine.step(m.g, DT);
-      if (m.g.phase === 'over' && m.g.overT > 2.5) endMatch(m, m.g.winner, false);
+      if (m.g.phase === 'over' && m.g.overT > (m.g.cine ? m.g.cine.d + 0.8 : 2.5)) endMatch(m, m.g.winner, false);
     }
     if (tick % 2 === 0) broadcastSnaps();
   }

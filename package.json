@@ -6,8 +6,8 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node --test test/sim.test.js test/render.test.js test/football.test.js",
-    "test:football": "node --test test/football.test.js",
+    "test": "node --test test/sim.test.js test/render.test.js test/football.test.js test/cinematics.test.js",
+    "test:football": "node --test test/football.test.js test/cinematics.test.js",
     "test:e2e": "node --test test/browser-keyboard.test.js"
   },
   "engines": {
