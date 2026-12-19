@@ -327,7 +327,6 @@
       '<svg class="shop-bag" viewBox="0 0 32 32" aria-hidden="true"><path d="M5 11h22l-2 17H7L5 11Z" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M11 12V9a5 5 0 0 1 10 0v3" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M11 17h10" stroke="currentColor" stroke-width="2"/></svg>' +
       '<span>TIENDA DE PERSONALIZACIÓN</span><b><svg class="currency-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M14.8 8.3c-.6-.7-1.6-1.1-2.8-1.1-1.5 0-2.5.7-2.5 1.8 0 2.8 5.2 1.1 5.2 4.1 0 1.2-1.1 2-2.8 2-1.3 0-2.4-.5-3.1-1.3M12 5.5v13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg> ' + app.shop.coins + '</b><small>Uniformes · colores · frases · público</small>';
     $('#muteBtn').textContent = app.muted ? '🔇 Sonido' : '🔊 Sonido';
-    $('#sportMode').value = app.sport;
     const sportLabel = app.sport === 'football' ? 'fútbol' : 'baloncesto';
     const cpuQuickBtn = $('#cpuQuickBtn'), cpuModeEl = $('#cpuMode');
     if (cpuQuickBtn) cpuQuickBtn.textContent = (app.sport === 'football' ? '⚽ ' : '🏀 ') + (cpuModeEl && +cpuModeEl.value === 2 ? 'Partida rápida 2v2 vs CPU' : 'Partida rápida vs CPU') + ' · ' + sportLabel;
@@ -1038,12 +1037,12 @@
     const meBusy = p.members.find((x) => x.id === me);
     const freeMembers = p.members.filter((member) => !member.busy).length;
     $('#pMembers').innerHTML = p.members.map((m) => {
-      const t = TEAMS[m.team % TEAMS.length];
       const canChal = m.id !== me && !running && !m.busy && !(meBusy && meBusy.busy);
-      return '<div class="mem"><span class="dot" style="background:linear-gradient(135deg,' + t.c1 + ' 60%,' + t.c2 + ' 60%)"></span><span class="nm">' + esc(m.name) +
-        '</span>' + (m.id === p.host ? '<span class="tag">👑</span>' : '') + (m.id === me ? '<span class="tag">(tú)</span>' : '') + (m.busy ? '<span class="tag busy">jugando</span>' : '') +
+      return '<div class="mcard' + (m.id === me ? ' me' : '') + '"><canvas class="mthumb" width="120" height="150" data-mid="' + m.id + '"></canvas><div class="mname">' + (m.id === p.host ? '👑 ' : '') + esc(m.name) + '</div><div class="mtags">' +
+        (m.id === me ? '<span class="tag">(tú)</span>' : '') + (m.busy ? '<span class="tag busy">jugando</span>' : '') + '</div>' +
         (canChal ? '<button class="btn small" data-act="challenge" data-id="' + m.id + '">Retar</button>' : '') + '</div>';
     }).join('');
+    app.partyMembers = p.members;
     const dur = $('#pDur'), fmt = $('#pFmt'), mode = $('#pMode'), sport = $('#pSport');
     if (document.activeElement !== dur) dur.value = String(p.settings.dur);
     if (document.activeElement !== fmt) fmt.value = p.settings.fmt;
@@ -1081,7 +1080,21 @@
   $('#pFmt').addEventListener('change', (e) => send({ t: 'party_set', fmt: e.target.value }));
   $('#pMode').addEventListener('change', (e) => send({ t: 'party_set', mode: +e.target.value }));
   $('#pSport').addEventListener('change', (e) => send({ t: 'party_set', sport: e.target.value }));
-  $('#sportMode').addEventListener('change', (e) => { app.sport = e.target.value === 'football' ? 'football' : 'basketball'; saveProfile(); renderMenu(); updateTouch(); });
+  // ---- ajustes reales (se guardan aparte del perfil)
+  const settings = { volume: 80, narrator: true, cb: 'none' };
+  try { Object.assign(settings, JSON.parse(localStorage.getItem('hoopstars.settings') || '{}')); } catch (e) { /* ignore */ }
+  function applySettings(save) {
+    R.setVolume(settings.volume / 100); R.setNarrator(settings.narrator);
+    document.documentElement.style.filter = settings.cb === 'none' ? '' : 'url(#cb-' + settings.cb + ')';
+    const v = $('#volumeRange'), o = $('#volumeOut'), n = $('#narratorChk'), c = $('#cbMode');
+    if (v) v.value = settings.volume; if (o) o.textContent = settings.volume + '%';
+    if (n) n.checked = settings.narrator; if (c) c.value = settings.cb;
+    if (save) try { localStorage.setItem('hoopstars.settings', JSON.stringify(settings)); } catch (e) { /* ignore */ }
+  }
+  $('#volumeRange').addEventListener('input', (e) => { settings.volume = +e.target.value; applySettings(true); R.unlock(); R.sfx('score'); });
+  $('#narratorChk').addEventListener('change', (e) => { settings.narrator = e.target.checked; applySettings(true); });
+  $('#cbMode').addEventListener('change', (e) => { settings.cb = e.target.value; applySettings(true); });
+  applySettings(false);
 
   // ---------------------------------------------------------------- controles
   function resetInputs() { for (const k in held) delete held[k]; for (const k in touch) touch[k] = false; $$('#touch button').forEach((b) => b.classList.remove('on')); app.lastIn = ''; pushInput(); }
@@ -1359,6 +1372,12 @@
       }
     } else if (app.screen === 'menu') {
       const cv = $('#prevCv'); if (cv) R.drawPreview(cv, app.char, app.team, t, app.animations, app.customization, pv);
+    }
+    if (app.screen === 'party' && app.partyMembers) {
+      for (const cv of $$('.mthumb')) {
+        const m = app.partyMembers.find((x) => String(x.id) === cv.dataset.mid);
+        if (m) R.drawPreview(cv, m.char || 0, m.team || 0, t, m.animations, m.customization, { angle: 0.5 + Math.sin(t * 0.8) * 0.35 });
+      }
     }
     if (pv.auto && !pv.drag) pv.angle += 0.012;
     const sp = $('#shopPv');

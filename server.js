@@ -580,7 +580,7 @@ function partyState(p) {
   }
   return {
     t: 'party', code: p.code, host: p.host, settings: p.settings,
-    members: [...p.members.values()].map((x) => ({ id: x.id, name: x.name, char: x.char, team: x.team, busy: x.match ? 1 : 0 })),
+    members: [...p.members.values()].map((x) => ({ id: x.id, name: x.name, char: x.char, team: x.team, animations: x.animations, customization: x.customization, busy: x.match ? 1 : 0 })),
     tourney: tr, live,
   };
 }

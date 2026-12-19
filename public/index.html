@@ -9,6 +9,11 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<filter id="cb-protanopia"><feColorMatrix type="matrix" values="1 0 0 0 0  0.7 0.3 0 0 0  0.7 0 0.3 0 0  0 0 0 1 0"/></filter>
+<filter id="cb-deuteranopia"><feColorMatrix type="matrix" values="0.3 0.7 0 0 0  0 1 0 0 0  0 0.7 0.3 0 0  0 0 0 1 0"/></filter>
+<filter id="cb-tritanopia"><feColorMatrix type="matrix" values="0.3 0 0.7 0 0  0 0.8 0.2 0 0  0 0.2 0.8 0 0  0 0 0 1 0"/></filter>
+</defs></svg>
 
 <!-- ============ MENÚ ============ -->
 <section id="menu" class="screen">
@@ -87,7 +92,8 @@
         <div class="settings-layout">
           <article class="settings-group"><div class="settings-group-title"><span>🔊</span><div><b>Audio</b><small>Sonido del juego.</small></div></div><button class="btn ghost" data-act="mute" id="muteBtn">🔊 Sonido</button></article>
           <article class="settings-group"><div class="settings-group-title"><span>⌨️</span><div><b>Controles</b><small>Consulta las teclas para jugar.</small></div></div><button class="btn ghost" data-act="controls">Ver controles</button></article>
-          <article class="settings-group"><div class="settings-group-title"><span>🏀</span><div><b>Deporte preferido</b><small>Selecciona el deporte inicial de los modos locales y online.</small></div></div><label class="editor-field">Deporte<select id="sportMode"><option value="basketball">🏀 Baloncesto</option><option value="football">⚽ Fútbol</option></select></label></article>
+          <article class="settings-group"><div class="settings-group-title"><span>🎚️</span><div><b>Volumen</b><small>Efectos de sonido y narrador.</small></div></div><label class="range-row"><input type="range" id="volumeRange" min="0" max="100" step="5" value="80" aria-label="Volumen"><output id="volumeOut">80%</output></label><label class="check-row"><input type="checkbox" id="narratorChk" checked> Narrador activado</label></article>
+          <article class="settings-group"><div class="settings-group-title"><span>🎨</span><div><b>Modo daltónico</b><small>Corrige los colores de todo el juego.</small></div></div><label class="editor-field">Tipo<select id="cbMode"><option value="none">Desactivado</option><option value="protanopia">Protanopia (rojo)</option><option value="deuteranopia">Deuteranopia (verde)</option><option value="tritanopia">Tritanopia (azul)</option></select></label></article>
         </div>
       </section>
     </main>
@@ -203,6 +209,6 @@
 <script src="sim.js"></script>
 <script src="football.js"></script>
 <script src="render.js"></script>
-<script src="client.js?v=init-fix-90"></script>
+<script src="client.js?v=party-settings-91"></script>
 </body>
 </html>

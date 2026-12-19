@@ -520,3 +520,16 @@ kbd { background: #0f1334; border: 2px solid var(--line); border-bottom-width: 4
 .shop-v2 .shop-tabs { margin: 8px 0; }
 .shop-v2 .shop-stats { font-size: 12px; }
 @media (max-width: 760px) { .shop-v2 .shop-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); max-height: 34vh; } }
+
+/* party en cuadrícula */
+#pMembers { display: grid; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: 10px; }
+.mcard { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 6px 10px; border-radius: 14px; background: radial-gradient(ellipse at 50% 75%, #3b4793, #151a40 75%); border: 1px solid rgba(154,163,214,.25); }
+.mcard.me { border-color: var(--accent2); box-shadow: 0 0 14px rgba(255,211,77,.25); }
+.mthumb { width: 100%; max-width: 100px; height: auto; }
+.mname { font-weight: 800; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mtags { min-height: 14px; }
+.mcard .btn.small { margin: 2px 0 0; }
+.range-row { display: flex; align-items: center; gap: 12px; margin: 6px 0; }
+.range-row input { flex: 1; padding: 0; accent-color: var(--accent); }
+.range-row output { min-width: 42px; font-weight: 800; color: var(--accent2); }
+.check-row { display: flex; align-items: center; gap: 8px; color: var(--dim); }

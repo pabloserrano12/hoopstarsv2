@@ -5,8 +5,11 @@
   const R = {};
   const TAU = Math.PI * 2;
   // ------------------------------------------------------------- sonido
-  let actx = null, muted = false;
+  let actx = null, muted = false, volume = 0.8, narratorOn = true, master = null;
   R.setMuted = (m) => { muted = m; };
+  R.setVolume = (v) => { volume = Math.max(0, Math.min(1, v)); if (master) master.gain.value = volume; };
+  R.setNarrator = (on) => { narratorOn = !!on; if (!on && window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch (e) { /* ignore */ } };
+  const out = () => { if (!master) { master = actx.createGain(); master.gain.value = volume; master.connect(actx.destination); } return master; };
   R.isMuted = () => muted;
   R.unlock = () => {
     if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { actx = null; } }
@@ -20,7 +23,7 @@
     if (end) o.frequency.exponentialRampToValueAtTime(end, t0 + dur);
     g.gain.setValueAtTime(vol || 0.15, t0);
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    o.connect(g); g.connect(actx.destination);
+    o.connect(g); g.connect(out());
     o.start(t0); o.stop(t0 + dur + 0.02);
   }
   function noise(dur, vol, lp) {
@@ -30,7 +33,7 @@
     const s = actx.createBufferSource(); s.buffer = buf;
     const f = actx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp || 2000;
     const g = actx.createGain(); g.gain.value = vol || 0.2;
-    s.connect(f); f.connect(g); g.connect(actx.destination); s.start();
+    s.connect(f); f.connect(g); g.connect(out()); s.start();
   }
   R.sfx = (name, v) => {
     switch (name) {
@@ -79,7 +82,7 @@
   const narratorLines = { block: Sim.COMMENTARY_CALLS.block };
   R.narratorMoments = narratorMoments;
   R.narrate = (kind, momentIndex) => {
-    if (momentIndex === -1 || muted || (!narratorMoments[kind] && !narratorLines[kind]) || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
+    if (momentIndex === -1 || muted || !narratorOn || (!narratorMoments[kind] && !narratorLines[kind]) || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
     const lines = narratorMoments[kind] ? narratorMoments[kind].map((moment) => moment.line) : narratorLines[kind];
     const index = Number.isInteger(momentIndex) ? Math.abs(momentIndex) % lines.length : Math.floor(Math.random() * lines.length);
     const utterance = new window.SpeechSynthesisUtterance(lines[index]);
