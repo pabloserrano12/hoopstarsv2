@@ -843,6 +843,7 @@
       a2 = anim.jump === 'scissor' ? -0.8 : -0.25;
       if (p.sh) { a1 = 0.15; a2 = -0.1; }
     }
+    else if (opt.cine) { a1 = opt.cine.a1; a2 = -opt.cine.a1; }
     else if (opt.apose) { a1 = 0.3; a2 = -0.3; }
     else if (moving) { a1 = Math.sin(ph) * runAmp; a2 = -a1; } else { a1 = 0.08; a2 = -0.08; }
     const leg = (a, hx, shade) => {
@@ -887,7 +888,8 @@
     const bx = opt.ball ? (opt.ball.x - p.x) * (p.f < 0 ? -1 : 1) : 16;
     let by = opt.ball ? opt.ball.y - p.y : -30;
     if (p.b && !air && anim.dribble === 'low') by += 14;
-    if (opt.apose) { nh = [27, -40]; fh = [-27, -40]; }
+    if (opt.cine) { nh = opt.cine.nh; fh = opt.cine.fh; }
+    else if (opt.apose) { nh = [27, -40]; fh = [-27, -40]; }
     else if (p.ss && p.ss.k === 'nico') {
       const push = p.ss.ph === 'elbow-push' ? Math.min(1, p.ss.t / 0.24) : 0.25;
       nh = [66 + push * 20, -72]; fh = [-12, -48];
@@ -1712,9 +1714,266 @@
     }
   };
 
+
+  // ================================================================ ESCENA CINEMATOGRÁFICA (diálogos)
+  const THEMES = {
+    dominance: { a: '#ffd34d', b: '#ff8a1a', bg0: '#1b1233', bg1: '#4a2a08', title: 'TOTAL CONTROL' },
+    clutch: { a: '#ff4d6a', b: '#4da3ff', bg0: '#0b0f2e', bg1: '#33102a', title: 'CLUTCH TIME' },
+    overtime: { a: '#b67cff', b: '#36e8ff', bg0: '#0a0624', bg1: '#25094f', title: 'OVERTIME' },
+  };
+  const hash = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+  const ease = (x) => { x = Math.max(0, Math.min(1, x)); return 1 - Math.pow(1 - x, 3); };
+  let stageFlash = 0;
+
+  function stageCrowd(ctx, t, c1, c2, hype, ox) {
+    for (let row = 0; row < 4; row++) {
+      const y = H * 0.36 + row * 34, n = 22 + row * 2, rad = 13 + row * 2.5;
+      ctx.fillStyle = row % 2 ? '#0d1030' : '#12163d';
+      ctx.fillRect(0, y + rad, W, 60);
+      for (let i = 0; i < n; i++) {
+        const x = (i + 0.5) * (W / n) + ox * (0.3 + row * 0.15) + (hash(i + row * 31) - 0.5) * 16;
+        const bob = Math.sin(t * (4 + hype * 3) + i * 1.9 + row) * (3 + hype * 4);
+        const yy = y + bob;
+        const col = (i + row) % 3 === 0 ? c1 : (i + row) % 3 === 1 ? c2 : '#2a2f6b';
+        ctx.fillStyle = col; ctx.globalAlpha = 0.55 + row * 0.1;
+        ctx.beginPath(); ctx.ellipse(x, yy + rad * 1.9, rad * 1.25, rad * 1.1, 0, Math.PI, 0); ctx.fill();
+        ctx.fillStyle = '#e8b98d'; ctx.globalAlpha = 0.5 + row * 0.12;
+        ctx.beginPath(); ctx.arc(x, yy + rad * 0.55, rad * 0.62, 0, TAU); ctx.fill();
+        if ((i * 7 + row * 3) % 4 === 0) { // brazos arriba animando
+          const wave = Math.sin(t * 7 + i) * 7;
+          ctx.strokeStyle = '#e8b98d'; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.globalAlpha = 0.6;
+          ctx.beginPath(); ctx.moveTo(x - rad * 0.9, yy + rad * 1.6); ctx.lineTo(x - rad * 1.3 + wave, yy - rad * 0.8); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(x + rad * 0.9, yy + rad * 1.6); ctx.lineTo(x + rad * 1.3 - wave, yy - rad * 0.9); ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+      }
+    }
+    // flashes de cámara del público
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 14; i++) {
+      const k = Math.floor(t * 6 + i * 2.3), a = hash(k * 13 + i) > 0.82 ? 1 - ((t * 6 + i * 2.3) % 1) : 0;
+      if (a <= 0) continue;
+      ctx.fillStyle = 'rgba(255,255,255,' + a * 0.9 + ')';
+      ctx.beginPath(); ctx.arc(hash(k + i * 7) * W, H * 0.34 + hash(k * 3 + i) * 110, 4 + a * 7, 0, TAU); ctx.fill();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  function stageHoop(ctx, x, col, t) {
+    ctx.save(); ctx.translate(x, H * 0.04);
+    ctx.fillStyle = '#5a6290'; ctx.fillRect(-7, 130, 14, 260); // poste
+    ctx.fillStyle = 'rgba(210,230,255,.20)'; ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 5;
+    R.rr(ctx, -120, 0, 240, 150, 8); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = col; ctx.lineWidth = 6; ctx.strokeRect(-42, 62, 84, 62);
+    ctx.strokeStyle = '#ff6a1a'; ctx.lineWidth = 8;
+    ctx.beginPath(); ctx.ellipse(0, 128, 52, 12, 0, 0, TAU); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 2;
+    for (let i = -4; i <= 4; i++) {
+      const sw = Math.sin(t * 3 + i) * 3;
+      ctx.beginPath(); ctx.moveTo(i * 12, 130); ctx.quadraticCurveTo(i * 8 + sw, 165, i * 4 + sw, 198); ctx.stroke();
+    }
+    ctx.restore();
+  }
+  function stageFloor(ctx, t, col) {
+    const y0 = H * 0.78;
+    const g = ctx.createLinearGradient(0, y0, 0, H);
+    g.addColorStop(0, '#6b4220'); g.addColorStop(1, '#2d1a0a');
+    ctx.fillStyle = g; ctx.fillRect(0, y0, W, H - y0);
+    ctx.strokeStyle = 'rgba(255,220,170,.18)'; ctx.lineWidth = 2;
+    for (let i = -10; i <= 10; i++) { ctx.beginPath(); ctx.moveTo(W / 2 + i * 38, y0); ctx.lineTo(W / 2 + i * 150, H); ctx.stroke(); }
+    ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(0, y0 + 2); ctx.lineTo(W, y0 + 2); ctx.stroke();
+    ctx.fillStyle = col; ctx.globalAlpha = 0.18;
+    ctx.beginPath(); ctx.ellipse(W / 2, H * 0.93, 420, 46, 0, 0, TAU); ctx.fill(); ctx.globalAlpha = 1;
+  }
+  function wrapLines(ctx, text, maxW) {
+    if (ctx.measureText(text).width <= maxW) return [text];
+    const w = text.split(' '); let best = null;
+    for (let i = 1; i < w.length; i++) {
+      const a = w.slice(0, i).join(' '), b = w.slice(i).join(' ');
+      const m = Math.max(ctx.measureText(a).width, ctx.measureText(b).width);
+      if (!best || m < best.m) best = { m, l: [a, b] };
+    }
+    return best ? best.l : [text];
+  }
+
+  R.drawCineStage = function (ctx, v, dt) {
+    const s = v.s, c = s.cn, info = v.info || [], t = v.t;
+    const th = THEMES[c.k] || THEMES.clutch;
+    let li = 0;
+    c.l.forEach((l, i) => { if (c.t >= l[2] - 0.2) li = i; });
+    const [spk, txt, at, ld] = c.l[li];
+    const lt = c.t - at;
+    const isAtt = spk === c.a;
+    const inf = info[spk] || { name: '', team: 0 }, team = TEAMS[inf.team % TEAMS.length] || { c1: th.a, c2: th.b };
+    const tint = team.c1 || th.a, tint2 = team.c2 || th.b;
+    const speaking = lt >= 0 && lt <= ld;
+    const env = speaking ? Math.sin(Math.PI * Math.min(1, lt / ld)) : 0;
+    const whip = ease(1 - Math.min(1, Math.max(0, lt + 0.2) / 0.4)); // 1 → 0 al empezar cada plano
+    const dir = isAtt ? -1 : 1;
+    const ox = dir * whip * W * 0.35;
+    const impact = lt >= 0 ? Math.max(0, 1 - lt / 0.4) : 0;
+    const prog = Math.min(1, c.t / c.d);
+
+    ctx.save();
+    ctx.translate((Math.random() - 0.5) * impact * 16, (Math.random() - 0.5) * impact * 12);
+    ctx.translate(W / 2, H / 2); ctx.rotate((isAtt ? -1 : 1) * 0.018 + Math.sin(t * 1.3) * 0.006); ctx.scale(1.04, 1.04); ctx.translate(-W / 2, -H / 2);
+    // fondo
+    const bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, th.bg0); bg.addColorStop(1, th.bg1);
+    ctx.fillStyle = bg; ctx.fillRect(-40, -40, W + 80, H + 80);
+    // haces de luz giratorios
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    ctx.translate(W / 2 + ox * 0.4, H * 0.55);
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * TAU + t * 0.25 * (isAtt ? 1 : -1);
+      ctx.rotate(0); ctx.save(); ctx.rotate(a);
+      ctx.fillStyle = i % 2 ? tint : th.a; ctx.globalAlpha = 0.05 + env * 0.09;
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(1500, -60); ctx.lineTo(1500, 60); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+    stageCrowd(ctx, t, tint, tint2, 0.6 + env, ox);
+    stageHoop(ctx, isAtt ? W * 0.72 + ox * 0.6 : W * 0.28 + ox * 0.6, tint, t);
+    stageFloor(ctx, t, tint);
+
+    // personaje (3/4 desde delante, cuerpo entero)
+    const sc = H / 212 + prog * 0.22 + env * 0.05;
+    const px = (isAtt ? W * 0.40 : W * 0.60) + ox;
+    const u = t * 5.2;
+    let cine, ballPos = null;
+    if (isAtt) {
+      const bx = Math.sin(u) * 36, by = -10 - 34 * Math.abs(Math.sin(u));
+      cine = { a1: Math.sin(u) * 0.5, nh: [bx, by - 12], fh: [-bx * 0.3, -54] };
+      ballPos = { x: bx + 6, y: by };
+    } else {
+      cine = { a1: 0.55 + Math.sin(t * 3) * 0.12, nh: [52 + Math.sin(t * 6) * 8, -84 + Math.cos(t * 6) * 5], fh: [-46 - Math.sin(t * 6) * 8, -84 + Math.sin(t * 6) * 5] };
+    }
+    const slide = isAtt ? Math.sin(u) * 18 : Math.sin(t * 3) * 34;
+    ctx.save();
+    ctx.translate(px + slide, H * 0.915);
+    ctx.scale(sc * (isAtt ? 0.8 : 0.84), sc * (isAtt ? 1 : 0.955));
+    ctx.translate(0, -FLOOR);
+    const pose = { x: 0, y: FLOOR, vx: 0, vy: 0, f: isAtt ? 1 : -1, b: 0, sh: 0, st: 0, du: 0, fk: 0, dh: 0, sl: 0, sn: 0, sa: 0, m: 0 };
+    R.drawPlayer(ctx, pose, { char: inf.char || 0, team: inf.team, name: '', animations: inf.animations, customization: inf.customization }, t, { noTag: true, cine });
+    if (ballPos) {
+      const bxw = ballPos.x * (isAtt ? 1 : -1), byw = FLOOR + ballPos.y;
+      ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(bxw, FLOOR + 6, 12, 3.5, 0, 0, TAU); ctx.fill();
+      const bg2 = ctx.createRadialGradient(bxw - 3, byw - 3, 2, bxw, byw, 12);
+      bg2.addColorStop(0, '#ffa447'); bg2.addColorStop(1, '#c2510d');
+      ctx.fillStyle = bg2; ctx.beginPath(); ctx.arc(bxw, byw, 11, 0, TAU); ctx.fill();
+      ctx.strokeStyle = '#4a1d06'; ctx.lineWidth = 1.3;
+      ctx.beginPath(); ctx.arc(bxw, byw, 11, 0, TAU); ctx.moveTo(bxw - 11, byw); ctx.lineTo(bxw + 11, byw);
+      ctx.moveTo(bxw, byw - 11); ctx.lineTo(bxw, byw + 11); ctx.stroke();
+    }
+    ctx.restore();
+
+    // ---------- efectos épicos al hablar
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const cx = px + slide, cy = H * 0.5;
+    if (lt >= -0.1) {
+      // rayos radiales
+      ctx.save(); ctx.translate(cx, cy); ctx.rotate(t * 0.6);
+      for (let i = 0; i < 18; i++) {
+        const a = (i / 18) * TAU, len = 380 + 260 * hash(i + li * 9) + env * 220;
+        ctx.strokeStyle = i % 2 ? th.a : tint; ctx.globalAlpha = (0.08 + env * 0.32) * (0.4 + hash(i * 5) * 0.6);
+        ctx.lineWidth = 3 + hash(i) * 8;
+        ctx.beginPath(); ctx.moveTo(Math.cos(a) * 150, Math.sin(a) * 150); ctx.lineTo(Math.cos(a) * len, Math.sin(a) * len); ctx.stroke();
+      }
+      ctx.restore();
+      // ondas de choque
+      for (let k = 0; k < 3; k++) {
+        const rt = lt - k * 0.16; if (rt < 0 || rt > 1) continue;
+        ctx.strokeStyle = k % 2 ? th.a : tint; ctx.globalAlpha = (1 - rt) * 0.8; ctx.lineWidth = 10 * (1 - rt) + 2;
+        ctx.beginPath(); ctx.ellipse(cx, cy + 30, 60 + rt * 760, 40 + rt * 520, 0, 0, TAU); ctx.stroke();
+      }
+      // chispas ascendentes
+      for (let i = 0; i < 46; i++) {
+        const born = hash(i + li * 50) * Math.max(0.2, ld), age = lt - born; if (age < 0 || age > 1.3) continue;
+        const ang = -Math.PI / 2 + (hash(i * 3 + 1) - 0.5) * 2.2, sp = 180 + hash(i * 7) * 520;
+        const x = cx + Math.cos(ang) * sp * age * 0.9 + (hash(i) - 0.5) * 120, y = cy + 90 + Math.sin(ang) * sp * age + 120 * age * age;
+        ctx.globalAlpha = (1 - age / 1.3) * 0.95; ctx.fillStyle = i % 3 ? th.a : '#fff';
+        ctx.beginPath(); ctx.arc(x, y, 2 + hash(i * 9) * 4, 0, TAU); ctx.fill();
+      }
+    }
+    // destello al empezar cada plano
+    if (lt >= -0.15 && lt < 0.35) { ctx.globalAlpha = Math.max(0, 0.75 - (lt + 0.15) * 1.6); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); }
+    // líneas de velocidad durante el barrido
+    if (whip > 0.05) {
+      for (let i = 0; i < 26; i++) {
+        const y = hash(i + li * 17) * H, len = 260 + hash(i * 4) * 500;
+        ctx.globalAlpha = whip * 0.55; ctx.fillStyle = i % 2 ? '#fff' : tint;
+        ctx.fillRect(dir > 0 ? W - ((hash(i) * W + (1 - whip) * W * 1.5) % (W + len)) : ((hash(i) * W + (1 - whip) * W * 1.5) % (W + len)) - len, y, len, 3);
+      }
+    }
+    ctx.restore();
+
+    // viñeta con pulso (más fuerte en clutch/prórroga)
+    const pulse = c.k === 'dominance' ? 0.35 : 0.45 + 0.18 * Math.sin(t * 6.5);
+    const vg = ctx.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, H * 0.95);
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,' + pulse + ')');
+    ctx.fillStyle = vg; ctx.fillRect(-40, -40, W + 80, H + 80);
+    ctx.restore();
+
+    // ---------- capa 2D fija: barras, nombre, subtítulos
+    const barIn = ease(c.t / 0.5), bh = H * 0.09 * barIn;
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, bh * 0.6); ctx.fillRect(0, H - bh, W, bh);
+    if (speaking || lt > -0.2) {
+      // placa del nombre en diagonal
+      const a = ease((lt + 0.1) / 0.3);
+      ctx.save(); ctx.translate(-(1 - a) * 420, 0);
+      ctx.fillStyle = tint; ctx.beginPath(); ctx.moveTo(30, H - bh - 96); ctx.lineTo(430, H - bh - 96); ctx.lineTo(400, H - bh - 40); ctx.lineTo(0, H - bh - 40); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = tint2; ctx.beginPath(); ctx.moveTo(430, H - bh - 96); ctx.lineTo(452, H - bh - 96); ctx.lineTo(422, H - bh - 40); ctx.lineTo(400, H - bh - 40); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.font = 'italic 900 34px "Arial Black",Arial'; ctx.textAlign = 'left'; ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 6;
+      ctx.fillText((inf.name || '').toUpperCase().slice(0, 14), 48, H - bh - 55);
+      ctx.restore();
+    }
+    // subtítulo cinético palabra a palabra
+    if (lt > -0.05) {
+      ctx.save(); ctx.font = '900 44px "Arial Black",Arial'; ctx.textAlign = 'center'; ctx.lineJoin = 'round';
+      const words = txt.split(' '), lines = wrapLines(ctx, txt, W * 0.82);
+      let wi = 0, y = H * 0.23 - (lines.length - 1) * 20;
+      for (const ln of lines) {
+        const ws = ln.split(' '); let wTotal = ctx.measureText(ln).width; let x = W / 2 - wTotal / 2;
+        for (const w of ws) {
+          const wt = lt - (wi / Math.max(1, words.length)) * Math.min(ld * 0.6, 1.6);
+          const aa = ease(wt / 0.18), pop = 1 + (1 - aa) * 0.7;
+          const ww = ctx.measureText(w + ' ').width;
+          if (wt > 0) {
+            ctx.save(); ctx.translate(x + ww / 2, y); ctx.scale(pop, pop); ctx.globalAlpha = aa;
+            ctx.lineWidth = 9; ctx.strokeStyle = '#0a0d26'; ctx.strokeText(w, 0, 0);
+            ctx.fillStyle = wi % 2 ? '#fff' : '#ffe9a8'; ctx.fillText(w, 0, 0); ctx.restore();
+          }
+          x += ww; wi++;
+        }
+        y += 56;
+      }
+      ctx.restore();
+    }
+    // tarjeta de título + reloj congelado
+    if (c.t < 1.15) {
+      const a = ease(c.t / 0.25) * (1 - Math.max(0, (c.t - 0.85) / 0.3));
+      ctx.save(); ctx.globalAlpha = a; ctx.translate(W / 2, H * 0.4); ctx.scale(1 + (1 - ease(c.t / 0.3)) * 1.2, 1 + (1 - ease(c.t / 0.3)) * 1.2);
+      ctx.font = 'italic 900 78px "Arial Black",Arial'; ctx.textAlign = 'center'; ctx.lineWidth = 12; ctx.strokeStyle = '#0a0d26'; ctx.fillStyle = th.a;
+      ctx.strokeText(th.title, 0, 0); ctx.fillText(th.title, 0, 0); ctx.restore();
+    }
+    // flash de salida
+    if (c.t > c.d - 0.3) { ctx.save(); ctx.globalAlpha = Math.min(1, (c.t - (c.d - 0.3)) / 0.3); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); ctx.restore(); stageFlash = 1; }
+    cam.z = 1; cam.cx = W / 2; cam.cy = H / 2; cam.bars = 0; cam.ax = null; cam.ay = null;
+  };
+  R.stageFlashLayer = function (ctx, dt) {
+    if (stageFlash <= 0) return;
+    ctx.save(); ctx.globalAlpha = stageFlash; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); ctx.restore();
+    stageFlash = Math.max(0, stageFlash - dt * 3.5);
+  };
+
   R.drawScene = function (ctx, v, dt) {
     const s = v.s, f = R.fx;
     R.updateFx(dt);
+    if (s.cn && s.cn.k !== 'victory' && s.ph === 'play' && s.cn.l.length) {
+      R.drawCineStage(ctx, v, dt || 0.016);
+      R.drawHUD(ctx, s, v.info, { t: v.t });
+      return;
+    }
     if (s.sp) {
       const attackerIndex = s.sp.p, defenderIndex = Number.isInteger(s.sp.d) ? s.sp.d : -1;
       const attacker = s.p[attackerIndex], hoop = HOOPS[s.sp.side];
@@ -1787,6 +2046,7 @@
     R.cineBars(ctx);
     R.drawHUD(ctx, s, v.info, { t: v.t });
     R.drawCine(ctx, v);
+    R.stageFlashLayer(ctx, dt || 0.016);
     if (s.ph === 'countdown') {
       if (s.intro && v.info && v.info.length) R.drawFitCheck(ctx, s, v.info, v.t);
       else if (s.tp && s.pt > 0.01) R.bigText(ctx, String(Math.max(1, Math.ceil(s.pt))), v.cdSub || '¡Prepárate!', '#ffd34d');
