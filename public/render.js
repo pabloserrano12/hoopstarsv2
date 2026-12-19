@@ -1186,11 +1186,11 @@
       ctx.beginPath();
       ctx.moveTo(-10.5, 0); ctx.lineTo(10.5, 0);
       ctx.moveTo(0, -10.5); ctx.lineTo(0, 10.5);
-      // Curves face each other, creating the familiar )( basketball panel pattern.
-      ctx.moveTo(-3.2, -10.4);
-      ctx.bezierCurveTo(2.4, -7.2, 2.4, 7.2, -3.2, 10.4);
-      ctx.moveTo(3.2, -10.4);
-      ctx.bezierCurveTo(-2.4, -7.2, -2.4, 7.2, 3.2, 10.4);
+      // Separate opposing side seams: ')' on the left and '(' on the right.
+      ctx.moveTo(-6, -9.2);
+      ctx.bezierCurveTo(-2.8, -5.2, -2.8, 5.2, -6, 9.2);
+      ctx.moveTo(6, -9.2);
+      ctx.bezierCurveTo(2.8, -5.2, 2.8, 5.2, 6, 9.2);
       ctx.stroke();
       ctx.strokeStyle = moment === 'gold' ? '#9a6508' : '#6b2f06';
       ctx.lineWidth = 1;
