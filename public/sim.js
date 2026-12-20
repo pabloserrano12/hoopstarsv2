@@ -17,6 +17,16 @@
     { id: 'gold', name: 'Golden Hour', icon: '🏆', accent: '#ffd34d', price: 1200, requirement: '20 victorias', rarity: 'MYTHIC', desc: 'Oro, cámaras y éxitos', effects: { two: ['starburst', 'confetti', 'coinrain'], three: ['fireworks', 'comet', 'golden'], dunk: ['meteor', 'shockwave', 'coinrain'], block: ['comic', 'shockwave', 'golden'] } },
     { id: 'ice', name: 'Icebreak League', icon: '❄️', accent: '#78ecff', price: 950, requirement: '25 bloques', rarity: 'ÉPICO', desc: 'Hielo, niebla y auroras', effects: { two: ['prism', 'rainbow', 'arctic'], three: ['comet', 'lightning', 'arctic'], dunk: ['meteor', 'starburst', 'arctic'], block: ['lightning', 'prism', 'arctic'] } },
   ];
+  // Animaciones del aro (canastas de 2 y 3): cada pack equipado = un estilo visual distinto. Los ids se conservan por compatibilidad con los datos guardados.
+  const HOOP_STYLES = {
+    neon: { icon: '⚡', hoopStyle: 'electric', name: 'Brillo eléctrico', desc: 'Pequeños rayos recorren el aro al entrar el balón.' },
+    ruby: { icon: '🔆', hoopStyle: 'flash', name: 'Destello de color', desc: 'Un destello cálido ilumina el aro un instante.' },
+    violet: { icon: '🌀', hoopStyle: 'ripple', name: 'Ondulación luminosa', desc: 'Ondas de luz se expanden desde el aro.' },
+    volt: { icon: '💠', hoopStyle: 'pulse', name: 'Pulso de energía', desc: 'El aro vibra y un haz de energía cae por la red.' },
+    gold: { icon: '🌟', hoopStyle: 'halo', name: 'Halo luminoso', desc: 'Un halo dorado suave rodea el aro con chispas.' },
+    ice: { icon: '⭕', hoopStyle: 'ring', name: 'Resplandor circular', desc: 'Un anillo de luz crece alrededor del aro.' },
+  };
+  for (const pk of ANIMATION_PACKS) Object.assign(pk, HOOP_STYLES[pk.id] || { hoopStyle: 'flash' });
   const COMMENTARY_CALLS = {
     two: ['BUCKET!', 'TOO EASY!', 'BUTTER!', 'MID-RANGE MAGIC!', 'CASH!', "HE'S COOKING!", 'WHAT A FINISH!', 'TOUCH OF GOLD!', 'SILKY SMOOTH!', 'COUNT IT!', 'KOBEEEE!!'],
     three: ['FROM DOWNTOWN!', 'BANG!', 'NOTHING BUT NET!', 'LOGO THREE!', 'DEEP!', 'SPLASH!', 'ARE YOU KIDDING ME?!', 'AUTOMATIC!', 'ICE IN HIS VEINS!', 'GOOD NIGHT!', 'CURRYYYY!!'],
@@ -1446,7 +1456,7 @@
 
   return {
     W, H, FLOOR, PH, G, BR, HOOP_Y, THREE, DT, CHARS, TEAMS, HOOPS, FIT_ENTRY_SECONDS, FIT_PLAYER_SECONDS,
-    ANIMATION_PACKS, COMMENTARY_CALLS, SHOP_CATALOG, ANIMATION_OPTIONS, DEFAULT_ANIMATIONS, normalizeAnimations, animationPack, packAnimation, packMoment,
+    ANIMATION_PACKS, HOOP_STYLES, COMMENTARY_CALLS, SHOP_CATALOG, ANIMATION_OPTIONS, DEFAULT_ANIMATIONS, normalizeAnimations, animationPack, packAnimation, packMoment,
     BUILD_STATS, BUILD_POINTS, BUILD_MIN, BUILD_MAX, DEFAULT_BUILD, normalizeBuild, buildStats,
     DEFAULT_CUSTOMIZATION, normalizeCustomization, normalizeIdentity, normalizeStands, resolveTeam, jerseyNumber, separateTeams,
     createGame, step, snapshot, PERSONAS, LINES, setInput, newAI, aiStep,

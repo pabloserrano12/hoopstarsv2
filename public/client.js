@@ -541,8 +541,8 @@
     }
     if (sec.id === 'fx') {
       const look = previewLook();
-      extraTop = '<div class="hub-panel"><h3>Previsualización del efecto</h3><canvas id="fxPv" width="480" height="150"></canvas><p class="hint">Se aplica a tus canastas. Las canastas de 2 puntos son más discretas que los triples y los mates.</p>' +
-        '<div class="editor-field">Color de la explosión' + swatchRow('data-fx-color', look.cust.fxColor, '<button type="button" class="swatch team' + (!look.cust.fxColor ? ' on' : '') + '" data-fx-color="">Auto</button>') + '</div></div>';
+      extraTop = '<div class="hub-panel"><h3>Previsualización del efecto</h3><canvas id="fxPv" width="480" height="150"></canvas><p class="hint">Es la animación del aro de tus canastas de 2 y 3 puntos (el triple es algo más intenso). Los efectos grandes son solo de los poderes.</p>' +
+        '<div class="editor-field">Color de la animación' + swatchRow('data-fx-color', look.cust.fxColor, '<button type="button" class="swatch team' + (!look.cust.fxColor ? ' on' : '') + '" data-fx-color="">Auto</button>') + '</div></div>';
     }
     let cards;
     if (sec.id === 'voice') cards = catalogItems('calls').filter((i) => i.callKind === app.shopCallKind).map((i) => hubCardHTML('calls', i)).join('');
@@ -863,7 +863,7 @@
     const info = currentInfo();
     const profile = (player) => info[player];
     const packFor = (player) => Sim.animationPack(profile(player) && profile(player).animations && profile(player).animations.pack);
-    return { color: (side) => {
+    return { hoopStyle: (player) => packFor(player).hoopStyle, color: (side) => {
       const index = info.length === 4 ? side * 2 : side;
       return Sim.resolveTeam(info[index]).c1;
     }, animation: (player, kind, index) => {
@@ -882,7 +882,9 @@
       const owner = profile(player);
       const raw = owner && owner.customization && owner.customization.calls
         ? owner.customization.calls[kind] : [0];
-      const selected = Array.isArray(raw) ? raw : Number.isInteger(raw) ? [raw] : [0];
+      let selected = Array.isArray(raw) ? raw : Number.isInteger(raw) ? [raw] : [0];
+      // Solo suenan frases desbloqueadas y equipadas (las del jugador local se validan contra su inventario).
+      if (owner && owner.name === (app.name || 'Jugador') && !/\(CPU\)/.test(owner.name)) selected = selected.filter((i) => i === 0 || app.shop.owned.includes('calls:' + kind + '-' + i));
       if (!selected.length) return -1;
       // Variedad: no repetir la última frase mientras haya alternativas.
       const key = player + ':' + kind, last = lastCall[key];

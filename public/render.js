@@ -99,9 +99,9 @@
   };
 
   // ---------------------------------------------------------- efectos
-  R.fx = { texts: [], particles: [], celebration: null, block: null, boardBreak: null, shake: 0, flash: 0, flashCol: '#fff', netT: [0, 0], trail: [], butterTrail: [] };
+  R.fx = { texts: [], particles: [], hoopFx: [], powerIntro: null, celebration: null, block: null, boardBreak: null, shake: 0, flash: 0, flashCol: '#fff', netT: [0, 0], trail: [], butterTrail: [] };
   R.addText = (x, y, txt, col, size) => R.fx.texts.push({ x, y, t: 0, txt, col: col || '#fff', size: size || 28 });
-  R.resetFx = () => { R.fx.texts = []; R.fx.particles = []; R.fx.celebration = null; R.fx.block = null; R.fx.boardBreak = null; R.fx.shake = 0; R.fx.flash = 0; R.fx.netT = [0, 0]; R.fx.trail = []; R.fx.butterTrail = []; };
+  R.resetFx = () => { R.fx.hoopFx = []; R.fx.powerIntro = null; R.fx.texts = []; R.fx.particles = []; R.fx.celebration = null; R.fx.block = null; R.fx.boardBreak = null; R.fx.shake = 0; R.fx.flash = 0; R.fx.netT = [0, 0]; R.fx.trail = []; R.fx.butterTrail = []; };
   const scoreStyles = {
     two: { title: '¡CANASTA!', points: '+2 PUNTOS', sound: 'score-two', colors: ['#ffe34d', '#ff8a1a', '#fff', '#5dd6ff'], particles: 38 },
     three: { title: '¡TRIPLE!', points: '+3 PUNTOS', sound: 'score-three', colors: ['#5dd6ff', '#b37bff', '#ff5fa2', '#fff'], particles: 64 },
@@ -127,7 +127,85 @@
   };
   R.scoreStyles = scoreStyles;
   R.scoreLooks = scoreLooks;
-  function launchScoreCelebration(f, e, kind, animation, momentIndex, accent, teamMark) {
+  // ---- Animaciones del aro: únicas para canastas normales de 2 y 3 (la misma función dibuja la tienda y el partido).
+  const HOOP_DUR = { two: 0.55, three: 0.85 };
+  const HOOP_FALLBACK = { style: 'flash', accent: '#ffd34d' };
+  function launchHoopFx(f, e, kind, momentIndex, accent, hoopStyle) {
+    const hoop = HOOPS[e.p];
+    f.hoopFx.push({ x: hoop.cx, y: HOOP_Y, t: 0, kind, style: hoopStyle || HOOP_FALLBACK.style, color: accent || HOOP_FALLBACK.accent, seed: (Math.random() * 1e6) | 0, dur: HOOP_DUR[kind] });
+    if (f.hoopFx.length > 6) f.hoopFx.shift();
+    R.sfx(scoreStyles[kind].sound);
+    R.narrate(kind, momentIndex);
+    f.netT[e.p] = kind === 'three' ? 0.8 : 0.55;
+  }
+  const hash01 = (n) => { n = Math.imul(n ^ (n >>> 15), 2246822519) >>> 0; n = Math.imul(n ^ (n >>> 13), 3266489917) >>> 0; return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
+  R.HOOP_DUR = HOOP_DUR;
+  R.drawHoopFx = function (ctx, fx) {
+    const u = Math.min(1, fx.t / fx.dur), three = fx.kind === 'three', k = three ? 1.45 : 1, fade = 1 - u, col = fx.color;
+    const x = fx.x, y = fx.y, rw = 26;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    switch (fx.style) {
+      case 'electric': {
+        const bolts = three ? 5 : 3;
+        for (let b = 0; b < bolts; b++) {
+          const flick = Math.floor(fx.t * 24) + b * 7 + fx.seed;
+          ctx.strokeStyle = b % 2 ? '#ffffff' : col; ctx.lineWidth = three ? 2.4 : 1.8; ctx.globalAlpha = fade * 0.95; ctx.shadowColor = col; ctx.shadowBlur = 8;
+          ctx.beginPath(); let px = x - rw, py = y;
+          ctx.moveTo(px, py);
+          for (let n = 1; n <= 6; n++) { px = x - rw + (n / 6) * rw * 2; py = y + (hash01(flick * 31 + n) - 0.5) * (14 + b * 4) * k; ctx.lineTo(px, py); }
+          ctx.stroke();
+        }
+        break;
+      }
+      case 'flash': {
+        const r = (three ? 64 : 46), g = ctx.createRadialGradient(x, y, 2, x, y, r * (0.6 + 0.4 * u));
+        g.addColorStop(0, '#ffffff'); g.addColorStop(0.35, col); g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.globalAlpha = fade * fade; ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(x, y, r * 1.2, r * 0.6, 0, 0, TAU); ctx.fill();
+        if (three) { ctx.globalAlpha = fade * 0.8; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(x, y, rw + 6, 9, 0, 0, TAU); ctx.stroke(); }
+        break;
+      }
+      case 'ripple': {
+        const n = three ? 4 : 3;
+        for (let i = 0; i < n; i++) {
+          const rt = u * 1.5 - i * 0.18; if (rt < 0 || rt > 1) continue;
+          ctx.globalAlpha = (1 - rt) * 0.9; ctx.strokeStyle = i % 2 ? '#fff' : col; ctx.lineWidth = 3 * (1 - rt) + 1;
+          ctx.beginPath(); ctx.ellipse(x, y + 4, rw + rt * 52 * k, 7 + rt * 16 * k, 0, 0, TAU); ctx.stroke();
+        }
+        break;
+      }
+      case 'pulse': {
+        const beat = three ? 2 : 1, pul = Math.abs(Math.sin(u * Math.PI * beat));
+        ctx.globalAlpha = fade * 0.95; ctx.strokeStyle = col; ctx.lineWidth = 3 + pul * 5 * k; ctx.shadowColor = col; ctx.shadowBlur = 10;
+        ctx.beginPath(); ctx.ellipse(x, y, rw, 7, 0, 0, TAU); ctx.stroke();
+        const bh = (three ? 90 : 62) * Math.min(1, u * 3), g = ctx.createLinearGradient(0, y, 0, y + bh);
+        g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.globalAlpha = fade * 0.8; ctx.fillStyle = g; ctx.fillRect(x - 9 * k, y, 18 * k, bh);
+        break;
+      }
+      case 'halo': {
+        const r = (three ? 78 : 56) * (0.7 + 0.5 * Math.sin(Math.min(1, u * 1.4) * Math.PI / 2)), a = Math.sin(Math.min(1, u) * Math.PI);
+        const g = ctx.createRadialGradient(x, y, 4, x, y, r); g.addColorStop(0, col); g.addColorStop(0.5, col + '55'); g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.globalAlpha = a * 0.75; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+        const n = three ? 10 : 6; ctx.fillStyle = '#fff';
+        for (let i = 0; i < n; i++) { const an = (i / n) * TAU + u * 2, rr2 = r * 0.7 * u + 10; ctx.globalAlpha = fade; ctx.beginPath(); ctx.arc(x + Math.cos(an) * rr2, y + Math.sin(an) * rr2 * 0.6, 2, 0, TAU); ctx.fill(); }
+        break;
+      }
+      case 'ring': {
+        const rings = three ? 2 : 1;
+        for (let i = 0; i < rings; i++) {
+          const rt = u * 1.3 - i * 0.22; if (rt < 0 || rt > 1) continue;
+          ctx.globalAlpha = (1 - rt); ctx.strokeStyle = i ? '#fff' : col; ctx.lineWidth = 5 * (1 - rt) + 1; ctx.shadowColor = col; ctx.shadowBlur = 8;
+          ctx.beginPath(); ctx.arc(x, y, 14 + rt * 58 * k, 0, TAU); ctx.stroke();
+        }
+        break;
+      }
+      default: break;
+    }
+    ctx.restore();
+  };
+  function launchScoreCelebration(f, e, kind, animation, momentIndex, accent, teamMark, hoopStyle) {
+    // Canastas normales (2 y 3, sin poder): solo animación pequeña en el aro. Lo grande queda para poderes y mates.
+    if (kind !== 'dunk' && !e.special) { launchHoopFx(f, e, kind, momentIndex, accent, hoopStyle); return; }
     const style = scoreStyles[kind], look = scoreLooks[animation] || scoreLooks[kind === 'dunk' ? 'shockwave' : kind === 'three' ? 'fireworks' : 'confetti'];
     const hoop = HOOPS[e.p], colors = accent ? [look.colors[0], accent].concat(look.colors.slice(1)) : look.colors;
     const moments = narratorMoments[kind], noCommentary = momentIndex === -1;
@@ -198,6 +276,9 @@
     f.particles = f.particles.filter((p) => p.age < p.life);
     for (const p of f.butterTrail) p.age += dt;
     f.butterTrail = f.butterTrail.filter((p) => p.age < 0.6);
+    for (const h of f.hoopFx) h.t += dt;
+    f.hoopFx = f.hoopFx.filter((h) => h.t < h.dur);
+    if (f.powerIntro) { f.powerIntro.t += dt; if (f.powerIntro.t > f.powerIntro.dur) f.powerIntro = null; }
     if (f.celebration) {
       f.celebration.t += dt;
       if (f.celebration.t > 1.55) f.celebration = null;
@@ -568,7 +649,8 @@
         const moment = ctx.moment ? ctx.moment(scorer, kind, e.fxIndex) : null;
         const accent = ctx.accent ? ctx.accent(scorer) : null;
         const teamMark = ctx.teamMark ? ctx.teamMark(scorer) : null;
-        launchScoreCelebration(f, e, kind, animation, moment, accent, teamMark);
+        const hoopStyle = ctx.hoopStyle ? ctx.hoopStyle(scorer) : null;
+        launchScoreCelebration(f, e, kind, animation, moment, accent, teamMark, hoopStyle);
         R.addText(e.x + HOOPS[e.p].dir * 120, 210, e.three ? '+3' : '+2', ctx.color(e.p), 54);
         break;
       }
@@ -586,6 +668,7 @@
         const color = colors[e.kind] || '#fff';
         R.sfx('super'); R.addText(e.x, e.y - 20, labels[e.kind] || 'SUPER', color, 34);
         f.flash = 0.3; f.flashCol = color; f.shake = 9;
+        f.powerIntro = { t: 0, dur: 1.0, color, label: labels[e.kind] || 'SUPER', x: e.x, y: e.y };
         break;
       }
       case 'board_break':
@@ -778,27 +861,43 @@
   // Vista previa del efecto de anotación: ciclo corto de anillos y partículas con la paleta real del estilo.
   R.drawEffectPreview = function (cv, packId, color, t) {
     const ctx = cv.getContext('2d'), pack = Sim.animationPack(packId);
-    const look = scoreLooks[(pack.effects.three || pack.effects.two || [])[0]] || scoreLooks.confetti;
-    const colors = color ? [look.colors[0], color].concat(look.colors.slice(1)) : look.colors;
     ctx.clearRect(0, 0, cv.width, cv.height);
     const bg = ctx.createLinearGradient(0, 0, 0, cv.height); bg.addColorStop(0, '#0e1230'); bg.addColorStop(1, '#2a2f66');
     ctx.fillStyle = bg; ctx.fillRect(0, 0, cv.width, cv.height);
-    const cx = cv.width / 2, cy = cv.height * 0.62, u = (t % 2.2) / 2.2;
-    ctx.fillStyle = '#c98a4b'; ctx.fillRect(0, cv.height - 22, cv.width, 22);
-    ctx.strokeStyle = '#ff6a1a'; ctx.lineWidth = 5; ctx.beginPath(); ctx.ellipse(cx, cy - 34, 26, 7, 0, 0, TAU); ctx.stroke();
-    ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    for (let k = 0; k < Math.min(4, look.rings); k++) {
-      const rt = u * 1.4 - k * 0.14; if (rt < 0 || rt > 1) continue;
-      ctx.strokeStyle = colors[k % colors.length]; ctx.globalAlpha = (1 - rt) * 0.85; ctx.lineWidth = 6 * (1 - rt) + 1;
-      ctx.beginPath(); ctx.arc(cx, cy - 34, 12 + rt * 120, 0, TAU); ctx.stroke();
-    }
-    const n = Math.min(40, look.particles);
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * TAU + i, sp = 60 + ((i * 37) % 90), age = u;
-      const x = cx + Math.cos(a) * sp * age * 1.6, y = cy - 34 + Math.sin(a) * sp * age * 1.2 + 120 * age * age;
-      ctx.globalAlpha = Math.max(0, 1 - age); ctx.fillStyle = colors[i % colors.length];
-      ctx.beginPath(); ctx.arc(x, y, 2 + (i % 3), 0, TAU); ctx.fill();
-    }
+    // Ciclo: canasta de 2 y después triple, con el mismo dibujo que en el partido.
+    const cycle = 1.5 + HOOP_DUR.two, cyc2 = 1.5 + HOOP_DUR.three, total = cycle + cyc2, tt = t % total;
+    const three = tt >= cycle, local = three ? tt - cycle : tt, kind = three ? 'three' : 'two';
+    const k = Math.min(cv.width / 300, cv.height / 150) * 1.1, cx = cv.width / 2, cy = cv.height * 0.45;
+    ctx.save(); ctx.translate(cx, cy); ctx.scale(k, k);
+    ctx.fillStyle = '#f4f6ff'; ctx.fillRect(-60, -34, 6, 60);
+    ctx.strokeStyle = '#ff6a1a'; ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(0, 0, 26, 7, 0, 0, TAU); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 1;
+    for (let i = -3; i <= 3; i++) { ctx.beginPath(); ctx.moveTo(i * 8, 3); ctx.lineTo(i * 4, 30); ctx.stroke(); }
+    if (local > 0.35 && local < 0.6) { ctx.fillStyle = '#ff8a1a'; ctx.beginPath(); ctx.arc(0, (local - 0.35) * 180 - 10, 11, 0, TAU); ctx.fill(); }
+    const lt = local - 0.6;
+    if (lt >= 0 && lt < HOOP_DUR[kind]) R.drawHoopFx(ctx, { x: 0, y: 0, t: lt, kind, style: pack.hoopStyle, color: color || pack.accent, seed: 7, dur: HOOP_DUR[kind] });
+    ctx.restore();
+    ctx.fillStyle = '#fff'; ctx.font = '800 13px Arial'; ctx.textAlign = 'left';
+    ctx.fillText(three ? 'TRIPLE' : 'CANASTA DE 2', 12, cv.height - 12);
+    ctx.fillStyle = three ? '#5dd6ff' : '#ffd34d'; ctx.textAlign = 'right'; ctx.fillText(three ? '+3' : '+2', cv.width - 12, cv.height - 12);
+  };
+  // Presentación de primer plano al activar un poder (solo poderes; no bloquea el juego).
+  R.drawPowerIntro = function (ctx) {
+    const pi = R.fx.powerIntro; if (!pi) return;
+    const u = pi.t / pi.dur, inn = Math.min(1, pi.t / 0.18), out = Math.min(1, Math.max(0, (pi.dur - pi.t) / 0.25)), a = Math.min(inn, out);
+    ctx.save();
+    const vg = ctx.createRadialGradient(W / 2, H / 2, H * 0.25, W / 2, H / 2, H * 0.85); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.62)');
+    ctx.globalAlpha = a; ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+    const bar = 46 * a; ctx.fillStyle = '#05060f'; ctx.fillRect(0, 0, W, bar); ctx.fillRect(0, H - bar, W, bar);
+    const fx = pi.x == null ? W / 2 : pi.x, fy = pi.y == null ? H / 2 : pi.y;
+    ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = pi.color; ctx.lineWidth = 2;
+    for (let i = 0; i < 28; i++) { const an = (i / 28) * TAU + i * 0.3, r0 = 60 + u * 40, r1 = r0 + 90 + hash01(i * 13) * 160; ctx.globalAlpha = a * 0.5 * (1 - u); ctx.beginPath(); ctx.moveTo(fx + Math.cos(an) * r0, fy + Math.sin(an) * r0); ctx.lineTo(fx + Math.cos(an) * r1, fy + Math.sin(an) * r1); ctx.stroke(); }
+    ctx.globalAlpha = a * (1 - u) * 0.8; ctx.lineWidth = 6 * (1 - u) + 1; ctx.beginPath(); ctx.arc(fx, fy, 30 + u * 260, 0, TAU); ctx.stroke();
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = a;
+    const sc = 1 + (1 - Math.min(1, pi.t / 0.25)) * 0.9;
+    ctx.translate(W / 2, H * 0.3); ctx.scale(sc, sc); ctx.rotate(-0.04);
+    ctx.font = 'italic 900 64px "Arial Black",Arial'; ctx.textAlign = 'center'; ctx.lineWidth = 10; ctx.strokeStyle = '#0a0d26'; ctx.fillStyle = pi.color;
+    ctx.strokeText(pi.label, 0, 0); ctx.fillText(pi.label, 0, 0);
     ctx.restore();
   };
 
@@ -1384,6 +1483,7 @@
       }
       ctx.restore();
     }
+    for (const h of R.fx.hoopFx) R.drawHoopFx(ctx, h);
     const c = R.fx.celebration;
     if (c) {
       drawScreenEffect(ctx, c);
@@ -2080,7 +2180,8 @@
     stageFlash = Math.max(0, stageFlash - dt * 3.5);
   };
 
-  R.drawScene = function (ctx, v, dt) {
+  R.drawScene = function (ctx, v, dt) { R.drawSceneBase(ctx, v, dt); R.drawPowerIntro(ctx); };
+  R.drawSceneBase = function (ctx, v, dt) {
     const s = v.s, f = R.fx;
     R.updateFx(dt);
     if (s.cn && s.cn.k !== 'victory' && s.ph === 'play' && s.cn.l.length) {

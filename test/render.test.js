@@ -37,30 +37,33 @@ test('every animation pack references a supported full-screen effect', () => {
   }
 });
 
-test('2-point, 3-point, and dunk scores trigger the selected commentary moment', () => {
-  const cases = [
-    { event: { e: 'score', p: 0, scorer: 2, fxIndex: 1 }, kind: 'two', animation: 'arcade' },
-    { event: { e: 'score', p: 1, scorer: 3, three: 1, fxIndex: 2 }, kind: 'three', animation: 'lightning' },
-    { event: { e: 'score', p: 0, scorer: 2, dunk: 1, fxIndex: 0 }, kind: 'dunk', animation: 'meteor' },
-  ];
-
-  for (const { event, kind, animation } of cases) {
+test('2 and 3 point scores only create a small hoop animation; dunks keep the big celebration', () => {
+  const ctx = { color: () => '#fff', animation: () => 'arcade', moment: () => 0, accent: () => '#36c9ff', hoopStyle: () => 'ripple' };
+  for (const [event, kind] of [[{ e: 'score', p: 0, scorer: 2, fxIndex: 1 }, 'two'], [{ e: 'score', p: 1, scorer: 3, three: 1, fxIndex: 2 }, 'three']]) {
     R.resetFx();
-    let selectedFor = null;
-    R.onEvent(event, {
-      color: () => '#fff',
-      animation: (player, category, index) => { selectedFor = [player, category, index]; return animation; },
-      moment: () => 0,
-      accent: () => '#36c9ff',
-    });
-    assert.equal(R.fx.celebration.kind, kind);
-    assert.equal(R.fx.celebration.title, R.narratorMoments[kind][0].line);
-    assert.equal(R.fx.celebration.accent, '#36c9ff');
-    assert.deepEqual(selectedFor, [event.scorer, kind, event.fxIndex]);
-    assert.equal(R.fx.celebration.animation, animation);
-    assert.equal(R.fx.particles.length, R.scoreLooks[animation].particles);
-    assert.ok(R.fx.particles.every((particle) => R.fx.celebration.colors.includes(particle.color)));
+    R.onEvent(event, ctx);
+    assert.equal(R.fx.celebration, null);
+    assert.equal(R.fx.particles.length, 0);
+    assert.equal(R.fx.shake, 0); assert.equal(R.fx.flash, 0);
+    assert.equal(R.fx.hoopFx.length, 1);
+    assert.equal(R.fx.hoopFx[0].kind, kind); assert.equal(R.fx.hoopFx[0].style, 'ripple'); assert.equal(R.fx.hoopFx[0].color, '#36c9ff');
+    R.updateFx(1);
+    assert.equal(R.fx.hoopFx.length, 0);
   }
+  R.resetFx();
+  R.onEvent({ e: 'score', p: 0, scorer: 2, dunk: 1, fxIndex: 0 }, ctx);
+  assert.equal(R.fx.celebration.kind, 'dunk');
+  R.resetFx();
+  R.onEvent({ e: 'score', p: 0, scorer: 2, special: 'stick', fxIndex: 0 }, ctx);
+  assert.equal(R.fx.celebration.kind, 'two'); // un tiro con poder sí conserva la celebración grande
+  R.resetFx();
+  R.onEvent({ e: 'special_start', p: 0, kind: 'stick', x: 100, y: 200 }, ctx);
+  assert.ok(R.fx.powerIntro); assert.equal(R.fx.hoopFx.length, 0);
+});
+
+test('every pack has a distinct hoop style', () => {
+  const styles = Sim.ANIMATION_PACKS.map((p) => p.hoopStyle);
+  assert.equal(new Set(styles).size, Sim.ANIMATION_PACKS.length);
 });
 
 test('all supplied commentary lines map to distinct visual moments', () => {
