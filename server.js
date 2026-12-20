@@ -409,7 +409,7 @@ function startMatch(a, b, o) {
   if (conns.length !== 2 && conns.length !== 4) throw new RangeError('A match needs two or four players.');
   if (conns.some((c) => !c || !c.alive || c.match || c.spec)) throw new Error('All match players must be available.');
   const teamSize = conns.length / 2;
-  const info = conns.map((c, i) => ({
+  let info = conns.map((c, i) => ({
     name: c.name, char: c.char, team: c.team, animations: c.animations, customization: c.customization,
     customBuild: c.customBuild, build: c.build, side: i < teamSize ? 0 : 1,
   }));
@@ -421,6 +421,7 @@ function startMatch(a, b, o) {
   if (info[teamSize].team === info[0].team && teamSize === 2) {
     info.filter((player) => player.side === 1).forEach((player) => { player.team = (info[0].team + 1) % Sim.TEAMS.length; });
   }
+  info = Sim.separateTeams(info);
   const sport = o.sport === 'football' ? 'football' : 'basketball';
   const engine = sport === 'football' ? Football : Sim;
   const m = {

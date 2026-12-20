@@ -68,21 +68,20 @@
       </section>
 
       <section class="menu-page hidden" data-menu-section="player">
-        <div class="player-builder">
-          <div class="player-preview-panel">
-            <div class="player-preview-label">VISTA PREVIA · TU JUGADOR</div>
-            <div class="player-preview-stage"><canvas id="prevCv" class="rot-canvas" width="360" height="500"></canvas></div>
-            <div class="rot-bar"><button type="button" class="mini" data-rot-step="-1" aria-label="Girar a la izquierda">⟲</button><small>Arrastra para girar · posición anatómica</small><button type="button" class="mini" data-rot-step="1" aria-label="Girar a la derecha">⟳</button></div>
-            <div class="player-nameplate"><span>MI JUGADOR</span><input id="nameIn" maxlength="14" placeholder="TU NOMBRE" autocomplete="off" aria-label="Nombre del jugador"></div>
-          </div>
-          <div class="player-editor-panel">
-            <div class="page-heading player-heading"><span>PERSONALIZACIÓN</span><h2>Mi jugador</h2><p>Construye tu identidad en la cancha.</p></div>
-            <div class="player-character-select"><button class="mini" data-act="char-" aria-label="Personaje anterior">◀</button><div class="charinfo"><b id="charName">REX</b><span id="charDesc"></span></div><button class="mini" data-act="char+" aria-label="Personaje siguiente">▶</button></div>
-            <label class="editor-field">Tipo de jugador<select id="buildMode"><option value="preset">Jugador predefinido</option><option value="custom">Crear mi build</option></select></label>
-            <div class="stats" id="charStats"></div>
-            <div class="build-editor hidden" id="buildEditor"></div>
-            <label class="editor-field">Equipo<select id="teamSelect"></select></label>
-            <button class="btn garage-open" id="shopMenuBtn" data-act="shop">Tienda de personalización</button>
+        <div class="hub">
+          <aside class="hub-left">
+            <div class="player-preview-panel">
+              <div class="player-preview-label">VISTA PREVIA · TU JUGADOR</div>
+              <div class="player-preview-stage"><canvas id="prevCv" class="rot-canvas" width="360" height="500"></canvas></div>
+              <div class="rot-bar"><button type="button" class="mini" data-rot-step="-1" aria-label="Girar a la izquierda">⟲</button><small>Arrastra para girar</small><button type="button" class="mini" data-rot-step="1" aria-label="Girar a la derecha">⟳</button></div>
+              <div class="player-nameplate"><span>MI JUGADOR</span><input id="nameIn" maxlength="14" placeholder="TU NOMBRE" autocomplete="off" aria-label="Nombre del jugador"></div>
+            </div>
+            <div class="equip-card" id="equipSummary"></div>
+          </aside>
+          <div class="hub-main">
+            <div class="hub-head"><div class="page-heading player-heading"><span>PERSONALIZACIÓN</span><h2>Mi jugador</h2></div><div class="hub-coins" id="hubCoins"></div></div>
+            <nav class="hub-tabs" id="hubTabs" aria-label="Secciones de Mi jugador"></nav>
+            <div class="hub-body" id="hubBody"></div>
           </div>
         </div>
       </section>
@@ -209,6 +208,6 @@
 <script src="sim.js"></script>
 <script src="football.js"></script>
 <script src="render.js"></script>
-<script src="client.js?v=cinematics-93"></script>
+<script src="client.js?v=hub-94"></script>
 </body>
 </html>

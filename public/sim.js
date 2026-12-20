@@ -185,7 +185,59 @@
     skin: '#f1c27d', hair: '#2b1b0e', jersey: 'classic', shorts: 'classic',
     shoes: 'court', accent: '#ffffff', special: 'stick', calls: { two: [0], three: [0], dunk: [0], block: [0] },
     hairStyle: 'fade', face: 'clean', crowd: 'colors',
+    identity: { name: '', number: null, c1: null, c2: null },
+    stands: { density: 'mid', shirts: 'team', flag: null, banner: '', lights: 'none', cheer: 'normal' },
+    fxColor: null,
   };
+  const HEX = /^#[0-9a-f]{6}$/i;
+  const cleanText = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, n);
+  function normalizeIdentity(v) {
+    v = v && typeof v === 'object' ? v : {};
+    const num = Number.isInteger(v.number) && v.number >= 0 && v.number <= 99 ? v.number : null;
+    return { name: cleanText(v.name, 14), number: num, c1: HEX.test(v.c1) ? v.c1.toLowerCase() : null, c2: HEX.test(v.c2) ? v.c2.toLowerCase() : null };
+  }
+  function normalizeStands(v) {
+    v = v && typeof v === 'object' ? v : {};
+    return {
+      density: ['low', 'mid', 'high'].includes(v.density) ? v.density : 'mid',
+      shirts: HEX.test(v.shirts) ? v.shirts.toLowerCase() : 'team',
+      flag: HEX.test(v.flag) ? v.flag.toLowerCase() : null,
+      banner: cleanText(v.banner, 18).toUpperCase(),
+      lights: HEX.test(v.lights) ? v.lights.toLowerCase() : 'none',
+      cheer: ['calm', 'normal', 'wild'].includes(v.cheer) ? v.cheer : 'normal',
+    };
+  }
+  // Equipo efectivo de un jugador: su identidad propia manda; el índice antiguo solo rellena huecos (migración).
+  function resolveTeam(info) {
+    const base = TEAMS[((info.team | 0) % TEAMS.length + TEAMS.length) % TEAMS.length];
+    const id = info.customization && info.customization.identity;
+    if (!id) return base;
+    return Object.assign({}, base, { name: id.name || base.name, c1: id.c1 || base.c1, c2: id.c2 || base.c2 });
+  }
+  const jerseyNumber = (info) => {
+    const id = info.customization && info.customization.identity;
+    return id && Number.isInteger(id.number) ? id.number : ((info.char | 0) + 1);
+  };
+  const lumDist = (a, b) => {
+    const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+    const x = p(a), y = p(b);
+    return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]);
+  };
+  // Evita que ambos lados salgan con el mismo color principal.
+  function separateTeams(infos) {
+    const out = infos.map((i) => Object.assign({}, i, { customization: normalizeCustomization(i.customization) }));
+    const side = (i, k) => (i.side != null ? i.side : (out.length === 4 ? Math.floor(k / 2) : k));
+    const a = out.find((i, k) => side(i, k) === 0), b = out.find((i, k) => side(i, k) === 1);
+    if (!a || !b) return out;
+    const ta = resolveTeam(a);
+    let tb = resolveTeam(b);
+    if (lumDist(ta.c1, tb.c1) < 90) {
+      let c1 = tb.c2, c2 = tb.c1;
+      if (lumDist(ta.c1, c1) < 90) { c1 = '#' + [1, 3, 5].map((i) => (255 - parseInt(tb.c1.slice(i, i + 2), 16)).toString(16).padStart(2, '0')).join(''); }
+      out.forEach((i, k) => { if (side(i, k) === 1) i.customization.identity = Object.assign({}, i.customization.identity, { name: tb.name, c1, c2 }); });
+    }
+    return out;
+  }
   function normalizeCustomization(value) {
     value = value && typeof value === 'object' ? value : {};
     return {
@@ -205,6 +257,9 @@
       hairStyle: ['fade', 'afro', 'mohawk', 'curls', 'braids'].includes(value.hairStyle) ? value.hairStyle : DEFAULT_CUSTOMIZATION.hairStyle,
       face: ['clean', 'shades', 'paint', 'beard', 'bandana'].includes(value.face) ? value.face : DEFAULT_CUSTOMIZATION.face,
       crowd: ['colors', 'ultras', 'mascots', 'packed', 'superfans'].includes(value.crowd) ? value.crowd : DEFAULT_CUSTOMIZATION.crowd,
+      identity: normalizeIdentity(value.identity),
+      stands: normalizeStands(value.stands),
+      fxColor: HEX.test(value.fxColor) ? value.fxColor.toLowerCase() : null,
     };
   }
 
@@ -1382,7 +1437,7 @@
     W, H, FLOOR, PH, G, BR, HOOP_Y, THREE, DT, CHARS, TEAMS, HOOPS, FIT_ENTRY_SECONDS, FIT_PLAYER_SECONDS,
     ANIMATION_PACKS, COMMENTARY_CALLS, SHOP_CATALOG, ANIMATION_OPTIONS, DEFAULT_ANIMATIONS, normalizeAnimations, animationPack, packAnimation, packMoment,
     BUILD_STATS, BUILD_POINTS, BUILD_MIN, BUILD_MAX, DEFAULT_BUILD, normalizeBuild, buildStats,
-    DEFAULT_CUSTOMIZATION, normalizeCustomization,
+    DEFAULT_CUSTOMIZATION, normalizeCustomization, normalizeIdentity, normalizeStands, resolveTeam, jerseyNumber, separateTeams,
     createGame, step, snapshot, PERSONAS, LINES, setInput, newAI, aiStep,
   };
 });

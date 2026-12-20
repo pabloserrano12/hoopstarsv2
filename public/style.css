@@ -533,3 +533,64 @@ kbd { background: #0f1334; border: 2px solid var(--line); border-bottom-width: 4
 .range-row input { flex: 1; padding: 0; accent-color: var(--accent); }
 .range-row output { min-width: 42px; font-weight: 800; color: var(--accent2); }
 .check-row { display: flex; align-items: center; gap: 8px; color: var(--dim); }
+
+/* ===== Mi jugador · hub de 6 secciones ===== */
+.hub { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 18px; align-items: start; width: 100%; }
+.hub-left { display: flex; flex-direction: column; gap: 14px; position: sticky; top: 8px; }
+.hub-left .player-preview-panel { width: 100%; }
+.hub-left .player-preview-stage canvas { width: 100%; max-height: 340px; object-fit: contain; }
+.hub-main { min-width: 0; }
+.hub-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.hub-coins { padding: 8px 14px; border-radius: 999px; background: rgba(8,11,34,.65); border: 1px solid rgba(255,211,77,.4); color: var(--accent2); white-space: nowrap; }
+.hub-tabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; margin: 10px 0 12px; padding: 5px; border-radius: 16px; background: rgba(8,11,34,.6); border: 1px solid rgba(154,163,214,.22); }
+.hub-tab { border: 0; border-radius: 12px; padding: 10px 4px; background: transparent; color: var(--dim); font-weight: 800; font-size: 12px; display: flex; flex-direction: column; align-items: center; gap: 3px; transition: background .15s, color .15s, transform .15s; }
+.hub-tab span { font-size: 20px; }
+.hub-tab:hover { color: #fff; transform: translateY(-1px); }
+.hub-tab.active { background: linear-gradient(#ff9d2e, #ee6f0c); color: #1b0d00; box-shadow: 0 4px 16px rgba(238,111,12,.4); }
+.hub-panel { margin-bottom: 12px; padding: 14px; border-radius: 16px; background: linear-gradient(160deg, rgba(36,44,104,.88), rgba(16,20,52,.95)); border: 1px solid rgba(154,163,214,.25); animation: hubIn .22s ease; }
+.hub-panel h3 { margin: 0 0 8px; font-size: 15px; letter-spacing: .06em; text-transform: uppercase; }
+.hub-panel h3 small { color: var(--dim); text-transform: none; letter-spacing: 0; }
+@keyframes hubIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.hub-action { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-height: 40px; margin-bottom: 8px; padding: 8px 10px; border-radius: 12px; background: rgba(8,11,34,.55); border: 1px dashed rgba(154,163,214,.3); }
+.hub-action .btn { margin: 0; }
+.hub-action .try-name { flex: 1; min-width: 150px; }
+.hub-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 10px; max-height: 44vh; overflow-y: auto; padding: 4px; }
+.hub-card { min-height: 128px; position: relative; }
+.hub-card .state { display: block; margin-top: 4px; font-size: 11px; font-weight: 900; letter-spacing: .05em; }
+.st-eq { color: #4be07a; } .st-own { color: var(--accent2); } .st-lock { color: #9aa3d6; }
+.hub-card.locked { filter: saturate(.55); }
+.hub-card.selected { border-color: #4be07a; box-shadow: 0 0 0 2px rgba(75,224,122,.55); }
+.fx-art { display: grid; place-items: center; width: 64px; height: 64px; margin: 0 auto; font-size: 34px; border-radius: 50%; background: radial-gradient(circle, var(--c), transparent 70%); }
+#standsPv, #fxPv { width: 100%; height: auto; border-radius: 12px; border: 1px solid rgba(154,163,214,.25); display: block; }
+.editor-field { display: block; margin: 10px 0; color: var(--dim); font-size: 13px; }
+.editor-field input[type=text], .editor-field input:not([type]), .editor-field input[type=number] { width: 100%; margin-top: 4px; }
+.swatches { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; align-items: center; }
+.swatch { width: 28px; height: 28px; border-radius: 50%; border: 2px solid rgba(255,255,255,.35); cursor: pointer; padding: 0; }
+.swatch.team { width: auto; border-radius: 999px; padding: 0 10px; background: rgba(8,11,34,.7); color: #fff; font-size: 12px; height: 28px; }
+.swatch.on { border-color: var(--accent2); box-shadow: 0 0 0 2px rgba(255,211,77,.5); }
+.color-in { width: 56px; height: 30px; margin-top: 6px; padding: 0; background: none; border: 0; }
+.seg { display: inline-flex; gap: 4px; margin-top: 6px; padding: 3px; border-radius: 12px; background: rgba(8,11,34,.6); }
+.seg button { border: 0; border-radius: 9px; padding: 7px 12px; background: transparent; color: var(--dim); font-weight: 800; }
+.seg button.on { background: var(--accent); color: #1b0d00; }
+.skill-row { display: grid; grid-template-columns: 170px 1fr 110px; gap: 10px; align-items: center; margin: 8px 0; }
+.skill-row small { display: block; color: var(--dim); font-size: 11px; }
+.skill-bar { height: 10px; border-radius: 6px; background: rgba(255,255,255,.1); overflow: hidden; }
+.skill-bar i { display: block; height: 100%; background: linear-gradient(90deg, #36c9ff, #4be07a); }
+.skill-ctl { display: flex; gap: 6px; align-items: center; justify-content: flex-end; }
+.skills-foot { margin-top: 10px; }
+.equip-card { padding: 14px; border-radius: 16px; background: linear-gradient(160deg, rgba(36,44,104,.88), rgba(16,20,52,.95)); border: 1px solid rgba(255,211,77,.35); }
+.equip-card h3 { margin: 0 0 6px; letter-spacing: .12em; color: var(--accent2); font-size: 14px; }
+.eq-group { margin-top: 8px; padding-top: 6px; border-top: 1px solid rgba(154,163,214,.2); }
+.eq-group h4 { margin: 0 0 4px; font-size: 11px; letter-spacing: .1em; color: var(--dim); text-transform: uppercase; }
+.eq-row { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; padding: 1px 0; }
+.eq-row span { color: var(--dim); } .eq-row b { text-align: right; }
+.chip { display: inline-block; width: 14px; height: 14px; border-radius: 50%; margin-left: 4px; border: 1px solid rgba(255,255,255,.5); vertical-align: middle; }
+.mini-stats { display: flex; flex-wrap: wrap; gap: 6px; }
+.mini-stat { padding: 3px 8px; border-radius: 8px; background: rgba(8,11,34,.6); font-size: 12px; color: var(--dim); }
+.mini-stat b { color: #fff; }
+@media (max-width: 980px) {
+  .hub { grid-template-columns: 1fr; }
+  .hub-left { position: static; }
+  .hub-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .skill-row { grid-template-columns: 1fr; }
+}
