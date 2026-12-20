@@ -81,21 +81,43 @@
   ]));
   const narratorLines = { block: Sim.COMMENTARY_CALLS.block };
   R.narratorMoments = narratorMoments;
-  R.narrate = (kind, momentIndex) => {
-    if (momentIndex === -1 || muted || !narratorOn || (!narratorMoments[kind] && !narratorLines[kind]) || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
-    const lines = narratorMoments[kind] ? narratorMoments[kind].map((moment) => moment.line) : narratorLines[kind];
-    const index = Number.isInteger(momentIndex) ? Math.abs(momentIndex) % lines.length : Math.floor(Math.random() * lines.length);
-    const utterance = new window.SpeechSynthesisUtterance(lines[index]);
+  // ---- Comentarista: voz + subtítulos. Prioridad 1 = detalle, 2 = jugada, 3 = canasta/poder (grita e interrumpe).
+  const say = { busyUntil: 0, prio: 0, lastMinor: 0, lastMid: 0, timer: null };
+  R.onSubtitle = null; R.canSpeak = () => narratorOn;
+  R.say = (text, o) => {
+    o = o || {};
+    const prio = o.prio || 2, now = Date.now();
+    if (!narratorOn || !text) return false;
+    if (now < say.busyUntil && prio < 3 && prio <= say.prio) return false;
+    if (prio === 1 && now - say.lastMinor < 3500) return false;
+    if (prio === 2 && now - say.lastMid < 1400) return false;
+    if (prio === 1) say.lastMinor = now; else if (prio === 2) say.lastMid = now;
+    const shout = !!o.shout, rate = shout ? 1.2 : 1.1, shown = shout ? String(text).toUpperCase() : String(text);
+    const ms = Math.max(1100, shown.length * 70 / rate);
+    say.busyUntil = now + ms; say.prio = prio;
+    if (R.onSubtitle) R.onSubtitle(shown, { shout, prio });
+    clearTimeout(say.timer);
+    say.timer = setTimeout(() => { if (R.onSubtitle) R.onSubtitle(null); }, ms + 900);
+    if (say.timer.unref) say.timer.unref();
+    if (muted || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return true;
+    const utterance = new window.SpeechSynthesisUtterance(shown);
     const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
     const english = voices.filter((voice) => /^en([_-]|$)/i.test(voice.lang));
     const maleVoice = english.find((voice) => voice.gender === 'male' || /\b(male|david|daniel|alex|fred|guy|tom|james|lee|george|matthew|aaron|mark)\b/i.test(voice.name));
     utterance.voice = maleVoice || english[0] || voices[0] || null;
     utterance.lang = utterance.voice && utterance.voice.lang ? utterance.voice.lang : 'en-US';
-    utterance.rate = 1.2;
-    utterance.pitch = 0.98;
+    utterance.rate = rate;
+    utterance.pitch = o.pitch || (shout ? 1.05 : 0.98);
     utterance.volume = 1;
-    window.speechSynthesis.cancel();
+    if (prio >= 2 || window.speechSynthesis.speaking) window.speechSynthesis.cancel();
     window.speechSynthesis.speak(utterance);
+    return true;
+  };
+  R.narrate = (kind, momentIndex) => {
+    if (momentIndex === -1 || (!narratorMoments[kind] && !narratorLines[kind])) return;
+    const lines = narratorMoments[kind] ? narratorMoments[kind].map((moment) => moment.line) : narratorLines[kind];
+    const index = Number.isInteger(momentIndex) ? Math.abs(momentIndex) % lines.length : Math.floor(Math.random() * lines.length);
+    R.say(lines[index], { prio: 3, shout: true });
   };
 
   // ---------------------------------------------------------- efectos
@@ -128,7 +150,18 @@
   R.scoreStyles = scoreStyles;
   R.scoreLooks = scoreLooks;
   // ---- Animaciones del aro: únicas para canastas normales de 2 y 3 (la misma función dibuja la tienda y el partido).
-  const HOOP_DUR = { two: 0.55, three: 0.85 };
+  const POWER_PHRASES = [
+    'Now I will hereby use the power of my ancestor, {N}!',
+    'Behold! The ancient technique of {N}!',
+    '{N}, lend me your strength!',
+    'Witness the legend of {N}!',
+    'By the will of {N}, nothing can stop me!',
+    'The spirit of {N} flows through me!',
+    'I unleash the forbidden move of {N}!',
+    'Ancestors of the court, hear me! {N}, now!',
+  ];
+  R.POWER_PHRASES = POWER_PHRASES;
+  const HOOP_DUR = { two: 0.6, three: 0.9, dunk: 0.9 };
   const HOOP_FALLBACK = { style: 'flash', accent: '#ffd34d' };
   function launchHoopFx(f, e, kind, momentIndex, accent, hoopStyle) {
     const hoop = HOOPS[e.p];
@@ -141,9 +174,21 @@
   const hash01 = (n) => { n = Math.imul(n ^ (n >>> 15), 2246822519) >>> 0; n = Math.imul(n ^ (n >>> 13), 3266489917) >>> 0; return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
   R.HOOP_DUR = HOOP_DUR;
   R.drawHoopFx = function (ctx, fx) {
-    const u = Math.min(1, fx.t / fx.dur), three = fx.kind === 'three', k = three ? 1.45 : 1, fade = 1 - u, col = fx.color;
+    const u = Math.min(1, fx.t / fx.dur), three = fx.kind !== 'two', k = three ? 1.45 : 1, fade = 1 - u, col = fx.color;
     const x = fx.x, y = fx.y, rw = 26;
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    // capa común: brillo del aro, destello de la red y chispas (todo dentro de ~90 px del aro)
+    ctx.globalAlpha = fade * 0.9; ctx.strokeStyle = col; ctx.lineWidth = three ? 6 : 4.5; ctx.shadowColor = col; ctx.shadowBlur = 16;
+    ctx.beginPath(); ctx.ellipse(x, y, rw, 7, 0, 0, TAU); ctx.stroke();
+    ctx.shadowBlur = 0; ctx.globalAlpha = Math.max(0, 1 - u * 2.2) * 0.9; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(x, y + 4); ctx.lineTo(x, y + 20 + u * 36 * k); ctx.stroke();
+    const sparks = fx.kind === 'two' ? 9 : 15;
+    for (let i = 0; i < sparks; i++) {
+      const an = hash01(fx.seed + i * 17) * TAU, sp = (28 + hash01(fx.seed + i * 29) * 46) * k;
+      ctx.globalAlpha = fade; ctx.fillStyle = i % 2 ? '#fff' : col;
+      ctx.beginPath(); ctx.arc(x + Math.cos(an) * sp * Math.sqrt(u), y + Math.sin(an) * sp * 0.8 * Math.sqrt(u) + 34 * u * u, 2.4 * (1 - u * 0.5), 0, TAU); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
     switch (fx.style) {
       case 'electric': {
         const bolts = three ? 5 : 3;
@@ -204,8 +249,8 @@
     ctx.restore();
   };
   function launchScoreCelebration(f, e, kind, animation, momentIndex, accent, teamMark, hoopStyle) {
-    // Canastas normales (2 y 3, sin poder): solo animación pequeña en el aro. Lo grande queda para poderes y mates.
-    if (kind !== 'dunk' && !e.special) { launchHoopFx(f, e, kind, momentIndex, accent, hoopStyle); return; }
+    // Canastas normales (2, 3 y mates, sin poder): solo animación pequeña en el aro. Lo grande queda para poderes y mates.
+    if (!e.special) { launchHoopFx(f, e, kind, momentIndex, accent, hoopStyle); return; }
     const style = scoreStyles[kind], look = scoreLooks[animation] || scoreLooks[kind === 'dunk' ? 'shockwave' : kind === 'three' ? 'fireworks' : 'confetti'];
     const hoop = HOOPS[e.p], colors = accent ? [look.colors[0], accent].concat(look.colors.slice(1)) : look.colors;
     const moments = narratorMoments[kind], noCommentary = momentIndex === -1;
@@ -641,6 +686,7 @@
   // handler común de eventos (los de la simulación)
   R.onEvent = (e, ctx) => {
     const f = R.fx;
+    if (R.commentate) R.commentate(e, ctx);
     switch (e.e) {
       case 'score': {
         const kind = e.dunk ? 'dunk' : e.three ? 'three' : 'two';
@@ -663,12 +709,14 @@
       case 'steal': R.sfx('steal'); R.addText(e.x, e.y, '¡ROBO!', '#5dd6ff', 30); break;
       case 'super': R.sfx('super'); R.addText(e.x, e.y, '¡SUPERTIRADA!', '#ffb02e', 32); f.flash = 0.25; f.flashCol = '#ffb02e'; break;
       case 'special_start': {
-        const labels = { stick: 'PALITO', bird: 'ANDRÉS', 'catapult-bomb': 'JOSE', guillermo: 'GUILLERMO', gonzalo: 'GONZALO', serrano: 'SERRANO', mikel: 'MIKEL', herrer: 'HERRER', alex: 'ALEX', soccer: 'HUGI' };
+        const labels = { stick: 'PALITO', bird: 'ANDRÉS', 'catapult-bomb': 'JOSE', guillermo: 'GUILLERMO', gonzalo: 'GONZALO', serrano: 'SERRANO', mikel: 'MIKEL', herrer: 'HERRER', alex: 'ALEX', nico: 'NICO', antman: 'GONZALÍN', soccer: 'HUGI' };
         const colors = { stick: '#8bff91', bird: '#8cf5ff', 'catapult-bomb': '#ff9b48', guillermo: '#c7d0d8', gonzalo: '#ffcf70', serrano: '#c69cff', mikel: '#79e6c1', herrer: '#ff83aa', alex: '#9aaeff', soccer: '#62e8a4' };
         const color = colors[e.kind] || '#fff';
         R.sfx('super'); R.addText(e.x, e.y - 20, labels[e.kind] || 'SUPER', color, 34);
         f.flash = 0.3; f.flashCol = color; f.shake = 9;
-        f.powerIntro = { t: 0, dur: 1.0, color, label: labels[e.kind] || 'SUPER', x: e.x, y: e.y };
+        const label = labels[e.kind] || 'SUPER', phrase = POWER_PHRASES[Math.floor(Math.random() * POWER_PHRASES.length)].replace('{N}', label);
+        f.powerIntro = { t: 0, dur: 1.9, color, label, phrase, p: e.p };
+        R.say(phrase, { prio: 3, pitch: 1.12 });
         break;
       }
       case 'board_break':
@@ -881,23 +929,28 @@
     ctx.fillText(three ? 'TRIPLE' : 'CANASTA DE 2', 12, cv.height - 12);
     ctx.fillStyle = three ? '#5dd6ff' : '#ffd34d'; ctx.textAlign = 'right'; ctx.fillText(three ? '+3' : '+2', cv.width - 12, cv.height - 12);
   };
-  // Presentación de primer plano al activar un poder (solo poderes; no bloquea el juego).
-  R.drawPowerIntro = function (ctx) {
-    const pi = R.fx.powerIntro; if (!pi) return;
-    const u = pi.t / pi.dur, inn = Math.min(1, pi.t / 0.18), out = Math.min(1, Math.max(0, (pi.dur - pi.t) / 0.25)), a = Math.min(inn, out);
+  // Primer plano de un poder: zoom suave hacia el atacante y bocadillo con su frase (nunca a pantalla completa).
+  R.powerCam = function () {
+    const pi = R.fx.powerIntro; if (!pi) return 1;
+    const up = Math.min(1, pi.t / 0.3), down = Math.min(1, Math.max(0, (pi.dur - pi.t) / 0.3));
+    return 1 + 0.32 * Math.min(up, down);
+  };
+  R.drawPowerBubble = function (ctx, who, t) {
+    const pi = R.fx.powerIntro; if (!pi || !who) return;
+    const a = Math.min(1, pi.t / 0.15, (pi.dur - pi.t) / 0.25), u = pi.t / pi.dur;
     ctx.save();
-    const vg = ctx.createRadialGradient(W / 2, H / 2, H * 0.25, W / 2, H / 2, H * 0.85); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.62)');
-    ctx.globalAlpha = a; ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
-    const bar = 46 * a; ctx.fillStyle = '#05060f'; ctx.fillRect(0, 0, W, bar); ctx.fillRect(0, H - bar, W, bar);
-    const fx = pi.x == null ? W / 2 : pi.x, fy = pi.y == null ? H / 2 : pi.y;
-    ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = pi.color; ctx.lineWidth = 2;
-    for (let i = 0; i < 28; i++) { const an = (i / 28) * TAU + i * 0.3, r0 = 60 + u * 40, r1 = r0 + 90 + hash01(i * 13) * 160; ctx.globalAlpha = a * 0.5 * (1 - u); ctx.beginPath(); ctx.moveTo(fx + Math.cos(an) * r0, fy + Math.sin(an) * r0); ctx.lineTo(fx + Math.cos(an) * r1, fy + Math.sin(an) * r1); ctx.stroke(); }
-    ctx.globalAlpha = a * (1 - u) * 0.8; ctx.lineWidth = 6 * (1 - u) + 1; ctx.beginPath(); ctx.arc(fx, fy, 30 + u * 260, 0, TAU); ctx.stroke();
-    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = a;
-    const sc = 1 + (1 - Math.min(1, pi.t / 0.25)) * 0.9;
-    ctx.translate(W / 2, H * 0.3); ctx.scale(sc, sc); ctx.rotate(-0.04);
-    ctx.font = 'italic 900 64px "Arial Black",Arial'; ctx.textAlign = 'center'; ctx.lineWidth = 10; ctx.strokeStyle = '#0a0d26'; ctx.fillStyle = pi.color;
-    ctx.strokeText(pi.label, 0, 0); ctx.fillText(pi.label, 0, 0);
+    ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = pi.color;
+    for (let i = 0; i < 2; i++) { const rt = (u * 1.6 + i * 0.4) % 1; ctx.globalAlpha = Math.max(0, a * (1 - rt) * 0.7); ctx.lineWidth = 4 * (1 - rt) + 1; ctx.beginPath(); ctx.ellipse(who.x, who.y - 40, 24 + rt * 70, 36 + rt * 70, 0, 0, TAU); ctx.stroke(); }
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = Math.max(0, a);
+    ctx.font = '800 13px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const words = pi.phrase.split(' '), lines = [''];
+    for (const w of words) { const cur = lines[lines.length - 1]; if (ctx.measureText(cur + ' ' + w).width > 190 && cur) lines.push(w); else lines[lines.length - 1] = cur ? cur + ' ' + w : w; }
+    const bw = Math.min(210, Math.max(...lines.map((l) => ctx.measureText(l).width)) + 18), bh = lines.length * 16 + 12;
+    const bx = Math.max(bw / 2 + 6, Math.min(W - bw / 2 - 6, who.x)), by = Math.max(bh + 8, who.y - PH - 22);
+    ctx.fillStyle = 'rgba(8,10,30,.88)'; ctx.strokeStyle = pi.color; ctx.lineWidth = 2;
+    rr(ctx, bx - bw / 2, by - bh, bw, bh, 9); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(who.x - 6, by); ctx.lineTo(who.x + 6, by); ctx.lineTo(who.x, by + 11); ctx.closePath(); ctx.fillStyle = 'rgba(8,10,30,.88)'; ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fff'; lines.forEach((l, i) => ctx.fillText(l, bx, by - bh + 14 + i * 16));
     ctx.restore();
   };
 
@@ -2180,8 +2233,7 @@
     stageFlash = Math.max(0, stageFlash - dt * 3.5);
   };
 
-  R.drawScene = function (ctx, v, dt) { R.drawSceneBase(ctx, v, dt); R.drawPowerIntro(ctx); };
-  R.drawSceneBase = function (ctx, v, dt) {
+  R.drawScene = function (ctx, v, dt) {
     const s = v.s, f = R.fx;
     R.updateFx(dt);
     if (s.cn && s.cn.k !== 'victory' && s.ph === 'play' && s.cn.l.length) {
@@ -2196,6 +2248,11 @@
         // Fixed camera: draw the court and hoop in their normal screen coordinates.
         // This prevents the background from sliding and exposing empty canvas at the edges.
         ctx.save();
+        const zk = R.powerCam();
+        if (zk > 1.001) {
+          const fx0 = Math.max(W / (2 * zk), Math.min(W - W / (2 * zk), attacker.x)), fy0 = Math.max(H / (2 * zk), Math.min(H - H / (2 * zk), attacker.y - PH * 0.6));
+          ctx.translate(W / 2, H / 2); ctx.scale(zk, zk); ctx.translate(-fx0, -fy0);
+        }
         R.drawCourt(ctx, v.t, v.info);
         // Blue color blend preserves every original shape, texture and court marking.
         ctx.save();
@@ -2221,6 +2278,7 @@
         R.drawBall(ctx, s.b, v.t);
         R.drawHoopFront(ctx, s.sp.side, f.netT[s.sp.side] || 0);
         drawBoardShards(ctx, f.boardBreak);
+        R.drawPowerBubble(ctx, attacker, v.t);
         ctx.restore();
         const pulse = 0.55 + Math.sin(v.t * 7) * 0.12;
         ctx.save();

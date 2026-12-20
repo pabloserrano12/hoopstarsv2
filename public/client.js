@@ -490,6 +490,7 @@
     const owned = isOwned(T.category, T.id), equipped = isShopItemEquipped(T.category, T.id, item), ready = shopItemRequirementMet(T.category, item);
     let label, dis = false;
     if (T.category === 'calls') label = equipped ? 'Quitar frase' : owned ? 'Añadir frase' : !ready ? '🔒 ' + item.requirement : 'Desbloquear · ' + item.price + ' monedas';
+    else if (equipped && T.category === 'specials') label = 'Quitar poder';
     else if (equipped) { label = '✓ Equipado'; dis = true; }
     else if (owned) label = 'Equipar';
     else if (!ready) { label = '🔒 ' + item.requirement; dis = true; }
@@ -581,7 +582,7 @@
     return '<h3>MI EQUIPAMIENTO</h3>' +
       '<div class="eq-group"><h4>Mi jugador</h4>' + row('Personaje', esc(ch.name)) + row('Camiseta', esc(itemName('uniforms', (i) => i.id === c.jersey))) + row('Pantalón', esc(itemName('shorts', (i) => i.id === c.shorts))) + row('Zapatillas', esc(itemName('shoes', (i) => i.id === c.shoes))) + row('Pelo', esc(itemName('hair', (i) => i.id === c.hairStyle))) + row('Cara', esc(itemName('faces', (i) => i.id === c.face))) + row('Piel', esc(itemName('skin', (i) => i.value === c.skin))) + '</div>' +
       '<div class="eq-group"><h4>Mi identidad</h4>' + row('Equipo', esc(team.name)) + row('Número', '#' + Sim.jerseyNumber({ char: app.char, customization: c })) + row('Colores', chip(team.c1) + chip(team.c2)) + '</div>' +
-      '<div class="eq-group"><h4>Mi partido</h4>' + row('Efecto', esc(pack.name) + (c.fxColor ? ' ' + chip(c.fxColor) : '')) + row('Frases', callCount) + row('Grada', esc(itemName('crowd', (i) => i.id === c.crowd)) + ' · ' + { low: 'poca', mid: 'normal', high: 'llena' }[c.stands.density] + (c.stands.banners.length ? ' · ' + c.stands.banners.length + ' cartel' + (c.stands.banners.length > 1 ? 'es' : '') : '')) + row('Poder', esc(c.special)) + '</div>' +
+      '<div class="eq-group"><h4>Mi partido</h4>' + row('Efecto', esc(pack.name) + (c.fxColor ? ' ' + chip(c.fxColor) : '')) + row('Frases', callCount) + row('Grada', esc(itemName('crowd', (i) => i.id === c.crowd)) + ' · ' + { low: 'poca', mid: 'normal', high: 'llena' }[c.stands.density] + (c.stands.banners.length ? ' · ' + c.stands.banners.length + ' cartel' + (c.stands.banners.length > 1 ? 'es' : '') : '')) + row('Poder', esc(c.special === 'none' ? 'Ninguno' : c.special)) + '</div>' +
       '<div class="eq-group"><h4>Mis habilidades' + (custom ? ' · Mi build' : '') + '</h4><div class="mini-stats">' + stats + '</div></div>';
   }
   function renderHub() {
@@ -750,6 +751,7 @@
       if (category === 'effects') app.animations = Sim.normalizeAnimations(Object.assign({}, app.animations, { pack: id }));
     };
     if (owned) {
+      if (category === 'specials' && app.customization.special === id) { app.customization.special = 'none'; app.tryOn = null; saveProfile(); renderMenu(); refreshShopViews(); toast('Poder quitado.'); return; }
       if (category === 'calls') {
         const selected = app.customization.calls[item.callKind] || (app.customization.calls[item.callKind] = []);
         app.customization.calls[item.callKind] = selected.includes(item.callIndex)
@@ -857,6 +859,38 @@
       .map((player) => player.name)
       .join(' / ');
   }
+
+  // ---- Comentarista: narra la jugada (voz + subtítulos bajo la cancha). Las canastas las gritan las frases equipadas (R.narrate).
+  const subsEl = () => $('#subs');
+  R.onSubtitle = (text, o) => {
+    const el = subsEl(); if (!el) return;
+    if (!text) { el.classList.add('hidden'); return; }
+    el.textContent = text; el.classList.toggle('shout', !!(o && o.shout)); el.classList.remove('hidden');
+  };
+  const pickLine = (() => { const last = {}; return (key, list) => { let i = Math.floor(Math.random() * list.length); if (list.length > 1 && i === last[key]) i = (i + 1) % list.length; last[key] = i; return list[i]; }; })();
+  R.commentate = (e) => {
+    if (app.screen !== 'game' || app.sport === 'football') return;
+    const info = currentInfo(), nm = (i) => (info[i] && info[i].name ? String(info[i].name).replace(/\s*\(CPU\)/, '') : 'The player');
+    const say = (key, lines, prio) => R.say(pickLine(key, lines).replace(/\{n\}/g, nm(e.p)), { prio });
+    switch (e.e) {
+      case 'tip': say('tip', ['And we are underway!', 'Tip-off! Here we go!', 'The ball is up, let\'s play!'], 2); break;
+      case 'shot': say(e.three ? 'shot3' : 'shot', e.three ? ['{n} lets it fly from deep!', '{n} goes for three!', '{n} pulls up from downtown!'] : ['{n} takes the shot!', '{n} pulls up!', '{n} shoots!'], 2); break;
+      case 'dunk': say('dunk', ['{n} rises for the dunk!', '{n} is flying to the rim!', '{n} attacks the rim!'], 2); break;
+      case 'dunk_miss': say('dunkm', ['{n} can\'t finish it!', 'No good, {n} misses the dunk!'], 2); break;
+      case 'rim': say('rim', ['It rattles off the rim!', 'Off the iron!', 'Oh, so close!'], 2); break;
+      case 'board': say('board', ['Off the glass!', 'It kisses the backboard!'], 1); break;
+      case 'steal': say('steal', ['{n} picks the pocket!', 'Stolen by {n}!', '{n} takes it away!'], 2); break;
+      case 'pick': say('pick', ['{n} grabs the loose ball.', '{n} recovers the ball.', '{n} takes control.'], 1); break;
+      case 'fake': say('fake', ['Nice fake by {n}!', '{n} sells the fake!', '{n} with a little juke!'], 1); break;
+      case 'jump': say('jump', ['{n} goes up!', '{n} elevates!'], 1); break;
+      case 'dash': say('dash', ['{n} turns on the jets!', '{n} sprints down the court!'], 1); break;
+      case 'board_break': say('bb', ['The backboard is shattered!', 'He broke the glass! Unbelievable!'], 3); break;
+      case 'ot': say('ot', ['We are going to overtime!', 'Overtime! What a game!'], 3); break;
+      case 'buzz': say('buzz', ['And that is the buzzer!', 'Time is up!'], 3); break;
+      case 'end': say('end', ['And that\'s the game! What a performance!', 'Final buzzer! That\'s a wrap!'], 3); break;
+      default: break;
+    }
+  };
 
   const lastCall = {};
   function fxCtx() {

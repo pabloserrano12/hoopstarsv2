@@ -268,7 +268,7 @@
       shorts: String(value.shorts || 'classic').slice(0, 24),
       shoes: String(value.shoes || 'court').slice(0, 24),
       accent: /^#[0-9a-f]{6}$/i.test(value.accent) ? value.accent : DEFAULT_CUSTOMIZATION.accent,
-      special: SPECIAL_SKILLS.some((skill) => skill.id === value.special) ? value.special : DEFAULT_CUSTOMIZATION.special,
+      special: value.special === 'none' || SPECIAL_SKILLS.some((skill) => skill.id === value.special) ? value.special : DEFAULT_CUSTOMIZATION.special,
       calls: Object.fromEntries(Object.entries(COMMENTARY_CALLS).map(([kind, lines]) => {
         const selected = value.calls && value.calls[kind];
         // Admite perfiles antiguos (un único índice) y los nuevos con varias frases activadas.
@@ -559,7 +559,7 @@
   }
 
   function activateSpecial(g, p) {
-    if (g.special || p.special || !p.ball || !p.ground || p.shoot || p.meter < 100) return false;
+    if (g.special || p.special || p.skill === 'none' || !p.ball || !p.ground || p.shoot || p.meter < 100) return false;
     const kind = p.skill;
     const phase = kind === 'bird' ? 'inhale' : kind === 'gonzalo' ? 'stepback' : kind === 'alex' ? 'spin' : kind === 'mikel' ? 'stretch' : kind === 'herrer' ? 'feint' : kind === 'guillermo' ? 'retreat' : kind === 'serrano' ? 'serrano-hop' : kind === 'nico' ? 'elbow-setup' : kind === 'antman' ? 'antman-setup' : kind === 'soccer' ? 'soccer-lift' : 'transform';
     const defender = otherPlayers(g, p).reduce((nearest, other) =>
