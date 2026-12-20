@@ -1624,7 +1624,7 @@
   // API de diagnóstico disponible solo en ejecuciones E2E explícitas.
   if (new URLSearchParams(location.search).has('e2e')) {
     window.__HOOPSTARS_E2E__ = {
-      game: () => app.local && app.local.g, startLocal: () => startLocal({ sport: 'basketball', training: true, diff: 0, size: 1, kind: 'quick' }),
+      game: () => app.local && app.local.g, startLocal: (extra) => startLocal(Object.assign({ sport: 'basketball', training: true, diff: 0, size: 1, kind: 'quick' }, extra)),
       state: () => ({ screen: app.screen, mode: app.mode, phase: app.local && app.local.g.phase, x: app.local && app.local.g.players[0].x }),
     };
   }

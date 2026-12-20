@@ -352,6 +352,36 @@
     return state;
   }
 
+  // ---- Cámara de juego (misma filosofía que la del baloncesto: seguimiento suave por suavizado exponencial,
+  // zoom moderado y encuadre limitado a los bordes del escenario para no mostrar vacío).
+  const cam = { cx: W / 2, cy: CENTER_Y, z: 1.3, init: false, lastT: -1 };
+  const CAM_ZOOM_MIN = 1.1, CAM_ZOOM_MAX = 1.4;
+  function cameraTarget(s) {
+    const ball = s.b || { x: W / 2, y: CENTER_Y, vx: 0, vy: 0 }, ps = s.p || [];
+    // Puntos de interés: el balón (con un poco de adelanto según su velocidad) y quien lo lleva o los jugadores cercanos.
+    const lead = 0.22;
+    const fx = ball.x + (ball.vx || 0) * lead, fy = ball.y + (ball.vy || 0) * lead * 0.6;
+    const pts = [[ball.x, ball.y], [fx, fy]];
+    const owner = ps.find((p) => p.hasBall);
+    if (owner) pts.push([owner.x, owner.y]);
+    const near = ps.slice().sort((a, b) => Math.hypot(a.x - ball.x, a.y - ball.y) - Math.hypot(b.x - ball.x, b.y - ball.y)).slice(0, 2);
+    near.forEach((p) => pts.push([p.x, p.y]));
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    pts.forEach(([x, y]) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); });
+    const margin = 150;
+    const zFit = Math.min(W / (x1 - x0 + margin * 2), H / (y1 - y0 + margin * 1.4));
+    return { cx: (x0 + x1) / 2 * 0.55 + fx * 0.45, cy: (y0 + y1) / 2 * 0.55 + fy * 0.45, z: clamp(zFit, CAM_ZOOM_MIN, CAM_ZOOM_MAX) };
+  }
+  function updateCamera(s, dt) {
+    if (!cam.init || (s.t != null && s.t < cam.lastT - 0.5)) { Object.assign(cam, cameraTarget(s), { init: true }); }
+    cam.lastT = s.t == null ? 0 : s.t;
+    const tg = cameraTarget(s), step = clamp(dt || 0.016, 0.001, 0.1);
+    const kp = 1 - Math.exp(-step * 4.2), kz = 1 - Math.exp(-step * 2.2);
+    cam.cx += (tg.cx - cam.cx) * kp; cam.cy += (tg.cy - cam.cy) * kp; cam.z += (tg.z - cam.z) * kz;
+    const z = cam.z;
+    return { z, cx: clamp(cam.cx, W / (2 * z), W - W / (2 * z)), cy: clamp(cam.cy, H / (2 * z), H - H / (2 * z)) };
+  }
+
   function drawScene(ctx, view, dt) {
     const s = view.s, info = view.info || [];
     const colors = (playerIndex) => {
@@ -363,6 +393,10 @@
     };
     ctx.save();
     ctx.fillStyle = '#0b241e'; ctx.fillRect(0, 0, W, H);
+    const cv = updateCamera(s, dt);
+    ctx.save();
+    ctx.translate(W / 2, H / 2); ctx.scale(cv.z, cv.z); ctx.translate(-cv.cx, -cv.cy);
+    ctx.fillStyle = '#0b241e'; ctx.fillRect(-W, -H, W * 3, H * 3);
     const field = ctx.createLinearGradient(0, TOP, 0, BOTTOM);
     field.addColorStop(0, '#267f4a'); field.addColorStop(1, '#155b39');
     ctx.fillStyle = field; ctx.fillRect(LEFT, TOP, RIGHT - LEFT, BOTTOM - TOP);
@@ -391,18 +425,6 @@
       }
     };
     goal(LEFT, -1); goal(RIGHT, 1);
-
-    // Marcador y cronómetro.
-    ctx.fillStyle = 'rgba(7,14,24,.88)'; rounded(320, 12, 320, 52, 14);
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#72d99b'; ctx.font = '900 12px Arial'; ctx.fillText('HOOPSTARS · FÚTBOL', W / 2, 23);
-    const score = s.sc || [0, 0];
-    ctx.fillStyle = '#fff'; ctx.font = '900 23px Arial Black, Arial';
-    ctx.fillText(score[0] + '  –  ' + score[1], W / 2, 48);
-    const clock = Number.isFinite(s.tm) ? Math.max(0, Math.ceil(s.tm)) + 's' : '∞';
-    ctx.textAlign = 'left'; ctx.fillStyle = '#fff'; ctx.font = '900 15px Arial';
-    ctx.fillText(clock, 44, 49);
-    ctx.textAlign = 'right'; ctx.fillText(s.overtime ? 'GOL DE ORO' : '60 HZ', 916, 49);
 
     // Porteros, con movimiento lateral para cubrir el arco.
     (s.keepers || []).forEach((keeper) => {
@@ -445,6 +467,19 @@
       if (!i) ctx.moveTo(x, y); else ctx.lineTo(x, y);
     }
     ctx.closePath(); ctx.fill();
+    ctx.restore(); // fin de la cámara: el marcador y los carteles van en pantalla
+    // Marcador y cronómetro.
+    ctx.fillStyle = 'rgba(7,14,24,.88)'; rounded(320, 12, 320, 52, 14);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#72d99b'; ctx.font = '900 12px Arial'; ctx.fillText('HOOPSTARS · FÚTBOL', W / 2, 23);
+    const score = s.sc || [0, 0];
+    ctx.fillStyle = '#fff'; ctx.font = '900 23px Arial Black, Arial';
+    ctx.fillText(score[0] + '  –  ' + score[1], W / 2, 48);
+    const clock = Number.isFinite(s.tm) ? Math.max(0, Math.ceil(s.tm)) + 's' : '∞';
+    ctx.textAlign = 'left'; ctx.fillStyle = '#fff'; ctx.font = '900 15px Arial';
+    ctx.fillText(clock, 44, 49);
+    ctx.textAlign = 'right'; ctx.fillText(s.overtime ? 'GOL DE ORO' : '60 HZ', 916, 49);
+
     if (s.flash > 0) {
       ctx.fillStyle = 'rgba(255,255,255,' + (s.flash * 0.2) + ')'; ctx.fillRect(0, 0, W, H);
       ctx.textAlign = 'center'; ctx.font = '900 42px Arial Black, Arial'; ctx.fillStyle = '#fff';
