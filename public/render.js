@@ -1857,8 +1857,10 @@
     ctx.save();
     ctx.fillStyle = 'rgba(12,16,27,.88)'; rr(ctx, x - 4, y - 4, w + 8, h + 8, 6); ctx.fill();
     ctx.fillStyle = '#777d87'; rr(ctx, x, y, w, h, 3); ctx.fill();
-    if (green > 0) {
-      ctx.fillStyle = '#42d879';
+    if (p.du) {
+      // Mate: la barra entera en verde, sin franjas amarillas.
+      ctx.fillStyle = '#42d879'; ctx.fillRect(x + 2, y + 2, w - 4, h - 4);
+    } else if (green > 0) {
       const trackH = h - 4;
       const bandH = trackH * green;
       const greenCenterY = y + 2 + trackH * (1 - 2 / 3);

@@ -1282,6 +1282,7 @@
   // ---- ajustes reales (se guardan aparte del perfil)
   const settings = { volume: 80, narrator: true, cb: 'none' };
   try { Object.assign(settings, JSON.parse(localStorage.getItem('hoopstars.settings') || '{}')); } catch (e) { /* ignore */ }
+  if (!settings.narratorV2) { settings.narrator = true; settings.narratorV2 = true; try { localStorage.setItem('hoopstars.settings', JSON.stringify(settings)); } catch (e) { /* ignore */ } } // el comentarista con voz nace activado
   function applySettings(save) {
     R.setVolume(settings.volume / 100); R.setNarrator(settings.narrator);
     document.documentElement.style.filter = settings.cb === 'none' ? '' : 'url(#cb-' + settings.cb + ')';
