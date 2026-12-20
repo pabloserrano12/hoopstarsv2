@@ -38,7 +38,7 @@ function playSpecial(kind, side) {
   game.ball.held = playerIndex;
   Sim.setInput(player.inp, { z: true });
   const events = [], path = [];
-  for (let frame = 0; frame < 240 && game.phase === 'play'; frame++) {
+  for (let frame = 0; frame < 240 + 170 && game.phase === 'play'; frame++) {
     if (frame === 1) Sim.setInput(player.inp, {});
     Sim.step(game, Sim.DT);
     events.push(...game.ev);
@@ -167,7 +167,7 @@ test('equipped special abilities run in the shared gameplay simulation', () => {
         assert.ok(impact >= 0 && score > impact);
         assert.deepEqual(game.scores, side === 0 ? [3, 0] : [0, 3]);
       }
-      for (let frame = 0; frame < 150 && game.special; frame++) Sim.step(game, Sim.DT);
+      for (let frame = 0; frame < 320 && game.special; frame++) Sim.step(game, Sim.DT);
       assert.equal(game.special, null);
     }
   }
@@ -229,7 +229,7 @@ test('Antman reaches minimum size exactly while crossing between the defender le
     Sim.setInput(attacker.inp, {});
 
     let smallest = null;
-    for (let frame = 0; frame < 360 && game.special; frame++) {
+    for (let frame = 0; frame < 530 && game.special; frame++) {
       Sim.step(game, Sim.DT);
       const snapshot = Sim.snapshot(game), state = snapshot.p[side];
       if (state.ss && state.ss.k === 'antman' && state.ss.ph === 'antman-run' &&
@@ -262,7 +262,7 @@ test('2v2 snapshots expose the equipped skill and its phase for remote clients',
   const snapshot = Sim.snapshot(game);
   assert.deepEqual(snapshot.sp && [snapshot.sp.k, snapshot.sp.p, snapshot.sp.ph], ['bird', 1, 'inhale']);
   assert.deepEqual(snapshot.p[1].ss && [snapshot.p[1].ss.k, snapshot.p[1].ss.ph], ['bird', 'inhale']);
-  for (let frame = 0; frame < 100 && !game.ball.specialKind; frame++) Sim.step(game, Sim.DT);
+  for (let frame = 0; frame < 270 && !game.ball.specialKind; frame++) Sim.step(game, Sim.DT);
   const flightSnapshot = Sim.snapshot(game);
   assert.equal(flightSnapshot.b.sk, 'bird');
   assert.equal(flightSnapshot.sp.ph, 'flight');

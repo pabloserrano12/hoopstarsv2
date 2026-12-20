@@ -558,6 +558,7 @@
     p.face = -hoopFor(p).dir;
   }
 
+  const SPECIAL_SAY = 2.6; // segundos que se toma el jugador para decir su frase antes de ejecutar la habilidad
   function activateSpecial(g, p) {
     if (g.special || p.special || p.skill === 'none' || !p.ball || !p.ground || p.shoot || p.meter < 100) return false;
     const kind = p.skill;
@@ -572,7 +573,7 @@
       p.x = kind === 'nico' ? W / 2 + hoop.dir * 48 : W / 2 + hoop.dir * 200;
       p.y = FLOOR; p.vx = 0; p.vy = 0; p.ground = true;
     }
-    g.special = { kind, player: p.i, side: p.side, defender: defender ? defender.i : -1, phase: p.special.phase, t: 0, id: ++g.specialSeq };
+    g.special = { kind, player: p.i, side: p.side, defender: defender ? defender.i : -1, phase: p.special.phase, t: 0, id: ++g.specialSeq, sayT: SPECIAL_SAY };
     p.meter = 0; p.vx = 0; p.dashT = 0; p.fakeT = 0; p.bufU = p.bufD = p.bufX = p.bufZ = 0;
     p.face = -hoopFor(p).dir;
     if (kind === 'serrano') { p.vy = -JUMP_V * 0.48; p.ground = false; }
@@ -1341,7 +1342,16 @@
     if (c.st !== 'respect' && c.st !== 'comeback' && pw.ground && (g.cine.t % 1.2) < 0.03) pw.vy = -430;
   }
 
+  // Pausa breve para la frase del poder: el juego y el reloj esperan; luego la cámara se aleja y se ejecuta la habilidad.
+  function holdSpecialSpeech(g, rdt) {
+    if (!g.special || !(g.special.sayT > 0)) return false;
+    g.special.sayT = Math.max(0, g.special.sayT - rdt);
+    g.t += rdt;
+    for (const p of g.players) clearEdges(p);
+    return true;
+  }
   function step(g, rdt) {
+    if (holdSpecialSpeech(g, rdt)) return;
     if (g.training) return stepCore(g, rdt);
     if (g.cine && g.cine.k !== 'victory') {
       g.t += rdt; g.cine.t += rdt;
@@ -1370,7 +1380,7 @@
       t: Math.round(g.time * 10) / 10, ph: g.phase, pt: Math.round(g.phaseT * 100) / 100,
       ot: g.ot ? 1 : 0, w: g.winner, tr: g.training ? 1 : 0, tp: g.tip ? 1 : 0, intro: g.intro ? 1 : 0,
       sc: g.scores.slice(),
-      sp: g.special ? { k: g.special.kind, p: g.special.player, d: g.special.defender, side: g.special.side, ph: g.special.phase, t: r1(g.special.t), id: g.special.id } : null,
+      sp: g.special ? { sy: r1(g.special.sayT || 0), k: g.special.kind, p: g.special.player, d: g.special.defender, side: g.special.side, ph: g.special.phase, t: r1(g.special.t), id: g.special.id } : null,
       p: g.players.map((p) => ({
         x: r1(p.x), y: r1(p.y), vx: Math.round(p.vx), vy: Math.round(p.vy), f: p.face, b: p.ball ? 1 : 0,
         sh: p.shoot ? (p.shoot.sup ? 2 : 1) : 0, st: p.shoot ? Math.round(p.shoot.t * 100) / 100 : 0,
@@ -1456,7 +1466,7 @@
 
   return {
     W, H, FLOOR, PH, G, BR, HOOP_Y, THREE, DT, CHARS, TEAMS, HOOPS, FIT_ENTRY_SECONDS, FIT_PLAYER_SECONDS,
-    ANIMATION_PACKS, HOOP_STYLES, COMMENTARY_CALLS, SHOP_CATALOG, ANIMATION_OPTIONS, DEFAULT_ANIMATIONS, normalizeAnimations, animationPack, packAnimation, packMoment,
+    ANIMATION_PACKS, HOOP_STYLES, SPECIAL_SAY, COMMENTARY_CALLS, SHOP_CATALOG, ANIMATION_OPTIONS, DEFAULT_ANIMATIONS, normalizeAnimations, animationPack, packAnimation, packMoment,
     BUILD_STATS, BUILD_POINTS, BUILD_MIN, BUILD_MAX, DEFAULT_BUILD, normalizeBuild, buildStats,
     DEFAULT_CUSTOMIZATION, normalizeCustomization, normalizeIdentity, normalizeStands, resolveTeam, jerseyNumber, separateTeams,
     createGame, step, snapshot, PERSONAS, LINES, setInput, newAI, aiStep,

@@ -715,7 +715,7 @@
         R.sfx('super'); R.addText(e.x, e.y - 20, labels[e.kind] || 'SUPER', color, 34);
         f.flash = 0.3; f.flashCol = color; f.shake = 9;
         const label = labels[e.kind] || 'SUPER', phrase = POWER_PHRASES[Math.floor(Math.random() * POWER_PHRASES.length)].replace('{N}', label);
-        f.powerIntro = { t: 0, dur: 1.9, color, label, phrase, p: e.p };
+        f.powerIntro = { t: 0, dur: Sim.SPECIAL_SAY + 0.2, color, label, phrase, p: e.p };
         R.say(phrase, { prio: 3, pitch: 1.12 });
         break;
       }
@@ -930,10 +930,13 @@
     ctx.fillStyle = three ? '#5dd6ff' : '#ffd34d'; ctx.textAlign = 'right'; ctx.fillText(three ? '+3' : '+2', cv.width - 12, cv.height - 12);
   };
   // Primer plano de un poder: zoom suave hacia el atacante y bocadillo con su frase (nunca a pantalla completa).
-  R.powerCam = function () {
-    const pi = R.fx.powerIntro; if (!pi) return 1;
-    const up = Math.min(1, pi.t / 0.3), down = Math.min(1, Math.max(0, (pi.dur - pi.t) / 0.3));
-    return 1 + 0.32 * Math.min(up, down);
+  R.POWER_SAY = Sim.SPECIAL_SAY;
+  // Zoom fuerte mientras dice la frase (sy > 0) y vuelta suave al plano normal justo antes de ejecutar la habilidad.
+  R.powerCam = function (sp) {
+    const sy = sp && sp.sy > 0 ? sp.sy : 0; if (!sy) return 1;
+    const el = Sim.SPECIAL_SAY - sy, up = Math.min(1, el / 0.45), down = Math.min(1, sy / 0.5);
+    const e = (x) => x * x * (3 - 2 * x);
+    return 1 + 1.15 * e(Math.min(up, down));
   };
   R.drawPowerBubble = function (ctx, who, t) {
     const pi = R.fx.powerIntro; if (!pi || !who) return;
@@ -2248,7 +2251,7 @@
         // Fixed camera: draw the court and hoop in their normal screen coordinates.
         // This prevents the background from sliding and exposing empty canvas at the edges.
         ctx.save();
-        const zk = R.powerCam();
+        const zk = R.powerCam(s.sp);
         if (zk > 1.001) {
           const fx0 = Math.max(W / (2 * zk), Math.min(W - W / (2 * zk), attacker.x)), fy0 = Math.max(H / (2 * zk), Math.min(H - H / (2 * zk), attacker.y - PH * 0.6));
           ctx.translate(W / 2, H / 2); ctx.scale(zk, zk); ctx.translate(-fx0, -fy0);
@@ -2290,9 +2293,10 @@
         for (const x of [c, x2]) for (const y of [c, y2]) {
           ctx.beginPath(); ctx.moveTo(x, y + (y === c ? 18 : -18)); ctx.lineTo(x, y); ctx.lineTo(x + (x === c ? 18 : -18), y); ctx.stroke();
         }
+        if (!(s.sp.sy > 0)) {
         ctx.fillStyle = 'rgba(6,19,47,.82)'; ctx.fillRect(W / 2 - 112, 22, 224, 30);
         ctx.font = '800 13px Arial'; ctx.textAlign = 'center'; ctx.fillStyle = '#9ceeff';
-        ctx.fillText('✦ SPECIAL MOMENT ✦', W / 2, 42);
+        ctx.fillText('✦ SPECIAL MOMENT ✦', W / 2, 42); }
         ctx.restore();
       }
       return;
