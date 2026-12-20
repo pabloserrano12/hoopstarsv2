@@ -14,7 +14,10 @@ test('identity is sanitized and overrides the legacy team', () => {
   assert.strictEqual(t.c1, '#ff0000');
   assert.ok(!/[<>]/.test(t.name));
   assert.strictEqual(Sim.jerseyNumber({ char: 3, customization: c }), 7);
-  assert.strictEqual(c.stands.banner, 'HOLA');
+  assert.deepStrictEqual(c.stands.banners, [{ text: 'HOLA', shape: 'rect', size: 'm', color: '#ffd34d' }]); // migración del cartel único
+  const d = Sim.normalizeStands({ banners: Array.from({ length: 9 }, (_, i) => ({ text: 'x' + i, shape: i ? 'bad' : 'shield', size: 'l', color: 'zz' })) });
+  assert.strictEqual(d.banners.length, 5);
+  assert.strictEqual(d.banners[0].shape, 'shield'); assert.strictEqual(d.banners[1].shape, 'rect'); assert.strictEqual(d.banners[0].color, '#ffd34d');
   assert.strictEqual(c.stands.density, 'mid');
 });
 test('rival colors are separated', () => {

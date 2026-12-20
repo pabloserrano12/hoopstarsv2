@@ -622,7 +622,7 @@
   const crowdSig = (roster) => roster.map((player, index) => {
     const side = player.side == null ? (roster.length === 4 ? Math.floor(index / 2) : index) : player.side;
     const custom = player.customization || {};
-    return [side, player.team, custom.crowd || 'colors', player.name || '', JSON.stringify(custom.stands || ''), JSON.stringify(custom.identity || '')].join(':');
+    return [side, player.team, custom.crowd || 'colors', player.name || '', JSON.stringify(Sim.normalizeCustomization(custom).stands), JSON.stringify(custom.identity || '')].join(':');
   }).join('|');
   function buildCrowd(roster, only) {
     const list = [];
@@ -647,13 +647,53 @@
           let signText = ['packed', 'superfans'].includes(style) && index % (style === 'superfans' ? 13 : 17) === 0
             ? (index % 2 ? "C'MON " + String(playerName).toUpperCase().slice(0, 12) + '!' : "LET'S GO " + String(playerName).toUpperCase().slice(0, 12))
             : '';
-          if (stands.banner && row === 1 && index === 3) signText = stands.banner;
           list.push({ x: x + rnd() * 4, y: 66 + row * (style === 'superfans' ? 17 : style === 'packed' ? 21 : 26) + rnd() * 4, c: color, a: rnd() * 6, side, index, style, team, playerName, signText, stands });
           index++;
         }
       }
     }
+    list.banners = [];
+    for (let side = 0; side < 2; side++) {
+      if (only != null && only !== side) continue;
+      const pl = roster.find((p, i) => (p.side == null ? (roster.length === 4 ? Math.floor(i / 2) : i) : p.side) === side);
+      const st = (pl && pl.customization ? Sim.normalizeCustomization(pl.customization) : Sim.normalizeCustomization()).stands;
+      placeBanners(st.banners, side, list.banners);
+    }
     return list;
+  }
+  const BANNER_DIM = { s: [72, 30], m: [112, 42], l: [158, 58] };
+  // Reparte los carteles por la mitad de la grada en dos alturas alternas, con huecos iguales y desfase: nunca en fila.
+  function placeBanners(banners, side, out) {
+    const n = banners.length; if (!n) return;
+    const x0 = side * (W / 2) + 10, span = W / 2 - 20, slot = span / n;
+    const ys = [78, 138, 100, 150, 88];
+    banners.forEach((b, i) => {
+      const [bw, bh] = BANNER_DIM[b.size];
+      const w = Math.min(bw, slot - 16), k = w / bw;
+      const cx = x0 + slot * (i + 0.5) + (i % 2 ? 6 : -6);
+      const cy = n === 1 ? 104 : ys[(i * 2) % ys.length] + (i % 2 ? 6 : 0);
+      out.push({ b, x: cx, y: cy, w, h: bh * k, k, ph: i * 1.7 + side });
+    });
+  }
+  function drawBanner(ctx, p, t) {
+    const { b, x, w, h } = p, sway = Math.sin(t * 1.6 + p.ph) * 0.05, y = p.y;
+    ctx.save(); ctx.translate(x, y - h / 2 - 14); ctx.rotate(sway);
+    ctx.strokeStyle = '#e8c4a0'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, 14 + h + 16); ctx.stroke(); // palo
+    ctx.translate(0, 14);
+    const hw = w / 2;
+    ctx.fillStyle = b.color; ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.lineWidth = 2.2; ctx.beginPath();
+    if (b.shape === 'round') ctx.ellipse(0, h / 2, hw, h / 2, 0, 0, TAU);
+    else if (b.shape === 'pennant') { ctx.moveTo(-hw, 0); ctx.lineTo(hw, 0); ctx.lineTo(0, h * 1.25); ctx.closePath(); }
+    else if (b.shape === 'arrow') { ctx.moveTo(-hw, h * 0.22); ctx.lineTo(hw * 0.4, h * 0.22); ctx.lineTo(hw * 0.4, 0); ctx.lineTo(hw, h / 2); ctx.lineTo(hw * 0.4, h); ctx.lineTo(hw * 0.4, h * 0.78); ctx.lineTo(-hw, h * 0.78); ctx.closePath(); }
+    else if (b.shape === 'shield') { ctx.moveTo(-hw, 0); ctx.lineTo(hw, 0); ctx.lineTo(hw, h * 0.55); ctx.quadraticCurveTo(hw * 0.9, h * 0.95, 0, h * 1.15); ctx.quadraticCurveTo(-hw * 0.9, h * 0.95, -hw, h * 0.55); ctx.closePath(); }
+    else { rr(ctx, -hw, 0, w, h, 5); }
+    ctx.fill(); ctx.stroke();
+    const hex = b.color.slice(1), lum = (parseInt(hex.slice(0, 2), 16) * 299 + parseInt(hex.slice(2, 4), 16) * 587 + parseInt(hex.slice(4, 6), 16) * 114) / 1000;
+    ctx.fillStyle = lum > 150 ? '#111' : '#fff'; ctx.font = '900 ' + Math.round(Math.max(8, h * 0.34)) + 'px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const ty = b.shape === 'pennant' ? h * 0.3 : b.shape === 'shield' ? h * 0.45 : h / 2;
+    ctx.fillText(b.text || '★', b.shape === 'arrow' ? -hw * 0.15 : 0, ty, w * (b.shape === 'pennant' ? 0.6 : 0.82));
+    ctx.restore();
   }
   function makeCrowd(info) {
     const roster = info || [];
@@ -731,6 +771,7 @@
     ctx.fillStyle = lights || (f0 ? f0.team.c1 : '#e8552b'); ctx.fillRect(0, 52, W / 2, 4);
     if (lights) { const gl = ctx.createLinearGradient(0, 56, 0, 190); gl.addColorStop(0, lights); gl.addColorStop(1, 'rgba(0,0,0,0)'); ctx.globalAlpha = 0.2; ctx.fillStyle = gl; ctx.fillRect(0, 56, W / 2, 134); ctx.globalAlpha = 1; }
     for (const c of standPrev) drawFan(ctx, c, t);
+    for (const p of standPrev.banners) drawBanner(ctx, p, t);
     ctx.restore();
   };
 
@@ -788,6 +829,7 @@
     }
     // Público
     for (const c of crowd) drawFan(ctx, c, t);
+    for (const p of crowd.banners) drawBanner(ctx, p, t);
     ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.fillRect(W / 2 - 1, 58, 2, 118);
     // valla publicitaria
     ctx.fillStyle = '#12162e'; ctx.fillRect(0, FLOOR - 118, W, 54);

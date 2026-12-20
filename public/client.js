@@ -418,6 +418,7 @@
   function previewLook() {
     const cust = JSON.parse(JSON.stringify(app.customization));
     let char = app.char;
+    if (app.standsDraft) cust.stands = Sim.normalizeStands(app.standsDraft);
     const T = app.tryOn;
     if (T) {
       const item = findItem(T.category, T.id);
@@ -518,13 +519,23 @@
       before = '<div class="call-tabs">' + Object.entries(kinds).map(([k, l]) => '<button type="button" class="call-tab' + (app.shopCallKind === k ? ' active' : '') + '" data-shop-call-kind="' + k + '">' + l + ' · ' + ((cust.calls[k] || []).length) + '</button>').join('') + '</div><p class="hint">Activa todas las frases que quieras: se elegirá una al azar (sin repetir la anterior) cuando anotes. Los subtítulos salen en mayúsculas.</p>';
     }
     if (sec.id === 'stands') {
-      const s = cust.stands;
+      const s = standsDraft(), dirty = !!app.standsDraft;
+      const SH = [['rect', '▭ Rectángulo'], ['round', '◯ Ovalado'], ['pennant', '▽ Banderín'], ['arrow', '➜ Flecha'], ['shield', '⛉ Escudo']], SZ = [['s', 'Pequeño'], ['m', 'Mediano'], ['l', 'Grande']];
+      const bseg = (i, key, cur, opts) => '<div class="seg">' + opts.map(([v, l]) => '<button type="button" class="' + (cur === v ? 'on' : '') + '" data-bn="' + i + '" data-bn-key="' + key + '" data-val="' + v + '">' + l + '</button>').join('') + '</div>';
+      const bcards = s.banners.map((b, i) => '<div class="banner-card"><div class="banner-head"><b>Cartel ' + (i + 1) + '</b><button type="button" class="btn ghost small" data-bn-del="' + i + '">Quitar</button></div>' +
+        '<input class="bn-text" data-bn-text="' + i + '" maxlength="18" value="' + esc(b.text) + '" placeholder="TU MENSAJE" autocomplete="off">' +
+        bseg(i, 'shape', b.shape, SH) + bseg(i, 'size', b.size, SZ) +
+        '<div class="swatches">' + SWATCHES.map((c) => '<button type="button" class="swatch' + (b.color === c ? ' on' : '') + '" style="background:' + c + '" data-bn="' + i + '" data-bn-key="color" data-val="' + c + '" aria-label="Color ' + c + '"></button>').join('') + '</div></div>').join('');
       extraTop = '<div class="hub-panel"><h3>Previsualización de la grada</h3><canvas id="standsPv" width="480" height="150"></canvas></div>';
       extra = '<div class="hub-panel stand-ctrls"><h3>Ajustes de la grada <small>(gratis)</small></h3>' +
+        '<div class="stand-save' + (dirty ? ' dirty' : '') + '"><span>' + (dirty ? '● Cambios sin guardar' : '✓ Todo guardado') + '</span><div>' +
+        (dirty ? '<button type="button" class="btn ghost small" data-stands-discard>Descartar</button> ' : '') +
+        '<button type="button" class="btn primary small" data-stands-save' + (dirty ? '' : ' disabled') + '>Guardar grada</button></div></div>' +
         '<div class="editor-field">Cantidad de público' + seg('density', s.density, [['low', 'Pocos'], ['mid', 'Normal'], ['high', 'Lleno']]) + '</div>' +
         '<div class="editor-field">Camisetas del público' + standSwatches('shirts', s.shirts, { val: 'team', label: 'Equipo' }) + '</div>' +
         '<div class="editor-field">Banderas' + standSwatches('flag', s.flag || '', { val: '', label: 'Ninguna' }) + '</div>' +
-        '<label class="editor-field">Pancarta (mensaje)<input id="standBanner" maxlength="18" value="' + esc(s.banner) + '" placeholder="TU MENSAJE" autocomplete="off"></label>' +
+        '<div class="editor-field">Carteles <small>(' + s.banners.length + '/5 · se reparten sueltos por la grada)</small>' + bcards +
+        (s.banners.length < 5 ? '<button type="button" class="btn ghost small" data-bn-add>+ Añadir cartel</button>' : '') + '</div>' +
         '<div class="editor-field">Iluminación decorativa' + standSwatches('lights', s.lights, { val: 'none', label: 'Apagada' }) + '</div>' +
         '<div class="editor-field">Reacciones del público' + seg('cheer', s.cheer, [['calm', 'Tranquilo'], ['normal', 'Normal'], ['wild', 'Eufórico']]) + '</div></div>';
     }
@@ -570,7 +581,7 @@
     return '<h3>MI EQUIPAMIENTO</h3>' +
       '<div class="eq-group"><h4>Mi jugador</h4>' + row('Personaje', esc(ch.name)) + row('Camiseta', esc(itemName('uniforms', (i) => i.id === c.jersey))) + row('Pantalón', esc(itemName('shorts', (i) => i.id === c.shorts))) + row('Zapatillas', esc(itemName('shoes', (i) => i.id === c.shoes))) + row('Pelo', esc(itemName('hair', (i) => i.id === c.hairStyle))) + row('Cara', esc(itemName('faces', (i) => i.id === c.face))) + row('Piel', esc(itemName('skin', (i) => i.value === c.skin))) + '</div>' +
       '<div class="eq-group"><h4>Mi identidad</h4>' + row('Equipo', esc(team.name)) + row('Número', '#' + Sim.jerseyNumber({ char: app.char, customization: c })) + row('Colores', chip(team.c1) + chip(team.c2)) + '</div>' +
-      '<div class="eq-group"><h4>Mi partido</h4>' + row('Efecto', esc(pack.name) + (c.fxColor ? ' ' + chip(c.fxColor) : '')) + row('Frases', callCount) + row('Grada', esc(itemName('crowd', (i) => i.id === c.crowd)) + ' · ' + { low: 'poca', mid: 'normal', high: 'llena' }[c.stands.density] + (c.stands.banner ? ' · “' + esc(c.stands.banner) + '”' : '')) + row('Poder', esc(c.special)) + '</div>' +
+      '<div class="eq-group"><h4>Mi partido</h4>' + row('Efecto', esc(pack.name) + (c.fxColor ? ' ' + chip(c.fxColor) : '')) + row('Frases', callCount) + row('Grada', esc(itemName('crowd', (i) => i.id === c.crowd)) + ' · ' + { low: 'poca', mid: 'normal', high: 'llena' }[c.stands.density] + (c.stands.banners.length ? ' · ' + c.stands.banners.length + ' cartel' + (c.stands.banners.length > 1 ? 'es' : '') : '')) + row('Poder', esc(c.special)) + '</div>' +
       '<div class="eq-group"><h4>Mis habilidades' + (custom ? ' · Mi build' : '') + '</h4><div class="mini-stats">' + stats + '</div></div>';
   }
   function renderHub() {
@@ -584,7 +595,9 @@
     $('#equipSummary').innerHTML = equipSummaryHTML();
     const nm = $('#nameIn'); if (nm && document.activeElement !== nm) nm.value = app.name;
   }
-  function setStand(key, val) { app.customization.stands[key] = val; saveProfile(); renderHub(); }
+  function standsDraft() { return app.standsDraft || app.customization.stands; }
+  function editStands() { if (!app.standsDraft) app.standsDraft = JSON.parse(JSON.stringify(app.customization.stands)); return app.standsDraft; }
+  function setStand(key, val) { editStands()[key] = val; renderHub(); }
   function bindHub() {
     const root = $('#hubBody'), tabs = $('#hubTabs');
     tabs.addEventListener('click', (e) => {
@@ -603,6 +616,11 @@
       if (e.target.closest('[data-shop-action]')) { if (app.tryOn) commitShop(app.tryOn.category, app.tryOn.id); return; }
       const item = e.target.closest('[data-shop-item]');
       if (item) { app.tryOn = { category: item.dataset.shopCategory, id: item.dataset.shopItem }; renderHub(); return; }
+      if (e.target.closest('[data-stands-save]')) { app.customization.stands = Sim.normalizeStands(app.standsDraft); app.standsDraft = null; saveProfile(); renderHub(); toast('Grada guardada.'); return; }
+      if (e.target.closest('[data-stands-discard]')) { app.standsDraft = null; renderHub(); return; }
+      if (e.target.closest('[data-bn-add]')) { const d = editStands(); if (d.banners.length < 5) d.banners.push({ text: '', shape: 'rect', size: 'm', color: SWATCHES[2] }); renderHub(); return; }
+      const bd = e.target.closest('[data-bn-del]'); if (bd) { editStands().banners.splice(+bd.dataset.bnDel, 1); renderHub(); return; }
+      const bn = e.target.closest('[data-bn]'); if (bn) { const b = editStands().banners[+bn.dataset.bn]; if (b) b[bn.dataset.bnKey] = bn.dataset.val; renderHub(); return; }
       const sc = e.target.closest('[data-stand-color]');
       if (sc) { const key = sc.dataset.standColor, v = sc.dataset.val; setStand(key, key === 'flag' && v === '' ? null : v); return; }
       const sg = e.target.closest('[data-stand]'); if (sg) { setStand(sg.dataset.stand, sg.dataset.val); return; }
@@ -617,7 +635,10 @@
       else if (e.target.id === 'identNum') { const n = parseInt(e.target.value, 10); id.number = Number.isInteger(n) && n >= 0 && n <= 99 ? n : null; saveProfile(); $('#equipSummary').innerHTML = equipSummaryHTML(); }
       else if (e.target.id === 'identC1') { id.c1 = e.target.value; saveProfile(); $('#equipSummary').innerHTML = equipSummaryHTML(); }
       else if (e.target.id === 'identC2') { id.c2 = e.target.value; saveProfile(); $('#equipSummary').innerHTML = equipSummaryHTML(); }
-      else if (e.target.id === 'standBanner') { app.customization.stands.banner = e.target.value.toUpperCase().slice(0, 18); saveProfile(); $('#equipSummary').innerHTML = equipSummaryHTML(); }
+      else if (e.target.dataset && e.target.dataset.bnText != null) {
+        const b = editStands().banners[+e.target.dataset.bnText]; if (b) { b.text = e.target.value.toUpperCase().slice(0, 18); e.target.value = b.text; }
+        const bar = $('.stand-save'); if (bar) { bar.classList.add('dirty'); bar.querySelector('span').textContent = '● Cambios sin guardar'; const sv = bar.querySelector('[data-stands-save]'); if (sv) sv.disabled = false; }
+      }
     });
   }
 

@@ -186,7 +186,7 @@
     shoes: 'court', accent: '#ffffff', special: 'stick', calls: { two: [0], three: [0], dunk: [0], block: [0] },
     hairStyle: 'fade', face: 'clean', crowd: 'colors',
     identity: { name: '', number: null, c1: null, c2: null },
-    stands: { density: 'mid', shirts: 'team', flag: null, banner: '', lights: 'none', cheer: 'normal' },
+    stands: { density: 'mid', shirts: 'team', flag: null, banners: [], lights: 'none', cheer: 'normal' },
     fxColor: null,
   };
   const HEX = /^#[0-9a-f]{6}$/i;
@@ -196,13 +196,24 @@
     const num = Number.isInteger(v.number) && v.number >= 0 && v.number <= 99 ? v.number : null;
     return { name: cleanText(v.name, 14), number: num, c1: HEX.test(v.c1) ? v.c1.toLowerCase() : null, c2: HEX.test(v.c2) ? v.c2.toLowerCase() : null };
   }
+  const BANNER_SHAPES = ['rect', 'round', 'pennant', 'arrow', 'shield'], BANNER_SIZES = ['s', 'm', 'l'], MAX_BANNERS = 5;
+  function normalizeBanners(v) {
+    let list = Array.isArray(v.banners) ? v.banners : [];
+    if (!list.length && typeof v.banner === 'string' && v.banner.trim()) list = [{ text: v.banner }]; // migración del cartel único antiguo
+    return list.slice(0, MAX_BANNERS).filter((b) => b && typeof b === 'object').map((b) => ({
+      text: cleanText(b.text, 18).toUpperCase(),
+      shape: BANNER_SHAPES.includes(b.shape) ? b.shape : 'rect',
+      size: BANNER_SIZES.includes(b.size) ? b.size : 'm',
+      color: HEX.test(b.color) ? b.color.toLowerCase() : '#ffd34d',
+    }));
+  }
   function normalizeStands(v) {
     v = v && typeof v === 'object' ? v : {};
     return {
       density: ['low', 'mid', 'high'].includes(v.density) ? v.density : 'mid',
       shirts: HEX.test(v.shirts) ? v.shirts.toLowerCase() : 'team',
       flag: HEX.test(v.flag) ? v.flag.toLowerCase() : null,
-      banner: cleanText(v.banner, 18).toUpperCase(),
+      banners: normalizeBanners(v),
       lights: HEX.test(v.lights) ? v.lights.toLowerCase() : 'none',
       cheer: ['calm', 'normal', 'wild'].includes(v.cheer) ? v.cheer : 'normal',
     };
