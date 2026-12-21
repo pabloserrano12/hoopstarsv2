@@ -585,7 +585,7 @@
         face = e.side === 0 ? 1 : -1; run = Math.abs(e.vy) * 0.6;
       } else {
         face = e.p.f || 1; run = Math.hypot(e.p.vx || 0, e.p.vy || 0);
-        if (s.su && s.su.i === e.i) ss = { k: 'soccer', ph: 'kick', n: 3, t: Math.min(1, s.su.t / s.su.d) * 0.72 };
+        if (s.su && s.su.i === e.i) ss = { k: 'soccer', ph: 'kick', n: 1, t: Math.min(1, s.su.t / s.su.d) * 0.72 };
         else if (e.p.kt > 0) { const win = e.p.kk === 0 ? 0.32 : 0.4; ss = { k: 'soccer', ph: 'kick', t: (1 - e.p.kt / win) * 0.72 }; }
         hasBall = e.p.hasBall; isYou = you === e.i;
       }

@@ -1038,11 +1038,10 @@
   }
 
   // Altura (relativa al suelo del jugador) de la pelota durante la patada especial de Hugi:
-  // sube dando 3 toques; el pie del dibujo apunta a este mismo punto en cada toque.
+  // sube suavemente; el pie del dibujo apunta a este mismo punto.
   function soccerBallRel(raw) {
     const e = raw * raw * (3 - 2 * raw);
-    const f = raw >= 1 ? 0 : (raw * 3) % 1;
-    return -(58 + e * 40) - Math.sin(Math.PI * f) * 12;
+    return -(58 + e * 40);
   }
   function updateBall(g, dt) {
     const b = g.ball;

@@ -1149,17 +1149,15 @@
       if (soccerKick) {
         let th;
         if (opt.football) {
-          // Fútbol: contacto en el suelo delante del jugador. Un tiro = golpe al inicio y follow-through;
-          // el súper (n=3) da tres toques durante la cinemática antes de soltarlo.
-          const n = p.ss.n || 1;
-          if (n > 1) { const f = (rawKick * n) % 1; th = 0.7 - 1.38 * Math.sin(Math.PI * f); }
+          // Fútbol: contacto en el suelo delante del jugador (un solo golpe).
+          if (p.ss.n) { const e = rawKick * rawKick * (3 - 2 * rawKick); th = 0.7 - 1.38 * e; }   // un solo golpe al final de la cinemática
           else th = -0.68 - Math.sin(Math.min(1, rawKick * 1.6) * Math.PI * 0.5) * 0.7 + Math.max(0, rawKick - 0.5) * 1.1;
         } else {
           const rel = Sim.soccerBallRel(p.ss.ph === 'launch' ? 1 : rawKick);
           const aim = Math.atan2(-48, rel - -38);
           kickLen = Math.max(46, Math.min(78, Math.hypot(48, rel + 38) - 6));
-          const f = p.ss.ph === 'launch' ? 0.5 : (rawKick * 3) % 1;
-          th = p.ss.ph === 'launch' ? aim : 0.35 + (aim - 0.35) * Math.sin(Math.PI * f);
+          const e = rawKick * rawKick * (3 - 2 * rawKick);
+          th = p.ss.ph === 'launch' ? aim : 0.35 + (aim - 0.35) * e;
         }
         ctx.save();
         ctx.translate(hx, -38);
