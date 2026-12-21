@@ -51,7 +51,7 @@ test('equipped special ability consumes the meter and launches a powered shot', 
   const player = game.players[0];
   player.meter = 100;
   Football.setInput(player.inp, { z: true });
-  Football.step(game, Football.DT);
+  for (let i = 0; i < 110; i++) Football.step(game, Football.DT); // cinemática del súper (1,7 s) y tiro
   assert.equal(player.meter, 0);
   assert.equal(game.ball.owner, -1);
   assert.ok(game.ev.some((item) => item.e === 'skill' && item.kind === 'soccer'));
@@ -112,7 +112,7 @@ test('each equipped football special produces its own powered kick', () => {
     const player = game.players[0];
     player.meter = 100;
     Football.setInput(player.inp, { z: true });
-    Football.step(game, Football.DT);
+    for (let i = 0; i < 110; i++) Football.step(game, Football.DT);
     assert.ok(game.ev.some((item) => item.e === 'skill' && item.kind === special), special + ' skill event');
     assert.ok(game.ev.some((item) => item.e === 'shot' && item.special === special), special + ' kick event');
     assert.equal(game.ball.owner, -1, special + ' should release the ball');
@@ -202,9 +202,9 @@ test('C shoots a normal football shot while Z SUPER guarantees a goal', () => {
   special.ball.owner = 0;
   special.players[0].meter = 100;
   Football.setInput(special.players[0].inp, { z: true });
-  Football.step(special, Football.DT);
+  for (let i = 0; i < 110; i++) Football.step(special, Football.DT);
   assert.equal(special.ball.guaranteedGoal, true);
-  for (let i = 0; i < 80 && special.phase === 'play'; i++) Football.step(special, Football.DT);
+  for (let i = 0; i < 160 && special.phase === 'play'; i++) Football.step(special, Football.DT);
   assert.equal(special.scores[0], 1);
   assert.ok(['scored', 'over'].includes(special.phase));
 
@@ -215,7 +215,7 @@ test('C shoots a normal football shot while Z SUPER guarantees a goal', () => {
   otherSide.players[1].meter = 100;
   Football.setInput(otherSide.players[1].inp, { z: true });
   Football.step(otherSide, Football.DT);
-  for (let i = 0; i < 80 && otherSide.phase === 'play'; i++) Football.step(otherSide, Football.DT);
+  for (let i = 0; i < 200 && otherSide.phase === 'play'; i++) Football.step(otherSide, Football.DT);
   assert.equal(otherSide.scores[1], 1);
   assert.ok(['scored', 'over'].includes(otherSide.phase));
 });

@@ -91,6 +91,7 @@
       else if (skill === 'soccer') { power *= 1.45; lift -= 65; }
       else power *= 1.25;
     }
+    game.lastKicker = player.i;
     ball.owner = -1;
     ball.guaranteedGoal = !!special;
     ball.x = player.x + dir * 22;
@@ -98,6 +99,15 @@
     ball.vx = dir * power;
     ball.vy = clamp(lift, -320, 320);
     player.kickT = 0.4; player.kickKind = special ? 2 : 1;
+    if (special) {
+      // Tiro súper: entra con curva (bezier cuadrática) hacia una esquina de la portería.
+      const x0 = ball.x, y0 = ball.y, x1 = dir > 0 ? RIGHT - 1 : LEFT + 1;
+      const y1 = CENTER_Y + (Math.random() < 0.5 ? -1 : 1) * 38;
+      const bend = (Math.random() < 0.5 ? -1 : 1) * 150;
+      const cx = (x0 + x1) / 2, cy = clamp((y0 + y1) / 2 + bend, TOP + 30, BOTTOM - 30);
+      ball.path = { x0, y0, cx, cy, x1, y1, t: 0, dur: clamp(Math.abs(x1 - x0) / 560, 0.7, 1.3) };
+      ball.sup = 1;
+    }
     event(game, { e: 'shot', p: player.i, special: special ? skill : null });
     player.meter = special ? 0 : Math.min(100, player.meter + 4);
   }
@@ -124,7 +134,10 @@
     game.scores[scoringSide]++;
     game.lastScoringSide = scoringSide;
     const sp = game.players[scorer] || game.players.find((q) => q.side === scoringSide) || game.players[0];
-    game.lastGoal = { i: sp.i, x: sp.x, y: sp.y };
+    const sc0 = game.players[game.lastKicker];
+    const sp2 = sc0 && sc0.side === scoringSide ? sc0 : sp;
+    game.lastGoal = { i: sp2.i, x: sp2.x, y: sp2.y, sup: game.ball.sup ? 1 : 0 };
+    game.ball.sup = 0; game.ball.path = null;
     game.ball.guaranteedGoal = false;
     event(game, { e: 'score', goal: true, side: scoringSide, scorer });
     game.flash = 1;
@@ -149,7 +162,7 @@
       p.prev = {};
     });
     const receiver = game.players.find((p) => p.side === concededSide) || game.players[0];
-    game.ball.owner = receiver.i;
+    game.ball.owner = receiver.i; game.ball.sup = 0; game.ball.path = null;
     game.ball.x = receiver.x + receiver.face * 20;
     game.ball.y = CENTER_Y;
     game.ball.vx = game.ball.vy = 0;
@@ -166,6 +179,17 @@
       game.phaseT -= dt;
       if (game.phaseT <= 0) { game.phase = 'play'; game.phaseT = 0; event(game, { e: 'kickoff' }); }
       game.ev = game.ev.slice(-20);
+      return;
+    }
+    if (game.sup && game.phase === 'play') {
+      // Cinemática del súper: el partido (y el reloj) esperan; luego sale el tiro curvo.
+      game.sup.t += dt;
+      game.ev = game.ev.slice(-20);
+      for (const q of game.players) q.prev = Object.assign({}, q.inp || {});
+      if (game.sup.t >= game.sup.dur) {
+        const q = game.players[game.sup.i]; game.sup = null;
+        if (game.ball.owner === q.i) kick(game, q, true);
+      }
       return;
     }
     if (game.phase === 'scored') {
@@ -233,7 +257,7 @@
       if (inp.z && !p.prev.z && p.meter >= 100) {
         p.meter = 0; p.skillT = 2.8;
         event(game, { e: 'skill', p: p.i, kind: p.special });
-        if (ball.owner === p.i) kick(game, p, true);
+        if (ball.owner === p.i) { game.sup = { i: p.i, t: 0, dur: 1.7 }; event(game, { e: 'skill', p: p.i, kind: p.special, cine: 1 }); }
       }
       if (inp.c && !p.prev.c && ball.owner === p.i) kick(game, p, false);
       if (inp.pass && !p.prev.pass && ball.owner === p.i) pass(game, p);
@@ -259,6 +283,12 @@
       ball.y = holder.y + 12 + Math.sin(game.t * 10) * 2;
       ball.vx = holder.vx; ball.vy = holder.vy;
     } else {
+      if (ball.path) {
+        const q = ball.path; q.t += dt; const u = Math.min(1, q.t / q.dur), m = 1 - u;
+        const nx = m * m * q.x0 + 2 * m * u * q.cx + u * u * q.x1, ny = m * m * q.y0 + 2 * m * u * q.cy + u * u * q.y1;
+        ball.vx = (nx - ball.x) / dt; ball.vy = (ny - ball.y) / dt;
+        if (u >= 1) ball.path = null;
+      }
       ball.x += ball.vx * dt;
       ball.y += ball.vy * dt;
       const keeper = ball.vx > 0 ? game.keepers[1] : ball.vx < 0 ? game.keepers[0] : null;
@@ -351,7 +381,8 @@
         tackleCd: p.tackleCd, kt: p.kickT || 0, kk: p.kickKind || 0,
       })),
       lg: game.lastGoal || null,
-      b: { x: game.ball.x, y: game.ball.y, vx: game.ball.vx, vy: game.ball.vy, owner: game.ball.owner },
+      b: { x: game.ball.x, y: game.ball.y, vx: game.ball.vx, vy: game.ball.vy, owner: game.ball.owner, sp: game.ball.path ? 1 : 0 },
+      su: game.sup ? { i: game.sup.i, t: game.sup.t, d: game.sup.dur } : null,
       ev: game.ev.slice(),
     };
     game.ev = [];
@@ -389,7 +420,7 @@
   }
 
   // ---- Proyección pseudo-3D: el campo se ve en perspectiva; los jugadores son sprites 2D escalados por profundidad.
-  const keeperPrev = {};
+  const keeperPrev = {}, trail = [];
   let goalFx = { t: 0, key: '' };
   const hex = (c, d) => (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? c : d);
   function drawScene(ctx, view, dt) {
@@ -399,6 +430,11 @@
     const cel = s.ph === 'scored' && s.lg; // cinemática de gol
     const cv = updateCamera(s, dt);
     if (cel) { cv.cx += (s.lg.x - cv.cx) * 0.6; cv.z = Math.min(1.55, cv.z + 0.25); }
+    const su = s.su, supP = su && s.p && s.p[su.i];
+    if (supP) { // zoom fuerte sobre quien lanza el súper y vuelta al plano antes del tiro
+      const e = (x) => x * x * (3 - 2 * x), amt = e(Math.min(1, su.t / 0.4, (su.d - su.t) / 0.35 + 0.0));
+      cv.cx += (supP.x - cv.cx) * amt; cv.z += (1.75 - cv.z) * amt;
+    }
     const K = cv.z * 0.95, tCam = clamp((cv.cy - TOP) / (BOTTOM - TOP), 0, 1);
     const yTop = H * 0.31 - (tCam - 0.5) * H * 0.16, yRange = H * 0.56 * K;
     const proj = (x, y) => {
@@ -494,9 +530,22 @@
     const bz = ball.owner >= 0 ? Math.abs(Math.sin(tNow * 11)) * 5 : Math.min(30, speed * 0.05) * Math.abs(Math.sin(tNow * 7));
     ents.push({ kind: 'ball', x: ball.x, y: ball.y });
     ents.sort((u, v) => u.y - v.y);
+    const screenPos = {};
+    // Estela amarilla del tiro súper
+    if (ball.sp) { trail.push({ x: ball.x, y: ball.y }); if (trail.length > 22) trail.shift(); } else if (trail.length) trail.shift();
+    if (trail.length > 1) {
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+      for (let i = 1; i < trail.length; i++) {
+        const a = proj(trail[i - 1].x, trail[i - 1].y), b2 = proj(trail[i].x, trail[i].y), f = i / trail.length;
+        ctx.strokeStyle = 'rgba(255,214,64,' + (0.15 + f * 0.8) + ')'; ctx.lineWidth = (3 + f * 14) * a.sc; ctx.shadowColor = '#ffd34d'; ctx.shadowBlur = 18;
+        ctx.beginPath(); ctx.moveTo(a.x, a.y - 8 * a.sc); ctx.lineTo(b2.x, b2.y - 8 * b2.sc); ctx.stroke();
+      }
+      ctx.restore();
+    }
     const you = view.you;
     for (const e of ents) {
       const o = proj(e.x, e.y);
+      if (e.kind === 'player') screenPos[e.i] = o;
       if (e.kind === 'ball') {
         const r = 7.5 * o.sc;
         ctx.fillStyle = 'rgba(0,0,0,.32)'; ctx.beginPath(); ctx.ellipse(o.x, o.y + 1, r * 1.2, r * 0.45, 0, 0, Math.PI * 2); ctx.fill();
@@ -540,6 +589,26 @@
     }
     drawGoal(-1, true); drawGoal(1, true);
 
+    if (cel && s.lg.sup) { // destello amarillo en la portería
+      const gx = s.b && s.b.x > W / 2 ? RIGHT : LEFT, g0 = proj(gx, CENTER_Y), age = clamp((2.1 - (s.pt || 0)) / 0.7, 0, 1);
+      const r = (40 + age * 260) * K, gr = ctx.createRadialGradient(g0.x, g0.y - 20 * K, 4, g0.x, g0.y - 20 * K, r);
+      gr.addColorStop(0, 'rgba(255,255,220,' + (1 - age) + ')'); gr.addColorStop(0.35, 'rgba(255,214,64,' + (0.7 * (1 - age)) + ')'); gr.addColorStop(1, 'rgba(255,214,64,0)');
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H); ctx.restore();
+    }
+    if (supP) { // cinemática del súper: barras, rayos y frase
+      const a = clamp(Math.min(su.t / 0.3, (su.d - su.t) / 0.3), 0, 1), bar = a * H * 0.09;
+      ctx.fillStyle = '#05060f'; ctx.fillRect(0, 0, W, bar); ctx.fillRect(0, H - bar, W, bar);
+      const o = screenPos[su.i];
+      if (o) {
+        ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = '#ffd34d';
+        for (let i = 0; i < 24; i++) { const an = i / 24 * Math.PI * 2 + su.t, r0 = 90 + su.t * 20, r1 = r0 + 70 + (i % 3) * 40; ctx.globalAlpha = a * 0.45; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(o.x + Math.cos(an) * r0, o.y - 60 + Math.sin(an) * r0); ctx.lineTo(o.x + Math.cos(an) * r1, o.y - 60 + Math.sin(an) * r1); ctx.stroke(); }
+        ctx.restore();
+        const nm = String((info[su.i] || {}).name || '').replace(/\s*\(CPU\)/, '').toUpperCase();
+        ctx.save(); ctx.globalAlpha = a; ctx.textAlign = 'center'; ctx.font = 'italic 900 34px Arial Black, Arial'; ctx.lineWidth = 7; ctx.strokeStyle = '#0a0d26'; ctx.fillStyle = '#ffd34d';
+        ctx.strokeText('¡SÚPER TIRO!', W / 2, H * 0.2); ctx.fillText('¡SÚPER TIRO!', W / 2, H * 0.2);
+        ctx.font = '800 16px Arial'; ctx.fillStyle = '#fff'; ctx.fillText(nm, W / 2, H * 0.2 + 26); ctx.restore();
+      }
+    }
     // Cinemática de gol: barras, confeti y titular (la partida sigue en el estado 'scored')
     if (cel) {
       const bar = Math.min(1, (2.1 - (s.pt || 0)) / 0.3) * H * 0.075;
@@ -566,6 +635,19 @@
     const clock = Number.isFinite(s.tm) ? Math.max(0, Math.ceil(s.tm)) + 's' : '∞';
     ctx.textAlign = 'left'; ctx.fillStyle = '#fff'; ctx.font = '900 15px Arial'; ctx.fillText(clock, 44, 40);
     ctx.textAlign = 'right'; ctx.fillText(s.overtime ? 'GOL DE ORO' : '', 916, 40);
+    // Barras de SÚPER arriba, como en el baloncesto (una por lado)
+    [0, 1].forEach((side) => {
+      const idx = (s.p || []).findIndex((p, i) => p.side === side && (view.you == null || view.you < 0 || i === view.you || (s.p[view.you] && s.p[view.you].side !== side)));
+      const i2 = idx >= 0 ? idx : (s.p || []).findIndex((p) => p.side === side); if (i2 < 0) return;
+      const pl = s.p[i2], pal = colors(i2), full = pl.m >= 100, bw = 230, bx = side === 0 ? 24 : W - 24 - bw;
+      ctx.textAlign = side === 0 ? 'left' : 'right'; ctx.fillStyle = '#fff'; ctx.font = '800 15px Arial'; ctx.textBaseline = 'alphabetic';
+      ctx.fillText(String((info[i2] || {}).name || '').replace(/\s*\(CPU\)/, '').slice(0, 14), side === 0 ? bx : bx + bw, 70);
+      ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(bx, 78, bw, 14);
+      ctx.fillStyle = full ? '#ffe27a' : '#f1b53a'; ctx.fillRect(bx + 2, 80, (bw - 4) * clamp(pl.m / 100, 0, 1), 10);
+      ctx.fillStyle = full ? '#10142b' : '#fff'; ctx.font = '900 10px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(full ? 'SÚPER (Z)' : 'SÚPER', bx + bw / 2, 85);
+      ctx.strokeStyle = hex(pal.c1, '#fff'); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(bx, 94); ctx.lineTo(bx + bw, 94); ctx.stroke();
+    });
     if (s.ph === 'countdown') {
       ctx.fillStyle = 'rgba(0,0,0,.38)'; ctx.fillRect(0, 0, W, H);
       ctx.textAlign = 'center'; ctx.font = '900 62px Arial Black, Arial'; ctx.fillStyle = '#fff';

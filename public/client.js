@@ -941,7 +941,7 @@
     const fc = fxCtx();
     for (const e of s.ev) {
       recordShopEvent(e);
-      if (app.sport === 'football') { if (e.e === 'score') R.sfx('score'); else if (e.e === 'tackle' || e.e === 'steal') R.sfx('block'); else if (e.e === 'shot' || e.e === 'pass') R.sfx('shot'); else if (e.e === 'skill') R.sfx('super'); }
+      if (app.sport === 'football') { if (e.e === 'score') R.sfx('score'); else if (e.e === 'tackle' || e.e === 'steal') R.sfx('block'); else if (e.e === 'shot' || e.e === 'pass') R.sfx('shot'); else if (e.e === 'skill') { R.sfx('super'); if (e.cine) R.say(R.powerPhrase(e.kind), { prio: 3, pitch: 1.12 }); } }
       else R.onEvent(e, fc);
     }
     app.snap = s;
@@ -1045,7 +1045,7 @@
       L.acc -= DT;
       for (const e of L.g.ev) {
         recordShopEvent(e);
-        if (L.sport === 'football') { if (e.e === 'score') R.sfx('score'); else if (e.e === 'tackle' || e.e === 'steal') R.sfx('block'); else if (e.e === 'shot' || e.e === 'pass') R.sfx('shot'); else if (e.e === 'skill') R.sfx('super'); }
+        if (L.sport === 'football') { if (e.e === 'score') R.sfx('score'); else if (e.e === 'tackle' || e.e === 'steal') R.sfx('block'); else if (e.e === 'shot' || e.e === 'pass') R.sfx('shot'); else if (e.e === 'skill') { R.sfx('super'); if (e.cine) R.say(R.powerPhrase(e.kind), { prio: 3, pitch: 1.12 }); } }
         else R.onEvent(e, fc);
       }
       L.g.ev = [];

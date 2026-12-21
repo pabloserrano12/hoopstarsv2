@@ -424,7 +424,7 @@
     g.tip = false;
     giveBall(g, conceder);
     g.phase = 'countdown';
-    g.phaseT = 1.2;
+    g.phaseT = 0.5;
   }
 
   function finishRegulation(g) {
@@ -477,7 +477,7 @@
     g.scores[p.side] += pts;
     p.meter = Math.min(100, p.meter + 20);
     g.last = p.side;
-    g.phase = 'scored'; g.phaseT = 1.7;
+    g.phase = 'scored'; g.phaseT = 0.45;
     b.live = false; b.flight = true; b.vx *= 0.25; b.vy = Math.max(b.vy * 0.6, 150);
     const special = g.special && g.special.player === i ? g.special.kind : '';
     if (special) beginSpecialRecovery(g, p);
@@ -1140,8 +1140,7 @@
       // La canasta detiene la jugada, pero el balón sigue su física hasta tocar el suelo.
       g.phaseT -= dt;
       updateBall(g, dt);
-      const ballAtRest = !g.ball.flight && g.ball.y >= FLOOR + 8 - BR - 0.5 && Math.abs(g.ball.vy) < 120;
-      if (g.phaseT <= 0 && ballAtRest) afterScore(g);
+      if (g.phaseT <= 0) afterScore(g);
       return;
     } else if (ph === 'over') g.overT += dt;
 
@@ -1296,7 +1295,7 @@
       w.missed = false;
     } else if (e.e === 'score') {
       g.beat = null;
-      g.phaseT = Math.max(g.phaseT, 2.6);
+      g.phaseT = Math.max(g.phaseT, 1.2);
       const ending = g.buzz || g.ot;
       setCap(g, ending ? 'GAME WINNER!' : (w.k === 'dominance' ? 'ICE COLD' : 'CLUTCH BASKET!'), e.scorer, '');
       g.cw = null;
