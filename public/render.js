@@ -1168,7 +1168,7 @@
       const fx = soccerKick ? 0 : hx + Math.sin(a) * 26;
       const fy = soccerKick ? (opt.football ? 40 : kickLen) : -4 - (1 - Math.cos(a)) * 12;
       limb(ctx, soccerKick ? 0 : hx, soccerKick ? 0 : -38, fx, fy, 8, shade ? ch.skin : ch.skin);
-      const shoe = customization.shoes === 'sky' ? '#36c9ff' : customization.shoes === 'fire' ? '#ff6a38' : customization.shoes === 'void' ? '#b67cff' : accent;
+      const shoe = ({ sky: '#36c9ff', fire: '#ff6a38', void: '#b67cff', mint: '#35e0a8', gold: '#ffc83d', neon: '#c6ff3d' })[customization.shoes] || accent;
       ctx.fillStyle = '#18203e'; ctx.beginPath();
       ctx.moveTo(fx - 7, fy + 2); ctx.quadraticCurveTo(fx - 4, fy - 6, fx + 2, fy - 5);
       ctx.lineTo(fx + 13, fy - 3); ctx.quadraticCurveTo(fx + 17, fy, fx + 15, fy + 4);
@@ -1248,6 +1248,10 @@
     if (customization.shorts === 'striped') {
       ctx.fillStyle = tm.c2; ctx.fillRect(-10, -44, 3, 8); ctx.fillRect(6, -44, 3, 8);
       ctx.fillStyle = tm.c2; ctx.fillRect(-10, -34, 7, 2); ctx.fillRect(4, -34, 7, 2);
+    } else if (customization.shorts === 'sidebar') {
+      ctx.fillStyle = '#fff'; ctx.fillRect(-11, -44, 3.4, 10); ctx.fillRect(8, -44, 3.4, 10);
+    } else if (customization.shorts === 'twotone') {
+      ctx.fillStyle = tm.c2; ctx.fillRect(-11, -40, 23, 6);
     } else if (customization.shorts === 'chrome') {
       ctx.fillStyle = 'rgba(255,255,255,.65)'; ctx.fillRect(-8, -42, 2, 6); ctx.fillRect(6, -42, 2, 6);
     } else {
@@ -1276,6 +1280,10 @@
       ctx.fillStyle = accent; ctx.fillRect(-11, -62, 2, 7); ctx.fillRect(9, -62, 2, 7);
     } else if (customization.jersey === 'split') {
       ctx.fillStyle = tm.c2; ctx.beginPath(); ctx.moveTo(0, -68); ctx.lineTo(10, -67); ctx.lineTo(9, -42); ctx.lineTo(0, -40); ctx.closePath(); ctx.fill();
+    } else if (customization.jersey === 'sash') {
+      ctx.fillStyle = tm.c2; ctx.beginPath(); ctx.moveTo(-12, -70); ctx.lineTo(-4, -72); ctx.lineTo(12, -48); ctx.lineTo(12, -42); ctx.lineTo(4, -42); ctx.lineTo(-12, -62); ctx.closePath(); ctx.fill();
+    } else if (customization.jersey === 'hoops') {
+      ctx.fillStyle = tm.c2; for (let hy = -66; hy < -44; hy += 8) ctx.fillRect(-12, hy, 24, 3.4);
     } else if (customization.jersey === 'galaxy') {
       ctx.fillStyle = customization.accent;
       for (let i = 0; i < 8; i++) { ctx.beginPath(); ctx.arc(-8 + i % 4 * 5, -63 + Math.floor(i / 4) * 8, i % 3 === 0 ? 1.4 : 0.8, 0, TAU); ctx.fill(); }
@@ -1320,6 +1328,17 @@
     } else if (customization.hairStyle === 'braids') {
       ctx.beginPath(); ctx.arc(1, -86, 11.5, Math.PI * 1.02, Math.PI * 2.05); ctx.fill();
       for (let i = 0; i < 3; i++) { ctx.strokeStyle = ch.hair; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(12 + i * 2, -87); ctx.lineTo(13 + i * 2, -72 + i * 2); ctx.stroke(); }
+    } else if (customization.hairStyle === 'buzz') {
+      ctx.globalAlpha = 0.85; ctx.beginPath(); ctx.arc(1, -86, 11.2, Math.PI * 1.06, Math.PI * 1.98); ctx.fill(); ctx.globalAlpha = 1;
+    } else if (customization.hairStyle === 'bun') {
+      ctx.beginPath(); ctx.arc(1, -86, 11.5, Math.PI * 1.02, Math.PI * 2.05); ctx.fill();
+      ctx.beginPath(); ctx.arc(-7, -101, 6, 0, TAU); ctx.fill();
+    } else if (customization.hairStyle === 'long') {
+      ctx.beginPath(); ctx.arc(1, -86, 11.5, Math.PI * 1.02, Math.PI * 2.05); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(-10, -88); ctx.quadraticCurveTo(-18, -70, -12, -56); ctx.lineTo(-6, -58); ctx.quadraticCurveTo(-8, -72, -6, -82); ctx.closePath(); ctx.fill();
+    } else if (customization.hairStyle === 'spikes') {
+      ctx.beginPath(); ctx.arc(1, -86, 11.5, Math.PI * 1.02, Math.PI * 2.05); ctx.fill();
+      for (let i = 0; i < 5; i++) { const bx = -8 + i * 5; ctx.beginPath(); ctx.moveTo(bx - 3, -94); ctx.lineTo(bx + 0.5, -105 - (i % 2) * 3); ctx.lineTo(bx + 3.5, -94); ctx.closePath(); ctx.fill(); }
     } else if (customization.hairStyle !== 'shaved') {
       ctx.beginPath(); ctx.arc(1, -86, 11.5, Math.PI * 1.02, Math.PI * 2.05); ctx.fill();
     }
@@ -1342,6 +1361,13 @@
       ctx.strokeStyle = '#baf7ff'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(7, -86); ctx.lineTo(12, -86); ctx.stroke();
     } else if (customization.face === 'paint') {
       ctx.fillStyle = accent; ctx.fillRect(-6, -81, 6, 3); ctx.fillRect(10, -81, 6, 3);
+    } else if (customization.face === 'freckles') {
+      ctx.fillStyle = 'rgba(150,80,40,.75)'; for (let i = 0; i < 6; i++) { ctx.beginPath(); ctx.arc(2 + (i % 3) * 3.2, -79 + Math.floor(i / 3) * 2.6, 0.8, 0, TAU); ctx.fill(); }
+    } else if (customization.face === 'eyeblack') {
+      ctx.fillStyle = 'rgba(10,10,14,.85)'; ctx.fillRect(1, -80.5, 7, 2); ctx.fillRect(9, -80.5, 6, 2);
+    } else if (customization.face === 'scar') {
+      ctx.strokeStyle = '#c4584a'; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(8, -90); ctx.lineTo(13, -77); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 0.6; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(9 + i * 1.6, -87 + i * 4); ctx.lineTo(12 + i * 1.6, -86 + i * 4); ctx.stroke(); }
     } else if (customization.face === 'beard') {
       ctx.fillStyle = ch.hair; ctx.beginPath(); ctx.arc(5, -76, 8, 0.1, Math.PI - 0.1); ctx.lineTo(-3, -79); ctx.fill();
     }

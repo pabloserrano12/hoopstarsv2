@@ -480,6 +480,26 @@
     ctx.fillStyle = '#10142b'; ctx.fillRect(ad0.x, ad0.y - 22 * K, ad1.x - ad0.x, 22 * K);
     ctx.fillStyle = '#ffd34d'; ctx.font = '900 ' + Math.round(12 * K) + 'px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     for (let i = 0; i < 6; i++) { const q = proj(LEFT + (RIGHT - LEFT) * (i + 0.5) / 6, TOP - 4); ctx.fillText('HOOPSTARS', q.x, q.y - 11 * K); }
+    // Gradas laterales: cuatro gradas escalonadas a cada lado, con público de cada equipo
+    for (const side of [-1, 1]) {
+      const pal = side < 0 ? pal0 : pal1, base = '#10162f';
+      for (let tier = 3; tier >= 0; tier--) {
+        const x = side < 0 ? LEFT - 22 - tier * 30 : RIGHT + 22 + tier * 30, rise = 10 + tier * 22;
+        const a = proj(x, TOP - 30), b = proj(x, BOTTOM + 70), xo = side * 15;
+        const aO = proj(x + xo * 2, TOP - 30), bO = proj(x + xo * 2, BOTTOM + 70);
+        ctx.fillStyle = tier % 2 ? '#1a2350' : '#141c42';
+        ctx.beginPath(); ctx.moveTo(a.x, a.y - rise * a.sc); ctx.lineTo(b.x, b.y - rise * b.sc); ctx.lineTo(bO.x, bO.y - (rise + 14) * bO.sc); ctx.lineTo(aO.x, aO.y - (rise + 14) * aO.sc); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = base; ctx.beginPath(); ctx.moveTo(a.x, a.y - rise * a.sc); ctx.lineTo(b.x, b.y - rise * b.sc); ctx.lineTo(b.x, b.y - (rise - 18) * b.sc); ctx.lineTo(a.x, a.y - (rise - 18) * a.sc); ctx.closePath(); ctx.fill();
+        for (let gy = TOP - 24; gy <= BOTTOM + 64; gy += 15) {
+          const q = proj(x + xo, gy), h = Math.sin(gy * 12.9898 + tier * 78.233 + side * 3.1) * 43758.5453, r = h - Math.floor(h);
+          const jump = Math.abs(Math.sin(tNow * 6 + gy * 0.2 + tier)) * (2 + cheer * 8) * q.sc;
+          const bw = 9 * q.sc, by = q.y - (rise + 6) * q.sc - jump;
+          ctx.fillStyle = r < 0.62 ? hex(pal.c1, side < 0 ? '#42b8ff' : '#ff596d') : r < 0.84 ? '#eef2ff' : hex(pal.c2, '#ffd34d');
+          ctx.fillRect(q.x - bw / 2, by - bw * 0.2, bw, bw * 1.1);
+          ctx.fillStyle = '#e8c4a0'; ctx.beginPath(); ctx.arc(q.x, by - bw * 0.55, bw * 0.34, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+    }
     // Líneas
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     const L = 'rgba(255,255,255,.9)', lw = Math.max(1.5, lineW(2.6));
