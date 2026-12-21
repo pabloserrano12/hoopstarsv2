@@ -1017,6 +1017,13 @@
     return 0.0001;
   }
 
+  // Altura (relativa al suelo del jugador) de la pelota durante la patada especial de Hugi:
+  // sube dando 3 toques; el pie del dibujo apunta a este mismo punto en cada toque.
+  function soccerBallRel(raw) {
+    const e = raw * raw * (3 - 2 * raw);
+    const f = raw >= 1 ? 0 : (raw * 3) % 1;
+    return -(58 + e * 40) - Math.sin(Math.PI * f) * 12;
+  }
   function updateBall(g, dt) {
     const b = g.ball;
     if (g.phase === 'countdown' && g.tip) return;
@@ -1024,9 +1031,7 @@
       const p = g.players[b.held];
       let hy;
       if (p.special && p.special.kind === 'soccer' && ['soccer-lift', 'soccer-kick', 'launch'].includes(p.special.phase)) {
-        const lift = p.special.phase === 'launch' ? 1 : Math.min(1, p.special.t / 0.72);
-        const easedLift = lift * lift * (3 - 2 * lift);
-        hy = p.y - PH - 22 - easedLift * 24;
+        hy = p.y + soccerBallRel(p.special.phase === 'launch' ? 1 : Math.min(1, p.special.t / 0.72));
       } else if (p.shoot) hy = p.y - PH - 6;
       else if (p.dunkT > 0) hy = p.y - PH - 24;
       else if (p.fakeT > 0) hy = p.y - PH + 8;
@@ -1465,7 +1470,7 @@
 
   return {
     W, H, FLOOR, PH, G, BR, HOOP_Y, THREE, DT, CHARS, TEAMS, HOOPS, FIT_ENTRY_SECONDS, FIT_PLAYER_SECONDS,
-    ANIMATION_PACKS, HOOP_STYLES, SPECIAL_SAY, COMMENTARY_CALLS, SHOP_CATALOG, ANIMATION_OPTIONS, DEFAULT_ANIMATIONS, normalizeAnimations, animationPack, packAnimation, packMoment,
+    ANIMATION_PACKS, HOOP_STYLES, SPECIAL_SAY, soccerBallRel, COMMENTARY_CALLS, SHOP_CATALOG, ANIMATION_OPTIONS, DEFAULT_ANIMATIONS, normalizeAnimations, animationPack, packAnimation, packMoment,
     BUILD_STATS, BUILD_POINTS, BUILD_MIN, BUILD_MAX, DEFAULT_BUILD, normalizeBuild, buildStats,
     DEFAULT_CUSTOMIZATION, normalizeCustomization, normalizeIdentity, normalizeStands, resolveTeam, jerseyNumber, separateTeams,
     createGame, step, snapshot, PERSONAS, LINES, setInput, newAI, aiStep,

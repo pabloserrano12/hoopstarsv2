@@ -1120,16 +1120,29 @@
     const leg = (a, hx, shade) => {
       const soccerKick = p.ss && p.ss.k === 'soccer' && !shade;
       const rawKick = soccerKick ? (p.ss.ph === 'launch' ? 1 : Math.min(1, p.ss.t / 0.72)) : 0;
-      const kickProgress = rawKick * rawKick * (3 - 2 * rawKick);
-      // Soccer kick rotates the whole leg and shoe around the hip joint.
-      // This keeps the foot on a natural arc instead of translating it upward.
+      // La pierna entera gira alrededor de la cadera y el pie apunta justo a la pelota en cada toque.
+      let kickLen = 75;
       if (soccerKick) {
+        let th;
+        if (opt.football) {
+          // Fútbol: contacto en el suelo delante del jugador. Un tiro = golpe al inicio y follow-through;
+          // el súper (n=3) da tres toques durante la cinemática antes de soltarlo.
+          const n = p.ss.n || 1;
+          if (n > 1) { const f = (rawKick * n) % 1; th = 0.7 - 1.38 * Math.sin(Math.PI * f); }
+          else th = -0.68 - Math.sin(Math.min(1, rawKick * 1.6) * Math.PI * 0.5) * 0.7 + Math.max(0, rawKick - 0.5) * 1.1;
+        } else {
+          const rel = Sim.soccerBallRel(p.ss.ph === 'launch' ? 1 : rawKick);
+          const aim = Math.atan2(-48, rel - -38);
+          kickLen = Math.max(46, Math.min(78, Math.hypot(48, rel + 38) - 6));
+          const f = p.ss.ph === 'launch' ? 0.5 : (rawKick * 3) % 1;
+          th = p.ss.ph === 'launch' ? aim : 0.35 + (aim - 0.35) * Math.sin(Math.PI * f);
+        }
         ctx.save();
         ctx.translate(hx, -38);
-        ctx.rotate(-kickProgress * 2.45);
+        ctx.rotate(th);
       }
       const fx = soccerKick ? 0 : hx + Math.sin(a) * 26;
-      const fy = soccerKick ? 75 : -4 - (1 - Math.cos(a)) * 12;
+      const fy = soccerKick ? (opt.football ? 40 : kickLen) : -4 - (1 - Math.cos(a)) * 12;
       limb(ctx, soccerKick ? 0 : hx, soccerKick ? 0 : -38, fx, fy, 8, shade ? ch.skin : ch.skin);
       const shoe = customization.shoes === 'sky' ? '#36c9ff' : customization.shoes === 'fire' ? '#ff6a38' : customization.shoes === 'void' ? '#b67cff' : accent;
       ctx.fillStyle = '#18203e'; ctx.beginPath();
@@ -1306,6 +1319,8 @@
       ctx.strokeStyle = '#552b23'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(5, -77); ctx.quadraticCurveTo(10, -73, 15, -78); ctx.stroke();
     }
 
+    // La pelota solo la toca la mano: guardamos dónde está la mano (en coordenadas de mundo) para dibujarla ahí.
+    if (opt.out && p.b && !(p.ss && p.ss.k === 'soccer')) opt.out[p.idx === undefined ? 'h' : p.idx] = { x: p.x + (p.f < 0 ? -1 : 1) * (nh[0] + 3), y: p.y + nh[1] - 7 };
     // brazo cercano
     limb(ctx, sx + 3, sy, nh[0], nh[1], 8, ch.skin);
     ctx.fillStyle = ch.skin; ctx.beginPath(); ctx.ellipse(nh[0], nh[1] + 1, 5.2, 6.2, 0.15, 0, TAU); ctx.fill();
@@ -1410,6 +1425,14 @@
   };
 
   // ---------------------------------------------------------------- balón
+  // Si alguien lleva la pelota, se dibuja sobre su mano (nunca sobre codos ni brazos).
+  const handOut = {};
+  function heldAtHand(b, out) {
+    const h = out.h;
+    if (!(b.h >= 0) || !h) { out.h = null; return b; }
+    out.h = null;
+    return Object.assign({}, b, { x: h.x, y: h.y });
+  }
   R.drawBall = function (ctx, b, t) {
     const sh = Math.max(0.35, 1 - (FLOOR - b.y) / 420);
     const celebration = R.fx.celebration;
@@ -2290,8 +2313,8 @@
         R.drawHoopBack(ctx, s.sp.side, f.boardBreak && f.boardBreak.side === s.sp.side && f.boardBreak.t < 1.05);
         const visible = [attackerIndex, defenderIndex].filter((i, n, a) => i >= 0 && s.p[i] && a.indexOf(i) === n);
         visible.sort((a, b) => s.p[b].y - s.p[a].y);
-        for (const i of visible) R.drawPlayer(ctx, s.p[i], v.info[i], v.t, { you: v.you === i, ball: s.b });
-        R.drawBall(ctx, s.b, v.t);
+        for (const i of visible) R.drawPlayer(ctx, s.p[i], v.info[i], v.t, { you: v.you === i, ball: s.b, out: handOut });
+        R.drawBall(ctx, heldAtHand(s.b, handOut), v.t);
         R.drawHoopFront(ctx, s.sp.side, f.netT[s.sp.side] || 0);
         drawBoardShards(ctx, f.boardBreak);
         R.drawPowerBubble(ctx, attacker, v.t);
@@ -2325,10 +2348,10 @@
     for (const i of order) {
       const c = f.celebration;
       if (c && c.defender === i && c.t < 0.72 && (c.moment === 'magic' || c.moment === 'eject')) continue;
-      R.drawPlayer(ctx, s.p[i], v.info[i], v.t, { you: v.you === i, ball: s.b });
+      R.drawPlayer(ctx, s.p[i], v.info[i], v.t, { you: v.you === i, ball: s.b, out: handOut });
       drawShotMeter(ctx, s.p[i]);
     }
-    R.drawBall(ctx, s.b, v.t);
+    R.drawBall(ctx, heldAtHand(s.b, handOut), v.t);
     R.drawHoopFront(ctx, 0, f.netT[0]); R.drawHoopFront(ctx, 1, f.netT[1]);
     R.drawFx(ctx);
     drawBoardShards(ctx, f.boardBreak);
