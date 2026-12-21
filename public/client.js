@@ -678,33 +678,30 @@
       : '';
     showPanel('<div class="panel shop shop-v2"><div class="shop-stage"><canvas id="shopPv" class="rot-canvas" width="320" height="400"></canvas>' + rotControlsHTML() + '<div class="shop-action">' + shopActionHTML() + '</div></div><div class="shop-side"><h2>Tienda Hoops</h2><p class="shop-wallet"><svg class="currency-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M14.8 8.3c-.6-.7-1.6-1.1-2.8-1.1-1.5 0-2.5.7-2.5 1.8 0 2.8 5.2 1.1 5.2 4.1 0 1.2-1.1 2-2.8 2-1.3 0-2.4-.5-3.1-1.3M12 5.5v13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg> <b>' + app.shop.coins + '</b> monedas</p>' +
       '<div class="shop-tabs">' + tabs + '</div>' + specialHeader + callTabs + '<div class="shop-items shop-grid' + (app.shopCategory === 'specials' ? ' special-grid' : '') + '">' + cards + '</div>' +
-      '<div class="shop-code"><label>Código de tienda<input id="shopCode" maxlength="12" autocomplete="off" placeholder="Escribe un código"></label><button class="btn small" data-act="shop-code">Aplicar</button></div>' +
+      '<div class="shop-code"><label>CODE REDEEMER<input id="shopCode" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="INTRODUCE TU CÓDIGO"></label><button class="btn small" data-act="shop-code">CANJEAR</button></div>' +
       '<div class="shop-stats">Victorias: <b>' + app.shop.stats.wins + '</b> · Triples: <b>' + app.shop.stats.threes + '</b> · Mates: <b>' + app.shop.stats.dunks + '</b> · Bloqueos: <b>' + app.shop.stats.blocks + '</b></div>' +
       '<button class="btn primary" data-act="' + (app.screen === 'party' ? 'party-shop-close' : 'close-modal') + '">' + (app.screen === 'party' ? 'Volver a la party' : 'Cerrar') + '</button></div></div>');
     const g2 = $('#modal .shop-grid'); if (g2) g2.scrollTop = prevScroll;
   }
   function toggleUnlockCode() {
     const input = $('#shopCode');
-    if (!input || input.value.toLowerCase().trim() !== 'zzzz') { toast('Código incorrecto.'); return; }
+    const code = input ? input.value.trim().toLowerCase() : '';
+    if (!code) { toast('Introduce un código.'); return; }
+    if (code !== 'zzzz') { toast('Código no válido.'); return; }
     if (app.shop.unlockAll) {
-      app.shop.unlockAll = false;
-      app.shop.coins = 0;
-      app.shop.stats = { matches: 0, wins: 0, threes: 0, dunks: 0, blocks: 0 };
-      app.shop.owned = ['uniforms:classic', 'colors:team', 'shoes:court', 'characters:char-0', 'hair:fade', 'faces:clean', 'skin:skin-light', 'crowd:colors', 'shorts:classic', 'calls:two-0', 'calls:three-0', 'calls:dunk-0', 'calls:block-0', 'specials:stick', 'specials:bird', 'specials:catapult-bomb'];
-      app.animations = Sim.normalizeAnimations({ pack: 'neon' });
-      app.char = 0;
-      app.buildMode = 'preset';
-      app.customization = Sim.normalizeCustomization();
-      toast('Todo volvió a la configuración básica.');
-    } else {
-      app.shop.unlockAll = true;
-      app.shop.coins = 99999;
-      app.shop.owned = ['neon'];
-      for (const category of ['uniforms', 'shorts', 'colors', 'shoes', 'characters', 'calls', 'hair', 'faces', 'skin', 'crowd', 'builds', 'specials', 'effects']) {
-        for (const item of catalogItems(category)) app.shop.owned.push(category + ':' + item.id);
-      }
-      toast('¡Todo desbloqueado!');
+      toast('Este código ya se ha canjeado.');
+      input.value = '';
+      return;
     }
+    // ZZZZ is a one-way unlock reward: never reset or remove existing progress.
+    app.shop.unlockAll = true;
+    app.shop.coins = Math.max(Number(app.shop.coins) || 0, 99999);
+    const owned = new Set(Array.isArray(app.shop.owned) ? app.shop.owned : []);
+    for (const category of ['uniforms', 'shorts', 'colors', 'shoes', 'characters', 'calls', 'hair', 'faces', 'skin', 'crowd', 'builds', 'specials', 'effects']) {
+      for (const item of catalogItems(category)) owned.add(category + ':' + item.id);
+    }
+    app.shop.owned = Array.from(owned);
+    toast('¡Código ZZZZ canjeado! Todo desbloqueado.');
     input.value = '';
     saveProfile(); renderMenu(); openShop();
   }
