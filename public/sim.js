@@ -54,6 +54,8 @@
       { id: 'split', name: 'Mitad y mitad', price: 480, requirement: '5 victorias', category: 'uniforms', icon: '◐', accent: '#5dd6ff' },
       { id: 'galaxy', name: 'Galaxy Jersey', price: 760, requirement: '10 mates', category: 'uniforms', icon: '🌌', accent: '#b67cff' },
       { id: 'chrome', name: 'Chrome Elite', price: 1100, requirement: '20 victorias', category: 'uniforms', icon: '◆', accent: '#dfeaff' },
+      { id: 'sash', name: 'Banda diagonal', price: 300, requirement: '6 victorias', category: 'uniforms', icon: '⚡', accent: '#ffd34d' },
+      { id: 'hoops', name: 'Aros horizontales', price: 420, requirement: '9 victorias', category: 'uniforms', icon: '🏀', accent: '#ffffff' },
     ],
     colors: [
       { id: 'team', name: 'Color del equipo', price: 0, requirement: 'Incluido', category: 'colors', icon: '🎨', accent: '#ffffff' },
@@ -61,12 +63,18 @@
       { id: 'pink', name: 'Fucsia explosivo', price: 260, requirement: '5 triples', category: 'colors', icon: '🩷', accent: '#ff4f8b' },
       { id: 'lime', name: 'Volt verde', price: 340, requirement: '8 bloqueos', category: 'colors', icon: '🟢', accent: '#b8ee4b' },
       { id: 'gold', name: 'Oro campeón', price: 700, requirement: '15 victorias', category: 'colors', icon: '🟡', accent: '#ffd34d' },
+      { id: 'violet', name: 'Violeta ultra', price: 420, requirement: '10 victorias', category: 'colors', icon: '🟣', accent: '#9a5cff' },
+      { id: 'crimson', name: 'Carmesí', price: 460, requirement: '11 victorias', category: 'colors', icon: '🔴', accent: '#e0243d' },
+      { id: 'mint', name: 'Menta glacial', price: 520, requirement: '13 victorias', category: 'colors', icon: '❄️', accent: '#35e0a8' },
     ],
     shoes: [
       { id: 'court', name: 'Zapatillas básicas', price: 0, requirement: 'Incluido', category: 'shoes', icon: '👟', accent: '#f4f4f4' },
       { id: 'sky', name: 'Sky Dunks', price: 300, requirement: '5 mates', category: 'shoes', icon: '👟', accent: '#36c9ff' },
       { id: 'fire', name: 'Firecourt', price: 520, requirement: '8 victorias', category: 'shoes', icon: '🔥', accent: '#ff6a38' },
       { id: 'void', name: 'Void Leapers', price: 850, requirement: '12 mates', category: 'shoes', icon: '🪐', accent: '#b67cff' },
+      { id: 'mint', name: 'Mint Runners', price: 380, requirement: '6 mates', category: 'shoes', icon: '❄️', accent: '#35e0a8' },
+      { id: 'gold', name: 'Gold Rush', price: 640, requirement: '10 triples', category: 'shoes', icon: '👑', accent: '#ffc83d' },
+      { id: 'neon', name: 'Neon Volt', price: 720, requirement: '15 mates', category: 'shoes', icon: '⚡', accent: '#c6ff3d' },
     ],
     hair: [
       { id: 'fade', name: 'Fade limpio', price: 0, requirement: 'Incluido', category: 'hair', icon: '💈', accent: '#2b1b0e' },
@@ -74,6 +82,10 @@
       { id: 'mohawk', name: 'Mohawk eléctrico', price: 380, requirement: '5 victorias', category: 'hair', icon: '⚡', accent: '#ffd34d' },
       { id: 'curls', name: 'Rizos fuego', price: 520, requirement: '8 victorias', category: 'hair', icon: '🔥', accent: '#b8422d' },
       { id: 'braids', name: 'Trenzas pro', price: 700, requirement: '12 victorias', category: 'hair', icon: '〰️', accent: '#17121b' },
+      { id: 'buzz', name: 'Rapado militar', price: 120, requirement: '1 victoria', category: 'hair', icon: '💈', accent: '#241812' },
+      { id: 'bun', name: 'Moño alto', price: 340, requirement: '4 victorias', category: 'hair', icon: '🌀', accent: '#3a2414' },
+      { id: 'long', name: 'Melena larga', price: 440, requirement: '7 victorias', category: 'hair', icon: '☁️', accent: '#5a3a1a' },
+      { id: 'spikes', name: 'Pinchos', price: 600, requirement: '10 victorias', category: 'hair', icon: '⚡', accent: '#36c9ff' },
     ],
     faces: [
       { id: 'clean', name: 'Cara limpia', price: 0, requirement: 'Incluido', category: 'faces', icon: '🙂', accent: '#f1c27d' },
@@ -81,6 +93,9 @@
       { id: 'paint', name: 'Pintura de guerra', price: 460, requirement: '8 victorias', category: 'faces', icon: '🎨', accent: '#ff5268' },
       { id: 'beard', name: 'Barba de leyenda', price: 580, requirement: '10 victorias', category: 'faces', icon: '🧔', accent: '#5a3a1a' },
       { id: 'bandana', name: 'Bandana callejera', price: 760, requirement: '15 victorias', category: 'faces', icon: '🧢', accent: '#b67cff' },
+      { id: 'freckles', name: 'Pecas', price: 140, requirement: '2 victorias', category: 'faces', icon: '🙂', accent: '#b8734a' },
+      { id: 'eyeblack', name: 'Franja negra', price: 280, requirement: '4 victorias', category: 'faces', icon: '🛡️', accent: '#111111' },
+      { id: 'scar', name: 'Cicatriz de guerra', price: 520, requirement: '9 victorias', category: 'faces', icon: '⚡', accent: '#d9786a' },
     ],
     skin: [
       { id: 'skin-light', name: 'Marfil', price: 0, requirement: 'Incluido', category: 'skin', icon: '🤍', accent: '#f1c27d', value: '#f1c27d' },
@@ -88,6 +103,9 @@
       { id: 'skin-copper', name: 'Cobre', price: 280, requirement: '4 victorias', category: 'skin', icon: '🟠', accent: '#c68642', value: '#c68642' },
       { id: 'skin-umber', name: 'Ébano cálido', price: 380, requirement: '6 victorias', category: 'skin', icon: '🟫', accent: '#8d5524', value: '#8d5524' },
       { id: 'skin-deep', name: 'Caoba', price: 520, requirement: '10 victorias', category: 'skin', icon: '🟤', accent: '#6f3b26', value: '#6f3b26' },
+      { id: 'skin-rose', name: 'Porcelana', price: 120, requirement: '1 victoria', category: 'skin', icon: '🤍', accent: '#f6d5b8', value: '#f6d5b8' },
+      { id: 'skin-tan', name: 'Bronceado', price: 220, requirement: '3 victorias', category: 'skin', icon: '🟠', accent: '#d19a66', value: '#d19a66' },
+      { id: 'skin-ebony', name: 'Ébano profundo', price: 640, requirement: '14 victorias', category: 'skin', icon: '🟤', accent: '#4a2a1c', value: '#4a2a1c' },
     ],
     crowd: [
       { id: 'colors', name: 'Grada de colores', price: 0, requirement: 'Incluido', category: 'crowd', icon: '🙌', accent: '#ffd34d' },
@@ -100,6 +118,8 @@
       { id: 'classic', name: 'Short clásico', price: 0, requirement: 'Incluido', category: 'shorts', icon: '🩳', accent: '#ffffff' },
       { id: 'striped', name: 'Short a rayas', price: 240, requirement: '5 victorias', category: 'shorts', icon: '〰️', accent: '#ffb52e' },
       { id: 'chrome', name: 'Short cromado', price: 560, requirement: '12 victorias', category: 'shorts', icon: '✨', accent: '#dfeaff' },
+      { id: 'sidebar', name: 'Short franja lateral', price: 320, requirement: '7 victorias', category: 'shorts', icon: '⚡', accent: '#ffffff' },
+      { id: 'twotone', name: 'Short bicolor', price: 420, requirement: '9 victorias', category: 'shorts', icon: '🎨', accent: '#ffd34d' },
     ],
     builds: [
       { id: 'my-build', name: 'Mi build', price: 5000, requirement: '60 victorias · última mejora', category: 'builds', icon: '🧬', accent: '#ff8a1a' },
@@ -275,8 +295,8 @@
         const indices = Array.isArray(selected) ? selected : Number.isInteger(selected) ? [selected] : [0];
         return [kind, [...new Set(indices.filter((index) => Number.isInteger(index) && index >= 0 && index < lines.length))]];
       })),
-      hairStyle: ['fade', 'afro', 'mohawk', 'curls', 'braids'].includes(value.hairStyle) ? value.hairStyle : DEFAULT_CUSTOMIZATION.hairStyle,
-      face: ['clean', 'shades', 'paint', 'beard', 'bandana'].includes(value.face) ? value.face : DEFAULT_CUSTOMIZATION.face,
+      hairStyle: ['fade', 'afro', 'mohawk', 'curls', 'braids', 'buzz', 'bun', 'long', 'spikes'].includes(value.hairStyle) ? value.hairStyle : DEFAULT_CUSTOMIZATION.hairStyle,
+      face: ['clean', 'shades', 'paint', 'beard', 'bandana', 'freckles', 'eyeblack', 'scar'].includes(value.face) ? value.face : DEFAULT_CUSTOMIZATION.face,
       crowd: ['colors', 'ultras', 'mascots', 'packed', 'superfans'].includes(value.crowd) ? value.crowd : DEFAULT_CUSTOMIZATION.crowd,
       identity: normalizeIdentity(value.identity),
       stands: normalizeStands(value.stands),
