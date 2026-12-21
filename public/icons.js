@@ -1,0 +1,134 @@
+// Sistema de iconos propio (SVG de trazo, 24x24). Sustituye a los emojis de todo el juego:
+// Icons.svg('ball') devuelve el dibujo; Icons.sweep(el) cambia cualquier emoji de la interfaz por su icono.
+(function (root) {
+  const P = {
+    ball: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3v18M5.6 5.6c3 2.6 3 10.2 0 12.8M18.4 5.6c-3 2.6-3 10.2 0 12.8"/>',
+    soccer: '<circle cx="12" cy="12" r="9"/><path d="M12 8.2l3.4 2.5-1.3 4h-4.2l-1.3-4zM12 8.2V3.2M15.4 10.7l4.6-1.5M14.1 14.7l2.9 3.9M9.9 14.7l-2.9 3.9M8.6 10.7L4 9.2"/>',
+    lock: '<rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 018 0v3M12 15v2.4"/>',
+    check: '<path d="M4.5 12.5l5 5 10-11"/>',
+    coin: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5.6"/><path d="M12 9.2v5.6M10.2 10.6h2.9a1.2 1.2 0 010 2.4h-2.2"/>',
+    trophy: '<path d="M7.5 4h9v5.2a4.5 4.5 0 01-9 0zM7.5 6H4.6c0 3 1.4 4.6 3.4 5M16.5 6h2.9c0 3-1.4 4.6-3.4 5M12 13.7V18M8.4 20.2h7.2M9.6 18h4.8"/>',
+    medal: '<circle cx="12" cy="14.5" r="5.5"/><path d="M8.6 9.7L6.2 3.5h3.9l1.9 4M15.4 9.7l2.4-6.2h-3.9L12 7.5M12 12v5"/>',
+    crown: '<path d="M3.5 18.5l-1-11 5.2 4.2L12 5l4.3 6.7 5.2-4.2-1 11zM6 21h12"/>',
+    star: '<path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.6l6.1-.8z"/>',
+    bolt: '<path d="M13.4 2.8L5.2 13.4h5.5l-1.1 7.8 8.2-10.6h-5.5z"/>',
+    shield: '<path d="M12 3l7.5 2.7v5.9c0 4.6-3.1 8.3-7.5 9.9-4.4-1.6-7.5-5.3-7.5-9.9V5.7z"/><path d="M8.6 12l2.4 2.4 4.4-4.8"/>',
+    shirt: '<path d="M8.2 3.5L3 6.4l2 4.4 2.2-1V20.5h9.6V9.8l2.2 1 2-4.4-5.2-2.9a4 4 0 01-7.6 0z"/>',
+    shoe: '<path d="M3 16.5V8.2l4.4 1.4c.9 1.8 2.3 2.7 4.3 2.9l5.6 1c2.3.4 3.7 1.3 3.7 3z"/><path d="M3 16.5h18M8 11.2l1.2-1.8M10.8 12l1.2-1.8"/>',
+    stadium: '<ellipse cx="12" cy="8.5" rx="8.5" ry="3.5"/><path d="M3.5 8.5v7c0 2 3.8 3.5 8.5 3.5s8.5-1.5 8.5-3.5v-7M8 11.5v7M16 11.5v7M12 12v7.2"/>',
+    mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0013 0M12 18v3.2M8.6 21.2h6.8"/>',
+    soundOn: '<path d="M4 9.5h3.6L12.5 5v14l-4.9-4.5H4z"/><path d="M16 9.3a4 4 0 010 5.4M18.6 6.8a7.6 7.6 0 010 10.4"/>',
+    soundOff: '<path d="M4 9.5h3.6L12.5 5v14l-4.9-4.5H4z"/><path d="M16.4 9.6l4.6 4.8M21 9.6l-4.6 4.8"/>',
+    shuffle: '<path d="M3 7h3.2c3.6 0 5 10 8.8 10H21M3 17h3.2c1.7 0 2.9-2.2 3.9-4.4M13.2 8.4C14 7.6 14.8 7 15.2 7H21M18.4 4l2.8 3-2.8 3M18.4 14l2.8 3-2.8 3"/>',
+    globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 2.8 3 15.2 0 18M12 3c-3 2.8-3 15.2 0 18"/>',
+    palette: '<path d="M12 3a9 9 0 100 18c1.5 0 2.1-1 1.6-2.2-.6-1.4.1-2.8 1.7-2.8H18a3 3 0 003-3C21 6.8 17 3 12 3z"/><circle cx="7.6" cy="11" r="1.1"/><circle cx="10.4" cy="7.2" r="1.1"/><circle cx="15" cy="7.8" r="1.1"/>',
+    bag: '<path d="M5 8h14l-1 12.5H6zM8.6 8V6.6a3.4 3.4 0 016.8 0V8"/>',
+    link: '<path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/>',
+    person: '<circle cx="12" cy="7.6" r="4"/><path d="M4.2 20.5c.6-4.2 3.6-6.4 7.8-6.4s7.2 2.2 7.8 6.4"/>',
+    eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
+    sparkle: '<path d="M12 3l1.9 6.1L20 11l-6.1 1.9L12 19l-1.9-6.1L4 11l6.1-1.9zM19 3.5l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/>',
+    flame: '<path d="M12 21c-4 0-6.5-2.7-6.5-6.2 0-3 2-4.8 3.4-6.8.5 1.3 1.2 2 2 2.4C10.6 7.4 11.4 4.6 13 3c.3 3.4 5.5 5.6 5.5 11.4 0 3.8-2.6 6.6-6.5 6.6z"/><path d="M12 21c-1.8 0-2.9-1.2-2.9-2.8 0-1.6 1.2-2.4 2.9-4.2 1.7 1.8 2.9 2.6 2.9 4.2 0 1.6-1.1 2.8-2.9 2.8z"/>',
+    snow: '<path d="M12 2.5v19M4 7.2l16 9.6M20 7.2L4 16.8M9.4 4.4L12 6.8l2.6-2.4M9.4 19.6L12 17.2l2.6 2.4"/>',
+    moon: '<path d="M20 14.5A8.5 8.5 0 019.5 4a8.5 8.5 0 1010.5 10.5z"/>',
+    cloud: '<path d="M7 18.5a4.2 4.2 0 01-.6-8.4A5.5 5.5 0 0117 9.2a4.7 4.7 0 01.3 9.3z"/>',
+    gem: '<path d="M6.5 4h11l4 5.2L12 21 2.5 9.2zM2.5 9.2h19M9 4l-2 5.2L12 21M15 4l2 5.2L12 21"/>',
+    ring: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.4"/>',
+    cap: '<path d="M4 15a8 8 0 0116 0zM2.8 15h18.4M8 7.6c1.2-2.7 6.8-2.7 8 0"/>',
+    glasses: '<circle cx="7" cy="14" r="3.6"/><circle cx="17" cy="14" r="3.6"/><path d="M10.6 13.4a3 3 0 012.8 0M3.4 13.6L4.5 7M20.6 13.6L19.5 7"/>',
+    beard: '<path d="M5 8c0-3 3-5 7-5s7 2 7 5v3c0 5.5-3 9-7 9s-7-3.5-7-9zM8.5 14.5c1.2 1 2.2 1.2 3.5 1.200s2.3-.2 3.5-1.2"/>',
+    face: '<circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r=".7"/><circle cx="15" cy="10" r=".7"/><path d="M8.5 14.5c2 2 5 2 7 0"/>',
+    shorts: '<path d="M5 4h14l1.5 15.500h-6L12 11l-2.5 8.500h-6z"/><path d="M5 7.500h14"/>',
+    flag: '<path d="M5.5 21V3.500M5.5 4.500h12.500l-2.6 4 2.6 4H5.5"/>',
+    megaphone: '<path d="M4 10v4h3l8 4.500v-13L7 10zM18 9.500a4 4 0 010 5M7 14l1.2 5h2.500L10 15.5"/>',
+    hands: '<path d="M7 13V6.500a1.5 1.5 0 013 0V11M10 11V5a1.5 1.5 0 013 0v6M13 11V6a1.5 1.5 0 013 0v6M16 12V9a1.5 1.5 0 013 0v5c0 4-2.5 7-6.5 7C9 21 7 19 5 15.500l-1-2a1.5 1.5 0 012.6-1.500z"/>',
+    dna: '<path d="M7 3c0 6 10 6 10 12v6M17 3c0 6-10 6-10 12v6M8.2 6.500h7.600M8.2 17.500h7.600M7 12h10"/>',
+    planet: '<circle cx="12" cy="12" r="5.5"/><path d="M3 15.500c-.8-2.6 3-6.6 9-8.200s10.3-.2 9 2.600c-1.3 2.6-5.5 5.3-10 6.4-4.5 1-7.3.8-8-.8z" transform="rotate(-12 12 12)"/>',
+    spiral: '<path d="M12 12.500a1 1 0 112 0 3 3 0 11-4-3 5 5 0 117 4 7 7 0 11-9.5-6.5"/>',
+    arrow: '<path d="M4 12h15M13 6l6 6-6 6"/>',
+    close: '<path d="M5.5 5.500l13 13M18.5 5.500l-13 13"/>',
+    menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+    up: '<path d="M12 19V5M6 11l6-6 6 6"/>',
+    shoeSole: '<path d="M3 16.500V8.200l4.4 1.400c.9 1.8 2.3 2.7 4.3 2.900l5.6 1c2.3.4 3.7 1.3 3.7 3z"/>',
+    arrowL: '<g transform="rotate(180 12 12)"><path d="M4 12h15M13 6l6 6-6 6"/></g>',
+    arrowU: '<g transform="rotate(-90 12 12)"><path d="M4 12h15M13 6l6 6-6 6"/></g>',
+    arrowD: '<g transform="rotate(90 12 12)"><path d="M4 12h15M13 6l6 6-6 6"/></g>',
+    dot: '<circle cx="12" cy="12" r="7" fill="currentColor" stroke="none"/>'
+  };
+  const DOT = { '🔵': '#3d7bff', '🟢': '#35c46a', '🟡': '#f6c23e', '🟤': '#8a5a3a', '🟠': '#ff8a2a', '🟫': '#7a4b2a', '🩷': '#ff7aa8', '🤍': '#f4f6fb', '🔴': '#ee4444', '🟣': '#9a5cff', '⭕': '#ff4d4d' };
+  const MAP = {
+    '🏀': 'ball', '⚽': 'soccer', '🔒': 'lock', '✓': 'check', '✔': 'check', '🪙': 'coin', '🏆': 'trophy', '🥇': 'medal', '🥈': 'medal', '🥉': 'medal',
+    '👑': 'crown', '★': 'star', '⭐': 'star', '🌟': 'star', '⚡': 'bolt', '🛡': 'shield', '⛉': 'shield', '👕': 'shirt', '👟': 'shoe', '🏟': 'stadium',
+    '🎙': 'mic', '🔊': 'soundOn', '🔇': 'soundOff', '🔀': 'shuffle', '🌐': 'globe', '🎨': 'palette', '🛍': 'bag', '🔗': 'link', '👤': 'person',
+    '👁': 'eye', '✨': 'sparkle', '✦': 'sparkle', '🔥': 'flame', '❄': 'snow', '🌙': 'moon', '☁': 'cloud', '💎': 'gem', '💠': 'gem', '🔆': 'sparkle',
+    '🧢': 'cap', '🕶': 'glasses', '🧔': 'beard', '🙂': 'face', '🩳': 'shorts', '🚩': 'flag', '📣': 'megaphone', '🙌': 'hands', '🧬': 'dna', '🪐': 'planet',
+    '🌀': 'spiral', '🌌': 'planet', '🌃': 'stadium', '➜': 'arrow', '→': 'arrow', '←': 'arrowL', '↑': 'arrowU', '↓': 'arrowD', '⬇': 'arrowD', '▶': 'arrow', '✕': 'close', '☰': 'menu', '⬆': 'up', '🎚': 'sparkle', '💈': 'ring', '🐯': 'face',
+    '🪣': 'bag', '🧈': 'ring', '🪄': 'sparkle', '🍳': 'ring', '🕸': 'ring', '💦': 'cloud', '🤖': 'face', '🪽': 'cloud', '🧍': 'person'
+  };
+  function key(ch) { return ch.replace(/\uFE0F/g, ''); }
+  function svg(name, o) {
+    o = o || {};
+    const body = P[name] || P.ring;
+    return '<svg class="ico' + (o.cls ? ' ' + o.cls : '') + '" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"' + (o.style ? ' style="' + o.style + '"' : '') + ' aria-hidden="true">' + body + '</svg>';
+  }
+  function fromEmoji(ch) {
+    const k = key(ch);
+    if (DOT[k]) return '<svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true"><circle cx="12" cy="12" r="7" fill="' + DOT[k] + '" stroke="rgba(0,0,0,.25)" stroke-width="1.2"/></svg>';
+    return svg(MAP[k] || 'ring');
+  }
+  const RE = /[\u2190-\u21ff\u2600-\u27bf\u2b00-\u2bff\u2300-\u23ff\u{1F000}-\u{1FAFF}]\uFE0F?/gu;
+  const HAS = new RegExp(RE.source, 'u');
+  function stripText(s) { return String(s).replace(RE, '').replace(/\s{2,}/g, ' ').trim(); }
+  function sweep(el) {
+    if (!el) return;
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, null);
+    const hits = [];
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const par = n.parentNode && n.parentNode.nodeName;
+      if (par === 'SCRIPT' || par === 'STYLE' || par === 'TEXTAREA' || par === 'TITLE' || par === 'OPTION') continue;
+      if (HAS.test(n.nodeValue)) hits.push(n);
+    }
+    for (const n of hits) {
+      const span = document.createElement('span'); span.className = 'ico-wrap';
+      span.innerHTML = n.nodeValue.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(RE, (m) => fromEmoji(m));
+      n.parentNode.replaceChild(span, n);
+    }
+    if (el.querySelectorAll) {
+      el.querySelectorAll('[placeholder],[title],[aria-label],option').forEach((x) => {
+        for (const a of ['placeholder', 'title', 'aria-label']) { const v = x.getAttribute && x.getAttribute(a); if (v && HAS.test(v)) x.setAttribute(a, stripText(v)); }
+        if (x.nodeName === 'OPTION' && HAS.test(x.textContent)) x.textContent = stripText(x.textContent);
+      });
+    }
+  }
+  // Dibujo en canvas: el icono se rasteriza una vez (SVG -> imagen) y se cachea por nombre y color.
+  const cache = {};
+  function img(name, color, w) {
+    const k = name + '|' + color + '|' + w;
+    if (cache[k]) return cache[k];
+    const body = P[name] || P.ring;
+    const s = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -2 28 28" width="112" height="112" fill="none" stroke="' + color + '" stroke-width="' + w + '" stroke-linecap="round" stroke-linejoin="round">' + body.replace(/fill="currentColor"/g, 'fill="' + color + '"') + '</svg>';
+    const im = new Image(); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s);
+    return (cache[k] = im);
+  }
+  function draw(ctx, text, x, y, size, color) {
+    const k = key(String(text));
+    const name = MAP[k] || (DOT[k] ? 'dot' : (k.length <= 2 && HAS.test(k) ? 'ring' : null));
+    if (!name) return false;
+    const col = DOT[k] || color || '#fff';
+    const o = img(name, 'rgba(0,0,0,.72)', 3.8), f = img(name, col, 1.9), d = size * 1.16;
+    if (o.complete && o.naturalWidth) ctx.drawImage(o, x - d / 2, y - d / 2, d, d);
+    if (f.complete && f.naturalWidth) ctx.drawImage(f, x - d / 2, y - d / 2, d, d);
+    return true;
+  }
+  let queued = false;
+  function start() {
+    sweep(document.body);
+    new MutationObserver(() => {
+      if (queued) return; queued = true;
+      requestAnimationFrame(() => { queued = false; sweep(document.body); });
+    }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  }
+  root.Icons = { draw, svg, fromEmoji, sweep, stripText, names: Object.keys(P) };
+  if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+  }
+})(typeof window !== 'undefined' ? window : globalThis);
