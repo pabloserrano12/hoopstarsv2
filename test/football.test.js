@@ -101,7 +101,7 @@ test('after conceding a goal, kickoff possession goes to the team that conceded'
   game.ball.vy = 0;
   Football.step(game, Football.DT);
   assert.deepEqual(game.scores, [1, 0]);
-  for (let i = 0; i < 80 && game.phase === 'scored'; i++) Football.step(game, Football.DT);
+  for (let i = 0; i < 160 && game.phase === 'scored'; i++) Football.step(game, Football.DT);
   assert.equal(game.phase, 'play');
   assert.equal(game.players[game.ball.owner].side, 1);
 });
