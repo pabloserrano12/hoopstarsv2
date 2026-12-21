@@ -529,6 +529,7 @@
     const ty = Number.isFinite(c.targetY) ? c.targetY : c.y;
     const accent = c.accent || '#36c9ff';
     const label = (text, px, py, size, color) => {
+      if (window.Icons && Icons.draw(ctx, text, px, py, size, color || accent)) return;
       ctx.font = '900 ' + size + 'px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.lineWidth = Math.max(2, size / 8); ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.strokeText(text, px, py);
       ctx.fillStyle = color || accent; ctx.fillText(text, px, py);
@@ -642,7 +643,7 @@
         ctx.beginPath(); ctx.ellipse(c.x, c.y, 62 + Math.sin(c.t * 20) * 20, 15 + Math.cos(c.t * 18) * 12, 0, 0, TAU); ctx.stroke(); break;
       case 'clouds':
         ctx.font = '58px Arial'; ctx.textAlign = 'center';
-        for (let i = 0; i < 7; i++) ctx.fillText('☁️', (i * 155 + c.t * 72) % (W + 100) - 40, 100 + i % 2 * 48);
+        for (let i = 0; i < 7; i++) Icons.draw(ctx, '☁', (i * 155 + c.t * 72) % (W + 100) - 40, 100 + i % 2 * 48, 54, 'rgba(255,255,255,.9)');
         label('⬆', x, y - 85, 44, '#fff'); break;
       case 'map':
         card(tx, ty - 70, 190, 138, '#ffe34d'); ctx.save(); ctx.translate(tx - 80, ty - 126); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
@@ -824,7 +825,7 @@
     const hex = b.color.slice(1), lum = (parseInt(hex.slice(0, 2), 16) * 299 + parseInt(hex.slice(2, 4), 16) * 587 + parseInt(hex.slice(4, 6), 16) * 114) / 1000;
     ctx.fillStyle = lum > 150 ? '#111' : '#fff'; ctx.font = '900 ' + Math.round(Math.max(8, h * 0.34)) + 'px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     const ty = b.shape === 'pennant' ? h * 0.3 : b.shape === 'shield' ? h * 0.45 : h / 2;
-    ctx.fillText(b.text || '★', b.shape === 'arrow' ? -hw * 0.15 : 0, ty, w * (b.shape === 'pennant' ? 0.6 : 0.82));
+    if (!b.text) Icons.draw(ctx, '★', 0, ty, Math.max(8, h * 0.42), ctx.fillStyle); else ctx.fillText(b.text, b.shape === 'arrow' ? -hw * 0.15 : 0, ty, w * (b.shape === 'pennant' ? 0.6 : 0.82));
     ctx.restore();
   }
   function makeCrowd(info) {
@@ -1056,9 +1057,32 @@
   };
 
   // ------------------------------------------------------------ jugador
+  // Extremidad con forma: más ancha en el músculo y más fina en la muñeca/tobillo, con articulación suave
+  // (codo/rodilla) y sombreado de volumen. Mantiene la misma firma que antes.
+  function shade(col, k) {
+    const m = /^#?([0-9a-f]{6})$/i.exec(String(col));
+    if (!m) return col;
+    const n = parseInt(m[1], 16), c = (v) => Math.max(0, Math.min(255, Math.round(v * k)));
+    return 'rgb(' + c(n >> 16) + ',' + c((n >> 8) & 255) + ',' + c(n & 255) + ')';
+  }
   function limb(ctx, x0, y0, x1, y1, w, col) {
-    ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+    const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy) || 1;
+    const nx = -dy / L, ny = dx / L, bow = Math.min(4, L * 0.07);
+    const mx = (x0 + x1) / 2 + nx * bow, my = (y0 + y1) / 2 + ny * bow;   // codo / rodilla ligeramente flexionados
+    const w0 = w * 0.62, w1 = w * 0.46, wm = w * 0.58;
+    const edge = (sgn) => [[x0 + nx * w0 * sgn, y0 + ny * w0 * sgn], [mx + nx * wm * sgn, my + ny * wm * sgn], [x1 + nx * w1 * sgn, y1 + ny * w1 * sgn]];
+    const a = edge(1), b = edge(-1);
+    ctx.fillStyle = col;
+    ctx.beginPath(); ctx.moveTo(a[0][0], a[0][1]);
+    ctx.quadraticCurveTo(a[1][0], a[1][1], a[2][0], a[2][1]);
+    ctx.arc(x1, y1, w1, Math.atan2(ny, nx), Math.atan2(ny, nx) + Math.PI, false);
+    ctx.quadraticCurveTo(b[1][0], b[1][1], b[0][0], b[0][1]);
+    ctx.arc(x0, y0, w0, Math.atan2(-ny, -nx), Math.atan2(-ny, -nx) + Math.PI, false);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = shade(col, 0.78); ctx.lineWidth = Math.max(1, w * 0.16); ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(b[0][0] * 0.4 + x0 * 0.6, b[0][1] * 0.4 + y0 * 0.6); ctx.quadraticCurveTo(b[1][0], b[1][1], b[2][0], b[2][1]); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,.16)'; ctx.lineWidth = Math.max(1, w * 0.14);
+    ctx.beginPath(); ctx.moveTo(a[0][0] * 0.5 + x0 * 0.5, a[0][1] * 0.5 + y0 * 0.5); ctx.quadraticCurveTo(a[1][0], a[1][1], a[2][0] * 0.7 + x1 * 0.3, a[2][1] * 0.7 + y1 * 0.3); ctx.stroke();
   }
 
   R.teamColors = (info) => Sim.resolveTeam(info || {});
@@ -1274,7 +1298,15 @@
     ctx.fillStyle = accent; ctx.beginPath(); ctx.arc(-6, -48, 1.7, 0, TAU); ctx.fill();
 
     // cabeza
-    ctx.fillStyle = ch.skin; ctx.beginPath(); ctx.ellipse(1, -84, 11, 12, 0.08, 0, TAU); ctx.fill();
+    // cuello, cráneo con mandíbula, oreja y sombra bajo la barbilla
+    ctx.fillStyle = shade(ch.skin, 0.84); rr(ctx, -3, -76, 9, 8, 3); ctx.fill();
+    ctx.fillStyle = ch.skin; ctx.beginPath();
+    ctx.moveTo(-9.5, -86); ctx.bezierCurveTo(-10, -97, 11, -98, 12, -87);
+    ctx.bezierCurveTo(12.5, -80, 9, -73.5, 2, -72.5); ctx.bezierCurveTo(-5, -73, -9, -79, -9.5, -86); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = shade(ch.skin, 0.9); ctx.beginPath(); ctx.ellipse(-8, -83, 2.6, 4, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,.08)'; ctx.beginPath(); ctx.ellipse(2, -73.5, 8, 2.2, 0, 0, TAU); ctx.fill();
+    ctx.strokeStyle = shade(ch.skin, 0.62); ctx.lineWidth = 1; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(3, -88.5); ctx.lineTo(8.5, -89.3); ctx.moveTo(10, -89.2); ctx.lineTo(14, -88.2); ctx.stroke();
     ctx.fillStyle = ch.hair;
     if (customization.hairStyle === 'afro') {
       ctx.beginPath(); ctx.arc(1, -89, 15, Math.PI, TAU); ctx.lineTo(15, -83); ctx.lineTo(-13, -83); ctx.closePath(); ctx.fill();
@@ -1407,7 +1439,7 @@
 
     if (p.sn) {
       ctx.save(); ctx.fillStyle = '#ffe14d'; ctx.font = '14px Arial'; ctx.textAlign = 'center';
-      for (let i = 0; i < 3; i++) { const a = t * 6 + i * 2.1; ctx.fillText('★', p.x + Math.cos(a) * 16, p.y - 100 + Math.sin(a) * 5); }
+      for (let i = 0; i < 3; i++) { const a = t * 6 + i * 2.1; Icons.draw(ctx, '★', p.x + Math.cos(a) * 16, p.y - 100 + Math.sin(a) * 5, 10, '#ffe34d'); }
       ctx.restore();
     }
     if (!opt.noTag) {
@@ -2332,7 +2364,7 @@
         if (!(s.sp.sy > 0)) {
         ctx.fillStyle = 'rgba(6,19,47,.82)'; ctx.fillRect(W / 2 - 112, 22, 224, 30);
         ctx.font = '800 13px Arial'; ctx.textAlign = 'center'; ctx.fillStyle = '#9ceeff';
-        ctx.fillText('✦ SPECIAL MOMENT ✦', W / 2, 42); }
+        ctx.fillText('SPECIAL MOMENT', W / 2, 42); }
         ctx.restore();
       }
       return;

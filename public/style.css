@@ -608,3 +608,81 @@ kbd { background: #0f1334; border: 2px solid var(--line); border-bottom-width: 4
 .pv-sport{display:flex;gap:6px;justify-content:center;margin-bottom:6px}
 .pv-sport button{padding:6px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);color:#fff;font-weight:700;cursor:pointer}
 .pv-sport button.on{background:#ffd34d;color:#10142b}
+
+/* iconos SVG propios (sustituyen a los emojis) */
+.ico{width:1em;height:1em;vertical-align:-.16em;flex:none;overflow:visible}
+.ico-wrap{display:inline}
+
+/* ===================== TEMA CLARO · azul cielo y blanco (estilo videojuego deportivo) ===================== */
+:root {
+  --bg: #e9f3ff; --bg2: #ffffff; --card: #ffffff; --card2: #e4f0ff; --line: #b6d2f0;
+  --accent: #1b86ff; --accent2: #0a4fb5; --text: #0e2444; --dim: #5a7595; --ok: #12a566; --bad: #e2374d;
+  --glass: rgba(255,255,255,.78); --glow: 0 10px 30px rgba(32,96,176,.16);
+}
+html, body { background: var(--bg); color: var(--text); }
+#menu, #party { background:
+  radial-gradient(900px 520px at 85% -8%, rgba(120,190,255,.55), transparent 70%),
+  radial-gradient(800px 500px at 0% 0%, rgba(255,255,255,.95), transparent 65%),
+  linear-gradient(180deg, #d8ebff 0%, #eef6ff 55%, #ffffff 100%); }
+#menu::before { opacity: 1; background: repeating-linear-gradient(115deg, transparent 0 46px, rgba(27,134,255,.045) 46px 92px); }
+.btn { background: #fff; color: var(--text); border: 1px solid var(--line); box-shadow: 0 3px 0 rgba(27,100,190,.18), 0 6px 14px rgba(27,100,190,.08); }
+.btn:hover { background: #f1f8ff; border-color: #7db5f2; }
+.btn:active { box-shadow: 0 1px 0 rgba(27,100,190,.2); }
+.btn.primary, .btn.primary:hover { background: linear-gradient(#3ea0ff, #0f6fe0); color: #fff; border-color: #0b5fc4; text-shadow: 0 1px 0 rgba(0,40,110,.35); box-shadow: 0 3px 0 #0a4fa5, 0 10px 22px rgba(15,111,224,.32); }
+.btn.primary:hover { background: linear-gradient(#58b0ff, #1a7cf0); }
+.btn.danger { background: #fff0f2; color: #b3182e; border-color: #f0b4bd; }
+.btn.ghost { background: rgba(255,255,255,.55); border: 2px solid var(--line); }
+.mini { background: #fff; border: 1px solid var(--line); color: var(--text); }
+input, select { color: var(--text); background: #fff; border: 2px solid var(--line); }
+input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(27,134,255,.18); }
+.logo { color: #0a2a5c; text-shadow: 0 3px 0 #bfdcff, 0 10px 26px rgba(27,110,220,.28); }
+.logo span { color: var(--accent); }
+.logo small { color: var(--accent2); }
+.account-name { color: var(--accent2); }
+.account-note { border-color: #f0d48a; background: #fff8e1; color: #8a5a00 !important; }
+.card, .mode-tile, .settings-group, .mode-option { background: linear-gradient(180deg, #ffffff, #f2f8ff); border: 1px solid #c7ddf4; box-shadow: var(--glow); color: var(--text); }
+.mode-tile:hover { border-color: var(--accent); box-shadow: 0 16px 36px rgba(27,134,255,.24); }
+.menu-nav { background: rgba(255,255,255,.8); border: 1px solid #c5dcf3; box-shadow: 0 6px 20px rgba(27,100,190,.1); }
+.menu-nav-btn { color: var(--dim); }
+.menu-nav-btn:hover { color: var(--accent2); }
+.menu-nav-btn.active { background: linear-gradient(#3ea0ff, #0f6fe0); color: #fff; box-shadow: 0 4px 16px rgba(15,111,224,.4); }
+.rot-bar { border-top: 1px solid #cfe2f6; }
+.shop-stage { background: radial-gradient(ellipse at 50% 72%, #ffffff 0%, #cfe6ff 45%, #8fc2f5 100%); border: 1px solid #b6d2f0; }
+.dim, .rot-hint { color: var(--dim); }
+h1, h2, h3, h4, label, p, span, li, td, th { color: inherit; }
+::-webkit-scrollbar { width: 10px; } ::-webkit-scrollbar-thumb { background: #b6d2f0; border-radius: 8px; border: 2px solid #eef6ff; }
+/* --- paneles, tienda y hub en claro --- */
+.prev { background: radial-gradient(circle at 50% 80%, #ffffff, #bfdcff); }
+.chat #chatLog, .bm, .build-editor, kbd { background: #f4f9ff; border-color: var(--line); color: var(--text); }
+.shop-card, .mcard, .shop-code, .player-character-select, .hub-action, .equip-card, .mini-stat { background: linear-gradient(180deg, #ffffff, #eef6ff); border-color: #c4dbf2; color: var(--text); }
+.shop-card.selected { background: linear-gradient(180deg, #ffffff, #dcecff); box-shadow: 0 0 0 2px var(--shop-accent, var(--accent)), 0 10px 22px rgba(27,134,255,.22); }
+.shop-card.special-card { background: linear-gradient(155deg, #ffffff, #e5efff 70%); }
+.shop-tab, .call-tab { background: #fff; color: var(--dim); border-color: #c4dbf2; }
+.shop-tab.active, .call-tab.active { background: linear-gradient(180deg, #3ea0ff, #0f6fe0); color: #fff; border-color: #0b5fc4; }
+.shop-tab[data-shop-category="builds"].active { background: linear-gradient(180deg, #ffb94d, #f08a10); color: #3b2100; border-color: #d9790a; }
+.shop-tab[data-shop-category="specials"] { color: #5b2ec2; background: linear-gradient(180deg, #f4edff, #e3d6ff); border-color: #b99cf5; box-shadow: none; }
+.shop-tab[data-shop-category="specials"].active { color: #fff; background: linear-gradient(120deg, #6a3df0, #1b86ff); border-color: #5b2ec2; }
+.specials-banner { background: linear-gradient(120deg, #e3efff, #f3e9ff); color: var(--text); border-color: #b8d3f0; }
+#overlay, #modal { background: rgba(214,232,252,.72); backdrop-filter: blur(5px); }
+.panel { background: linear-gradient(180deg, #ffffff, #f1f7ff); color: var(--text); border: 1px solid #c4dbf2; box-shadow: 0 24px 60px rgba(25,80,150,.28); }
+.player-preview-stage, .shop-stage { background: radial-gradient(ellipse at 50% 72%, #ffffff 0%, #cfe6ff 46%, #86bff5 100%); }
+.player-nameplate { background: rgba(255,255,255,.85); color: var(--text); }
+.player-nameplate input, .player-nameplate .name-input { color: var(--text); }
+.hub-coins { background: #fff; border: 1px solid #9ec6f0; color: var(--accent2); box-shadow: 0 4px 12px rgba(27,100,190,.12); }
+.hub-tabs, .seg, .menu-nav { background: rgba(255,255,255,.85); border: 1px solid #c4dbf2; }
+.hub-tabs button, .seg button, .hub-tab { color: var(--dim); }
+.hub-tabs .active, .hub-tab.active, .seg .on, .seg button.on { background: linear-gradient(#3ea0ff, #0f6fe0); color: #fff; box-shadow: 0 4px 14px rgba(15,111,224,.35); }
+.hub-panel, .settings-group, .mode-option { background: linear-gradient(180deg, #ffffff, #f1f7ff); border: 1px solid #c4dbf2; color: var(--text); box-shadow: var(--glow); }
+.mode-tile { background: linear-gradient(180deg, #ffffff, #e9f3ff); }
+.mode-tile:hover { background: linear-gradient(180deg, #ffffff, #dcecff); }
+.menu-nav-btn:hover { background: rgba(27,134,255,.1); color: var(--accent2); }
+.swatch.team { background: #fff; color: var(--text); }
+.page-heading h1, .page-heading h2, h1, h2 { color: #0a2a5c; }
+.hub-panel .sub, .hub-action { color: var(--dim); }
+#subs { background: rgba(255,255,255,.9); color: #0e2444; box-shadow: 0 4px 14px rgba(20,70,140,.25); }
+#touch button { background: rgba(255,255,255,.7); color: #0f6fe0; border-color: rgba(27,134,255,.6); }
+.player-preview-panel, .player-editor-panel { background: linear-gradient(180deg, #ffffff, #eaf3ff); border: 1px solid #c4dbf2; box-shadow: var(--glow); }
+.player-preview-label { color: var(--accent2); border-bottom: 1px solid #d3e4f6; }
+.rot-bar { background: #f3f8ff; border-top: 1px solid #d3e4f6; }
+.player-nameplate span { color: var(--accent2); }
+.player-nameplate input { background: transparent; color: #0a2a5c; border: 0; border-bottom: 3px solid var(--accent); border-radius: 0; }
