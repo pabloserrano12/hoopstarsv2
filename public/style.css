@@ -604,3 +604,7 @@ kbd { background: #0f1334; border: 2px solid var(--line); border-bottom-width: 4
 #subs{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);max-width:min(92%,760px);padding:6px 14px;border-radius:10px;background:rgba(5,7,20,.82);color:#fff;font:700 15px/1.25 Inter,Arial,sans-serif;text-align:center;z-index:6;pointer-events:none;border:1px solid rgba(255,255,255,.14)}
 #subs.shout{font:900 20px/1.2 'Arial Black',Arial,sans-serif;color:#ffd34d;letter-spacing:.03em;border-color:#ffb02e}
 #subs.hidden{display:none}
+
+.pv-sport{display:flex;gap:6px;justify-content:center;margin-bottom:6px}
+.pv-sport button{padding:6px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);color:#fff;font-weight:700;cursor:pointer}
+.pv-sport button.on{background:#ffd34d;color:#10142b}

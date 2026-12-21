@@ -1060,6 +1060,7 @@
     ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
   }
 
+  R.teamColors = (info) => Sim.resolveTeam(info || {});
   R.drawPlayer = function (ctx, p, info, t, opt) {
     opt = opt || {};
     const chBase = CHARS[info.char % CHARS.length], tm = Sim.resolveTeam(info);
@@ -1169,7 +1170,7 @@
     } else if (p.ss && p.ss.k === 'serrano' && ['serrano-fade', 'launch'].includes(p.ss.ph)) {
       const raise = p.ss.ph === 'launch' ? 1 : Math.min(1, p.ss.t / 0.24);
       nh = [12, -112 - raise * 20]; fh = [-8, -110 - raise * 20];
-    } else if (p.ss && p.ss.k === 'soccer') {
+    } else if (p.ss && p.ss.k === 'soccer' && !opt.football) {
       const kick = p.ss.ph === 'soccer-kick' ? Math.min(1, p.ss.t / 0.24) : p.ss.ph === 'launch' ? 1 : 0;
       nh = [20, -112 - kick * 8]; fh = [-8, -102];
     } else if (p.ss && p.ss.k === 'mikel') {
@@ -1244,6 +1245,15 @@
     } else if (customization.jersey === 'chrome') {
       ctx.fillStyle = 'rgba(255,255,255,.62)'; ctx.fillRect(-8, -64, 2, 17); ctx.fillRect(6, -64, 2, 17);
       ctx.fillStyle = '#70809b'; ctx.fillRect(-11, -47, 21, 2);
+    }
+    if (opt.football) {
+      // Camiseta de fútbol: mangas cortas y cuello en lugar de tirantes.
+      ctx.fillStyle = jerseyFill;
+      ctx.beginPath(); ctx.moveTo(-12, -71); ctx.lineTo(-19, -66); ctx.lineTo(-17, -57); ctx.lineTo(-11, -59); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(13, -69); ctx.lineTo(20, -64); ctx.lineTo(18, -56); ctx.lineTo(12, -58); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = tm.c2; ctx.fillRect(-18, -59, 7, 2.4); ctx.fillRect(12, -58, 7, 2.4);
+      ctx.fillStyle = tm.c2; ctx.beginPath(); ctx.moveTo(-6, -74); ctx.lineTo(7, -73); ctx.lineTo(1, -66); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = jerseyFill; ctx.beginPath(); ctx.moveTo(-3, -73); ctx.lineTo(5, -72); ctx.lineTo(1, -68); ctx.closePath(); ctx.fill();
     }
     ctx.fillStyle = '#fff'; ctx.font = '900 12px Arial'; ctx.textAlign = 'center';
     ctx.fillText(String(Sim.jerseyNumber(info)), 1, -51);
@@ -2356,7 +2366,12 @@
     ctx.translate(cx, base); ctx.scale(k * c, k);
     ctx.translate(0, -FLOOR);
     const p = { x: 0, y: FLOOR, vx: 0, vy: 0, f: 1, b: 0, sh: 0, st: 0, du: 0, fk: 0, dh: 0, sl: 0, sn: 0, sa: 0, m: 0 };
-    R.drawPlayer(ctx, p, { char: charIdx, team: teamIdx, name: '', animations, customization }, t, { noTag: true, apose: true });
+    R.drawPlayer(ctx, p, { char: charIdx, team: teamIdx, name: '', animations, customization }, t, { noTag: true, apose: true, football: !!(view && view.football) });
+    if (view && view.football) {
+      ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(34, FLOOR + 6, 11, 4, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.strokeStyle = '#1c2633'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(34, FLOOR - 6, 9, 0, TAU); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#1d2938'; ctx.beginPath(); ctx.arc(34, FLOOR - 6, 3.6, 0, TAU); ctx.fill();
+    }
     ctx.restore();
   };
 

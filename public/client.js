@@ -414,7 +414,8 @@
     if (category === 'builds') return s.wins >= 60;
     return true;
   }
-  const pv = { angle: 0.35, auto: true, drag: null };
+  const pv = { angle: 0.35, auto: true, drag: null, football: false };
+  document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-pvsport]'); if (!b) return; pv.football = b.dataset.pvsport === 'football'; $$('[data-pvsport]').forEach((x) => x.classList.toggle('on', x === b)); });
   function previewLook() {
     const cust = JSON.parse(JSON.stringify(app.customization));
     let char = app.char;
