@@ -752,7 +752,7 @@
 
   // --------------------------------------------------------------- pista
   let crowd = null, crowdSignature = '';
-  const crowdSig = (roster) => roster.map((player, index) => {
+  const crowdSig = (roster) => (R.booMode ? 'boo|' : '') + roster.map((player, index) => {
     const side = player.side == null ? (roster.length === 4 ? Math.floor(index / 2) : index) : player.side;
     const custom = player.customization || {};
     return [side, player.team, custom.crowd || 'colors', player.name || '', JSON.stringify(Sim.normalizeCustomization(custom).stands), JSON.stringify(custom.identity || '')].join(':');
@@ -791,6 +791,7 @@
       const pl = roster.find((p, i) => (p.side == null ? (roster.length === 4 ? Math.floor(i / 2) : i) : p.side) === side);
       const st = (pl && pl.customization ? Sim.normalizeCustomization(pl.customization) : Sim.normalizeCustomization()).stands;
       placeBanners(st.banners, side, list.banners);
+      if (R.booMode) placeBoo(side, list.banners);
     }
     return list;
   }
@@ -808,6 +809,19 @@
       out.push({ b, x: cx, y: cy, w, h: bh * k, k, ph: i * 1.7 + side });
     });
   }
+  // Código BOOO: la grada entera se cubre de carteles de colores con el lema.
+  const BOO_TXT = ['GO BOOBIE!!', 'LETA GO BOOBIE!!'], BOO_COL = ['#ff3d71', '#ffd34d', '#35c46a', '#1b86ff', '#9a5cff', '#ff8a2a', '#ffffff'], BOO_SHAPE = ['rect', 'round', 'shield', 'rect', 'arrow'];
+  function placeBoo(side, out, rect) {
+    const R0 = rect || { x: side * (W / 2), y: 62, w: W / 2, h: 176 }, cols = 4, rows = 3;
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+      const i = r * cols + c, w = R0.w / cols - 6, h = Math.min(46, R0.h / rows - 10) ;
+      const cx = R0.x + R0.w / cols * (c + 0.5) + (r % 2 ? 14 : -4), cy = R0.y + R0.h / rows * (r + 0.5) + h * 0.55;
+      out.push({ b: { shape: BOO_SHAPE[(i + side) % 5], size: 'm', color: BOO_COL[(i * 3 + side) % 7], text: BOO_TXT[(i + r + side) % 2] }, x: cx, y: cy, w: Math.max(60, w), h, k: 1, ph: i * 1.3 + side });
+    }
+  }
+  R.drawBoo = function (ctx, t, rect) {
+    const out = []; placeBoo(0, out, rect); for (const p of out) drawBanner(ctx, p, t);
+  };
   function drawBanner(ctx, p, t) {
     const { b, x, w, h } = p, sway = Math.sin(t * 1.6 + p.ph) * 0.05, y = p.y;
     ctx.save(); ctx.translate(x, y - h / 2 - 14); ctx.rotate(sway);

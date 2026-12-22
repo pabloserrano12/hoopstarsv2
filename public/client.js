@@ -108,7 +108,7 @@
         }
       }
     }
-    return { coins: Math.max(0, Math.floor(Number(value.coins) || 0)), owned, stats: normalizedStats, unlockAll: value.unlockAll === true,  };
+    return { coins: Math.max(0, Math.floor(Number(value.coins) || 0)), owned, stats: normalizedStats, unlockAll: value.unlockAll === true, booMode: value.booMode === true };
   }
   function recordShopEvent(event) {
     if (!event) return;
@@ -297,6 +297,7 @@
     }
     renderHub();
     $('#muteBtn').textContent = app.muted ? '🔇 Sonido' : '🔊 Sonido';
+    R.booMode = !!(app.shop && app.shop.booMode);
     const srcSel = $('#localSport');
     if (srcSel && !app._sportSynced) { app._sportSynced = true; srcSel.value = app.sport; const dv = $('#localSportValue'); const op = srcSel.options[srcSel.selectedIndex]; if (dv && op) dv.textContent = op.textContent.trim(); }
     const sportLabel = app.sport === 'football' ? 'fútbol' : 'baloncesto';
@@ -690,6 +691,14 @@
     const input = $('#hubCode');
     const code = input ? input.value.trim().toLowerCase() : '';
     if (!code) { toast('Introduce un código.'); return; }
+    if (code === 'booo' || code === 'ooob') {
+      // BOOO cubre las gradas de carteles "GO BOOBIE!!"; solo OOOB lo apaga.
+      if (code === 'booo' && app.shop.booMode) { toast('BOOO ya está activo. Solo se apaga con OOOB.'); input.value = ''; return; }
+      if (code === 'ooob' && !app.shop.booMode) { toast('BOOO no está activo.'); input.value = ''; return; }
+      app.shop.booMode = code === 'booo'; R.booMode = app.shop.booMode;
+      toast(app.shop.booMode ? '¡GO BOOBIE!! Las gradas están cubiertas de carteles.' : 'Carteles desactivados.');
+      input.value = ''; saveProfile(); renderMenu(); return;
+    }
     if (code !== 'zzzz') { toast('Código no válido.'); return; }
     if (app.shop.unlockAll) {
       toast('Este código ya se ha canjeado.');
