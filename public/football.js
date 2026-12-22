@@ -480,6 +480,17 @@
     ctx.fillStyle = '#10142b'; ctx.fillRect(ad0.x, ad0.y - 22 * K, ad1.x - ad0.x, 22 * K);
     ctx.fillStyle = '#ffd34d'; ctx.font = '900 ' + Math.round(12 * K) + 'px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     for (let i = 0; i < 6; i++) { const q = proj(LEFT + (RIGHT - LEFT) * (i + 0.5) / 6, TOP - 4); ctx.fillText('HOOPSTARS', q.x, q.y - 11 * K); }
+    // focos de estadio con haces de luz y destellos de cámara en la grada
+    for (const fx of [70, 250, W - 250, W - 70]) {
+      const lg = ctx.createRadialGradient(fx, 18, 2, fx, 18, 60); lg.addColorStop(0, 'rgba(255,252,230,.95)'); lg.addColorStop(1, 'rgba(255,252,230,0)');
+      ctx.fillStyle = lg; ctx.beginPath(); ctx.arc(fx, 18, 60, 0, Math.PI * 2); ctx.fill();
+      const bm = ctx.createLinearGradient(fx, 18, fx, horizon + 120); bm.addColorStop(0, 'rgba(255,250,220,.20)'); bm.addColorStop(1, 'rgba(255,250,220,0)');
+      ctx.fillStyle = bm; ctx.beginPath(); ctx.moveTo(fx - 8, 18); ctx.lineTo(fx + 8, 18); ctx.lineTo(fx + (fx < W / 2 ? 150 : -150), horizon + 120); ctx.lineTo(fx + (fx < W / 2 ? -40 : 40), horizon + 120); ctx.closePath(); ctx.fill();
+    }
+    for (let i = 0; i < 14; i++) {
+      const ph = Math.sin(tNow * 7 + i * 5.3); if (ph < 0.93) continue;
+      const fx2 = (i * 211) % W, fy2 = horizon - 20 - (i * 37) % 70; ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.beginPath(); ctx.arc(fx2, fy2, 3.4, 0, Math.PI * 2); ctx.fill();
+    }
     if (window.R && R.booMode) R.drawBoo(ctx, tNow, { x: 40, y: horizon - 118, w: W - 80, h: 104 });
     // Gradas laterales: cuatro gradas escalonadas a cada lado, con público de cada equipo
     for (const side of [-1, 1]) {
@@ -575,6 +586,8 @@
         ctx.fillStyle = '#1d2938'; ctx.beginPath();
         for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + i * Math.PI * 2 / 5 + tNow * 4, x = o.x + Math.cos(a) * r * 0.5, y = by + Math.sin(a) * r * 0.5; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
         ctx.closePath(); ctx.fill();
+        const bgl = ctx.createRadialGradient(o.x - r * 0.35, by - r * 0.4, r * 0.1, o.x, by, r); bgl.addColorStop(0, 'rgba(255,255,255,.55)'); bgl.addColorStop(0.55, 'rgba(255,255,255,0)'); bgl.addColorStop(1, 'rgba(20,40,90,.38)');
+        ctx.fillStyle = bgl; ctx.beginPath(); ctx.arc(o.x, by, r, 0, Math.PI * 2); ctx.fill();
         continue;
       }
       const k = o.sc * 0.98;
