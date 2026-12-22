@@ -810,7 +810,7 @@
     });
   }
   // Código BOOO: la grada entera se cubre de carteles de colores con el lema.
-  const BOO_TXT = ['GO BOOBIE!!', 'LETA GO BOOBIE!!'], BOO_COL = ['#ff3d71', '#ffd34d', '#35c46a', '#1b86ff', '#9a5cff', '#ff8a2a', '#ffffff'], BOO_SHAPE = ['rect', 'round', 'shield', 'rect', 'arrow'];
+  const BOO_TXT = ['GO BOOBIE!!', 'LETS GO BOOBIE!!'], BOO_COL = ['#ff3d71', '#ffd34d', '#35c46a', '#1b86ff', '#9a5cff', '#ff8a2a', '#ffffff'], BOO_SHAPE = ['rect', 'round', 'shield', 'rect', 'arrow'];
   function placeBoo(side, out, rect) {
     const R0 = rect || { x: side * (W / 2), y: 62, w: W / 2, h: 176 }, cols = 4, rows = 3;
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
@@ -1113,17 +1113,23 @@
     ctx.fillStyle = col;
     ctx.beginPath(); ctx.moveTo(a[0][0], a[0][1]);
     ctx.quadraticCurveTo(a[1][0], a[1][1], a[2][0], a[2][1]);
-    ctx.arc(x1, y1, w1, Math.atan2(ny, nx), Math.atan2(ny, nx) + Math.PI, false);
+    ctx.lineTo(b[2][0], b[2][1]);
     ctx.quadraticCurveTo(b[1][0], b[1][1], b[0][0], b[0][1]);
-    ctx.arc(x0, y0, w0, Math.atan2(-ny, -nx), Math.atan2(-ny, -nx) + Math.PI, false);
     ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.arc(x1, y1, w1, 0, TAU); ctx.arc(x0, y0, w0, 0, TAU); ctx.fill();
     ctx.strokeStyle = shade(col, 0.78); ctx.lineWidth = Math.max(1, w * 0.16); ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(b[0][0] * 0.4 + x0 * 0.6, b[0][1] * 0.4 + y0 * 0.6); ctx.quadraticCurveTo(b[1][0], b[1][1], b[2][0], b[2][1]); ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,255,255,.16)'; ctx.lineWidth = Math.max(1, w * 0.14);
+    ctx.strokeStyle = 'rgba(255,255,255,.0)'; ctx.lineWidth = 0.1;
     ctx.beginPath(); ctx.moveTo(a[0][0] * 0.5 + x0 * 0.5, a[0][1] * 0.5 + y0 * 0.5); ctx.quadraticCurveTo(a[1][0], a[1][1], a[2][0] * 0.7 + x1 * 0.3, a[2][1] * 0.7 + y1 * 0.3); ctx.stroke();
   }
 
   R.teamColors = (info) => Sim.resolveTeam(info || {});
+  // Miembro con articulación: dos tramos (muslo/pantorrilla o brazo/antebrazo) con rodilla o codo marcados.
+  function jointLimb(ctx, x0, y0, x1, y1, w, col, jx, jy) {
+    const mx = (x0 + x1) / 2 + jx, my = (y0 + y1) / 2 + jy;
+    limb(ctx, x0, y0, mx, my, w * 1.12, col);
+    limb(ctx, mx, my, x1, y1, w * 0.94, col);
+  }
   R.drawPlayer = function (ctx, p, info, t, opt) {
     opt = opt || {};
     const chBase = CHARS[info.char % CHARS.length], tm = Sim.resolveTeam(info);
@@ -1203,7 +1209,8 @@
       }
       const fx = soccerKick ? 0 : hx + Math.sin(a) * 26;
       const fy = soccerKick ? (opt.football ? 40 : kickLen) : -4 - (1 - Math.cos(a)) * 12;
-      limb(ctx, soccerKick ? 0 : hx, soccerKick ? 0 : -38, fx, fy, 8, shade ? ch.skin : ch.skin);
+      if (soccerKick) limb(ctx, 0, 0, fx, fy, 10, ch.skin);
+      else jointLimb(ctx, hx, -38, fx, fy, 10.5, ch.skin, 2.5 + Math.max(0, Math.sin(a)) * 6, 0);
       const shoe = ({ sky: '#36c9ff', fire: '#ff6a38', void: '#b67cff', mint: '#35e0a8', gold: '#ffc83d', neon: '#c6ff3d' })[customization.shoes] || accent;
       ctx.fillStyle = '#18203e'; ctx.beginPath();
       ctx.moveTo(fx - 7, fy + 2); ctx.quadraticCurveTo(fx - 4, fy - 6, fx + 2, fy - 5);
@@ -1269,7 +1276,8 @@
     else if (air) { nh = [16, -96]; fh = [-8, -90]; }
     else if (moving) { nh = [Math.sin(ph + Math.PI) * 18, -42]; fh = [Math.sin(ph) * 18, -42]; }
     else { nh = [10, -42]; fh = [-8, -42]; }
-    limb(ctx, sx - 3, sy, fh[0], fh[1], 7, ch.skin);
+    ctx.fillStyle = shade(ch.skin, 0.9); ctx.beginPath(); ctx.arc(sx - 4, sy + 1, 5.2, 0, TAU); ctx.fill();
+    jointLimb(ctx, sx - 4, sy + 1, fh[0], fh[1], 7.6, shade(ch.skin, 0.92), -1.5, 3.5);
 
     // cuerpo
     const shortColor = customization.shorts === 'chrome' ? '#dfeaff' : customization.shorts === 'striped' ? tm.c1 : accent;
@@ -1300,12 +1308,15 @@
       jerseyFill.addColorStop(0, '#9ca7b2'); jerseyFill.addColorStop(0.5, '#fff'); jerseyFill.addColorStop(1, '#8e9ba8');
     }
     ctx.fillStyle = jerseyFill;
-    ctx.beginPath(); ctx.moveTo(-12, -71); ctx.lineTo(-7, -75); ctx.lineTo(-2, -72);
-    ctx.lineTo(6, -73); ctx.lineTo(13, -69); ctx.lineTo(12, -42); ctx.quadraticCurveTo(0, -37, -12, -42); ctx.closePath(); ctx.fill();
+    const jerseyPath = () => {
+      ctx.beginPath(); ctx.moveTo(-14, -70.5); ctx.lineTo(-8, -74.8); ctx.quadraticCurveTo(1, -70.5, 7, -74.5); ctx.lineTo(14.5, -70);
+      ctx.quadraticCurveTo(12.6, -58, 11.4, -43.5); ctx.quadraticCurveTo(0, -38.5, -11.6, -43.5); ctx.quadraticCurveTo(-12.6, -58, -14, -70.5); ctx.closePath();
+    };
+    jerseyPath(); ctx.fill();
+    ctx.save(); jerseyPath(); ctx.clip();
     ctx.strokeStyle = 'rgba(255,255,255,.76)'; ctx.lineWidth = 1.3;
     ctx.beginPath(); ctx.moveTo(-7, -73); ctx.lineTo(-10, -68); ctx.moveTo(7, -72); ctx.lineTo(10, -67); ctx.stroke();
-    ctx.fillStyle = accent; ctx.fillRect(-12, -71, 24, 3); ctx.fillRect(-12, -68, 3, 24);
-    ctx.fillStyle = tm.c2; ctx.fillRect(9, -66, 3, 20);
+    ctx.fillStyle = accent; ctx.fillRect(-15, -46.5, 30, 2.4); ctx.fillRect(-15, -72, 30, 2);
     ctx.fillStyle = '#111a3b'; ctx.beginPath(); ctx.moveTo(-2, -72); ctx.lineTo(2, -67); ctx.lineTo(6, -72); ctx.closePath(); ctx.fill();
     ctx.strokeStyle = 'rgba(255,255,255,.42)'; ctx.lineWidth = 0.8;
     for (let seam = 0; seam < 4; seam++) {
@@ -1328,6 +1339,12 @@
       ctx.fillStyle = 'rgba(255,255,255,.62)'; ctx.fillRect(-8, -64, 2, 17); ctx.fillRect(6, -64, 2, 17);
       ctx.fillStyle = '#70809b'; ctx.fillRect(-11, -47, 21, 2);
     }
+    // volumen del tronco: luz a la izquierda, sombra a la derecha y bajo el pecho
+    const tg = ctx.createLinearGradient(-14, 0, 15, 0); tg.addColorStop(0, 'rgba(255,255,255,.18)'); tg.addColorStop(0.5, 'rgba(255,255,255,0)'); tg.addColorStop(1, 'rgba(0,0,30,.3)');
+    ctx.fillStyle = tg; ctx.fillRect(-15, -76, 31, 36);
+    ctx.fillStyle = 'rgba(0,0,30,.12)'; ctx.beginPath(); ctx.ellipse(0, -44, 14, 5, 0, 0, TAU); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,30,.2)'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(1, -66); ctx.quadraticCurveTo(2, -55, 1, -45); ctx.stroke();
+    ctx.restore();
     if (opt.football) {
       // Camiseta de fútbol: mangas cortas y cuello en lugar de tirantes.
       ctx.fillStyle = jerseyFill;
@@ -1341,7 +1358,8 @@
     ctx.fillText(String(Sim.jerseyNumber(info)), 1, -51);
     ctx.fillStyle = accent; ctx.beginPath(); ctx.arc(-6, -48, 1.7, 0, TAU); ctx.fill();
 
-    // cabeza
+    // cabeza (proporción más natural: algo más pequeña)
+    ctx.save(); ctx.translate(1, -72); ctx.scale(0.9, 0.9); ctx.translate(-1, 72);
     // cuello, cráneo con mandíbula, oreja y sombra bajo la barbilla
     ctx.fillStyle = shade(ch.skin, 0.84); rr(ctx, -3, -76, 9, 8, 3); ctx.fill();
     ctx.fillStyle = ch.skin; ctx.beginPath();
@@ -1381,17 +1399,19 @@
     if (customization.face === 'bandana') { ctx.fillStyle = accent; ctx.fillRect(-8, -91, 22, 4); }
     else if (customization.hairStyle !== 'shaved') { ctx.fillStyle = accent; ctx.fillRect(-8, -88, 22, 3); }
     const eyeY = opt.expression === 'shocked' ? -84 : -83;
-    ctx.fillStyle = '#fff';
     if (opt.expression === 'shocked') {
-      ctx.beginPath(); ctx.ellipse(4, eyeY, 3.5, 4.5, 0, 0, TAU); ctx.fill();
-      ctx.beginPath(); ctx.ellipse(11, eyeY, 3.1, 4.2, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(4, eyeY, 3.3, 4.2, 0, 0, TAU); ctx.fill(); ctx.beginPath(); ctx.ellipse(11, eyeY, 3, 3.9, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#2b1a12'; ctx.beginPath(); ctx.arc(4.6, eyeY, 1.4, 0, TAU); ctx.arc(11.5, eyeY, 1.3, 0, TAU); ctx.fill();
     } else {
-      ctx.beginPath(); ctx.ellipse(4, eyeY, 2.5, 2.9, 0, 0, TAU); ctx.fill();
-      ctx.beginPath(); ctx.ellipse(11, eyeY, 2.3, 2.7, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#f4f1ee'; ctx.beginPath(); ctx.ellipse(4.2, eyeY, 2.4, 1.7, 0, 0, TAU); ctx.fill(); ctx.beginPath(); ctx.ellipse(11, eyeY, 2.2, 1.6, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#4a2f1d'; ctx.beginPath(); ctx.arc(5, eyeY, 1.25, 0, TAU); ctx.arc(11.7, eyeY, 1.2, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#0b0b0b'; ctx.beginPath(); ctx.arc(5.1, eyeY, 0.65, 0, TAU); ctx.arc(11.8, eyeY, 0.6, 0, TAU); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.fillRect(5.5, eyeY - 0.9, 0.6, 0.6); ctx.fillRect(12.2, eyeY - 0.9, 0.6, 0.6);
+      ctx.strokeStyle = shade(ch.skin, 0.55); ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(1.8, eyeY - 1.8); ctx.quadraticCurveTo(4.2, eyeY - 3, 6.6, eyeY - 1.8); ctx.moveTo(8.9, eyeY - 1.7); ctx.quadraticCurveTo(11, eyeY - 2.9, 13.2, eyeY - 1.8); ctx.stroke();
+      if (!opt.expression && customization.face !== 'beard') { ctx.strokeStyle = shade(ch.skin, 0.5); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(6, -76.4); ctx.quadraticCurveTo(9, -75.4, 11.6, -76.6); ctx.stroke(); }
     }
-    ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(4.8, eyeY, 1.2, 0, TAU); ctx.arc(11.6, eyeY, 1.15, 0, TAU); ctx.fill();
-    ctx.strokeStyle = 'rgba(77,42,37,.9)'; ctx.lineWidth = 1.2;
-    ctx.beginPath(); ctx.moveTo(12, -82); ctx.lineTo(15, -79); ctx.lineTo(12, -78); ctx.stroke();
+    ctx.strokeStyle = shade(ch.skin, 0.6); ctx.lineWidth = 1; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(11.5, -83); ctx.quadraticCurveTo(14.2, -80, 12.4, -78.6); ctx.stroke();
     if (customization.face === 'shades') {
       ctx.fillStyle = '#172234'; rr(ctx, 5, -88, 15, 7, 2); ctx.fill();
       ctx.strokeStyle = '#baf7ff'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(7, -86); ctx.lineTo(12, -86); ctx.stroke();
@@ -1413,10 +1433,12 @@
       ctx.strokeStyle = '#552b23'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(5, -77); ctx.quadraticCurveTo(10, -73, 15, -78); ctx.stroke();
     }
 
+    ctx.restore();
     // La pelota solo la toca la mano: guardamos dónde está la mano (en coordenadas de mundo) para dibujarla ahí.
     if (opt.out && p.b && !(p.ss && p.ss.k === 'soccer')) opt.out[p.idx === undefined ? 'h' : p.idx] = { x: p.x + (p.f < 0 ? -1 : 1) * (nh[0] + 3), y: p.y + nh[1] - 7 };
     // brazo cercano
-    limb(ctx, sx + 3, sy, nh[0], nh[1], 8, ch.skin);
+    jointLimb(ctx, sx + 4, sy + 1, nh[0], nh[1], 8.2, ch.skin, -1.5, 3.5);
+    ctx.fillStyle = ch.skin; ctx.beginPath(); ctx.arc(sx + 4, sy + 1, 5.4, 0, TAU); ctx.fill();
     ctx.fillStyle = ch.skin; ctx.beginPath(); ctx.ellipse(nh[0], nh[1] + 1, 5.2, 6.2, 0.15, 0, TAU); ctx.fill();
     if (Number.isFinite(opt.floorSalute) && opt.floorSalute > 0.12) {
       ctx.strokeStyle = ch.skin; ctx.lineWidth = 2.8; ctx.lineCap = 'round';
