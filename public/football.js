@@ -451,7 +451,7 @@
     // Cielo y estadio
     const horizon = proj(0, TOP - 36).y;
     const sky = ctx.createLinearGradient(0, 0, 0, horizon);
-    sky.addColorStop(0, '#0b1230'); sky.addColorStop(1, '#2b3f7a');
+    sky.addColorStop(0, '#0e2a64'); sky.addColorStop(0.6, '#2f6fd0'); sky.addColorStop(1, '#8cc4f5');
     ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
     const cheer = Math.max(0, s.flash || 0);
     for (let row = 0; row < 5; row++) {
@@ -482,12 +482,12 @@
     for (let i = 0; i < 6; i++) { const q = proj(LEFT + (RIGHT - LEFT) * (i + 0.5) / 6, TOP - 4); ctx.fillText('HOOPSTARS', q.x, q.y - 11 * K); }
     // Gradas laterales: cuatro gradas escalonadas a cada lado, con público de cada equipo
     for (const side of [-1, 1]) {
-      const pal = side < 0 ? pal0 : pal1, base = '#10162f';
+      const pal = side < 0 ? pal0 : pal1, base = '#2a4a8c';
       for (let tier = 3; tier >= 0; tier--) {
         const x = side < 0 ? LEFT - 22 - tier * 30 : RIGHT + 22 + tier * 30, rise = 10 + tier * 22;
         const a = proj(x, TOP - 30), b = proj(x, BOTTOM + 70), xo = side * 15;
         const aO = proj(x + xo * 2, TOP - 30), bO = proj(x + xo * 2, BOTTOM + 70);
-        ctx.fillStyle = tier % 2 ? '#1a2350' : '#141c42';
+        ctx.fillStyle = tier % 2 ? '#365fae' : '#2d529c';
         ctx.beginPath(); ctx.moveTo(a.x, a.y - rise * a.sc); ctx.lineTo(b.x, b.y - rise * b.sc); ctx.lineTo(bO.x, bO.y - (rise + 14) * bO.sc); ctx.lineTo(aO.x, aO.y - (rise + 14) * aO.sc); ctx.closePath(); ctx.fill();
         ctx.fillStyle = base; ctx.beginPath(); ctx.moveTo(a.x, a.y - rise * a.sc); ctx.lineTo(b.x, b.y - rise * b.sc); ctx.lineTo(b.x, b.y - (rise - 18) * b.sc); ctx.lineTo(a.x, a.y - (rise - 18) * a.sc); ctx.closePath(); ctx.fill();
         for (let gy = TOP - 24; gy <= BOTTOM + 64; gy += 15) {
@@ -646,29 +646,42 @@
       ctx.strokeText('¡GOOOOL!', 0, 0); ctx.fillText('¡GOOOOL!', 0, 0);
       ctx.font = '800 18px Arial'; ctx.fillStyle = '#fff'; ctx.fillText(nm.toUpperCase(), 0, 30); ctx.restore();
     }
-    // Marcador y cronómetro (en pantalla)
+    // Marcador y cronómetro estilo retransmisión (mismo diseño que el baloncesto)
     ctx.save();
-    ctx.fillStyle = 'rgba(7,14,24,.88)'; ctx.beginPath(); ctx.roundRect(320, 10, 320, 52, 14); ctx.fill();
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#72d99b'; ctx.font = '900 12px Arial'; ctx.fillText('HOOPSTARS · FÚTBOL', W / 2, 21);
+    const HF = '"Barlow Condensed","Arial Narrow",Arial,sans-serif';
+    const para = (x, y, w, h, sk) => { ctx.beginPath(); ctx.moveTo(x + sk, y); ctx.lineTo(x + w + sk, y); ctx.lineTo(x + w - sk, y + h); ctx.lineTo(x - sk, y + h); ctx.closePath(); };
+    const shd = (col, k) => { const m = /^#?([0-9a-f]{6})$/i.exec(String(col)); if (!m) return col; const n = parseInt(m[1], 16), c = (v) => Math.max(0, Math.min(255, Math.round(v * k))); return 'rgb(' + c(n >> 16) + ',' + c((n >> 8) & 255) + ',' + c(n & 255) + ')'; };
     const score = s.sc || [0, 0];
-    ctx.fillStyle = '#fff'; ctx.font = '900 23px Arial Black, Arial'; ctx.fillText(score[0] + '  –  ' + score[1], W / 2, 46);
-    const clock = Number.isFinite(s.tm) ? Math.max(0, Math.ceil(s.tm)) + 's' : '∞';
-    ctx.textAlign = 'left'; ctx.fillStyle = '#fff'; ctx.font = '900 15px Arial'; ctx.fillText(clock, 44, 40);
-    ctx.textAlign = 'right'; ctx.fillText(s.overtime ? 'GOL DE ORO' : '', 916, 40);
-    // Barras de SÚPER arriba, como en el baloncesto (una por lado)
-    [0, 1].forEach((side) => {
-      const idx = (s.p || []).findIndex((p, i) => p.side === side && (view.you == null || view.you < 0 || i === view.you || (s.p[view.you] && s.p[view.you].side !== side)));
-      const i2 = idx >= 0 ? idx : (s.p || []).findIndex((p) => p.side === side); if (i2 < 0) return;
-      const pl = s.p[i2], pal = colors(i2), full = pl.m >= 100, bw = 230, bx = side === 0 ? 24 : W - 24 - bw;
-      ctx.textAlign = side === 0 ? 'left' : 'right'; ctx.fillStyle = '#fff'; ctx.font = '800 15px Arial'; ctx.textBaseline = 'alphabetic';
-      ctx.fillText(String((info[i2] || {}).name || '').replace(/\s*\(CPU\)/, '').slice(0, 14), side === 0 ? bx : bx + bw, 70);
-      ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(bx, 78, bw, 14);
-      ctx.fillStyle = full ? '#ffe27a' : '#f1b53a'; ctx.fillRect(bx + 2, 80, (bw - 4) * clamp(pl.m / 100, 0, 1), 10);
-      ctx.fillStyle = full ? '#10142b' : '#fff'; ctx.font = '900 10px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(full ? 'SÚPER (Z)' : 'SÚPER', bx + bw / 2, 85);
-      ctx.strokeStyle = hex(pal.c1, '#fff'); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(bx, 94); ctx.lineTo(bx + bw, 94); ctx.stroke();
+    const sideIdx = (side) => { const i = (s.p || []).findIndex((p) => p.side === side); return i < 0 ? 0 : i; };
+    const clock = Number.isFinite(s.tm) ? Math.floor(Math.max(0, Math.ceil(s.tm)) / 60) + ':' + String(Math.max(0, Math.ceil(s.tm)) % 60).padStart(2, '0') : '∞';
+    for (let side = 0; side < 2; side++) {
+      const i2 = sideIdx(side), pal = side ? pal1 : pal0, col = hex(pal.c1, side ? '#ff596d' : '#42b8ff'), x = side ? W - 14 - 250 : 62;
+      const nm = String((info[i2] || {}).name || '').replace(/\s*\(CPU\)/, '').toUpperCase();
+      ctx.save(); ctx.shadowColor = 'rgba(0,20,70,.35)'; ctx.shadowBlur = 12; ctx.shadowOffsetY = 3;
+      const g = ctx.createLinearGradient(0, 8, 0, 52); g.addColorStop(0, col); g.addColorStop(1, shd(col, 0.62)); ctx.fillStyle = g; para(x, 8, 250, 44, 12); ctx.fill(); ctx.restore();
+      ctx.fillStyle = 'rgba(255,255,255,.22)'; para(x, 8, 250, 14, 12); ctx.fill();
+      ctx.fillStyle = hex(pal.c2, '#fff'); para(side ? x + 232 : x - 8, 8, 14, 44, 12); ctx.fill();
+      ctx.textBaseline = 'alphabetic'; ctx.textAlign = side ? 'right' : 'left'; ctx.fillStyle = '#fff'; ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 3;
+      ctx.font = 'italic 800 21px ' + HF; ctx.fillText(nm.slice(0, 16), side ? x + 226 : x + 22, 31, 200);
+      ctx.font = '700 12px ' + HF; ctx.fillStyle = 'rgba(255,255,255,.82)'; ctx.fillText('FÚTBOL', side ? x + 226 : x + 22, 46); ctx.shadowBlur = 0;
+      // barra SÚPER
+      const pl = (s.p || [])[i2] || { m: 0 }, full = pl.m >= 100, bw = 180, bx = side ? W - 206 : 74;
+      ctx.fillStyle = 'rgba(8,24,60,.62)'; para(bx, 56, bw, 12, 5); ctx.fill();
+      const fw = Math.max(0, (bw - 6) * clamp(pl.m / 100, 0, 1)), bg = ctx.createLinearGradient(0, 58, 0, 66);
+      if (full) { bg.addColorStop(0, '#fff3a0'); bg.addColorStop(1, '#ff9d1a'); } else { bg.addColorStop(0, '#6fd0ff'); bg.addColorStop(1, '#1b86ff'); }
+      ctx.fillStyle = bg; para(side ? bx + bw - 3 - fw : bx + 3, 58, fw, 8, 4); ctx.fill();
+      ctx.textAlign = 'center'; ctx.font = '800 10px ' + HF; ctx.fillStyle = '#fff'; ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 2;
+      ctx.fillText(full ? 'SÚPER · PULSA Z' : 'SÚPER', bx + bw / 2, 66); ctx.shadowBlur = 0;
+    }
+    ctx.save(); ctx.shadowColor = 'rgba(0,30,90,.4)'; ctx.shadowBlur = 16; ctx.shadowOffsetY = 4;
+    const cg = ctx.createLinearGradient(0, 4, 0, 62); cg.addColorStop(0, '#ffffff'); cg.addColorStop(1, '#cfe3fb'); ctx.fillStyle = cg; para(W / 2 - 112, 4, 224, 58, 14); ctx.fill(); ctx.restore();
+    [[W / 2 - 104, hex(pal0.c1, '#42b8ff')], [W / 2 + 30, hex(pal1.c1, '#ff596d')]].forEach(([x, col]) => {
+      const g = ctx.createLinearGradient(0, 8, 0, 58); g.addColorStop(0, col); g.addColorStop(1, shd(col, 0.66)); ctx.fillStyle = g; para(x, 8, 74, 50, 11); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.2)'; para(x, 8, 74, 16, 11); ctx.fill();
     });
+    ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.font = 'italic 800 40px ' + HF; ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 4;
+    ctx.fillText(String(score[0]), W / 2 - 67, 50); ctx.fillText(String(score[1]), W / 2 + 67, 50); ctx.shadowBlur = 0;
+    ctx.fillStyle = (Number.isFinite(s.tm) && s.tm <= 10) ? '#e0243d' : '#0a2a5c'; ctx.font = 'italic 800 28px ' + HF; ctx.fillText(s.overtime ? 'ORO' : clock, W / 2, 46);
     if (s.ph === 'countdown') {
       ctx.fillStyle = 'rgba(0,0,0,.38)'; ctx.fillRect(0, 0, W, H);
       ctx.textAlign = 'center'; ctx.font = '900 62px Arial Black, Arial'; ctx.fillStyle = '#fff';

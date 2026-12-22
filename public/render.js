@@ -962,15 +962,17 @@
   R.drawCourt = function (ctx, t, info) {
     makeCrowd(info);
     const bg = ctx.createLinearGradient(0, 0, 0, FLOOR - 40);
-    bg.addColorStop(0, '#0e1230'); bg.addColorStop(1, '#2a2f66');
+    bg.addColorStop(0, '#0a1a44'); bg.addColorStop(0.55, '#1d4a9a'); bg.addColorStop(1, '#4d8fe0');
     ctx.fillStyle = bg; ctx.fillRect(0, 0, W, FLOOR);
-    // focos
-    for (let i = 0; i < 5; i++) {
-      const x = 90 + i * 195;
-      const g = ctx.createRadialGradient(x, 0, 5, x, 0, 260);
-      g.addColorStop(0, 'rgba(255,240,200,.30)'); g.addColorStop(1, 'rgba(255,240,200,0)');
-      ctx.fillStyle = g; ctx.fillRect(x - 260, 0, 520, 300);
+    // focos de pabellón: conos de luz con brillo y polvo en suspensión
+    for (let i = 0; i < 6; i++) {
+      const x = 70 + i * 164, sw = Math.sin(t * 0.6 + i) * 14;
+      const g = ctx.createLinearGradient(x, 0, x + sw, 300);
+      g.addColorStop(0, 'rgba(255,248,225,.34)'); g.addColorStop(1, 'rgba(255,248,225,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x - 10, 0); ctx.lineTo(x + 10, 0); ctx.lineTo(x + sw + 70, 300); ctx.lineTo(x + sw - 70, 300); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.shadowColor = '#fff6d0'; ctx.shadowBlur = 14; ctx.beginPath(); ctx.arc(x, 5, 5, 0, TAU); ctx.fill(); ctx.shadowBlur = 0;
     }
+    ctx.fillStyle = 'rgba(8,14,40,.75)'; ctx.fillRect(0, 0, W, 10);
     // Gradas separadas por equipo, con accesorios ligeros para ultras y mascotas.
     ctx.fillStyle = 'rgba(0,0,0,.42)'; ctx.fillRect(0, 52, W / 2, 10); ctx.fillRect(W / 2, 52, W / 2, 10);
     for (let sd = 0; sd < 2; sd++) {
@@ -988,23 +990,43 @@
     for (const c of crowd) drawFan(ctx, c, t);
     for (const p of crowd.banners) drawBanner(ctx, p, t);
     ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.fillRect(W / 2 - 1, 58, 2, 118);
-    // valla publicitaria
-    ctx.fillStyle = '#12162e'; ctx.fillRect(0, FLOOR - 118, W, 54);
-    ctx.fillStyle = '#ffb02e'; ctx.font = '900 26px "Arial Black", Arial, sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText('HOOPSTARS V2', 160, FLOOR - 80); ctx.fillText('HOOPSTARS V2', 480, FLOOR - 80); ctx.fillText('HOOPSTARS V2', 800, FLOOR - 80);
-    ctx.fillStyle = '#ffffff22'; ctx.fillRect(0, FLOOR - 118, W, 3);
-    // suelo
+    // valla LED con mensajes en bucle
+    const lg = ctx.createLinearGradient(0, FLOOR - 118, 0, FLOOR - 64);
+    lg.addColorStop(0, '#0d2a63'); lg.addColorStop(1, '#071a42');
+    ctx.fillStyle = lg; ctx.fillRect(0, FLOOR - 118, W, 54);
+    ctx.save(); ctx.beginPath(); ctx.rect(0, FLOOR - 118, W, 54); ctx.clip();
+    ctx.font = 'italic 900 25px "Barlow Condensed","Arial Narrow",Arial,sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    const adTxt = ['HOOPSTARS', 'ELITE LEAGUE', 'HOOPSTARS', 'PLAY LIVE'], adW = 290, off = (t * 40) % adW;
+    for (let i = -1; i < 5; i++) {
+      const ax = i * adW - off + 20;
+      ctx.fillStyle = i % 2 ? '#7fd0ff' : '#ffffff'; ctx.fillText(adTxt[((i % 4) + 4) % 4], ax, FLOOR - 91);
+      ctx.fillStyle = '#ffb02e'; ctx.fillRect(ax + 215, FLOOR - 98, 28, 4); ctx.fillRect(ax + 223, FLOOR - 90, 28, 4);
+    }
+    ctx.restore(); ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = 'rgba(160,215,255,.55)'; ctx.fillRect(0, FLOOR - 118, W, 2); ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.fillRect(0, FLOOR - 66, W, 2);
+    // parqué brillante: tablones, vetas y reflejo del pabellón
     const fl = ctx.createLinearGradient(0, FLOOR - 60, 0, H);
-    fl.addColorStop(0, '#c98a4b'); fl.addColorStop(1, '#a8672f');
+    fl.addColorStop(0, '#e1a560'); fl.addColorStop(0.5, '#cf8d47'); fl.addColorStop(1, '#b3722f');
     ctx.fillStyle = fl; ctx.fillRect(0, FLOOR - 60, W, H - FLOOR + 60);
-    ctx.strokeStyle = 'rgba(80,40,10,.25)'; ctx.lineWidth = 1;
-    for (let y = FLOOR - 40; y < H; y += 18) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
-    ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.fillRect(0, FLOOR - 61, W, 3);
+    for (let x = 0, i = 0; x < W; x += 34, i++) {
+      ctx.fillStyle = i % 2 ? 'rgba(255,230,180,.07)' : 'rgba(90,45,10,.07)'; ctx.fillRect(x, FLOOR - 60, 34, H);
+      ctx.fillStyle = 'rgba(70,35,8,.18)'; ctx.fillRect(x, FLOOR - 60, 1, H);
+    }
+    for (let i = 0; i < 6; i++) {
+      const rx = 70 + i * 164, rg = ctx.createRadialGradient(rx, FLOOR + 10, 4, rx, FLOOR + 10, 120);
+      rg.addColorStop(0, 'rgba(255,248,225,.30)'); rg.addColorStop(1, 'rgba(255,248,225,0)');
+      ctx.fillStyle = rg; ctx.fillRect(rx - 120, FLOOR - 60, 240, H - FLOOR + 60);
+    }
+    const gl = ctx.createLinearGradient(0, FLOOR - 60, 0, FLOOR + 30); gl.addColorStop(0, 'rgba(255,255,255,.28)'); gl.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = gl; ctx.fillRect(0, FLOOR - 60, W, 90);
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, FLOOR - 61, W, 3);
     // zonas pintadas y línea de triple
     for (let k = 0; k < 2; k++) {
       const h = HOOPS[k];
-      ctx.fillStyle = 'rgba(200,60,40,.28)';
-      const x0 = h.dir > 0 ? 0 : W - 210; ctx.fillRect(x0, FLOOR - 59, 210, H - FLOOR + 59);
+      const x0 = h.dir > 0 ? 0 : W - 210, pg = ctx.createLinearGradient(x0, 0, x0 + 210, 0);
+      pg.addColorStop(h.dir > 0 ? 0 : 1, 'rgba(18,86,200,.9)'); pg.addColorStop(h.dir > 0 ? 1 : 0, 'rgba(36,120,230,.78)');
+      ctx.fillStyle = pg; ctx.fillRect(x0, FLOOR - 59, 210, H - FLOOR + 59);
+      ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fillRect(h.dir > 0 ? 208 : W - 212, FLOOR - 59, 4, H - FLOOR + 59);
       const lx = h.cx + h.dir * THREE;
       ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 3; ctx.setLineDash([12, 8]);
       ctx.beginPath(); ctx.moveTo(lx, FLOOR - 59); ctx.lineTo(lx, H); ctx.stroke(); ctx.setLineDash([]);
@@ -1014,6 +1036,8 @@
     ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.moveTo(W / 2, FLOOR - 59); ctx.lineTo(W / 2, H); ctx.stroke();
     ctx.beginPath(); ctx.ellipse(W / 2, FLOOR + 22, 60, 20, 0, 0, TAU); ctx.stroke();
+    ctx.fillStyle = 'rgba(24,110,230,.28)'; ctx.beginPath(); ctx.ellipse(W / 2, FLOOR + 22, 56, 17, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.font = 'italic 900 15px "Barlow Condensed",Arial,sans-serif'; ctx.textAlign = 'center'; ctx.fillText('HOOPSTARS', W / 2, FLOOR + 27);
   };
 
   R.drawHoopBack = function (ctx, k, broken) {
@@ -1564,36 +1588,49 @@
   R.drawHUD = function (ctx, s, info, opt) {
     opt = opt || {};
     const t0 = Sim.resolveTeam(info[0]), t1 = Sim.resolveTeam(info.length === 4 ? info[2] : info[1]);
+    const HF = '"Barlow Condensed","Arial Narrow",Arial,sans-serif';
     ctx.save();
-    // marcador central
-    ctx.fillStyle = 'rgba(8,10,28,.82)'; rr(ctx, W / 2 - 150, 8, 300, 56, 14); ctx.fill();
-    ctx.fillStyle = t0.c1; rr(ctx, W / 2 - 146, 12, 84, 48, 10); ctx.fill();
-    ctx.fillStyle = t1.c1; rr(ctx, W / 2 + 62, 12, 84, 48, 10); ctx.fill();
-    ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.font = '900 34px "Arial Black", Arial';
-    ctx.fillText(String(s.sc[0]), W / 2 - 104, 48); ctx.fillText(String(s.sc[1]), W / 2 + 104, 48);
-    ctx.font = '900 26px "Arial Black", Arial';
-    let label;
-    if (s.tr) label = '∞'; else if (s.ot) label = 'OT'; else { const sec = Math.ceil(s.t); label = Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); }
-    ctx.fillStyle = (!s.ot && !s.tr && s.t <= 10) ? '#ff6b6b' : '#ffd34d';
-    ctx.fillText(label, W / 2, 46);
-    // nombres
-    ctx.font = '700 14px Arial'; ctx.textAlign = 'left'; ctx.fillStyle = '#fff';
+    const para = (x, y, w, h, sk) => { ctx.beginPath(); ctx.moveTo(x + sk, y); ctx.lineTo(x + w + sk, y); ctx.lineTo(x + w - sk, y + h); ctx.lineTo(x - sk, y + h); ctx.closePath(); };
+    // placas de equipo (estilo retransmisión): nombre del jugador y club en diagonal
     const name0 = info.length === 4 ? info[0].name + ' / ' + info[1].name : info[0].name;
     const name1 = info.length === 4 ? info[2].name + ' / ' + info[3].name : info[1].name;
-    ctx.fillText(name0, 18, 28, 180); ctx.textAlign = 'right'; ctx.fillText(name1, W - 18, 28, 180);
-    ctx.font = '12px Arial'; ctx.fillStyle = 'rgba(255,255,255,.7)';
-    ctx.textAlign = 'left'; ctx.fillText(t0.name, 18, 45); ctx.textAlign = 'right'; ctx.fillText(t1.name, W - 18, 45);
-    // barras de supertirada
+    for (let side = 0; side < 2; side++) {
+      const tm = side ? t1 : t0, nm = side ? name1 : name0, x = side ? W - 14 - 250 : 62;
+      ctx.save(); ctx.shadowColor = 'rgba(0,20,70,.35)'; ctx.shadowBlur = 12; ctx.shadowOffsetY = 3;
+      const g = ctx.createLinearGradient(0, 8, 0, 52); g.addColorStop(0, tm.c1); g.addColorStop(1, shade(tm.c1, 0.62));
+      ctx.fillStyle = g; para(x, 8, 250, 44, 12); ctx.fill(); ctx.restore();
+      ctx.fillStyle = 'rgba(255,255,255,.22)'; para(x, 8, 250, 14, 12); ctx.fill();
+      ctx.fillStyle = tm.c2 || '#fff'; para(side ? x + 238 - 6 : x - 8, 8, 14, 44, 12); ctx.fill();
+      ctx.textAlign = side ? 'right' : 'left'; ctx.fillStyle = '#fff'; ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 3;
+      ctx.font = 'italic 800 21px ' + HF; ctx.fillText(String(nm).toUpperCase(), side ? x + 226 : x + 22, 31, 200);
+      ctx.font = '700 12px ' + HF; ctx.fillStyle = 'rgba(255,255,255,.82)'; ctx.fillText(String(tm.name).toUpperCase(), side ? x + 226 : x + 22, 46, 200);
+      ctx.shadowBlur = 0;
+    }
+    // marcador central cristal blanco/azul con reloj
+    ctx.save(); ctx.shadowColor = 'rgba(0,30,90,.4)'; ctx.shadowBlur = 16; ctx.shadowOffsetY = 4;
+    const cg = ctx.createLinearGradient(0, 4, 0, 62); cg.addColorStop(0, '#ffffff'); cg.addColorStop(1, '#cfe3fb');
+    ctx.fillStyle = cg; para(W / 2 - 112, 4, 224, 58, 14); ctx.fill(); ctx.restore();
+    const blk = (x, col) => { const g = ctx.createLinearGradient(0, 8, 0, 58); g.addColorStop(0, col); g.addColorStop(1, shade(col, 0.66)); ctx.fillStyle = g; para(x, 8, 74, 50, 11); ctx.fill(); };
+    blk(W / 2 - 104, t0.c1); blk(W / 2 + 30, t1.c1);
+    ctx.fillStyle = 'rgba(255,255,255,.2)'; para(W / 2 - 104, 8, 74, 16, 11); ctx.fill(); para(W / 2 + 30, 8, 74, 16, 11); ctx.fill();
+    ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.font = 'italic 800 40px ' + HF; ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 4;
+    ctx.fillText(String(s.sc[0]), W / 2 - 67, 50); ctx.fillText(String(s.sc[1]), W / 2 + 67, 50); ctx.shadowBlur = 0;
+    let label;
+    if (s.tr) label = '∞'; else if (s.ot) label = 'OT'; else { const sec = Math.ceil(s.t); label = Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); }
+    ctx.fillStyle = (!s.ot && !s.tr && s.t <= 10) ? '#e0243d' : '#0a2a5c';
+    ctx.font = 'italic 800 30px ' + HF; ctx.fillText(label, W / 2, 46);
+    // barras de supertirada: pastillas inclinadas bajo cada placa
     const bar = (x, w, m, col, align) => {
-      ctx.fillStyle = 'rgba(8,10,28,.7)'; rr(ctx, x, 54, w, 12, 6); ctx.fill();
-      const full = m >= 100;
-      ctx.fillStyle = full ? (Math.floor(opt.t * 6) % 2 ? '#ffd34d' : '#ff8a1a') : col;
-      const fw = Math.max(0, (w - 4) * Math.min(1, m / 100));
-      rr(ctx, align === 'r' ? x + w - 2 - fw : x + 2, 56, fw, 8, 4); ctx.fill();
-      ctx.font = '700 9px Arial'; ctx.fillStyle = '#fff'; ctx.textAlign = 'center';
-      ctx.fillText(full ? 'SUPER  (Z)' : 'SUPER', x + w / 2, 63);
+      ctx.fillStyle = 'rgba(8,24,60,.62)'; para(x, 56, w, 12, 5); ctx.fill();
+      const full = m >= 100, fw = Math.max(0, (w - 6) * Math.min(1, m / 100));
+      const g = ctx.createLinearGradient(0, 58, 0, 66);
+      if (full) { const on = Math.floor(opt.t * 6) % 2; g.addColorStop(0, on ? '#fff3a0' : '#ffd34d'); g.addColorStop(1, on ? '#ffb02e' : '#ff8a1a'); }
+      else { g.addColorStop(0, '#6fd0ff'); g.addColorStop(1, '#1b86ff'); }
+      ctx.fillStyle = g; para(align === 'r' ? x + w - 3 - fw : x + 3, 58, fw, 8, 4); ctx.fill();
+      ctx.font = '800 10px ' + HF; ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 2;
+      ctx.fillText(full ? 'SUPER · PULSA Z' : 'SUPER', x + w / 2, 66); ctx.shadowBlur = 0;
     };
-    bar(18, 150, s.p[0].m, '#ff8a1a', 'l'); bar(W - 168, 150, s.p[info.length === 4 ? 2 : 1].m, '#ff8a1a', 'r');
+    bar(74, 180, s.p[0].m, '#1b86ff', 'l'); bar(W - 206, 180, s.p[info.length === 4 ? 2 : 1].m, '#1b86ff', 'r');
     ctx.restore();
   };
 

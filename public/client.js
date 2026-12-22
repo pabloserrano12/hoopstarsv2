@@ -37,6 +37,7 @@
         display.classList.add(direction > 0 ? 'picker-enter-right' : 'picker-enter-left');
       }, 110);
       select.value = incoming.value;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
       if (select.id === 'localMode') {
         const hint = document.getElementById('localModeHint');
         if (hint) hint.textContent = incoming.value === 'tourney' ? 'Compite en un cuadro de torneo contra la CPU.' : 'Partido individual contra la CPU.';
@@ -296,6 +297,8 @@
     }
     renderHub();
     $('#muteBtn').textContent = app.muted ? '🔇 Sonido' : '🔊 Sonido';
+    const srcSel = $('#localSport');
+    if (srcSel && !app._sportSynced) { app._sportSynced = true; srcSel.value = app.sport; const dv = $('#localSportValue'); const op = srcSel.options[srcSel.selectedIndex]; if (dv && op) dv.textContent = op.textContent.trim(); }
     const sportLabel = app.sport === 'football' ? 'fútbol' : 'baloncesto';
     const cpuQuickBtn = $('#cpuQuickBtn'), cpuModeEl = $('#cpuMode');
     if (cpuQuickBtn) cpuQuickBtn.textContent = (app.sport === 'football' ? '⚽ ' : '🏀 ') + (cpuModeEl && +cpuModeEl.value === 2 ? 'Partida rápida 2v2 vs CPU' : 'Partida rápida vs CPU') + ' · ' + sportLabel;
@@ -594,6 +597,7 @@
     const keepScroll = ($('#hubBody .hub-grid') || {}).scrollTop || 0;
     body.innerHTML = hubSectionBody(sec);
     const gr = $('#hubBody .hub-grid'); if (gr) gr.scrollTop = keepScroll;
+    body.insertAdjacentHTML('beforeend', '<div class="hub-code"><span class="hub-code-title">CÓDIGOS</span><input id="hubCode" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Introduce un código"><button class="btn small primary" data-act="shop-code">Canjear</button></div>');
     $('#equipSummary').innerHTML = equipSummaryHTML();
     const nm = $('#nameIn'); if (nm && document.activeElement !== nm) nm.value = app.name;
   }
@@ -678,13 +682,12 @@
       : '';
     showPanel('<div class="panel shop shop-v2"><div class="shop-stage"><canvas id="shopPv" class="rot-canvas" width="320" height="400"></canvas>' + rotControlsHTML() + '<div class="shop-action">' + shopActionHTML() + '</div></div><div class="shop-side"><h2>Tienda Hoops</h2><p class="shop-wallet"><svg class="currency-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M14.8 8.3c-.6-.7-1.6-1.1-2.8-1.1-1.5 0-2.5.7-2.5 1.8 0 2.8 5.2 1.1 5.2 4.1 0 1.2-1.1 2-2.8 2-1.3 0-2.4-.5-3.1-1.3M12 5.5v13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg> <b>' + app.shop.coins + '</b> monedas</p>' +
       '<div class="shop-tabs">' + tabs + '</div>' + specialHeader + callTabs + '<div class="shop-items shop-grid' + (app.shopCategory === 'specials' ? ' special-grid' : '') + '">' + cards + '</div>' +
-      '<div class="shop-code"><label>CODE REDEEMER<input id="shopCode" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="INTRODUCE TU CÓDIGO"></label><button class="btn small" data-act="shop-code">CANJEAR</button></div>' +
       '<div class="shop-stats">Victorias: <b>' + app.shop.stats.wins + '</b> · Triples: <b>' + app.shop.stats.threes + '</b> · Mates: <b>' + app.shop.stats.dunks + '</b> · Bloqueos: <b>' + app.shop.stats.blocks + '</b></div>' +
       '<button class="btn primary" data-act="' + (app.screen === 'party' ? 'party-shop-close' : 'close-modal') + '">' + (app.screen === 'party' ? 'Volver a la party' : 'Cerrar') + '</button></div></div>');
     const g2 = $('#modal .shop-grid'); if (g2) g2.scrollTop = prevScroll;
   }
   function toggleUnlockCode() {
-    const input = $('#shopCode');
+    const input = $('#hubCode');
     const code = input ? input.value.trim().toLowerCase() : '';
     if (!code) { toast('Introduce un código.'); return; }
     if (code !== 'zzzz') { toast('Código no válido.'); return; }
@@ -703,7 +706,7 @@
     app.shop.owned = Array.from(owned);
     toast('¡Código ZZZZ canjeado! Todo desbloqueado.');
     input.value = '';
-    saveProfile(); renderMenu(); openShop();
+    saveProfile(); renderMenu();
   }
   function adjustBuild(stat, delta) {
     if (!Sim.BUILD_STATS.includes(stat)) return;
@@ -1001,6 +1004,16 @@
     return { name: names[Math.floor(Math.random() * names.length)] + ' (CPU)', char: Math.floor(Math.random() * CHARS.length), team };
   }
 
+  // Deporte elegido en el selector de "Jugar" (si es mixto o no existe, el último deporte usado).
+  function pickedSport() {
+    const el = $('#localSport');
+    const v = el && el.value;
+    return v === 'football' || v === 'basketball' ? v : app.sport;
+  }
+  document.addEventListener('change', (e) => {
+    if (!e.target || e.target.id !== 'localSport') return;
+    if (e.target.value === 'football' || e.target.value === 'basketball') { app.sport = e.target.value; saveProfile(); renderMenu(); }
+  });
   function startLocal(o) {
     hidePanel();
     const sport = o.sport === 'football' || (!o.sport && app.sport === 'football') ? 'football' : 'basketball';
@@ -1491,8 +1504,8 @@
         }
         break;
       }
-      case 'quick-cpu': startLocal({ kind: 'quick', diff: $('#diffSel') ? +$('#diffSel').value : 2, size: $('#cpuMode') ? +$('#cpuMode').value : 1, sport: app.sport }); break;
-      case 'training': startLocal({ kind: 'training', training: true }); break;
+      case 'quick-cpu': startLocal({ kind: 'quick', diff: $('#diffSel') ? +$('#diffSel').value : 2, size: $('#cpuMode') ? +$('#cpuMode').value : 1, sport: pickedSport() }); break;
+      case 'training': startLocal({ kind: 'training', training: true, sport: pickedSport() }); break;
       case 'local-rematch': startLocal(app.local ? app.local.opts : { kind: 'quick', diff: 2 }); break;
       case 'exit-local': exitToMenu(); break;
       case 'tourney-cpu': ltStart(); break;

@@ -686,3 +686,34 @@ h1, h2, h3, h4, label, p, span, li, td, th { color: inherit; }
 .rot-bar { background: #f3f8ff; border-top: 1px solid #d3e4f6; }
 .player-nameplate span { color: var(--accent2); }
 .player-nameplate input { background: transparent; color: #0a2a5c; border: 0; border-bottom: 3px solid var(--accent); border-radius: 0; }
+.hub-code { display: flex; gap: 10px; align-items: center; margin: 14px 4px 4px; padding: 10px 14px; border-radius: 12px; background: linear-gradient(180deg, #fff, #eaf3ff); border: 1px solid #c4dbf2; }
+.hub-code-title { font-weight: 800; letter-spacing: .14em; font-size: 12px; color: var(--accent2); }
+.hub-code input { flex: 1; max-width: 260px; text-transform: uppercase; letter-spacing: .2em; font-weight: 800; padding: 8px 12px; }
+/* barra de controles y marco de juego, estilo consola deportiva */
+.game-controls { background: linear-gradient(180deg, #ffffff, #dcebfc); border-top: 3px solid var(--accent); color: #0e2444; box-shadow: 0 -6px 18px rgba(20,80,170,.18); }
+.game-controls-set > b { color: var(--accent2); font-style: italic; }
+.game-controls kbd { background: linear-gradient(#ffffff, #e2eefc); color: #0a2a5c; border: 1px solid #9ec6f0; border-bottom-width: 3px; }
+.game-controls-note { color: #5a7595; }
+#game, .stage, #stage { background: #06122e; }
+/* ---- acabado "pro": tipografía deportiva, líneas de cancha y tarjetas con corte diagonal ---- */
+.logo, h1, h2, .mode-tile h3, .mode-tile strong, .menu-nav-btn, .btn { font-family: "Barlow Condensed", "Arial Narrow", "Segoe UI", system-ui, sans-serif; }
+.logo { font-style: italic; font-weight: 800; letter-spacing: .02em; font-size: clamp(54px, 9vw, 96px); line-height: .9; text-transform: uppercase; }
+.logo small { font-style: normal; letter-spacing: .5em; font-size: .22em; }
+.btn, .menu-nav-btn { font-weight: 800; letter-spacing: .06em; text-transform: uppercase; font-size: 1.05em; }
+h1, h2 { font-style: italic; text-transform: uppercase; letter-spacing: .02em; font-weight: 800; }
+#menu { background-image:
+  url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='1400' height='800' viewBox='0 0 1400 800' fill='none' stroke='%231b86ff' stroke-opacity='.13' stroke-width='3'><circle cx='700' cy='820' r='330'/><circle cx='700' cy='820' r='150'/><path d='M0 560H1400M700 0V820'/><path d='M120 800V560a120 120 0 01240 0v240M1040 800V560a120 120 0 01240 0v240'/></svg>"),
+  radial-gradient(900px 520px at 85% -8%, rgba(120,190,255,.55), transparent 70%),
+  radial-gradient(800px 500px at 0% 0%, rgba(255,255,255,.95), transparent 65%),
+  linear-gradient(180deg, #d0e7ff 0%, #eaf4ff 55%, #ffffff 100%); background-size: cover, auto, auto, auto; background-position: center bottom; background-repeat: no-repeat; }
+.mode-tile { position: relative; overflow: hidden; border-radius: 6px 26px 6px 26px; border: 1px solid #bcd7f2; transition: transform .18s ease, box-shadow .18s ease; }
+.mode-tile::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 8px; background: linear-gradient(#3ea0ff, #0a4fb5); }
+.mode-tile::after { content: ""; position: absolute; right: -40px; top: -40px; width: 140px; height: 140px; background: radial-gradient(circle, rgba(27,134,255,.18), transparent 70%); }
+.mode-tile:hover { transform: translateY(-4px) scale(1.01); }
+.mode-tile .ico { font-size: 1.9em; color: var(--accent); }
+.menu-nav { border-radius: 8px 22px 8px 22px; padding: 5px; }
+.menu-nav-btn.active, .btn.primary { border-radius: 6px 18px 6px 18px; }
+.btn { border-radius: 6px 16px 6px 16px; }
+.hub-panel, .settings-group, .player-preview-panel, .player-editor-panel { border-radius: 6px 22px 6px 22px; }
+.shop-card { border-radius: 4px 16px 4px 16px; transition: transform .15s ease, box-shadow .15s ease; }
+.shop-card:hover { transform: translateY(-3px); box-shadow: 0 12px 24px rgba(27,134,255,.25); }
