@@ -298,6 +298,13 @@
     renderHub();
     $('#muteBtn').textContent = app.muted ? '🔇 Sonido' : '🔊 Sonido';
     R.booMode = !!(app.shop && app.shop.booMode);
+    const hn = $('#homeName'), hs = $('#homeStats');
+    if (hn) hn.textContent = String(app.name || 'Jugador').toUpperCase();
+    if (hs && app.shop) {
+      const s = app.shop.stats || {};
+      const cell = (n, l) => '<div><b>' + (n || 0) + '</b><span>' + l + '</span></div>';
+      hs.innerHTML = cell(s.wins, 'VICTORIAS') + cell(s.threes, 'TRIPLES') + cell(s.dunks, 'MATES') + cell(s.blocks, 'TAPONES') + '<div class="coins"><b>' + app.shop.coins + '</b><span>MONEDAS</span></div>';
+    }
     const srcSel = $('#localSport');
     if (srcSel && !app._sportSynced) { app._sportSynced = true; srcSel.value = app.sport; const dv = $('#localSportValue'); const op = srcSel.options[srcSel.selectedIndex]; if (dv && op) dv.textContent = op.textContent.trim(); }
     const sportLabel = app.sport === 'football' ? 'fútbol' : 'baloncesto';
@@ -1528,6 +1535,7 @@
     const hub = $('.mode-hub');
     const heading = $('[data-menu-section="play"] > .page-heading');
     if (hub) hub.classList.toggle('hidden', !isHome);
+    const hc = $('#homeCard'); if (hc) hc.classList.toggle('hidden', !isHome);
     if (heading) heading.classList.toggle('hidden', !isHome);
     document.querySelectorAll('[data-menu-subsection]').forEach((section) => {
       section.classList.toggle('hidden', section.dataset.menuSubsection !== page);
@@ -1592,6 +1600,8 @@
         }
       }
     } else if (app.screen === 'menu') {
+      const hcv = $('#homeCv');
+      if (hcv && hcv.offsetParent) { const look = previewLook(); R.drawPreview(hcv, look.char, app.team, t, app.animations, look.cust, { angle: 0.55 + Math.sin(t * 0.7) * 0.4 }); }
       const cv = $('#prevCv');
       if (cv) { const look = previewLook(); R.drawPreview(cv, look.char, app.team, t, app.animations, look.cust, pv); }
       const sp2 = $('#standsPv');

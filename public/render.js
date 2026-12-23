@@ -1430,7 +1430,7 @@
       if (!opt.expression && customization.face !== 'beard') { ctx.strokeStyle = shade(ch.skin, 0.5); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(6, -76.4); ctx.quadraticCurveTo(9, -75.4, 11.6, -76.6); ctx.stroke(); }
     }
     ctx.strokeStyle = shade(ch.skin, 0.6); ctx.lineWidth = 1; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(11.5, -83); ctx.quadraticCurveTo(14.2, -80, 12.4, -78.6); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(11.8, -82); ctx.quadraticCurveTo(13.4, -80.6, 12.2, -79.6); ctx.stroke();
     if (customization.face === 'shades') {
       ctx.fillStyle = '#172234'; rr(ctx, 5, -88, 15, 7, 2); ctx.fill();
       ctx.strokeStyle = '#baf7ff'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(7, -86); ctx.lineTo(12, -86); ctx.stroke();
@@ -1458,13 +1458,24 @@
     // brazo cercano
     jointLimb(ctx, sx + 4, sy + 1, nh[0], nh[1], 8.2, ch.skin, -1.5, 3.5);
     ctx.fillStyle = ch.skin; ctx.beginPath(); ctx.arc(sx + 4, sy + 1, 5.4, 0, TAU); ctx.fill();
-    ctx.fillStyle = ch.skin; ctx.beginPath(); ctx.ellipse(nh[0], nh[1] + 1, 5.2, 6.2, 0.15, 0, TAU); ctx.fill();
+    ctx.fillStyle = ch.skin; ctx.beginPath(); ctx.ellipse(nh[0], nh[1] + 0.5, 3.4, 3.8, 0.15, 0, TAU); ctx.fill();
     {
-      const hdx = nh[0] - (sx + 4), hdy = nh[1] - (sy + 1), hl = Math.hypot(hdx, hdy) || 1, ux = hdx / hl, uy = hdy / hl;
-      ctx.strokeStyle = ch.skin; ctx.lineWidth = 2; ctx.lineCap = 'round';
-      for (let fi = -2; fi <= 1; fi++) { const ang = Math.atan2(uy, ux) + fi * 0.3 + 0.15; ctx.beginPath(); ctx.moveTo(nh[0] + ux * 3, nh[1] + uy * 3); ctx.lineTo(nh[0] + ux * 3 + Math.cos(ang) * 6.5, nh[1] + uy * 3 + Math.sin(ang) * 6.5); ctx.stroke(); }
-      ctx.strokeStyle = shade(ch.skin, 0.8); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(nh[0] - uy * 3.5 - ux * 5, nh[1] + ux * 3.5 - uy * 5); ctx.lineTo(nh[0] + uy * 3.5 - ux * 5, nh[1] - ux * 3.5 - uy * 5); ctx.stroke();
-      ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(nh[0] - uy * 4 - ux * 6.5, nh[1] + ux * 4 - uy * 6.5); ctx.lineTo(nh[0] + uy * 4 - ux * 6.5, nh[1] - ux * 4 - uy * 6.5); ctx.stroke();
+      // mano natural: muñeca, palma, cuatro dedos largos algo curvados y pulgar aparte (dibujada en el eje del antebrazo)
+      const hdx = nh[0] - (sx + 4), hdy = nh[1] - (sy + 1), ang = Math.atan2(hdy, hdx);
+      const skin = ch.skin, dark = shade(skin, 0.78);
+      ctx.save(); ctx.translate(nh[0], nh[1]); ctx.rotate(ang);
+      ctx.fillStyle = '#fff'; ctx.fillRect(-4.2, -3.8, 3.2, 7.6);                        // muñequera
+      ctx.fillStyle = skin; ctx.beginPath(); ctx.moveTo(-1, -3.4); ctx.quadraticCurveTo(3.5, -4.4, 6.4, -3); ctx.lineTo(6.4, 3); ctx.quadraticCurveTo(3.5, 4.4, -1, 3.4); ctx.closePath(); ctx.fill();
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      const fl = [5.6, 6.6, 6.2, 4.8], fy = [-2.5, -0.85, 0.85, 2.5], sp = [-0.16, -0.05, 0.06, 0.18];
+      for (let i = 0; i < 4; i++) {
+        const x0 = 6, y0 = fy[i], x1 = x0 + fl[i] * Math.cos(sp[i]) * 0.7, y1 = y0 + fl[i] * Math.sin(sp[i]), x2 = x0 + fl[i] * Math.cos(sp[i] * 1.6) + 0.5, y2 = y1 + (i < 2 ? -0.7 : 0.8) + sp[i] * 2;
+        ctx.strokeStyle = dark; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(x1, y1, x2, y2); ctx.stroke();
+        ctx.strokeStyle = skin; ctx.lineWidth = 1.9; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(x1, y1, x2, y2); ctx.stroke();
+      }
+      ctx.strokeStyle = dark; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(1.5, 3); ctx.quadraticCurveTo(4, 6.4, 7.4, 6.8); ctx.stroke();   // pulgar
+      ctx.strokeStyle = skin; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(1.5, 3); ctx.quadraticCurveTo(4, 6.2, 7.2, 6.6); ctx.stroke();
+      ctx.restore();
     }
     if (Number.isFinite(opt.floorSalute) && opt.floorSalute > 0.12) {
       ctx.strokeStyle = ch.skin; ctx.lineWidth = 2.8; ctx.lineCap = 'round';
@@ -2534,16 +2545,16 @@
     ctx.clearRect(0, 0, cv.width, cv.height);
     const angle = view && view.angle != null ? view.angle : 0;
     let c = Math.cos(angle);
-    if (Math.abs(c) < 0.16) c = c < 0 ? -0.16 : 0.16;
+    if (Math.abs(c) < 0.42) c = c < 0 ? -0.42 : 0.42;
     ctx.save();
     // plataforma
     const cx = cv.width / 2, base = cv.height - 36;
     const g = ctx.createRadialGradient(cx, base, 4, cx, base, cv.width * 0.42);
-    g.addColorStop(0, 'rgba(255,211,77,.55)'); g.addColorStop(1, 'rgba(255,211,77,0)');
+    g.addColorStop(0, 'rgba(27,134,255,.55)'); g.addColorStop(1, 'rgba(27,134,255,0)');
     ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(cx, base + 8, cv.width * 0.42, 24, 0, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = 'rgba(255,255,255,.28)'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.ellipse(cx, base + 8, cv.width * 0.3, 14, 0, 0, Math.PI * 2); ctx.stroke();
-    const k = Math.min(cv.width / 300, cv.height / 360) * 2.35;
+    const k = Math.min(cv.width / 300, cv.height / 360) * 2.9;
     ctx.translate(cx, base); ctx.scale(k * c, k);
     ctx.translate(0, -FLOOR);
     const p = { x: 0, y: FLOOR, vx: 0, vy: 0, f: 1, b: 0, sh: 0, st: 0, du: 0, fk: 0, dh: 0, sl: 0, sn: 0, sa: 0, m: 0 };

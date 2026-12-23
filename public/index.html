@@ -44,6 +44,19 @@
             <span class="mode-tile-icon">🌐</span><strong>ONLINE</strong><small>Juega con amigos mediante una party.</small><span class="mode-tile-cta">VER MODOS →</span>
           </button>
         </div>
+        <div class="home-card" id="homeCard">
+          <canvas id="homeCv" width="300" height="340"></canvas>
+          <div class="home-info">
+            <span class="home-kicker">TU JUGADOR</span>
+            <h3 id="homeName">JUGADOR</h3>
+            <div class="home-stats" id="homeStats"></div>
+            <div class="home-actions">
+              <button class="btn primary" type="button" data-act="quick-cpu">Partida rápida</button>
+              <button class="btn" type="button" data-act="training">Entrenamiento</button>
+              <button class="btn ghost" type="button" data-menu-page="player">Personalizar</button>
+            </div>
+          </div>
+        </div>
         <section class="menu-subpage hidden" data-menu-subsection="local">
           <button class="back-link" type="button" data-menu-subpage="home">← Volver a Jugar</button>
           <div class="page-heading"><span>PARTIDAS LOCALES</span><h2>Configura tu partido</h2><p>Elige las reglas y empieza a jugar contra la CPU.</p></div>
@@ -212,6 +225,6 @@
 <script src="football.js"></script>
 <script src="render.js"></script>
 <script src="icons.js?v=1"></script>
-<script src="client.js?v=hub-107"></script>
+<script src="client.js?v=hub-108"></script>
 </body>
 </html>
