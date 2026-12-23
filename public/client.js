@@ -1084,12 +1084,17 @@
     const win = g.winner === 0;
     R.sfx(win ? 'win' : 'lose');
     const reward = L.training ? 0 : rewardMatch(win, 'local:' + (L.matchKey || L.g.t));
-    const rewardHtml = reward ? '<p class="match-reward">+🪙 ' + reward + ' monedas</p>' : '';
-    const sc = g.scores[0] + ' – ' + g.scores[1];
     if (L.kind === 'tourney') { ltAfterMatch(win, g.scores.slice()); return; }
-    showPanel('<div class="panel"><h2 class="' + (win ? 'win' : 'lose') + '">' + (win ? '¡Victoria!' : 'Derrota') + '</h2><div class="score">' + sc + '</div>' +
-      '<p>' + esc(teamName(L.info, 0)) + ' vs ' + esc(teamName(L.info, 1)) + '</p>' + rewardHtml +
-      '<button class="btn primary" data-act="local-rematch">Revancha</button><button class="btn" data-act="exit-local">Salir al menú</button></div>');
+    showPanel(endCardHTML(win, g.scores[0], g.scores[1], teamName(L.info, 0), teamName(L.info, 1), reward, L.sport === 'football'));
+  }
+  // Tarjeta de resultado de partido (estilo retransmisión): banda de resultado, marcador por equipos y premio.
+  function endCardHTML(win, s0, s1, n0, n1, reward, football) {
+    const ico = football ? 'soccer' : 'ball';
+    return '<div class="panel end-card ' + (win ? 'is-win' : 'is-lose') + '">' +
+      '<div class="end-banner"><span class="end-kicker">' + (football ? 'FÚTBOL' : 'BALONCESTO') + ' · FINAL</span><h2>' + (win ? '¡VICTORIA!' : 'DERROTA') + '</h2></div>' +
+      '<div class="end-score"><div class="end-team me"><span>' + esc(n0) + '</span><b>' + s0 + '</b></div><div class="end-vs">' + Icons.svg(ico) + '</div><div class="end-team"><span>' + esc(n1) + '</span><b>' + s1 + '</b></div></div>' +
+      (reward ? '<div class="end-reward">' + Icons.svg('coin') + '<b>+' + reward + '</b> monedas</div>' : '') +
+      '<div class="end-actions"><button class="btn primary" data-act="local-rematch">Revancha</button><button class="btn" data-act="exit-local">Salir al menú</button></div></div>';
   }
 
   // ------------------------------------------------------- torneo local (vs CPU)
