@@ -83,6 +83,7 @@
   R.narratorMoments = narratorMoments;
   // ---- Comentarista: voz + subtítulos. Prioridad 1 = detalle, 2 = jugada, 3 = canasta/poder (grita e interrumpe).
   const say = { busyUntil: 0, prio: 0, lastMinor: 0, lastMid: 0, timer: null };
+  R.opts = { subs: true, shake: true, flash: true, fps: false, narRate: 1 };
   R.onSubtitle = null; R.canSpeak = () => narratorOn;
   R.say = (text, o) => {
     o = o || {};
@@ -102,12 +103,16 @@
     if (muted || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return true;
     const utterance = new window.SpeechSynthesisUtterance(shown);
     const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+    // Voz SIEMPRE masculina: se busca una voz masculina conocida; si no, cualquiera que no sea femenina, y el tono se baja siempre.
+    const FEM = /\b(female|woman|zira|samantha|victoria|karen|moira|tessa|fiona|susan|hazel|helena|linda|heather|catherine|allison|ava|serena|kate|jenny|aria|emma|michelle|sara|paulina|monica|marisol|lucia|laura|elena|google us english)\b/i;
+    const MALE = /\b(male|david|daniel|alex|fred|guy|tom|james|lee|george|matthew|aaron|mark|ryan|eric|brian|christopher|roger|steffan|davis|jason|tony|arthur|oliver|rishi|jorge|diego|pablo|carlos|juan|enrique|andres)\b/i;
     const english = voices.filter((voice) => /^en([_-]|$)/i.test(voice.lang));
-    const maleVoice = english.find((voice) => voice.gender === 'male' || /\b(male|david|daniel|alex|fred|guy|tom|james|lee|george|matthew|aaron|mark)\b/i.test(voice.name));
-    utterance.voice = maleVoice || english[0] || voices[0] || null;
+    const pool = english.length ? english : voices;
+    const maleVoice = pool.find((voice) => voice.gender === 'male' || (MALE.test(voice.name) && !FEM.test(voice.name))) || pool.find((voice) => !FEM.test(voice.name));
+    utterance.voice = maleVoice || pool[0] || null;
     utterance.lang = utterance.voice && utterance.voice.lang ? utterance.voice.lang : 'en-US';
-    utterance.rate = rate;
-    utterance.pitch = o.pitch || (shout ? 1.05 : 0.98);
+    utterance.rate = rate * ((R.opts && R.opts.narRate) || 1);
+    utterance.pitch = shout ? 0.82 : 0.72; // grave siempre, también para frases con tono alto pedido
     utterance.volume = 1;
     if (prio >= 2 || window.speechSynthesis.speaking) window.speechSynthesis.cancel();
     window.speechSynthesis.speak(utterance);
@@ -1799,7 +1804,7 @@
       ctx.fillStyle = t.col; ctx.fillText(t.txt, t.x, y);
     }
     ctx.restore();
-    if (R.fx.flash > 0) { ctx.save(); ctx.globalAlpha = R.fx.flash * 0.35; ctx.fillStyle = R.fx.flashCol; ctx.fillRect(0, 0, W, H); ctx.restore(); }
+    if (R.fx.flash > 0 && R.opts.flash) { ctx.save(); ctx.globalAlpha = R.fx.flash * 0.35; ctx.fillStyle = R.fx.flashCol; ctx.fillRect(0, 0, W, H); ctx.restore(); }
   };
 
   R.bigText = function (ctx, txt, sub, col) {
@@ -2507,7 +2512,7 @@
     }
     ctx.save();
     R.cineBegin(ctx, s, dt || 0.016);
-    if (f.shake > 0) ctx.translate((Math.random() - 0.5) * f.shake, (Math.random() - 0.5) * f.shake);
+    if (f.shake > 0 && R.opts.shake) ctx.translate((Math.random() - 0.5) * f.shake, (Math.random() - 0.5) * f.shake);
     R.drawCourt(ctx, v.t, v.info);
     drawSpecialEnvironment(ctx, s.sp);
     R.drawHoopBack(ctx, 0, f.boardBreak && f.boardBreak.side === 0 && f.boardBreak.t < 1.05);

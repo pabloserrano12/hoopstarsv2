@@ -104,10 +104,11 @@
       <section class="menu-page hidden" data-menu-section="options">
         <div class="page-heading"><span>PREFERENCIAS</span><h2>Ajustes</h2><p>Configura HoopStars a tu gusto.</p></div>
         <div class="settings-layout">
-          <article class="settings-group"><div class="settings-group-title"><span>🔊</span><div><b>Audio</b><small>Sonido del juego.</small></div></div><button class="btn ghost" data-act="mute" id="muteBtn">🔊 Sonido</button></article>
-          <article class="settings-group"><div class="settings-group-title"><span>⌨️</span><div><b>Controles</b><small>Consulta las teclas para jugar.</small></div></div><button class="btn ghost" data-act="controls">Ver controles</button></article>
-          <article class="settings-group"><div class="settings-group-title"><span>🎚️</span><div><b>Volumen</b><small>Efectos de sonido y narrador.</small></div></div><label class="range-row"><input type="range" id="volumeRange" min="0" max="100" step="5" value="80" aria-label="Volumen"><output id="volumeOut">80%</output></label><label class="check-row"><input type="checkbox" id="narratorChk" checked> Narrador activado</label></article>
+          <article class="settings-group"><div class="settings-group-title"><span>🔊</span><div><b>Audio</b><small>Sonido y volumen general.</small></div></div><button class="btn ghost" data-act="mute" id="muteBtn">🔊 Sonido</button><label class="range-row"><input type="range" id="volumeRange" min="0" max="100" step="5" value="80" aria-label="Volumen"><output id="volumeOut">80%</output></label></article>
+          <article class="settings-group"><div class="settings-group-title"><span>🎙️</span><div><b>Comentarista</b><small>Voz masculina, siempre.</small></div></div><label class="switch-row"><span>Narrador con voz</span><input type="checkbox" id="narratorChk" checked><i></i></label><label class="switch-row"><span>Subtítulos</span><input type="checkbox" id="subsChk" checked><i></i></label><label class="range-row"><input type="range" id="narRate" min="0.8" max="1.3" step="0.05" value="1" aria-label="Velocidad del narrador"><output id="narRateOut">1×</output></label><button class="btn ghost" type="button" id="narTest">▶ Probar voz</button></article>
+          <article class="settings-group"><div class="settings-group-title"><span>✨</span><div><b>Efectos visuales</b><small>Para jugar más cómodo.</small></div></div><label class="switch-row"><span>Sacudida de cámara</span><input type="checkbox" id="shakeChk" checked><i></i></label><label class="switch-row"><span>Destellos de pantalla</span><input type="checkbox" id="flashChk" checked><i></i></label><label class="switch-row"><span>Mostrar FPS</span><input type="checkbox" id="fpsChk"><i></i></label></article>
           <article class="settings-group"><div class="settings-group-title"><span>🎨</span><div><b>Modo daltónico</b><small>Corrige los colores de todo el juego.</small></div></div><label class="editor-field">Tipo<select id="cbMode"><option value="none">Desactivado</option><option value="protanopia">Protanopia (rojo)</option><option value="deuteranopia">Deuteranopia (verde)</option><option value="tritanopia">Tritanopia (azul)</option></select></label></article>
+          <article class="settings-group wide"><div class="settings-group-title"><span>⌨️</span><div><b>Controles</b><small>Consulta las teclas para jugar.</small></div></div><button class="btn ghost" data-act="controls">Ver controles</button></article>
         </div>
       </section>
     </main>
@@ -172,6 +173,7 @@
 <section id="game" class="screen hidden">
   <div id="stage">
     <canvas id="cv" width="960" height="540"></canvas>
+    <div id="fpsBadge" class="fps-badge hidden"></div>
     <div id="subs" class="hidden" aria-live="polite"></div>
     <div id="overlay" class="hidden"></div>
     <div id="hud-top">
@@ -225,6 +227,6 @@
 <script src="football.js"></script>
 <script src="render.js"></script>
 <script src="icons.js?v=1"></script>
-<script src="client.js?v=hub-109"></script>
+<script src="client.js?v=hub-112"></script>
 </body>
 </html>

@@ -881,7 +881,7 @@
   const subsEl = () => $('#subs');
   R.onSubtitle = (text, o) => {
     const el = subsEl(); if (!el) return;
-    if (!text) { el.classList.add('hidden'); return; }
+    if (!text || !R.opts.subs) { el.classList.add('hidden'); return; }
     el.textContent = text; el.classList.toggle('shout', !!(o && o.shout)); el.classList.remove('hidden');
   };
   const pickLine = (() => { const last = {}; return (key, list) => { let i = Math.floor(Math.random() * list.length); if (list.length > 1 && i === last[key]) i = (i + 1) % list.length; last[key] = i; return list[i]; }; })();
@@ -1312,11 +1312,15 @@
   $('#pMode').addEventListener('change', (e) => send({ t: 'party_set', mode: +e.target.value }));
   $('#pSport').addEventListener('change', (e) => send({ t: 'party_set', sport: e.target.value }));
   // ---- ajustes reales (se guardan aparte del perfil)
-  const settings = { volume: 80, narrator: true, cb: 'none' };
+  const settings = { volume: 80, narrator: true, cb: 'none', subs: true, shake: true, flash: true, fps: false, narRate: 1 };
   try { Object.assign(settings, JSON.parse(localStorage.getItem('hoopstars.settings') || '{}')); } catch (e) { /* ignore */ }
   if (!settings.narratorV2) { settings.narrator = true; settings.narratorV2 = true; try { localStorage.setItem('hoopstars.settings', JSON.stringify(settings)); } catch (e) { /* ignore */ } } // el comentarista con voz nace activado
   function applySettings(save) {
     R.setVolume(settings.volume / 100); R.setNarrator(settings.narrator);
+    Object.assign(R.opts, { subs: settings.subs !== false, shake: settings.shake !== false, flash: settings.flash !== false, fps: !!settings.fps, narRate: +settings.narRate || 1 });
+    for (const [id, k] of [['subsChk', 'subs'], ['shakeChk', 'shake'], ['flashChk', 'flash'], ['fpsChk', 'fps']]) { const el = $('#' + id); if (el) el.checked = k === 'fps' ? !!settings.fps : settings[k] !== false; }
+    const nr = $('#narRate'), nro = $('#narRateOut'); if (nr) nr.value = settings.narRate; if (nro) nro.textContent = (+settings.narRate).toFixed(2).replace(/0$/, '') + '×';
+    const fb = $('#fpsBadge'); if (fb && !settings.fps) fb.classList.add('hidden');
     document.documentElement.style.filter = settings.cb === 'none' ? '' : 'url(#cb-' + settings.cb + ')';
     const v = $('#volumeRange'), o = $('#volumeOut'), n = $('#narratorChk'), c = $('#cbMode');
     if (v) v.value = settings.volume; if (o) o.textContent = settings.volume + '%';
@@ -1325,6 +1329,9 @@
   }
   $('#volumeRange').addEventListener('input', (e) => { settings.volume = +e.target.value; applySettings(true); R.unlock(); R.sfx('score'); });
   $('#narratorChk').addEventListener('change', (e) => { settings.narrator = e.target.checked; applySettings(true); });
+  for (const [id, k] of [['subsChk', 'subs'], ['shakeChk', 'shake'], ['flashChk', 'flash'], ['fpsChk', 'fps']]) $('#' + id).addEventListener('change', (e) => { settings[k] = e.target.checked; applySettings(true); });
+  $('#narRate').addEventListener('input', (e) => { settings.narRate = +e.target.value; applySettings(true); });
+  $('#narTest').addEventListener('click', () => { R.unlock(); R.say('And that is how you play the game!', { prio: 3, shout: true }); });
   $('#cbMode').addEventListener('change', (e) => { settings.cb = e.target.value; applySettings(true); });
   applySettings(false);
 
@@ -1623,8 +1630,10 @@
     if (pv.auto && !pv.drag) pv.angle += 0.012;
     const sp = $('#shopPv');
     if (sp && !$('#modal').classList.contains('hidden')) { const look = previewLook(); R.drawPreview(sp, look.char, app.team, t, app.animations, look.cust, pv); }
+    if (R.opts.fps) { fpsN++; if (t - fpsT >= 0.5) { const fb = $('#fpsBadge'); if (fb) { fb.textContent = Math.round(fpsN / (t - fpsT)) + ' FPS'; fb.classList.remove('hidden'); } fpsN = 0; fpsT = t; } }
     requestAnimationFrame(frame);
   }
+  let fpsN = 0, fpsT = 0;
 
   document.addEventListener('pointerdown', (e) => {
     const cv = e.target.closest && e.target.closest('canvas.rot-canvas, #prevCv');

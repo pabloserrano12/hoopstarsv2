@@ -147,7 +147,7 @@ test('score and block narration prefers an English male voice with emphatic deli
     R.setMuted(false);
     for (const kind of ['two', 'three', 'dunk', 'block']) R.narrate(kind, 0);
     assert.equal(spoken.length, 4);
-    assert.ok(spoken.every((utterance) => utterance.voice === maleVoice && utterance.volume === 1 && utterance.pitch > 0.9 && utterance.rate > 1));
+    assert.ok(spoken.every((utterance) => utterance.voice === maleVoice && utterance.volume === 1 && utterance.pitch < 0.9 && utterance.pitch > 0.5 && utterance.rate > 1));
     assert.ok(spoken.some((utterance) => utterance.text === 'POSTERIZED!!'));
     assert.ok(spoken.some((utterance) => utterance.text === 'REJECTED!'));
   } finally {
