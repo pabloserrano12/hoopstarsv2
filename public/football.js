@@ -547,6 +547,11 @@
         ctx.moveTo(a.x, a.y); ctx.lineTo(a.x, a.y - h(a)); ctx.lineTo(b.x, b.y - h(b)); ctx.lineTo(b.x, b.y); ctx.stroke();
       }
     };
+    if (typeof window !== 'undefined' && window.Xmas && window.Xmas.active()) {
+      // abetos al fondo del campo y guirnalda colgada sobre la valla
+      [LEFT + 70, W / 2 - 150, W / 2 + 150, RIGHT - 70].forEach((x, i) => { const q = proj(x, TOP + 4); window.Xmas.tree(ctx, tNow + i, q.x, q.y, 130 * q.sc); });
+      window.Xmas.garland(ctx, tNow, -20, W + 20, horizon - 62, 14);
+    }
     drawGoal(-1, false); drawGoal(1, false);
 
     // Entidades ordenadas por profundidad
@@ -660,6 +665,7 @@
       ctx.strokeText('¡GOOOOL!', 0, 0); ctx.fillText('¡GOOOOL!', 0, 0);
       ctx.font = '800 18px Arial'; ctx.fillStyle = '#fff'; ctx.fillText(nm.toUpperCase(), 0, 30); ctx.restore();
     }
+    if (typeof window !== 'undefined' && window.Xmas && window.Xmas.active()) window.Xmas.snow(ctx, tNow, W, H, 90, 0.8);
     // Marcador y cronómetro estilo retransmisión (mismo diseño que el baloncesto)
     ctx.save();
     const HF = '"Barlow Condensed","Arial Narrow",Arial,sans-serif';

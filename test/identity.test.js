@@ -34,3 +34,7 @@ test('saved players: always five sanitized slots without crowd or calls', () => 
   assert.strictEqual(slots[1], null);
   assert.deepStrictEqual(Sim.normalizePlayer(slots[0]), slots[0]);
 });
+test('christmas decoration runs from December 1st to January 31st', () => {
+  const Xmas = require('../public/xmas.js');
+  for (const [y, m, d, on] of [[2026, 10, 30, false], [2026, 11, 1, true], [2026, 11, 31, true], [2027, 0, 31, true], [2027, 1, 1, false]]) assert.strictEqual(Xmas.inSeason(new Date(y, m, d, 12)), on);
+});

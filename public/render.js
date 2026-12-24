@@ -891,6 +891,7 @@
           ctx.fillStyle = c.team.c1; ctx.beginPath(); ctx.moveTo(0, -21); ctx.lineTo(12, -17); ctx.lineTo(0, -12); ctx.closePath(); ctx.fill(); ctx.restore();
         }
       }
+      if (!mascot && c.index % 3 === 1 && typeof window !== 'undefined' && window.Xmas && window.Xmas.active()) window.Xmas.santaHat(ctx, c.x, c.y - 4 + bob, 6);
       if (c.signText) {
         const signY = c.y - 36 + bob;
         ctx.save();
@@ -1004,7 +1005,8 @@
       ctx.fillStyle = '#fff'; ctx.shadowColor = '#fff6d0'; ctx.shadowBlur = 14; ctx.beginPath(); ctx.arc(x, 5, 5, 0, TAU); ctx.fill(); ctx.shadowBlur = 0;
     }
     ctx.fillStyle = 'rgba(8,14,40,.75)'; ctx.fillRect(0, 0, W, 10);
-    for (let i = 0; i < 24; i++) {
+    const xmas = typeof window !== 'undefined' && window.Xmas && window.Xmas.active() ? window.Xmas : null;
+    for (let i = 0; i < 24 && !xmas; i++) {
       const px = 20 + i * 40, sag = Math.sin(i / 23 * Math.PI) * 14, sw = Math.sin(t * 2 + i) * 2;
       ctx.fillStyle = ['#ff3d71', '#ffd34d', '#ffffff', '#35c4ff'][i % 4]; ctx.beginPath(); ctx.moveTo(px - 8, 10 + sag * 0.3); ctx.lineTo(px + 8, 10 + sag * 0.3); ctx.lineTo(px + sw, 28 + sag * 0.3); ctx.closePath(); ctx.fill();
     }
@@ -1073,6 +1075,13 @@
     ctx.beginPath(); ctx.ellipse(W / 2, FLOOR + 22, 60, 20, 0, 0, TAU); ctx.stroke();
     ctx.fillStyle = 'rgba(24,110,230,.28)'; ctx.beginPath(); ctx.ellipse(W / 2, FLOOR + 22, 56, 17, 0, 0, TAU); ctx.fill();
     ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.font = 'italic 900 15px "Barlow Condensed",Arial,sans-serif'; ctx.textAlign = 'center'; ctx.fillText('HOOPSTARS', W / 2, FLOOR + 27);
+    if (xmas) {
+      // árboles y regalos al fondo de la pista, guirnalda arriba y nieve al borde
+      xmas.tree(ctx, t, 250, FLOOR - 56, 112); xmas.tree(ctx, t + 2, 710, FLOOR - 56, 112); xmas.tree(ctx, t + 4, W / 2, FLOOR - 56, 150);
+      [[205, 24, '#e0243d', '#ffd34d'], [293, 18, '#1b86ff', '#ffffff'], [432, 22, '#22a35c', '#ff4d5e'], [530, 28, '#e0243d', '#ffffff'], [668, 19, '#8a4bd6', '#ffd34d'], [755, 25, '#1b86ff', '#ffd34d']].forEach(([x, s, box, rib]) => xmas.gift(ctx, x, FLOOR - 52, s, box, rib));
+      xmas.garland(ctx, t, 0, W, 180, 18);
+      xmas.drift(ctx, W, H - 7, 10);
+    }
   };
 
   R.drawHoopBack = function (ctx, k, broken) {
@@ -2526,6 +2535,7 @@
     }
     R.drawBall(ctx, heldAtHand(s.b, handOut), v.t);
     R.drawHoopFront(ctx, 0, f.netT[0]); R.drawHoopFront(ctx, 1, f.netT[1]);
+    if (window.Xmas && window.Xmas.active()) window.Xmas.snow(ctx, v.t, W, H, 70, 0.7);
     R.drawFx(ctx);
     drawBoardShards(ctx, f.boardBreak);
     ctx.restore();
