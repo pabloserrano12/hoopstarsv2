@@ -24,3 +24,13 @@ test('rival colors are separated', () => {
   const r = Sim.separateTeams([{ team: 0, side: 0, customization: { identity: { c1: '#ff0000' } } }, { team: 1, side: 1, customization: { identity: { c1: '#fe0101' } } }]);
   assert.notStrictEqual(r[1].customization.identity.c1, '#fe0101');
 });
+test('saved players: always five sanitized slots without crowd or calls', () => {
+  assert.deepStrictEqual(Sim.normalizeSavedPlayers(undefined), [null, null, null, null, null]);
+  const slots = Sim.normalizeSavedPlayers([{ name: '<Ana>', char: 3, customization: { jersey: 'classic', hairStyle: 'afro' } }, null, 'x', {}, {}, {}]);
+  assert.strictEqual(slots.length, 5);
+  assert.strictEqual(slots[0].name, 'Ana');
+  assert.strictEqual(slots[0].customization.hairStyle, 'afro');
+  assert.ok(!('stands' in slots[0].customization) && !('calls' in slots[0].customization));
+  assert.strictEqual(slots[1], null);
+  assert.deepStrictEqual(Sim.normalizePlayer(slots[0]), slots[0]);
+});

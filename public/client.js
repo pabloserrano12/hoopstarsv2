@@ -90,6 +90,7 @@
     customization: Sim.normalizeCustomization(),
     shopCategory: 'uniforms', shopCallKind: 'two',
     rewardGuard: null,
+    saved: Sim.normalizeSavedPlayers(), slot: null,
   };
 
   function normalizeShop(value) {
@@ -137,10 +138,12 @@
       app.team = (p.team | 0) % TEAMS.length;
       app.buildMode = p.buildMode === 'custom' ? 'custom' : 'preset';
       app.build = Sim.normalizeBuild(p.build);
-      app.animations = Sim.normalizeAnimations(Object.assign({}, p.animations, { pack: 'neon' }));
+      app.animations = Sim.normalizeAnimations(p.animations);
       app.muted = !!p.muted;
       app.customization = Sim.normalizeCustomization(p.customization);
       app.shop = normalizeShop(p.shop);
+      app.saved = Sim.normalizeSavedPlayers(p.saved);
+      app.slot = validSlot(p.slot);
       if (app.buildMode === 'custom' && !app.shop.owned.includes('builds:my-build')) app.buildMode = 'preset';
     } catch (e) { /* ignore */ }
     if (!app.name) app.name = 'Jugador' + (100 + Math.floor(Math.random() * 900));
@@ -148,15 +151,16 @@
   }
   function saveProfile() {
     const customBuild = app.buildMode === 'custom';
-    try { localStorage.setItem('hoopstars.profile', JSON.stringify({ name: app.name, char: app.char, team: app.team, sport: app.sport, buildMode: app.buildMode, build: app.build, animations: app.animations, muted: app.muted, shop: app.shop, customization: app.customization })); } catch (e) { /* ignore */ }
+    try { localStorage.setItem('hoopstars.profile', JSON.stringify({ name: app.name, char: app.char, team: app.team, sport: app.sport, buildMode: app.buildMode, build: app.build, animations: app.animations, muted: app.muted, shop: app.shop, customization: app.customization, saved: app.saved, slot: app.slot })); } catch (e) { /* ignore */ }
     send({ t: 'profile', name: app.name, char: app.char, team: app.team, customBuild, build: app.build, animations: app.animations, customization: app.customization });
     syncAccountProfile();
+    updateSlotBar();
   }
   function accountProfileData() {
     return {
       name: app.name, char: app.char, team: app.team, sport: app.sport,
       buildMode: app.buildMode, build: app.build, animations: app.animations, muted: app.muted,
-      shop: app.shop, customization: app.customization,
+      shop: app.shop, customization: app.customization, saved: app.saved, slot: app.slot,
     };
   }
   let accountSyncT = null;
@@ -182,9 +186,11 @@
     app.team = ((profile.team | 0) % TEAMS.length + TEAMS.length) % TEAMS.length;
     app.buildMode = profile.buildMode === 'custom' ? 'custom' : 'preset';
     app.build = Sim.normalizeBuild(profile.build);
-    app.animations = Sim.normalizeAnimations(Object.assign({}, profile.animations, { pack: 'neon' }));
+    app.animations = Sim.normalizeAnimations(profile.animations);
     app.muted = !!profile.muted;
     app.shop = normalizeShop(profile.shop);
+    // Cuentas antiguas sin ranuras: se conservan las de este dispositivo.
+    if (profile.saved) { app.saved = Sim.normalizeSavedPlayers(profile.saved); app.slot = validSlot(profile.slot); }
     if (app.buildMode === 'custom' && !app.shop.owned.includes('builds:my-build')) app.buildMode = 'preset';
     app.customization = Sim.normalizeCustomization(profile.customization);
     R.setMuted(app.muted);
@@ -467,8 +473,63 @@
   function rotControlsHTML() {
     return '<div class="rot-controls"><button type="button" class="mini" data-rot-step="-1" aria-label="Girar a la izquierda">⟲</button><button type="button" class="mini" data-rot-auto aria-label="Giro automático">⟳ auto</button><button type="button" class="mini" data-rot-step="1" aria-label="Girar a la derecha">⟳</button></div><small class="rot-hint">Arrastra para girar al personaje</small>';
   }
+  // ======================================================================= JUGADORES GUARDADOS
+  function validSlot(i) { return Number.isInteger(i) && app.saved[i] ? i : null; }
+  const currentPlayer = () => Sim.normalizePlayer({ name: app.name, char: app.char, team: app.team, buildMode: app.buildMode, build: app.build, animations: app.animations, customization: app.customization });
+  const samePlayer = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const isUnsaved = () => { const now = currentPlayer(); return !app.saved.some((p) => p && samePlayer(p, now)); };
+  function storeSlot(i) {
+    app.saved[i] = currentPlayer(); app.slot = i;
+    saveProfile(); renderMenu();
+    toast('Jugador guardado en la ranura ' + (i + 1) + '.');
+  }
+  function loadSlot(i) {
+    const p = app.saved[i]; if (!p) return false;
+    if (isUnsaved() && !confirm('Tu jugador actual tiene cambios sin guardar y se perderán. ¿Cargar «' + p.name + '»?')) return false;
+    const copy = Sim.normalizePlayer(p);
+    app.name = copy.name; app.char = copy.char; app.team = copy.team; app.build = copy.build; app.animations = copy.animations;
+    app.buildMode = copy.buildMode === 'custom' && isOwned('builds', 'my-build') ? 'custom' : 'preset';
+    Object.assign(app.customization, copy.customization);
+    app.slot = i; app.tryOn = null;
+    $('#nameIn').value = app.name;
+    saveProfile(); renderMenu();
+    return true;
+  }
+  function slotAction(action, i) {
+    const p = app.saved[i];
+    if (action === 'save') { if (!p || confirm('¿Reemplazar «' + p.name + '» por tu jugador actual?')) storeSlot(i); }
+    else if (action === 'use') { if (loadSlot(i)) toast('Ahora juegas con ' + p.name + '.'); }
+    else if (action === 'edit') { if (loadSlot(i)) { app.hubSection = 'look'; app.shopCategory = 'uniforms'; renderHub(); toast('Cambia lo que quieras y pulsa «Guardar cambios».'); } }
+    else if (action === 'delete' && p && confirm('¿Borrar «' + p.name + '» de la ranura ' + (i + 1) + '?')) {
+      app.saved[i] = null; if (app.slot === i) app.slot = null;
+      saveProfile(); renderMenu();
+    }
+  }
+  function slotBarHTML() {
+    const p = app.saved[app.slot]; if (!p) return '';
+    const dirty = !samePlayer(p, currentPlayer());
+    return '<div class="stand-save' + (dirty ? ' dirty' : '') + '"><span>Ranura ' + (app.slot + 1) + ' · <b>' + esc(p.name) + '</b> · ' + (dirty ? '● Cambios sin guardar' : '✓ Guardado') + '</span>' +
+      '<button type="button" class="btn primary small" data-slot="save-current"' + (dirty ? '' : ' disabled') + '>Guardar cambios</button></div>';
+  }
+  function updateSlotBar() { const bar = $('#slotBar'); if (bar) bar.innerHTML = slotBarHTML(); }
+  function savedSlotsHTML() {
+    const btn = (action, i, label, cls) => '<button type="button" class="btn small ' + cls + '" data-slot="' + action + '" data-i="' + i + '">' + label + '</button>';
+    const cards = app.saved.map((p, i) => p
+      ? '<div class="slot-card' + (app.slot === i ? ' active' : '') + '"><small>RANURA ' + (i + 1) + '</small><canvas class="slot-pv" width="300" height="360" data-i="' + i + '"></canvas><b>' + esc(p.name) + '</b>' +
+        btn('use', i, 'Usar', 'primary') + btn('edit', i, 'Editar', '') + btn('save', i, 'Reemplazar', 'ghost') + btn('delete', i, 'Borrar', 'ghost') + '</div>'
+      : '<div class="slot-card empty"><small>RANURA ' + (i + 1) + '</small><span class="slot-plus">＋</span><b>Vacía</b>' + btn('save', i, 'Guardar actual', 'primary') + '</div>').join('');
+    return '<div class="hub-panel"><h3>Mis jugadores</h3><p class="hint">Guarda hasta 5 jugadores con su nombre, aspecto, equipo, efecto y habilidades. «Editar» lo carga para que cambies lo que quieras.</p><div class="slot-grid">' + cards + '</div></div>';
+  }
+  function drawSavedSlots() {
+    for (const cv of $$('.slot-pv')) {
+      const p = app.saved[+cv.dataset.i];
+      if (p) R.drawPreview(cv, p.char, p.team, 0, p.animations, p.customization, { angle: 0 });
+    }
+  }
+
   // ======================================================================= MI JUGADOR (hub de 6 secciones)
   const HUB = [
+    { id: 'saved', label: 'Mis jugadores', icon: '💾', groups: [] },
     { id: 'look', label: 'Ropa y apariencia', icon: '👕', groups: [['uniforms', 'Camisetas'], ['shorts', 'Pantalones'], ['shoes', 'Zapatillas'], ['colors', 'Colores'], ['hair', 'Pelo'], ['faces', 'Cara'], ['skin', 'Piel'], ['characters', 'Personaje']] },
     { id: 'stands', label: 'Grada', icon: '🏟️', groups: [['crowd', 'Público']] },
     { id: 'fx', label: 'Efectos', icon: '✨', groups: [['effects', 'Estilo de explosión']] },
@@ -514,6 +575,7 @@
   const seg = (key, current, opts) => '<div class="seg">' + opts.map(([v, l]) => '<button type="button" class="' + (current === v ? 'on' : '') + '" data-stand="' + key + '" data-val="' + v + '">' + l + '</button>').join('') + '</div>';
   function hubSectionBody(sec) {
     const cust = app.customization;
+    if (sec.id === 'saved') return savedSlotsHTML();
     if (sec.id === 'team') {
       const id = cust.identity, eff = Sim.resolveTeam({ team: app.team, customization: cust });
       return '<div class="hub-panel"><h3>Tu equipo</h3><p class="hint">Estos datos salen en el marcador, la camiseta, la grada y las presentaciones.</p>' +
@@ -603,7 +665,8 @@
     $('#hubCoins').innerHTML = '🪙 <b>' + app.shop.coins + '</b> monedas';
     tabs.innerHTML = HUB.map((s) => '<button type="button" class="hub-tab' + (s.id === sec.id ? ' active' : '') + '" data-hub-tab="' + s.id + '"><span>' + s.icon + '</span>' + s.label + '</button>').join('');
     const keepScroll = ($('#hubBody .hub-grid') || {}).scrollTop || 0;
-    body.innerHTML = hubSectionBody(sec);
+    body.innerHTML = '<div id="slotBar">' + slotBarHTML() + '</div>' + hubSectionBody(sec);
+    drawSavedSlots();
     const gr = $('#hubBody .hub-grid'); if (gr) gr.scrollTop = keepScroll;
     body.insertAdjacentHTML('beforeend', '<div class="hub-code"><span class="hub-code-title">CÓDIGOS</span><input id="hubCode" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Introduce un código"><button class="btn small primary" data-act="shop-code">Canjear</button></div>');
     $('#equipSummary').innerHTML = equipSummaryHTML();
@@ -622,6 +685,8 @@
       renderHub();
     });
     root.addEventListener('click', (e) => {
+      const slot = e.target.closest('[data-slot]');
+      if (slot) { if (slot.dataset.slot === 'save-current') storeSlot(app.slot); else slotAction(slot.dataset.slot, +slot.dataset.i); return; }
       const grp = e.target.closest('[data-hub-group]');
       if (grp) { app.shopCategory = grp.dataset.hubGroup; app.tryOn = null; renderHub(); return; }
       const ck = e.target.closest('[data-shop-call-kind]');
@@ -656,6 +721,10 @@
     });
   }
 
+  function partySlotsHTML() {
+    const buttons = app.saved.map((p, i) => p ? '<button type="button" class="call-tab' + (app.slot === i ? ' active' : '') + '" data-use-slot="' + i + '">' + esc(p.name) + '</button>' : '').join('');
+    return buttons ? '<p class="shop-hint">💾 Usar un jugador guardado</p><div class="call-tabs">' + buttons + '</div>' : '';
+  }
   function openShop() {
     const prevScroll = ($('#modal .shop-grid') || {}).scrollTop || 0;
     const labels = {
@@ -689,7 +758,7 @@
       ? '<div class="specials-banner"><span class="specials-sigil">✦</span><div><b>HABILIDADES ESPECIALES</b><small>Equipa una técnica y activa SUPER durante el partido</small></div><span class="specials-sigil">✦</span></div>'
       : '';
     showPanel('<div class="panel shop shop-v2"><div class="shop-stage"><canvas id="shopPv" class="rot-canvas" width="320" height="400"></canvas>' + rotControlsHTML() + '<div class="shop-action">' + shopActionHTML() + '</div></div><div class="shop-side"><h2>Tienda Hoops</h2><p class="shop-wallet"><svg class="currency-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M14.8 8.3c-.6-.7-1.6-1.1-2.8-1.1-1.5 0-2.5.7-2.5 1.8 0 2.8 5.2 1.1 5.2 4.1 0 1.2-1.1 2-2.8 2-1.3 0-2.4-.5-3.1-1.3M12 5.5v13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg> <b>' + app.shop.coins + '</b> monedas</p>' +
-      '<div class="shop-tabs">' + tabs + '</div>' + specialHeader + callTabs + '<div class="shop-items shop-grid' + (app.shopCategory === 'specials' ? ' special-grid' : '') + '">' + cards + '</div>' +
+      partySlotsHTML() + '<div class="shop-tabs">' + tabs + '</div>' + specialHeader + callTabs + '<div class="shop-items shop-grid' + (app.shopCategory === 'specials' ? ' special-grid' : '') + '">' + cards + '</div>' +
       '<div class="shop-stats">Victorias: <b>' + app.shop.stats.wins + '</b> · Triples: <b>' + app.shop.stats.threes + '</b> · Mates: <b>' + app.shop.stats.dunks + '</b> · Bloqueos: <b>' + app.shop.stats.blocks + '</b></div>' +
       '<button class="btn primary" data-act="' + (app.screen === 'party' ? 'party-shop-close' : 'close-modal') + '">' + (app.screen === 'party' ? 'Volver a la party' : 'Cerrar') + '</button></div></div>');
     const g2 = $('#modal .shop-grid'); if (g2) g2.scrollTop = prevScroll;
@@ -733,6 +802,8 @@
     saveProfile(); renderMenu();
   }
   $('#modal').addEventListener('click', (e) => {
+    const saved = e.target.closest('[data-use-slot]');
+    if (saved) { if (loadSlot(+saved.dataset.useSlot)) openShop(); return; }
     const tab = e.target.closest('[data-shop-category][data-shop-category]:not([data-shop-item])');
     if (tab) { app.shopCategory = tab.dataset.shopCategory; openShop(); return; }
     const callTab = e.target.closest('[data-shop-call-kind]');

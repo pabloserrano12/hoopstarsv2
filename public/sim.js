@@ -304,6 +304,24 @@
     };
   }
 
+  // Jugadores guardados: 5 ranuras con la apariencia, identidad y habilidades (no la grada ni las frases).
+  const SAVED_SLOTS = 5;
+  const PLAYER_LOOK_KEYS = ['skin', 'hair', 'jersey', 'shorts', 'shoes', 'accent', 'special', 'hairStyle', 'face', 'identity', 'fxColor'];
+  function normalizePlayer(value) {
+    if (!value || typeof value !== 'object') return null;
+    const custom = normalizeCustomization(value.customization);
+    return {
+      name: String(value.name || '').replace(/[<>]/g, '').slice(0, 14) || 'Jugador',
+      char: ((value.char | 0) % CHARS.length + CHARS.length) % CHARS.length,
+      team: ((value.team | 0) % TEAMS.length + TEAMS.length) % TEAMS.length,
+      buildMode: value.buildMode === 'custom' ? 'custom' : 'preset',
+      build: normalizeBuild(value.build),
+      animations: normalizeAnimations(value.animations),
+      customization: Object.fromEntries(PLAYER_LOOK_KEYS.map((key) => [key, custom[key]])),
+    };
+  }
+  const normalizeSavedPlayers = (value) => Array.from({ length: SAVED_SLOTS }, (_, i) => normalizePlayer(Array.isArray(value) ? value[i] : null));
+
   const CHARS = [
     { name: 'Rex',    skin: '#f1c27d', hair: '#2b1b0e', speed: 1.00, jump: 1.00, shoot: 1.00, steal: 1.00, block: 1.00, desc: 'Equilibrado' },
     { name: 'Blaze',  skin: '#c68642', hair: '#111111', speed: 1.12, jump: 0.98, shoot: 0.92, steal: 1.05, block: 0.95, desc: 'Rápido' },
@@ -1492,6 +1510,7 @@
     ANIMATION_PACKS, HOOP_STYLES, SPECIAL_SAY, soccerBallRel, COMMENTARY_CALLS, SHOP_CATALOG, ANIMATION_OPTIONS, DEFAULT_ANIMATIONS, normalizeAnimations, animationPack, packAnimation, packMoment,
     BUILD_STATS, BUILD_POINTS, BUILD_MIN, BUILD_MAX, DEFAULT_BUILD, normalizeBuild, buildStats,
     DEFAULT_CUSTOMIZATION, normalizeCustomization, normalizeIdentity, normalizeStands, resolveTeam, jerseyNumber, separateTeams,
+    SAVED_SLOTS, normalizePlayer, normalizeSavedPlayers,
     createGame, step, snapshot, PERSONAS, LINES, setInput, newAI, aiStep,
   };
 });
