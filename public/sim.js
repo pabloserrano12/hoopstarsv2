@@ -1601,6 +1601,6 @@
     BUILD_STATS, BUILD_POINTS, BUILD_MIN, BUILD_MAX, DEFAULT_BUILD, normalizeBuild, buildStats,
     DEFAULT_CUSTOMIZATION, normalizeCustomization, normalizeIdentity, normalizeStands, resolveTeam, jerseyNumber, separateTeams,
     SAVED_SLOTS, PASS_KEYS, normalizePlayer, normalizeSavedPlayers,
-    createGame, step, snapshot, PERSONAS, LINES, setInput, newAI, aiStep,
+    createGame, giveBall, step, snapshot, PERSONAS, LINES, setInput, newAI, aiStep,
   };
 });

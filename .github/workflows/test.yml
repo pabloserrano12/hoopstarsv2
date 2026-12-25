@@ -27,6 +27,8 @@ jobs:
           node --check clones.js
           node --check public/league.js
           node --check public/league-ui.js
+          node --check public/audio.js
+          node --check public/tutorial.js
           node --check public/goals.js
           node --check public/career.js
           node --check public/replay.js

@@ -72,9 +72,10 @@ test('every pack has a distinct hoop style', () => {
 test('all supplied commentary lines map to distinct visual moments', () => {
   assert.deepEqual(Object.keys(R.narratorMoments).sort(), ['dunk', 'three', 'two']);
   assert.deepEqual(Sim.COMMENTARY_CALLS.block, ['REJECTED!', 'GET THAT OUTTA HERE!', 'NOT IN MY HOUSE!', 'DENIED!', 'GIMME THAT SHIT!']);
-  for (const moments of Object.values(R.narratorMoments)) {
-    assert.equal(moments.length, 10);
-    assert.equal(new Set(moments.map((moment) => moment.line)).size, 10);
+  for (const [kind, moments] of Object.entries(R.narratorMoments)) {
+    const count = Sim.COMMENTARY_CALLS[kind].length;
+    assert.equal(moments.length, count);
+    assert.equal(new Set(moments.map((moment) => moment.line)).size, count);
     assert.equal(new Set(moments.map((moment) => moment.visual)).size, 10);
   }
 });
@@ -99,16 +100,16 @@ test('special abilities and catapult impacts create temporary synchronized effec
   R.resetFx();
   R.onEvent({ e: 'special_start', kind: 'bird', x: 320, y: 360 }, {});
   assert.equal(R.fx.flashCol, '#8cf5ff');
-  assert.ok(R.fx.texts.some((text) => text.txt === 'BIRD'));
+  assert.ok(R.fx.texts.some((text) => text.txt === 'ANDRÉS'));
 
   R.onEvent({ e: 'board_break', id: 7, side: 0, x: 900, y: 230 }, {});
   assert.equal(R.fx.boardBreak.side, 0);
-  assert.equal(R.fx.boardBreak.shards.length, 28);
+  assert.equal(R.fx.boardBreak.shards.length, 48);
   const firstLayout = R.fx.boardBreak.shards.map((shard) => [shard.vx, shard.vy, shard.rotation]);
   R.resetFx();
   R.onEvent({ e: 'board_break', id: 7, side: 0, x: 900, y: 230 }, {});
   assert.deepEqual(R.fx.boardBreak.shards.map((shard) => [shard.vx, shard.vy, shard.rotation]), firstLayout);
-  R.updateFx(1.4);
+  for (let i = 0; i < 40; i++) R.updateFx(0.1);
   assert.equal(R.fx.boardBreak, null);
 });
 

@@ -136,6 +136,7 @@ Todo el arte y los sonidos se generan por código; no se usa ningún recurso del
 - **Ranking semanal**: puntos (3 por ganar, 1 por jugar), victorias, triples, mates y tapones en partidos online entre cuentas distintas (máx. 5 al día contra el mismo rival). Los tres primeros por puntos cobran 1000, 500 y 250 monedas. Se reinicia los lunes (hora de España).
 - **Logros**: metas a largo plazo con monedas y títulos exclusivos.
 - **Liga de Copias** (`public/league.js`, `public/league-ui.js`, `clones.js`): el juego aprende cómo juegas y crea una copia que otros pueden retar aunque no estés. Hay seis divisiones, premio semanal y revancha. Los rivales marcados "de la casa" son inventados, para que siempre haya alguien de tu nivel.
+- **Tutorial** (`public/tutorial.js`): ocho lecciones jugables con premio la primera vez. **Música y ambiente** (`public/audio.js`) hechos con el sintetizador del navegador, sin archivos. En el móvil, un mando deslizante y botones que dicen lo que van a hacer.
 
 ## Visitas
 

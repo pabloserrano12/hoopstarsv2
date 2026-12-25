@@ -28,6 +28,7 @@
   const R = {};
   R.view = view;
   R.viewIn = viewIn;
+  R.worldIn = worldIn;
   // 0: todo suena · 1: sin comentarista (repeticiones) · 2: en silencio (portada).
   R.quiet = 0;
   R.setView = (cw, ch, px) => { view.cw = cw; view.ch = ch; view.px = px; layoutView(); };
@@ -39,6 +40,8 @@
   R.setNarrator = (on) => { narratorOn = !!on; if (!on && window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch (e) { /* ignore */ } };
   const out = () => { if (!master) { master = actx.createGain(); master.gain.value = volume; master.connect(actx.destination); } return master; };
   R.isMuted = () => muted;
+  R.audio = () => (actx ? { ctx: actx, out: out() } : null);
+  R.speaking = () => Date.now() < say.busyUntil && !muted && narratorOn;
   R.unlock = () => {
     if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { actx = null; } }
     if (actx && actx.state === 'suspended') actx.resume();
@@ -104,6 +107,17 @@
       case 'win': [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, 0.22, 'triangle', 0.15), i * 130)); break;
       case 'lose': [392, 330, 262].forEach((f, i) => setTimeout(() => tone(f, 0.28, 'triangle', 0.13), i * 160)); break;
       case 'pick': tone(240, 0.05, 'sine', 0.06); break;
+      case 'dribble': tone(112, 0.09, 'sine', 0.13 * (v || 1), 62); noise(0.03, 0.035 * (v || 1), 1400); break;
+      case 'squeak': tone(1500 + Math.random() * 500, 0.055, 'triangle', 0.028, 2300); break;
+      case 'ui': tone(520, 0.05, 'triangle', 0.07, 700); break;
+      case 'open': tone(330, 0.09, 'triangle', 0.07, 560); noise(0.12, 0.035, 2600); break;
+      case 'coin': tone(988, 0.08, 'square', 0.05); setTimeout(() => tone(1319, 0.2, 'square', 0.05), 70); break;
+      case 'level': [523, 659, 784, 1047, 1319].forEach((f, i) => setTimeout(() => tone(f, 0.2, 'triangle', 0.12), i * 65)); break;
+      case 'zap': tone(1400, 0.22, 'sawtooth', 0.09, 160); noise(0.14, 0.12, 5200); break;
+      case 'boing': tone(170, 0.28, 'sine', 0.22, 620); break;
+      case 'boom': tone(90, 0.7, 'sine', 0.6, 28); noise(0.5, 0.4, 420); break;
+      case 'warn': tone(740, 0.11, 'square', 0.06); setTimeout(() => tone(740, 0.11, 'square', 0.06), 150); break;
+      case 'growl': tone(95, 0.8, 'sawtooth', 0.2, 48); tone(101, 0.8, 'square', 0.08, 52); noise(0.6, 0.12, 500); break;
       default: break;
     }
   };

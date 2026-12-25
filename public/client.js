@@ -128,6 +128,7 @@
   function recordShopEvent(event) {
     if (!event) return;
     recordPassEvent(event);
+    if (isTouch) { const me = app.mode === 'online' ? app.you : 0; if (event.e === 'score') vibrate(event.scorer === me ? (event.dunk ? [30, 40, 60] : 35) : 12); else if (event.p === me && (event.e === 'block' || event.e === 'steal')) vibrate(28); }
     // Solo cuentan tus jugadas, no las del rival.
     let changed = false; const mine = app.mode === 'online' ? app.you : 0;
     if ((event.e === 'score' ? event.scorer : event.e === 'dunk_block' ? event.blocker : event.p) !== mine) return;
@@ -514,13 +515,15 @@
   // Recordatorio de la portada: ponerse nombre y entrar con cuenta. Se puede cerrar hasta la próxima visita.
   function renderHomeHint() {
     const box = $('#homeHint'); if (!box || !app.restored) return; // hasta saber si hay sesión, nada
+    const newbie = !app.progress.tuto && !(app.shop.stats.matches > 2);
     const noName = /^Jugador\d*$/.test(app.name || 'Jugador'), noAccount = !app.account && !app.accountToken;
-    const state = app.hintClosed || (!noName && !noAccount) ? '' : (noName ? 'n' : '') + (noAccount ? 'c' : '');
+    const state = app.hintClosed || (!noName && !noAccount && !newbie) ? '' : (newbie ? 't' : '') + (noName ? 'n' : '') + (noAccount ? 'c' : '');
     if (box.dataset.state === state) return;
     box.dataset.state = state; box.classList.toggle('hidden', !state);
     box.innerHTML = !state ? '' : '<button class="hint-close" type="button" data-act="hint-close" aria-label="Cerrar">✕</button>' +
+      (newbie ? '<b>🎓 ¿Es tu primera vez?</b><div class="hint-row"><button class="btn small primary" type="button" data-act="tuto-start">Aprender y ganar 200 🪙</button><button class="btn small" type="button" data-act="tuto-no">Ya sé jugar</button></div>' : '') +
       (noName ? '<b>👋 ¿Cómo te llamas?</b><form id="hintForm"><input id="hintName" maxlength="14" placeholder="Tu apodo" autocomplete="off" aria-label="Tu apodo"><button class="btn small primary" type="submit">Guardar</button></form>' : '') +
-      (noAccount ? '<b>' + (noName ? 'Y no pierdas tu progreso' : '💾 No pierdas tu progreso') + '</b><div class="hint-row"><button class="btn small" type="button" data-act="account-login">Iniciar sesión</button><button class="btn small" type="button" data-act="account-register">Crear cuenta</button></div>' : '') +
+      (noAccount && !newbie ? '<b>' + (noName ? 'Y no pierdas tu progreso' : '💾 No pierdas tu progreso') + '</b><div class="hint-row"><button class="btn small" type="button" data-act="account-login">Iniciar sesión</button><button class="btn small" type="button" data-act="account-register">Crear cuenta</button></div>' : '') +
       '<small>Usa un apodo, no tu nombre real. El creador del juego ve tu apodo, tu país y cuándo juegas.</small>';
   }
   $('#homeHint').addEventListener('submit', (e) => {
@@ -1531,7 +1534,7 @@
     if (what) send(Object.assign({ t: 'played' }, what));
     app.tally = Sim.newTally(count); app.rec = Replay.recorder(); app.replay = null; app.endInfo = null; app.h2h = null;
     app.skipEnd = false; app.skipText = ''; app.introSeen = false; app.beatT = 0; app.hintT = 0; app.emoteAt = 0;
-    app.tracker = null; R.quiet = 0; $('#gameControls').classList.add('faded'); $('#emoteWheel').classList.add('hidden');
+    Game.onLeave.forEach((f) => f()); app.tracker = null; R.quiet = 0; $('#gameControls').classList.add('faded'); $('#emoteWheel').classList.add('hidden');
   }
   function playEvent(e, sport, fc) {
     if (sport !== 'football') { R.onEvent(e, fc); return; }
@@ -1591,7 +1594,7 @@
     const g = engine.createGame({ duration: 60, training: !!o.training, mode, players: info, countdown, intro: !o.training, introSeconds: intro });
     if (o.boost && sport === 'basketball') g.players[1].stats = Object.fromEntries(Object.entries(g.players[1].stats).map(([k, v]) => [k, typeof v === 'number' ? v * o.boost : v]));
     if (o.kind === 'career') g.players[0].stats = Object.assign({}, g.players[0].stats, Career.skillStats(app.progress.career, g.players[0].stats));
-    const ai = info.map((player, index) => index === 0 ? null : engine.newAI(o.training ? 0 : (o.diff || 2), o.style));
+    const ai = info.map((player, index) => index === 0 || o.noAi ? null : engine.newAI(o.training ? 0 : (o.diff || 2), o.style));
     beginMatch(info.length, { k: o.training ? 'training' : o.kind === 'quick' ? 'cpu' : o.kind, g: sport, x: mode });
     app.local = { g, ai, engine, sport, mode, venue, acc: 0, info, kind: o.kind, diff: o.diff, training: !!o.training, endShown: false, opts: Object.assign({}, o, { size, sport }), matchKey: 'local:' + Date.now() };
     if (sport === 'basketball' && !mode && !o.training && info.length === 2 && !o.rules) app.tracker = League.tracker(0);
@@ -1608,7 +1611,7 @@
     L.acc = Math.min(0.1, L.acc + dt);
     const fc = fxCtx();
     while (L.acc >= DT && !(R.fx.stop > 0)) {
-      for (let i = 1; i < L.ai.length; i++) L.engine.aiStep(L.g, i, L.ai[i], DT);
+      for (let i = 1; i < L.ai.length; i++) if (L.ai[i]) L.engine.aiStep(L.g, i, L.ai[i], DT);
       L.engine.step(L.g, DT);
       if (app.tracker) { const b = L.g.ball.held; app.tracker.frame({ sl: L.g.players[0].stealT > 0 }, b > 0, DT); }
       L.acc -= DT;
@@ -1618,6 +1621,7 @@
         recordShopEvent(e); playEvent(e, L.sport, fc); Sim.tally(app.tally, e, L.info);
         if (e.e === 'score' && !L.training) aiReact(e.scorer);
       }
+      if (L.opts.onStep) L.opts.onStep(L, DT, ev);
       if (L.g.phase !== 'countdown' && !L.training) Replay.record(app.rec, DT, ev, () => L.engine.snapshot(L.g));
     }
     if (L.g.phase === 'over' && (app.skipEnd || L.g.overT > (L.g.cine ? L.g.cine.d + 0.8 : 1.8))) { L.endShown = true; onLocalEnd(); }
@@ -1858,13 +1862,13 @@
   $('#pVenue').addEventListener('change', (e) => send({ t: 'party_set', venue: e.target.value }));
   $('#pSport').addEventListener('change', (e) => send({ t: 'party_set', sport: e.target.value }));
   // ---- ajustes reales (se guardan aparte del perfil)
-  const settings = { volume: 80, narrator: true, cb: 'none', subs: true, shake: true, flash: true, fps: false, narRate: 1 };
+  const settings = { volume: 80, music: 50, vib: true, narrator: true, cb: 'none', subs: true, shake: true, flash: true, fps: false, narRate: 1 };
   try { Object.assign(settings, JSON.parse(localStorage.getItem('hoopstars.settings') || '{}')); } catch (e) { /* ignore */ }
   if (!settings.narratorV2) { settings.narrator = true; settings.narratorV2 = true; try { localStorage.setItem('hoopstars.settings', JSON.stringify(settings)); } catch (e) { /* ignore */ } } // el comentarista con voz nace activado
   function applySettings(save) {
-    R.setVolume(settings.volume / 100); R.setNarrator(settings.narrator);
+    R.setVolume(settings.volume / 100); Music.setVolume(settings.music / 100); $('#musicRange').value = settings.music; $('#musicOut').textContent = settings.music + '%'; R.setNarrator(settings.narrator);
     Object.assign(R.opts, { subs: settings.subs !== false, shake: settings.shake !== false, flash: settings.flash !== false, fps: !!settings.fps, narRate: +settings.narRate || 1 });
-    for (const [id, k] of [['subsChk', 'subs'], ['shakeChk', 'shake'], ['flashChk', 'flash'], ['fpsChk', 'fps']]) { const el = $('#' + id); if (el) el.checked = k === 'fps' ? !!settings.fps : settings[k] !== false; }
+    for (const [id, k] of [['subsChk', 'subs'], ['shakeChk', 'shake'], ['flashChk', 'flash'], ['vibChk', 'vib'], ['fpsChk', 'fps']]) { const el = $('#' + id); if (el) el.checked = k === 'fps' ? !!settings.fps : settings[k] !== false; }
     const nr = $('#narRate'), nro = $('#narRateOut'); if (nr) nr.value = settings.narRate; if (nro) nro.textContent = (+settings.narRate).toFixed(2).replace(/0$/, '') + '×';
     const fb = $('#fpsBadge'); if (fb && !settings.fps) fb.classList.add('hidden');
     document.documentElement.style.filter = settings.cb === 'none' ? '' : 'url(#cb-' + settings.cb + ')';
@@ -1874,8 +1878,9 @@
     if (save) try { localStorage.setItem('hoopstars.settings', JSON.stringify(settings)); } catch (e) { /* ignore */ }
   }
   $('#volumeRange').addEventListener('input', (e) => { settings.volume = +e.target.value; applySettings(true); R.unlock(); R.sfx('score'); });
+  $('#musicRange').addEventListener('input', (e) => { settings.music = +e.target.value; applySettings(true); R.unlock(); });
   $('#narratorChk').addEventListener('change', (e) => { settings.narrator = e.target.checked; applySettings(true); });
-  for (const [id, k] of [['subsChk', 'subs'], ['shakeChk', 'shake'], ['flashChk', 'flash'], ['fpsChk', 'fps']]) $('#' + id).addEventListener('change', (e) => { settings[k] = e.target.checked; applySettings(true); });
+  for (const [id, k] of [['subsChk', 'subs'], ['shakeChk', 'shake'], ['flashChk', 'flash'], ['vibChk', 'vib'], ['fpsChk', 'fps']]) $('#' + id).addEventListener('change', (e) => { settings[k] = e.target.checked; applySettings(true); });
   $('#narRate').addEventListener('input', (e) => { settings.narRate = +e.target.value; applySettings(true); });
   $('#narTest').addEventListener('click', () => { R.unlock(); R.say('And that is how you play the game!', { prio: 3, shout: true }); });
   $('#cbMode').addEventListener('change', (e) => { settings.cb = e.target.value; applySettings(true); });
@@ -1908,7 +1913,7 @@
     // Solo ignorar teclas si el campo pertenece a la propia pantalla de juego.
     if (inField(e) && e.target.closest && e.target.closest('#game')) return;
     if (e.code === 'Escape') { e.preventDefault(); if (!e.repeat) togglePause(); return; }
-    if (e.code === 'KeyR' && app.mode === 'local' && app.local && app.local.training && !e.repeat) { startLocal(app.local.opts); return; }
+    if (e.code === 'KeyR' && app.mode === 'local' && app.local && app.local.training && !e.repeat) { if (!app.local.opts.onStep) startLocal(app.local.opts); return; }
     if (!e.repeat && /^(Digit|Numpad)[1-6]$/.test(e.code)) { e.preventDefault(); doEmote(+e.code.slice(-1) - 1); return; }
     if (e.code === 'Space' || e.code === 'Enter') { if (e.target.closest && e.target.closest('#overlay')) return; e.preventDefault(); if (!e.repeat) skipNow(); return; }
     const code = e.code || ({ ArrowLeft: 'ArrowLeft', ArrowRight: 'ArrowRight', ArrowUp: 'ArrowUp', ArrowDown: 'ArrowDown' }[e.key]);
@@ -1945,11 +1950,11 @@
   $$('#touch button').forEach((b) => {
     const k = b.dataset.k;
     const down = (e) => {
-      e.preventDefault(); R.unlock();
+      e.preventDefault(); R.unlock(); vibrate(8);
+      if (k === 'x' && b.dataset.run) { b.classList.add('on'); const g = lastView && lastView.s.p[lastView.you]; if (g) pushInput(touch.l ? -1 : touch.r ? 1 : g.f); return; }
       try { b.setPointerCapture(e.pointerId); } catch (err) { /* */ }
       touch[k] = true; b.classList.add('on');
       let dash = 0;
-      if (k === 'l' || k === 'r') { const now = performance.now(); if (now - lastTap[k] < 260) { dash = k === 'r' ? 1 : -1; lastTap[k] = 0; } else lastTap[k] = now; }
       pushInput(dash);
     };
     const up = (e) => { e.preventDefault(); touch[k] = false; b.classList.remove('on'); pushInput(); };
@@ -1958,6 +1963,67 @@
     b.addEventListener('pointercancel', up);
     b.addEventListener('contextmenu', (e) => e.preventDefault());
   });
+
+  // Mando deslizante: el pulgar no se levanta para cambiar de lado. Dos toques rápidos, a correr.
+  const vibrate = (ms) => { if (settings.vib !== false && isTouch && navigator.vibrate) try { navigator.vibrate(ms); } catch (e) { /* ignore */ } };
+  {
+    const pad = $('#pad'), knob = $('#pad .knob'); let id = null, tapDir = 0, tapAt = 0;
+    const move = (e) => {
+      const r = pad.getBoundingClientRect(), x = e.clientX - r.left - r.width / 2, y = e.clientY - r.top - r.height / 2, m = r.width * 0.32, football = activeSport() === 'football';
+      const was = touch.l ? -1 : touch.r ? 1 : 0, dead = was ? 6 : 10, dir = Math.abs(x) > dead ? Math.sign(x) : 0;
+      touch.l = dir < 0; touch.r = dir > 0; touch.u2 = false;
+      if (football) { touch.l = x < -18; touch.r = x > 18; touch.u = y < -18; touch.d = y > 18; }
+      knob.style.transform = 'translate(' + Math.max(-m, Math.min(m, x)) + 'px,' + (football ? Math.max(-m, Math.min(m, y)) : 0) + 'px)';
+      return dir;
+    };
+    pad.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); R.unlock(); id = e.pointerId; try { pad.setPointerCapture(id); } catch (err) { /* */ }
+      pad.classList.add('on'); const dir = move(e), now = performance.now(); let dash = 0;
+      if (dir && dir === tapDir && now - tapAt < 300) { dash = dir; tapDir = 0; vibrate(14); } else { tapDir = dir; tapAt = now; }
+      pushInput(dash);
+    });
+    pad.addEventListener('pointermove', (e) => { if (e.pointerId === id) { move(e); pushInput(); } });
+    const end = (e) => { if (e.pointerId !== id) return; id = null; pad.classList.remove('on'); knob.style.transform = ''; touch.l = touch.r = false; if (activeSport() === 'football') touch.u = touch.d = false; pushInput(); };
+    for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEventListener(n, end);
+    pad.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+  const ICONS = {
+    shot: '<path d="M12 21V5M5.500 11.500 12 5l6.500 6.500"/>', dunk: '<path d="M4 6h16M7 6l2 9h6l2-9M12 11v10"/>', jump: '<path d="M6 14l6-6 6 6M6 20l6-6 6 6"/>', fake: '<path d="M4 8c5-5 11 5 16 0M4 16c5-5 11 5 16 0"/>',
+    guard: '<path d="M12 3l8 3v6c0 5-3.500 8-8 9.500C7.500 20 4 17 4 12V6z"/>', steal: '<path d="M7 12V6.500a1.500 1.500 0 013 0V11V5a1.500 1.500 0 013 0v6-4.500a1.500 1.500 0 013 0V12v-2a1.500 1.500 0 013 0v5c0 4-2.500 6-6 6-4 0-5-2-8-6.500 1-1.500 2-1 3 .5"/>', run: '<path d="M4 7h7M3 12h6M4 17h7M13 5l7 7-7 7"/>', sup: '<path d="M13 2 4 14h6l-1 8 9-12h-6z"/>', kick: '<circle cx="12" cy="12" r="9"/><path d="M12 7.500l4 3-1.500 4.500h-5L8 10.500z"/>', pass: '<path d="M3 12h15M12 6l6 6-6 6"/>',
+  };
+  const icon = (n) => '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS[n] + '</svg>';
+  $$('#touch .football-only').forEach((b) => { b.querySelector('.ti').innerHTML = icon({ x: 'steal', c: 'kick', pass: 'pass', z: 'sup' }[b.dataset.k]); });
+  // Los botones dicen lo que van a hacer: tirar o hacer un mate con balón; saltar, robar o defender sin él.
+  for (const [k, i] of [['u', 'shot'], ['d', 'fake'], ['x', 'steal'], ['z', 'sup']]) document.querySelector('#touch .basketball-only[data-k="' + k + '"] .ti').innerHTML = icon(i);
+  let lastView = null, labelKey = '', foot = { vx: 0, beat: 0 };
+  function touchLabels(v) {
+    lastView = v; if (!isTouch || v.you < 0) return;
+    const me = v.s.p[v.you], side = v.s.p.length === 4 ? v.you >> 1 : v.you, near = Math.abs(Sim.HOOPS[side].cx - me.x) <= 165, ball = !!me.b, full = me.m >= 100;
+    const k = [ball, near, full, Math.floor(me.m / 5)].join(); if (k === labelKey) return; labelKey = k;
+    const set = (key, ic, text) => { const b = document.querySelector('#touch .basketball-only[data-k="' + key + '"]'); if (b.dataset.ic === ic) return b; b.dataset.ic = ic; b.querySelector('.ti').innerHTML = icon(ic); b.querySelector('small').textContent = text; return b; };
+    if (ball) set('u', near ? 'dunk' : 'shot', near ? 'MATE' : 'TIRO'); else set('u', 'jump', 'SALTAR');
+    set('d', ball ? 'fake' : 'guard', ball ? 'AMAGO' : 'DEFENDER');
+    const x = set('x', ball ? 'run' : 'steal', ball ? 'CORRER' : 'ROBAR'); if (ball) x.dataset.run = '1'; else delete x.dataset.run;
+    const z = set('z', 'sup', 'SUPER'); z.style.setProperty('--m', me.m + '%'); z.classList.toggle('ready', full && ball); z.classList.toggle('low', !full);
+  }
+  // Botes y chirridos de zapatilla: detalles pequeños que hacen que la pista parezca de verdad.
+  function footSounds(v) {
+    const s = v.s, me = s.p[Math.max(0, v.you)]; if (s.ph !== 'play' || app.paused || s.sp) return;
+    if (Math.abs(me.vx) > 120 && Math.abs(foot.vx) > 120 && me.vx * foot.vx < 0 && me.y >= Sim.FLOOR - 1) R.sfx('squeak');
+    if (Math.abs(me.vx) > 60) foot.vx = me.vx;
+    const h = s.b.h, p = h >= 0 && s.p[h], beat = Math.floor((s.gt * 9) / Math.PI);
+    if (p && beat !== foot.beat && !p.sh && !p.du && !p.fk) R.sfx('dribble', h === v.you ? 1 : 0.5); foot.beat = beat;
+  }
+  function soundtrack() {
+    let want = { song: 'menu', duck: false, level: 1 };
+    if (app.screen === 'game') {
+      const s = lastView && lastView.s, L = app.mode === 'local' && app.local, playing = !!s && app.mode;
+      const left = s && Number.isFinite(s.t) ? s.t : 99, hot = playing && !s.tr && s.ph !== 'over' && (s.ot || (left > 0 && left <= 15));
+      want = { song: (L && L.opts.song) || 'match', heat: hot ? 1 : 0, duck: R.speaking() || app.ended, level: app.paused ? 0.35 : 1, crowd: app.paused || (L && L.training) ? 0 : 0.25 + (R.fx.hype || 0) * 0.75 };
+    } else if (Game.pages[app.menuPage] && Game.pages[app.menuPage].song) want.song = Game.pages[app.menuPage].song;
+    Music.update(want);
+  }
+  document.addEventListener('pointerdown', (e) => { if (app.screen !== 'game' && e.target.closest && e.target.closest('button, .btn, select')) R.sfx(e.target.closest('[data-menu-page],[data-menu-subpage]') ? 'open' : 'ui'); });
 
   // ---- saltar la presentación o la celebración final
   const SKIP = isTouch ? 'Toca para saltar' : 'ESPACIO para saltar';
@@ -2074,7 +2140,7 @@
     if (app.mode === 'local') app.paused = true;
     resetInputs();
     let h = '<div class="panel"><h2>' + (app.mode === 'local' ? 'Pausa' : 'Menú') + '</h2><button class="btn primary" data-act="resume">Continuar</button>';
-    if (app.mode === 'local' && app.local && (app.local.kind === 'quick' || app.local.training)) h += '<button class="btn" data-act="local-rematch">Reiniciar</button>';
+    if (app.mode === 'local' && app.local && (app.local.kind === 'quick' || app.local.training) && !app.local.opts.onStep) h += '<button class="btn" data-act="local-rematch">Reiniciar</button>';
     h += '<button class="btn" data-act="controls-game">Controles</button>' +
       '<button class="btn" data-act="mute">' + (app.muted ? '🔇 Activar sonido' : '🔊 Silenciar') + '</button>';
     if (app.mode === 'online') h += '<button class="btn danger" data-act="' + (app.you < 0 ? 'unspec' : 'leave-confirm') + '">' + (app.you < 0 ? 'Dejar de ver' : 'Abandonar partida') + '</button>';
@@ -2085,7 +2151,7 @@
 
   // ------------------------------------------------------------------ acciones
   function exitToMenu() {
-    hidePanel(); app.mode = null; app.local = null; app.match = null; app.paused = false;
+    Game.onLeave.forEach((f) => f()); hidePanel(); app.mode = null; app.local = null; app.match = null; app.paused = false;
     showScreen(app.party ? 'party' : 'menu');
     if (app.party) renderParty();
   }
@@ -2175,7 +2241,8 @@
         break;
       }
       case 'quick-cpu': startLocal({ kind: 'quick', diff: $('#diffSel') ? +$('#diffSel').value : 2, size: $('#cpuMode') ? +$('#cpuMode').value : 1, sport: pickedSport() }); break;
-      case 'training': startLocal({ kind: 'training', training: true, sport: pickedSport() }); break;
+      case 'training': showPanel('<div class="panel train-pick"><h2>Entrenar</h2><button class="btn primary" data-act="tuto-start">🎓 Tutorial<small>Aprende todo en dos minutos</small></button><button class="btn" data-act="free-training">🏀 Pista libre<small>Practica sin reloj ni rival</small></button><button class="btn ghost" data-act="close">Cerrar</button></div>'); break;
+      case 'free-training': hidePanel(); startLocal({ kind: 'training', training: true, sport: pickedSport() }); break;
       case 'local-rematch': startLocal(app.local ? app.local.opts : { kind: 'quick', diff: 2 }); break;
       case 'exit-local': exitToMenu(); break;
       case 'tourney-cpu': ltStart(); break;
@@ -2227,7 +2294,7 @@
   function getView(t) {
     if (app.mode === 'local' && app.local) {
       const L = app.local;
-      return { s: L.engine.snapshot(L.g), info: L.info, you: 0, sport: L.sport, venue: L.venue, h2h: L.kind === 'career' ? careerRecord(L.opts.rival) : null, skipHint: SKIP, t, cdSub: L.training ? 'Entrenamiento' : (L.opts.label || (L.kind === 'tourney' ? 'Torneo' : '¡Suerte!')) };
+      return { s: L.engine.snapshot(L.g), info: L.info, you: 0, sport: L.sport, venue: L.venue, h2h: L.kind === 'career' ? careerRecord(L.opts.rival) : null, skipHint: SKIP, t, cdSub: L.training ? L.opts.label || 'Entrenamiento' : (L.opts.label || (L.kind === 'tourney' ? 'Torneo' : '¡Suerte!')) };
     }
     if (app.mode === 'online' && app.disp && app.match) {
       return { s: app.disp, info: app.match.players, you: app.you, sport: app.sport, venue: app.match.venue, h2h: app.h2h, skipHint: app.you < 0 ? ' ' : app.skipText || SKIP, t, cdSub: app.you < 0 ? 'Espectador' : app.match.label };
@@ -2239,6 +2306,7 @@
     const dt = Math.min(0.05, (ts - last) / 1000); last = ts;
     const t = ts / 1000;
     if (app.screen === 'game') watchSpeed(dt);
+    soundtrack();
     if (app.screen === 'game' && app.replay) drawReplay(dt, t);
     else if (app.screen === 'game') {
       if (R.fx.stop > 0) R.fx.stop -= dt; // golpe: todo se congela un instante
@@ -2248,6 +2316,8 @@
       if (v) {
         $('#touch').classList.toggle('intro-active', !!v.s.intro);
         if (v.sport === 'football') FootballSim.drawScene(ctx, v, dt); else R.drawScene(ctx, v, dt);
+        if (app.local && app.mode === 'local' && app.local.opts.drawWorld && !v.s.sp) { R.worldIn(ctx); app.local.opts.drawWorld(ctx, t); }
+        if (v.sport !== 'football') { touchLabels(v); footSounds(v, dt); }
         const s = v.s, W = R.view.VW, H = R.view.VH;
         heartbeat(s, dt); controlsHint(s, dt); R.viewIn(ctx);
         if (s.intro && !app.introSeen) { app.introSeen = true; R.sfx('door'); R.sfx('roar', 0.8); }
@@ -2260,7 +2330,7 @@
           ctx.save(); ctx.font = '700 14px Arial'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(0,0,0,.6)'; R.rr(ctx, W / 2 - 60, 70, 120, 22, 10); ctx.fill();
           ctx.fillStyle = '#ffd34d'; ctx.fillText('👁 ESPECTADOR', W / 2, 86); ctx.restore();
         }
-        if (app.mode === 'local' && app.local.training) {
+        if (app.mode === 'local' && app.local.training && !app.local.opts.onStep) {
           ctx.save(); ctx.font = '700 13px Arial'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(0,0,0,.55)'; R.rr(ctx, W / 2 - 95, H - 30, 190, 22, 10); ctx.fill();
           ctx.fillStyle = '#fff'; ctx.fillText('ENTRENAMIENTO · R reiniciar', W / 2, H - 14); ctx.restore();
         }
@@ -2306,7 +2376,7 @@
   });
   document.addEventListener('pointerup', endDrag); document.addEventListener('pointercancel', endDrag);
   // Puente para las pantallas que viven en su propio archivo (liga, jefes, club, creador...).
-  const Game = window.Game = { app, $, esc, toast, api, R, showPanel, hidePanel, startLocal, exitToMenu, setMenuPage, saveProfile, renderMenu, myInfo, giveGoalReward, randOpp, acts: {}, pages: {} };
+  const Game = window.Game = { onLeave: [], app, $, esc, toast, api, R, showPanel, hidePanel, startLocal, exitToMenu, setMenuPage, saveProfile, renderMenu, myInfo, giveGoalReward, randOpp, acts: {}, pages: {} };
   // ------------------------------------------------------------------- inicio
   bindHub();
   loadProfile();
@@ -2331,7 +2401,7 @@
   // API de diagnóstico disponible solo en ejecuciones E2E explícitas.
   if (new URLSearchParams(location.search).has('e2e')) {
     window.__HOOPSTARS_E2E__ = {
-      game: () => app.local && app.local.g, startLocal: (extra) => startLocal(Object.assign({ sport: 'basketball', training: true, diff: 0, size: 1, kind: 'quick' }, extra)),
+      game: () => app.local && app.local.g, tick: (sec) => { for (let i = 0; i < sec * 60; i++) { R.fx.stop = 0; stepLocal(DT); } }, startLocal: (extra) => startLocal(Object.assign({ sport: 'basketball', training: true, diff: 0, size: 1, kind: 'quick' }, extra)),
       app, R, setMenuPage, connect,
       state: () => ({ screen: app.screen, mode: app.mode, phase: app.local && app.local.g.phase, x: app.local && app.local.g.players[0].x }),
     };

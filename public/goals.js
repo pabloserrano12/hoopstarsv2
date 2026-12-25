@@ -24,7 +24,7 @@
     const fresh = !v || typeof v !== 'object';
     v = fresh ? {} : v;
     const stats = v.stats && typeof v.stats === 'object' ? v.stats : {};
-    const out = { stats: {}, done: [], career: Career.normalize(v.career), style: League.normalizeStyle(v.style) };
+    const out = { stats: {}, done: [], career: Career.normalize(v.career), style: League.normalizeStyle(v.style), tuto: v.tuto ? 1 : 0 };
     for (const k of STATS) out.stats[k] = int(stats[k]);
     if (fresh && seed) out.stats.wins = int(seed.wins);
     if (Array.isArray(v.done)) out.done = v.done.filter((id, i, l) => ACHIEVEMENTS.some((x) => x.id === id) && l.indexOf(id) === i);
