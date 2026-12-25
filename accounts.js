@@ -5,6 +5,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { createVisits } = require('./visits.js');
+const { createLeague } = require('./clones.js');
 
 const env = (name) => String(process.env[name] || '').trim().replace(/^["']|["']$/g, '');
 const DAY = 86400, SESSION_TTL = 180 * DAY, RANK_TTL = 30 * DAY, PAIR_CAP = 5;
@@ -36,6 +37,7 @@ function upstashStore(url, token) {
     },
     // Fichas en JSON dentro de una misma tabla.
     async hset(key, field, value) { await run('HSET', key, field, JSON.stringify(value)); },
+    async hdel(key, field) { await run('HDEL', key, field); },
     async hread(key, field) { const v = await run('HGET', key, field); return v == null ? null : JSON.parse(v); },
     async hvals(key) { return ((await run('HVALS', key)) || []).map((v) => JSON.parse(v)); },
     // Lista con lo más nuevo primero y un máximo de elementos.
@@ -72,6 +74,7 @@ function fileStore(dir) {
     async hincr(key, field, n) { const h = db.h[key] || (db.h[key] = {}); h[field] = (h[field] || 0) + n; save(); return h[field]; },
     async hgetall(key) { return Object.assign({}, db.h[key]); },
     async hset(key, field, value) { (db.h[key] || (db.h[key] = {}))[field] = value; save(); },
+    async hdel(key, field) { if (db.h[key]) { delete db.h[key][field]; save(); } },
     async hread(key, field) { const h = db.h[key]; return h && h[field] ? Object.assign({}, h[field]) : null; },
     async hvals(key) { return Object.values(db.h[key] || {}); },
     async push(key, value, max) { const e = live(key); db.kv[key] = { v: [value].concat(e ? e.v : []).slice(0, max), exp: 0 }; save(); },
@@ -90,7 +93,7 @@ function weekOf(now = new Date(), offset = 0) {
 }
 
 // ------------------------------------------------------------------ API
-function createAccounts({ dataDir }) {
+function createAccounts({ dataDir, leagueMinMatch }) {
   const url = env('UPSTASH_REDIS_REST_URL').replace(/\/+$/, ''), token = env('UPSTASH_REDIS_REST_TOKEN');
   const store = url && token ? upstashStore(url, token) : fileStore(dataDir);
 
@@ -251,6 +254,7 @@ function createAccounts({ dataDir }) {
       return { token: await session(user) };
     },
   };
+  Object.assign(routes, createLeague({ store, allow, need, weekOf, minMatch: leagueMinMatch }));
   const PRIVATE = new Set(['GET profile', 'PUT profile', 'GET me', 'POST logout', 'POST logout-all', 'POST password', 'POST ranking-prize', 'GET stats']);
 
   function readJson(req) {
@@ -280,7 +284,7 @@ function createAccounts({ dataDir }) {
       const user = t ? await userOfToken(t) : null;
       need(user || !PRIVATE.has(name), 401, 'Sesión caducada. Vuelve a entrar.');
       const forwarded = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
-      const out = await route({ body, user, token: t, ip: forwarded || req.socket.remoteAddress || '' });
+      const out = await route({ body, user, token: t, device: String(req.headers['x-device'] || ''), ip: forwarded || req.socket.remoteAddress || '' });
       const status = out.status || 200; delete out.status;
       reply(status, out);
     })().catch((e) => {

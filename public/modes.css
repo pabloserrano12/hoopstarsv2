@@ -1,0 +1,35 @@
+/* Pantallas de los modos grandes: liga, jefes, club, creador y tutorial. */
+:root { --ink: #0a2a5c; --cond: "Barlow Condensed", "Arial Narrow", Arial, sans-serif; }
+#menu .back-link { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; margin: 0 0 14px; border-radius: 10px; background: rgba(6,20,52,.62); color: #fff; font: 700 15px Barlow, Arial, sans-serif; cursor: pointer; }
+#menu .back-link:hover { background: rgba(6,20,52,.85); }
+.up { color: #11793a; } .down { color: #b3322f; }
+.spinner { width: 40px; height: 40px; margin: 10px auto; border-radius: 50%; border: 5px solid #cfe0f5; border-top-color: #1b86ff; animation: spin .8s linear infinite; } .spinner.small { width: 20px; height: 20px; border-width: 3px; margin: 0; } @keyframes spin { to { transform: rotate(360deg); } }
+
+/* ---- liga */
+.lg-head { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: 22px; padding: 18px 26px; border-radius: 10px 34px 10px 34px; color: #fff; background: linear-gradient(105deg, #07173c 0%, #0f2f70 70%, color-mix(in srgb, var(--dv) 55%, #0f2f70) 100%); box-shadow: 0 18px 44px rgba(4,16,48,.45); }
+.lg-badge { flex: none; filter: drop-shadow(0 4px 8px rgba(0,0,0,.35)); }
+.lg-title span { font-size: 13px; font-weight: 700; color: #b9d2ff; } .lg-title h2 { margin: 0 0 8px; font: italic 800 clamp(38px,6vw,62px)/.9 var(--cond); text-transform: uppercase; color: var(--dv); } .lg-title small { display: block; margin-top: 7px; font-size: 14px; color: #dbe8ff; }
+.lg-bar { height: 12px; border-radius: 99px; background: rgba(255,255,255,.16); overflow: hidden; } .lg-bar i { display: block; height: 100%; border-radius: 99px; background: var(--dv); transition: width .8s cubic-bezier(.2,.8,.2,1); }
+.lg-nums { display: flex; gap: 22px; margin: 0; } .lg-nums dt { font-size: 13px; color: #b9d2ff; } .lg-nums dd { margin: 0; font: italic 800 34px/1 var(--cond); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lg-prize { width: 100%; margin: 14px 0 0; }
+.lg-sec { display: flex; justify-content: space-between; align-items: center; margin: 24px 0 10px; } .lg-sec h3 { margin: 0; font: italic 800 30px/1 var(--cond); color: var(--ink); text-transform: uppercase; } .lg-sec .btn { margin: 0; background: rgba(255,255,255,.94); }
+.lg-cards { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 16px; }
+.lg-card { position: relative; display: flex; flex-direction: column; align-items: center; padding: 14px 16px 16px; border-radius: 8px 28px 8px 28px; background: linear-gradient(180deg, color-mix(in srgb, var(--dv) 34%, #fff) 0%, #fff 46%); color: var(--ink); box-shadow: 0 14px 34px rgba(4,16,48,.35); transition: transform .18s; }
+.lg-card:hover { transform: translateY(-5px); } .lg-cv { width: 100%; max-width: 210px; height: auto; margin-top: 4px; }
+.lg-diff { position: absolute; top: 12px; left: 14px; padding: 3px 10px; border-radius: 99px; background: var(--ink); color: #fff; font-size: 12.5px; font-weight: 700; }
+.lg-card h4 { margin: 0; font: italic 800 32px/1 var(--cond); text-transform: uppercase; overflow-wrap: anywhere; text-align: center; } .lg-rate { margin: 2px 0 8px; font-size: 14px; color: #4a6288; }
+.lg-traits { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 4px; font-size: 14.5px; } .lg-traits i { font-style: normal; margin-right: 7px; }
+.lg-card .btn { width: 100%; margin: auto 0 8px; } .lg-stake { margin: 0; font-size: 13.5px; color: #4a6288; }
+.lg-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 16px; margin-top: 18px; align-items: start; } .lg-grid .hub-panel { margin: 0; padding: 18px; }
+.hub-panel h3 { text-transform: none; }
+.lg-mine { display: grid; grid-template-columns: 150px minmax(0,1fr); gap: 14px; align-items: center; } .lg-me { width: 150px; height: auto; } .lg-mine p { margin: 4px 0 10px; }
+.lg-log { list-style: none; margin: 0; padding: 0; } .lg-log li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid #d9e7f7; } .lg-log small { display: block; color: #4a6288; } .lg-log .btn { margin: 0; } .lg-log .ok b { color: #11793a; } .lg-log .no b { color: #b3322f; }
+.lg-table { list-style: none; margin: 0; padding: 0; max-height: 440px; overflow-y: auto; } .lg-table li { display: grid; grid-template-columns: 28px 26px minmax(0,auto) 1fr auto; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; } .lg-table i { font-style: normal; color: #4a6288; text-align: right; } .lg-table span { grid-column: 5; font-weight: 700; font-variant-numeric: tabular-nums; } .lg-table small { color: #6b7fa0; } .lg-table .house b { font-weight: 500; } .lg-table .me { background: #dcecff; } .lg-table .lg-badge { filter: none; }
+.lg-prizes ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; } .lg-prizes li { display: grid; justify-items: center; padding: 10px 4px; border-radius: 10px; font-size: 14px; } .lg-prizes li.on { background: #dcecff; }
+.lg-result { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 12px 0; padding: 12px; border-radius: 12px; background: #eaf3ff; color: var(--ink); } .lg-result b { display: block; font: italic 800 30px/1 var(--cond); } .lg-result small { font-size: 15px; }
+.lg-empty { text-align: center; padding: 40px 20px !important; }
+@media (max-width: 760px) {
+  .lg-head { grid-template-columns: auto minmax(0,1fr); gap: 12px 16px; padding: 16px; } .lg-head > .lg-badge { width: 74px; height: 74px; } .lg-nums { grid-column: 1 / -1; justify-content: space-between; }
+  .lg-cards { grid-template-columns: 1fr; } .lg-card { display: grid; grid-template-columns: 112px minmax(0,1fr); column-gap: 12px; align-items: start; justify-items: start; } .lg-cv { grid-row: 1 / 5; width: 112px; margin-top: 26px; } .lg-card h4 { text-align: left; } .lg-card .btn, .lg-stake { grid-column: 1 / -1; } .lg-stake { justify-self: center; }
+  .lg-grid { grid-template-columns: minmax(0,1fr); } .lg-mine { grid-template-columns: 110px minmax(0,1fr); } .lg-me { width: 110px; }
+}

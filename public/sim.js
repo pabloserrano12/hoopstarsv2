@@ -1546,6 +1546,13 @@
       ? holder
       : g.players.filter((other) => other.side !== p.side).reduce((nearest, other) =>
         Math.abs(other.x - p.x) < Math.abs(nearest.x - p.x) ? other : nearest);
+    // Puntería: con `acc` la CPU mantiene el tiro hasta soltarlo donde quería.
+    if (P.acc !== undefined && p.shoot && !p.shoot.rel && !p.shoot.special) {
+      if (ai.aim == null) ai.aim = rnd() < P.acc ? 0.655 : 0.8 + rnd() * 0.19;
+      setInput(p.inp, { u: !((p.shoot.aim || 0) >= ai.aim) && p.shoot.t < 0.6 });
+      return;
+    }
+    ai.aim = null;
     ai.timer -= dt;
     if (ai.timer > 0) return;
     ai.timer = P.react * (0.7 + rnd() * 0.6);

@@ -4,7 +4,7 @@
 const crypto = require('crypto');
 const Sim = require('./public/sim.js');
 
-const KINDS = ['online', 'party', 'career', 'tourney', 'cpu', 'training'], PEOPLE_MAX = 5000;
+const KINDS = ['online', 'party', 'career', 'league', 'boss', 'club', 'court', 'tourney', 'cpu', 'training'], PEOPLE_MAX = 5000;
 const LOG_MAX = 300, KEEP = 400 * 86400, LOG_TTL = 90 * 86400, GRACE = 60000;
 
 // País según la cabecera del proxy; si no llega, la zona horaria del navegador ("Europe/Madrid").

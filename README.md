@@ -135,6 +135,7 @@ Todo el arte y los sonidos se generan por código; no se usa ningún recurso del
 - **Modo carrera** (`public/career.js`): tres divisiones con cinco rivales cada una, clasificación, ascensos, patrocinador, objetivos por jornada, entrenamiento de cinco habilidades, fans y noticias.
 - **Ranking semanal**: puntos (3 por ganar, 1 por jugar), victorias, triples, mates y tapones en partidos online entre cuentas distintas (máx. 5 al día contra el mismo rival). Los tres primeros por puntos cobran 1000, 500 y 250 monedas. Se reinicia los lunes (hora de España).
 - **Logros**: metas a largo plazo con monedas y títulos exclusivos.
+- **Liga de Copias** (`public/league.js`, `public/league-ui.js`, `clones.js`): el juego aprende cómo juegas y crea una copia que otros pueden retar aunque no estés. Hay seis divisiones, premio semanal y revancha. Los rivales marcados "de la casa" son inventados, para que siempre haya alguien de tu nivel.
 
 ## Visitas
 
