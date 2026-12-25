@@ -1484,7 +1484,7 @@
     app.endInfo = o; $('#emoteWheel').classList.add('hidden'); R.onSubtitle('');
     const title = o.title || (o.win ? '¡VICTORIA!' : 'DERROTA'), mode = Sim.MODES[o.mode];
     showPanel('<div class="panel end-card ' + (o.win ? 'is-win' : 'is-lose') + '">' +
-      '<div class="end-banner"><span class="end-kicker">' + (mode ? mode.icon + ' ' + mode.name.toUpperCase() : o.football ? 'FÚTBOL' : 'BALONCESTO') + ' · FINAL</span><h2>' + title + '</h2></div>' +
+      '<div class="end-banner"><span class="end-kicker">' + (o.kicker ? esc(o.kicker) : mode ? mode.icon + ' ' + mode.name.toUpperCase() : o.football ? 'FÚTBOL' : 'BALONCESTO') + (o.kicker ? '' : ' · FINAL') + '</span><h2>' + title + '</h2></div>' +
       '<div class="end-score"><div class="end-team' + (o.you >= 0 && sideOfInfo(o.info, o.you) === 0 ? ' me' : '') + '"><span>' + esc(teamName(o.info, 0).replace(/ \(CPU\)/g, '')) + '</span><b>' + o.sc[0] + '</b></div><div class="end-vs">' + Icons.svg(o.football ? 'soccer' : 'ball') + '</div><div class="end-team' + (o.you >= 0 && sideOfInfo(o.info, o.you) === 1 ? ' me' : '') + '"><span>' + esc(teamName(o.info, 1).replace(/ \(CPU\)/g, '')) + '</span><b>' + o.sc[1] + '</b></div></div>' +
       (o.note ? '<p class="end-note">' + o.note + '</p>' : '') + (o.quote ? '<blockquote class="end-quote">«' + o.quote[1] + '» <small>— ' + esc(o.quote[0]) + '</small></blockquote>' : '') +
       (o.reward ? '<div class="end-reward">' + Icons.svg('coin') + '<b>+' + o.reward + '</b> monedas' + (app.lastXp ? ' · <b>+' + app.lastXp + '</b> XP' : '') + '</div>' : '') + (o.extra || '') +
@@ -1584,14 +1584,15 @@
       const opponents = [randOpp(opponentTeam), randOpp(opponentTeam)].map((player) => Object.assign({}, player, { team: opponentTeam }));
       info = [myInfo(), teammate, ...opponents];
     }
-    if (info.length === 2 && info[1].team === info[0].team) info[1] = Object.assign({}, info[1], { team: (info[1].team + 1) % TEAMS.length });
+    if (info.length === 2 && info[1].team === info[0].team && !info[1].boss) info[1] = Object.assign({}, info[1], { team: (info[1].team + 1) % TEAMS.length });
     if (info.length === 4) {
       info[0] = Object.assign({}, info[0], { side: 0 }); info[1] = Object.assign({}, info[1], { side: 0 });
       info[2] = Object.assign({}, info[2], { side: 1 }); info[3] = Object.assign({}, info[3], { side: 1 });
     }
-    info = Sim.separateTeams(info);
-    const intro = o.training ? 0 : Sim.introSeconds(info.length), countdown = o.training ? 3 : intro + (sport === 'football' ? 3 : 0);
-    const g = engine.createGame({ duration: 60, training: !!o.training, mode, players: info, countdown, intro: !o.training, introSeconds: intro });
+    if (!info[1].boss) info = Sim.separateTeams(info);
+    const intro = o.training || o.world ? 0 : Sim.introSeconds(info.length), countdown = o.countdown || (o.training ? 3 : intro + (sport === 'football' ? 3 : 0));
+    const g = engine.createGame({ duration: o.time || 60, training: !!o.training, mode, rules: o.rules, world: o.world ? World.create(o.world) : null, noCine: !!o.world, players: info, countdown, intro: !o.training && !o.world, introSeconds: intro });
+    if (o.setup) o.setup(g);
     if (o.boost && sport === 'basketball') g.players[1].stats = Object.fromEntries(Object.entries(g.players[1].stats).map(([k, v]) => [k, typeof v === 'number' ? v * o.boost : v]));
     if (o.kind === 'career') g.players[0].stats = Object.assign({}, g.players[0].stats, Career.skillStats(app.progress.career, g.players[0].stats));
     const ai = info.map((player, index) => index === 0 || o.noAi ? null : engine.newAI(o.training ? 0 : (o.diff || 2), o.style));

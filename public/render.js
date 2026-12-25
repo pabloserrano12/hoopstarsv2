@@ -5,8 +5,8 @@
   // Los aros cambian con los modos locos: se actualizan con cada estado que se dibuja.
   let HOOPS = Sim.HOOPS, HOOP_Y = Sim.HOOP_Y;
   function setHoops(s) {
-    if (!s.md) { HOOPS = Sim.HOOPS; HOOP_Y = Sim.HOOP_Y; return; }
-    HOOPS = Sim.hoopsOf(s.md, 0).hoops; HOOP_Y = s.hy || Sim.HOOP_Y;
+    if (!s.md && !s.rl) { HOOPS = Sim.HOOPS; HOOP_Y = Sim.HOOP_Y; return; }
+    HOOPS = Sim.hoopsOf(s.rl || s.md, s.gt).hoops; HOOP_Y = s.hy || Sim.HOOP_Y;
   }
   // Lo que se ve: el lienzo ocupa toda la pantalla y la cancha (960×540) se coloca dentro.
   // En horizontal sobra escenario alrededor; en vertical la cámara sigue la jugada de cerca.
@@ -815,6 +815,16 @@
       }
       case 'dunk_miss': break;
       case 'buzz': R.sfx('buzz'); break;
+      case 'spring': R.sfx('boing'); R.puff(e.x, FLOOR + 4, 6, 1); break;
+      case 'bumper': R.sfx('boing'); f.shake = Math.max(f.shake, 5); R.puff(e.x, e.y, 6, 1); break;
+      case 'portal': R.sfx('emote'); R.puff(e.x, e.y, 10, 1); break;
+      case 'poof': R.sfx('whoosh'); R.puff(e.x, e.y, 18, 1.6); break;
+      case 'splat': R.sfx('smack'); R.puff(e.x, e.y, 9, 1.2); f.shake = Math.max(f.shake, e.look === 'meteor' ? 9 : 4); break;
+      case 'orb': R.sfx('coin'); R.addText(e.x, e.y - 20, '+SUPER', '#ffd34d', 24); break;
+      case 'hurt': R.sfx('smack'); R.sfx('zap'); f.shake = 12; f.stop = 0.07; f.flash = 0.25; f.flashCol = '#ff3b3b'; R.addText(e.x, e.y - 40, '¡AY!', '#ff6b6b', 34); break;
+      case 'strike': if (e.k === 'beam') R.sfx('zap'); else if (e.k === 'zone' || e.k === 'floor') { R.sfx('boom'); f.shake = Math.max(f.shake, 9); } else if (e.k === 'wave') { R.sfx('slam'); f.shake = Math.max(f.shake, 7); } else R.sfx('whoosh'); break;
+      case 'boss_cast': R.sfx('warn'); break;
+      case 'boss_phase': R.sfx('growl'); f.shake = 20; f.flash = 0.4; f.flashCol = '#ff5a3d'; f.stop = 0.18; R.sfx('roar', 1.2); R.addText(W / 2, 210, '¡FASE ' + e.n + '!', '#ff7a5a', 62); break;
       case 'tip': R.sfx('go'); break;
       case 'ot': R.addText(W / 2, 200, '¡CANASTA DE ORO!', '#ffd34d', 54); R.sfx('buzz'); R.sfx('roar', 1.2); break;
       default: break;
@@ -1145,7 +1155,7 @@
     ctx.fillStyle = '#555c78';
     const px = h.dir > 0 ? 8 : W - 20;
     ctx.fillRect(px, bot, 12, FLOOR - bot - 40);
-    ctx.fillRect(h.dir > 0 ? 14 : W - 40, bot - 4, 26, 8);
+    { const a = h.dir > 0 ? 14 : W - 14, e = h.dir > 0 ? Math.max(40, h.bx0 + 4) : Math.min(W - 40, h.bx1 - 4); ctx.fillRect(Math.min(a, e), bot - 4, Math.abs(e - a), 8); }
     ctx.save(); ctx.translate(h.ex, bot); ctx.rotate(rimOf(k).a * 0.25); ctx.translate(-h.ex, -bot);
     // tablero
     if (!broken) {
@@ -1241,12 +1251,12 @@
     const customization = Sim.normalizeCustomization(info.customization);
     const ch = Object.assign({}, chBase, { skin: customization.skin, hair: customization.hair });
     const accent = customization.accent === '#ffffff' ? Sim.animationPack(anim.pack).accent : customization.accent;
-    const air = p.y < FLOOR - 6;
-    const sh = Math.max(0.4, 1 - (FLOOR - p.y) / 240);
+    const air = p.y < FLOOR - 6 && !p.gr, body = info.size || 1;
+    const sh = body * Math.max(0.4, 1 - (FLOOR - p.y) / 240);
     ctx.save();
+    if (p.sf && !p.sn && Math.floor(t * 14) % 2) ctx.globalAlpha = 0.45;
     ctx.fillStyle = 'rgba(0,0,0,.35)';
     ctx.beginPath(); ctx.ellipse(p.x, FLOOR + 7, 24 * sh, 6 * sh, 0, 0, TAU); ctx.fill();
-    const body = info.size || 1;
     ctx.translate(p.x, p.y); ctx.scale((p.f < 0 ? -1 : 1) * body, body);
     if (p.ss && p.ss.k === 'antman') ctx.scale(p.ss.scale || 1, p.ss.scale || 1);
     if (p.ss && p.ss.k === 'guillermo' && p.ss.ph === 'turn') {
@@ -1283,6 +1293,7 @@
     if (pose) { pose.lean = pose.lean == null ? lean : pose.lean + (lean - pose.lean) * (1 - Math.exp(-frameDt * 14)); lean = pose.lean; }
     ctx.rotate(lean);
 
+    const boss = info.boss && window.BossArt; if (boss) boss.back(ctx, info.boss, t, p);
     // piernas
     let a1, a2;
     if (p.ss && (p.ss.k === 'antman-victim' || p.ss.k === 'nico-victim')) { a1 = -0.82; a2 = 0.82; }
@@ -1498,6 +1509,7 @@
     ctx.fillText(String(Sim.jerseyNumber(info)), 1, -51);
     ctx.fillStyle = accent; ctx.beginPath(); ctx.arc(-6, -48, 1.7, 0, TAU); ctx.fill();
 
+    if (boss) boss.body(ctx, info.boss, t, p);
     // cabeza (proporción más natural: algo más pequeña)
     const headK = 0.9 * (opt.head || 1);
     ctx.save(); ctx.translate(1, -72); ctx.scale(headK, headK); ctx.translate(-1, 72);
@@ -1573,11 +1585,11 @@
     } else if (opt.expression === 'smug') {
       ctx.strokeStyle = '#552b23'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(5, -77); ctx.quadraticCurveTo(10, -73, 15, -78); ctx.stroke();
     }
-    if (customization.hat && window.Cosmetics) window.Cosmetics.hat(ctx, customization.hat, t);
+    if (boss) boss.head(ctx, info.boss, t, p); else if (customization.hat && window.Cosmetics) window.Cosmetics.hat(ctx, customization.hat, t);
 
     ctx.restore();
     // La pelota solo la toca la mano: guardamos dónde está la mano (en coordenadas de mundo) para dibujarla ahí.
-    if (opt.out && p.b && !(p.ss && p.ss.k === 'soccer')) opt.out[p.idx === undefined ? 'h' : p.idx] = bounce ? { x: p.x + (p.f < 0 ? -1 : 1) * bounce.x, y: p.y + bounce.y } : { x: p.x + (p.f < 0 ? -1 : 1) * (nh[0] + 3), y: p.y + nh[1] - 7 };
+    if (opt.out && p.b && !(p.ss && p.ss.k === 'soccer')) opt.out[p.idx === undefined ? 'h' : p.idx] = bounce ? { x: p.x + (p.f < 0 ? -1 : 1) * bounce.x * body, y: p.y + bounce.y * body } : { x: p.x + (p.f < 0 ? -1 : 1) * (nh[0] + 3) * body, y: p.y + nh[1] * body - 7 };
     // brazo cercano
     jointLimb(ctx, sx + 4, sy + 1, nh[0], nh[1], 8.2, ch.skin, -1.5, 3.5);
     ctx.fillStyle = ch.skin; ctx.beginPath(); ctx.arc(sx + 4, sy + 1, 5.4, 0, TAU); ctx.fill();
@@ -2596,7 +2608,7 @@
   }
 
   R.drawScene = function (ctx, v, dt) {
-    const s = v.s, f = R.fx, mode = Sim.MODES[s.md] || {};
+    const s = v.s, f = R.fx, mode = s.rl || Sim.MODES[s.md] || {}, WA = s.wd && window.WorldArt;
     dt = dt == null ? 0.016 : dt; setHoops(s);
     const tense = !s.tr && !s.ot && s.t <= 10 && s.t > 0 && s.ph !== 'countdown';
     f.golden = !!s.ot && s.ph !== 'over'; f.hypeMin = tense ? 0.75 : s.ot || s.ph === 'over' ? 1 : 0;
@@ -2606,6 +2618,7 @@
     R.updateFx(dt); followPlay(s, v, dt);
     v.head = mode.head || 1;
     if (s.ph === 'countdown' && s.intro && v.info && v.info.length && !v.demo) { R.drawIntro(ctx, v); return; }
+    if (WA && s.wd.boss && s.ph === 'countdown' && s.tp && !v.replay && WA.intro(ctx, s, v.info, v.t)) return;
     worldIn(ctx);
     if (s.cn && s.cn.k !== 'victory' && s.ph === 'play' && s.cn.l.length) {
       uiIn(ctx); R.drawCineStage(ctx, v, dt || 0.016);
@@ -2673,6 +2686,7 @@
     drawSpecialEnvironment(ctx, s.sp);
     R.drawHoopBack(ctx, 0, f.boardBreak && f.boardBreak.side === 0 && f.boardBreak.t < 1.05);
     R.drawHoopBack(ctx, 1, f.boardBreak && f.boardBreak.side === 1 && f.boardBreak.t < 1.05);
+    if (WA) WA.under(ctx, s, v.t);
     const order = s.p.map((p, i) => i).sort((a, b) => s.p[b].y - s.p[a].y);
     const sideOf = (i) => (s.p.length === 4 ? i >> 1 : i), carrier = s.p.findIndex((p) => p.b);
     for (const i of order) {
@@ -2681,7 +2695,7 @@
       const guard = carrier >= 0 && sideOf(carrier) !== sideOf(i) && Math.abs(s.p[carrier].x - me.x) < 190 && me.y >= FLOOR - 1;
       if (c && c.defender === i && c.t < 0.72 && (c.moment === 'magic' || c.moment === 'eject')) continue;
       const C = window.Cosmetics, moved = C && C.celebrationBefore(ctx, i, s.p[i].x, s.p[i].y, 1);
-      R.drawPlayer(ctx, s.p[i], v.info[i], v.t, { you: v.you === i && !v.replay && !v.demo, ball: s.b, out: handOut, noTag: !!moved || !!v.replay || !!v.demo, tagUp: tagUp(s, i, v.you), pose: poseOf(i), mood, guard, head: v.head, dust: true });
+      R.drawPlayer(ctx, s.p[i], v.info[i], v.t, { you: v.you === i && !v.replay && !v.demo, ball: s.b, out: handOut, noTag: !!moved || !!(v.info[i] && v.info[i].boss) || !!v.replay || !!v.demo, tagUp: tagUp(s, i, v.you), pose: poseOf(i), mood, guard, head: v.head, dust: true });
       if (C) C.celebrationAfter(ctx, i, s.p[i].x, s.p[i].y, 1, moved);
       if (!v.replay && !v.demo) drawShotMeter(ctx, s.p[i]);
     }
@@ -2693,9 +2707,10 @@
     });
     passBall(ctx, heldAtHand(s.b, handOut), v.t, v.info);
     R.drawHoopFront(ctx, 0, f.netT[0]); R.drawHoopFront(ctx, 1, f.netT[1]);
+    if (WA) WA.over(ctx, s, v.t);
     if (window.Xmas && window.Xmas.active()) { const b = bounds(); ctx.save(); ctx.translate(b.X0, b.Y0); window.Xmas.snow(ctx, v.t, b.X1 - b.X0, b.Y1 - b.Y0, 90, 0.7); ctx.restore(); }
     for (const d of f.dust) { ctx.globalAlpha = (1 - d.t / 0.5) * 0.5; ctx.fillStyle = '#f3ead8'; ctx.beginPath(); ctx.ellipse(d.x, d.y, d.r * (1 + d.t * 3), d.r * 0.6 * (1 + d.t * 2), 0, 0, TAU); ctx.fill(); } ctx.globalAlpha = 1;
-    if (mode.dark) drawNight(ctx, s);
+    if (mode.dark > 0) { ctx.save(); ctx.globalAlpha = Math.min(1, mode.dark); drawNight(ctx, s); ctx.restore(); }
     R.drawFx(ctx);
     drawBoardShards(ctx, f.boardBreak);
     s.p.forEach((p, i) => R.drawEmote(ctx, i, p.x, Math.max(90, p.y - PH - 58), 1));
@@ -2704,7 +2719,7 @@
     if (v.replay) { R.replayTag(ctx, v.t); return; }
     R.drawTension(ctx, s);
     R.cineBars(ctx);
-    R.drawHUD(ctx, s, v.info, { t: v.t });
+    if (WA && s.wd.boss) WA.hud(ctx, s, v.info, v.t); else R.drawHUD(ctx, s, v.info, { t: v.t });
     uiIn(ctx);
     R.drawCine(ctx, v);
     R.stageFlashLayer(ctx, dt || 0.016);

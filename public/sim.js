@@ -385,17 +385,18 @@
     return Object.prototype.hasOwnProperty.call(VENUES, id) ? id : 'arena';
   }
   // Aros de un partido: el modo puede hacerlos más anchos o moverlos en vertical según el tiempo.
+  // `mode` puede ser el nombre de un modo o un objeto con los parámetros (jefes y pistas creadas).
   function hoopsOf(mode, t) {
-    const m = MODES[mode] || {}, y = HOOP_Y + (m.sway ? Math.sin((t || 0) * 1.25) * m.sway : 0);
-    if (!m.ring && !m.sway) return { hoops: HOOPS, y: HOOP_Y };
-    const width = 52 * (m.ring || 1);
-    return { y, hoops: HOOPS.map((h) => ({ cx: h.ex + h.dir * width / 2, ex: h.ex, ix: h.ex + h.dir * width, dir: h.dir, bx0: h.bx0, bx1: h.bx1 })) };
+    const m = (mode && typeof mode === 'object' ? mode : MODES[mode]) || {}, y = HOOP_Y + (m.sway ? Math.sin((t || 0) * 1.25) * m.sway : 0);
+    if (!m.ring && !m.sway && !m.slide) return { hoops: HOOPS, y: HOOP_Y };
+    const width = 52 * (m.ring || 1), off = m.slide ? (0.5 - 0.5 * Math.cos((t || 0) * 0.9)) * m.slide : 0;
+    return { y, hoops: HOOPS.map((h) => { const o = h.dir * off, ex = h.ex + o; return { cx: ex + h.dir * width / 2, ex, ix: ex + h.dir * width, dir: h.dir, bx0: h.bx0 + o, bx1: h.bx1 + o }; }) };
   }
   // Parámetros del partido que se está simulando: cada función pública los fija al entrar.
   let HX = HOOPS, HY = HOOP_Y, GG = G, MOD = {}, BOARD_TOP = 90;
   function use(g) {
-    MOD = MODES[g.mode] || {}; GG = G * (MOD.gravity || 1); BOARD_TOP = MOD.ring ? 140 : 90;
-    const h = hoopsOf(g.mode, g.t); HX = h.hoops; HY = h.y;
+    MOD = g.rules || MODES[g.mode] || {}; GG = G * (MOD.gravity || 1); BOARD_TOP = MOD.ring ? 140 : 90;
+    const h = hoopsOf(g.rules || g.mode, g.t); HX = h.hoops; HY = h.y;
   }
   // La zona de acierto se estrecha progresivamente al alejarse del aro.
   const shotGreenSize = (dist) => {
@@ -417,7 +418,7 @@
       skill: customization.special, special: null,
       stats: customBuild ? buildStats(build) : CHARS[char],
       x: i === 0 ? 330 : 630, y: FLOOR, vx: 0, vy: 0, face: i === 0 ? 1 : -1, ground: true,
-      ball: false, shoot: null, fakeT: 0, dashT: 0, dashDir: 1, dashCd: 0,
+      size: cfg.size || 1, ball: false, shoot: null, fakeT: 0, dashT: 0, dashDir: 1, dashCd: 0,
       dunkT: 0, dunkResolved: false,
       stealT: 0, stealCd: 0, stunT: 0, knockdownT: 0, stanceT: 0, stanceCd: 0,
       bufU: 0, bufD: 0, bufX: 0, bufZ: 0, meter: 0, score: 0,
@@ -439,7 +440,7 @@
     const g = {
       t: 0, time: dur, dur, phase: 'countdown', phaseT: opts.countdown != null ? opts.countdown : 3,
       intro: opts.intro === true, ot: false, buzz: false, buzzT: 0, winner: -1, overT: 0, last: -1,
-      training: !!opts.training, tip: true, mode: MODES[opts.mode] ? opts.mode : '',
+      training: !!opts.training, tip: true, mode: MODES[opts.mode] ? opts.mode : '', rules: opts.rules ? Object.assign({}, opts.rules) : null, world: opts.world || null, noCine: !!opts.noCine,
       scores: [0, 0], persona: pl.map(() => PERSONAS[Math.floor(rnd() * PERSONAS.length)]), used: {}, maxDef: [0, 0],
       cine: null, beat: null, cw: null, cap: null,
       special: null, specialSeq: 0,
@@ -509,6 +510,7 @@
   }
 
   function finishRegulation(g) {
+    if (g.world && g.world.timeUp(g)) return;
     const a = g.scores[0], b = g.scores[1];
     if (a === b) {
       g.ot = true; g.buzz = false; g.time = 0; g.tip = true;
@@ -522,6 +524,7 @@
   }
 
   function afterScore(g) {
+    if (g.world && g.world.after(g)) return;
     if (g.ot) {
       g.phase = 'over'; g.winner = g.last; g.overT = 0;
       g.ev.push({ e: 'end' });
@@ -556,6 +559,7 @@
     const kind = dunk ? 'dunk' : b.shotThree ? 'three' : 'two';
     p.score += pts;
     g.scores[p.side] += pts;
+    if (g.world) { g.world.scored(g); if (g.world.boss && p.side === 0) g.world.boss.hurt = 0.7; }
     p.meter = Math.min(100, p.meter + 20);
     g.last = p.side;
     g.phase = 'scored'; g.phaseT = 0.45;
@@ -583,7 +587,7 @@
 
   function startDunk(p) {
     const hoop = hoopFor(p);
-    if (!p.ball || !p.ground || p.shoot || Math.abs(hoop.cx - p.x) > 165) return false;
+    if (!p.ball || !(p.ground || p.airT > 0) || p.shoot || Math.abs(hoop.cx - p.x) > 165) return false;
     p.dunkT = 0.42; p.dunkResolved = false;
     p.vy = -JUMP_V * p.stats.jump * 1.14 * (MOD.jump || 1);
     p.vx = -hoop.dir * 260;
@@ -618,7 +622,7 @@
   function doSteal(g, p, o) {
     p.stealCd = 0.85; p.stealT = 0.25;
     const dx = (o.x - p.x) * p.face;
-    const reach = dx > -14 && dx < 66 && Math.abs(o.y - p.y) < 55;
+    const reach = dx > -14 && dx < 66 * (p.size > 1 ? 1.15 : 1) && Math.abs(o.y - p.y) < 55;
     if (reach && o.ball && !o.shoot && o.stunT <= 0) {
       const chance = clamp(0.5 * p.stats.steal, 0.2, 0.85);
       if (rnd() < chance) {
@@ -855,7 +859,7 @@
   function release(g, p, defenders) {
     const sh = p.shoot, b = g.ball, hoop = hoopFor(p), special = sh.special || '';
     sh.rel = true;
-    const rx = p.x + p.face * (special === 'soccer' ? 48 : 12), ry = p.y - PH - (special === 'soccer' ? 46 : 8) + (special === 'serrano' ? 18 : 0);
+    const rx = p.x + p.face * (special === 'soccer' ? 48 : 12), tall = PH * (p.size - 1) * 0.6, ry = p.y - PH - tall - (special === 'soccer' ? 46 : 8) + (special === 'serrano' ? 18 : 0);
     const dist = Math.abs(hoop.cx - sh.fromX);
     const greenSize = shotGreenSize(dist);
     const aim = clamp(Number.isFinite(sh.aim) ? sh.aim : 0.5, 0, 1);
@@ -870,10 +874,10 @@
     const airborne = defenders.some((o) => o.y < FLOOR - 16);
     for (const o of (guaranteedSpecial || perfectAim ? [] : defenders)) {
       const bonus = o.stanceT > 0 ? 1.25 : 1;
-      const reach = (sh.sup ? 42 : 62) * (0.9 + 0.1 * o.stats.block) * bonus * (MOD.reach || 1);
+      const reach = (sh.sup ? 42 : 62) * (0.9 + 0.1 * o.stats.block) * bonus * (MOD.reach || 1) * (o.size > 1 ? 1.1 : 1);
       const handY = o.y - PH - 22 * o.stats.block - (o.stanceT > 0 ? 18 : 0);
       const front = (o.x - p.x) * p.face > -14;
-      if (o.stunT <= 0 && o.y < FLOOR - 16 && Math.abs(o.x - rx) < reach && front && handY <= ry + 16) {
+      if (o.stunT <= 0 && o.y < FLOOR - 16 && Math.abs(o.x - rx) < reach && front && handY <= ry + tall + 16) {
         p.shoot = null; p.ball = false;
         b.held = -1; b.x = rx; b.y = ry; b.py = ry;
         b.vx = -p.face * (240 + rnd() * 120); b.vy = -120 - rnd() * 100;
@@ -933,9 +937,11 @@
       // Con menos gravedad el tiro dibuja la misma parábola, solo que más despacio.
       if (MOD.gravity && special !== 'alex') T /= Math.sqrt(MOD.gravity);
       // Aro móvil: se apunta a donde estará cuando llegue el balón.
-      if (MOD.sway) ty = hoopsOf(g.mode, g.t + T).y;
+      if (MOD.sway) ty = hoopsOf(g.rules || g.mode, g.t + T).y;
+      if (MOD.slide) tx += hoopsOf(g.rules || g.mode, g.t + T).hoops[p.side].cx - hoop.cx;
     }
-    const dx = tx - rx, dy = ty - ry;
+    const wind = special ? 0 : MOD.wind || 0; b.wind = wind; // el tiro perfecto ya cuenta con el viento
+    const dx = tx - rx - 0.5 * wind * T * T, dy = ty - ry;
     b.held = -1; p.ball = false;
     b.x = rx; b.y = ry; b.py = ry;
     b.vx = dx / T;
@@ -976,14 +982,14 @@
     const can = canAct && !cinematicDefender && p.stunT <= 0;
     if (can && !p.special) {
       if (dashReq && p.dashCd <= 0 && p.ground && !p.shoot) {
-        p.dashT = 0.2; p.dashDir = dashReq; p.dashCd = 1.1; p.face = dashReq;
+        p.dashT = 0.2; p.dashDir = p.invert ? -dashReq : dashReq; p.dashCd = 1.1; p.face = p.dashDir;
         g.ev.push({ e: 'dash', p: p.i });
       }
       if (p.dunkT > 0) {
         p.bufU = 0;
       } else if (p.bufZ > 0 && p.ball && p.ground && !p.shoot && p.meter >= 100) {
         activateSpecial(g, p);
-      } else if (p.bufU > 0 && p.ground && !p.shoot) {
+      } else if (p.bufU > 0 && (p.ground || (p.airT > 0 && p.ball)) && !p.shoot) {
         if (p.ball) {
           if (!startDunk(p)) startShot(p);
         }
@@ -1011,12 +1017,12 @@
       advanceSpecialPlayer(g, p, dt);
     }
     const specialLocked = p.special && p.special.phase !== 'flight' && p.special.phase !== 'recover';
-    const dirIn = can && !specialLocked ? ((inp.r ? 1 : 0) - (inp.l ? 1 : 0)) : 0;
+    const dirIn = can && !specialLocked ? ((inp.r ? 1 : 0) - (inp.l ? 1 : 0)) * (p.invert ? -1 : 1) : 0;
     if (cinematicDefender && !(p.special && p.special.kind === 'alex-victim')) p.vx = 0;
 
     // movimiento
     const spMul = (p.ball ? 0.93 : 1) * (p.fakeT > 0 ? 0.3 : 1) * (p.stealT > 0 ? 0.5 : 1) * (p.stanceT > 0 ? 0.65 : 1);
-    const sp = 235 * S.speed * spMul * (MOD.speed || 1);
+    const sp = 235 * S.speed * spMul * (MOD.speed || 1) * (p.slow || 1);
     if (specialLocked) {
       p.vx = p.special && p.special.kind === 'guillermo' && p.special.phase === 'retreat' ? hoop.dir * 120 : 0;
     } else if (p.dunkT > 0 && !p.dunkResolved) {
@@ -1027,7 +1033,7 @@
     } else {
       const air = !p.ground;
       const tgt = dirIn * sp * (air ? (p.shoot ? 0.3 : 0.8) : 1);
-      const acc = (air ? 1200 : 3400 * (MOD.grip || 1)) * dt;
+      const acc = (air ? 1200 : 3400 * (MOD.grip || 1) * (p.slip || 1)) * dt;
       p.vx += clamp(tgt - p.vx, -acc, acc);
     }
     if (p.special && p.special.kind === 'guillermo') {
@@ -1043,7 +1049,7 @@
 
     p.vy += GG * dt;
     p.y += p.vy * dt;
-    p.x += p.vx * dt;
+    p.x += p.vx * dt + (MOD.wind || 0) * (p.ground ? 0.12 : 0.3) * dt;
     if (p.y >= FLOOR) { p.y = FLOOR; p.vy = 0; p.ground = true; } else p.ground = false;
     p.x = clamp(p.x, 26, W - 26);
 
@@ -1116,7 +1122,7 @@
       let hy;
       if (p.special && p.special.kind === 'soccer' && ['soccer-lift', 'soccer-kick', 'launch'].includes(p.special.phase)) {
         hy = p.y + soccerBallRel(p.special.phase === 'launch' ? 1 : Math.min(1, p.special.t / 0.72));
-      } else if (p.shoot) hy = p.y - PH - 6;
+      } else if (p.shoot) hy = p.y - PH - 6 - PH * (p.size - 1) * 0.6;
       else if (p.dunkT > 0) hy = p.y - PH - 24;
       else if (p.fakeT > 0) hy = p.y - PH + 8;
       else hy = p.y - 26 - Math.abs(Math.sin(g.t * 9)) * 20;
@@ -1140,7 +1146,9 @@
         b.vx += -hoop.dir * 180 * influence * h;
         b.vy -= 35 * influence * h;
       }
+      if (b.flight) b.vx += (b.wind || 0) * h; else if (MOD.wind) b.vx += MOD.wind * 0.5 * h;
       b.vy += GG * b.gravityScale * h; b.x += b.vx * h; b.y += b.vy * h;
+      if (g.world && g.phase !== 'scored' && !b.specialKind) g.world.ball(g, b);
       if (b.y > fy) {
         b.y = fy;
         if (b.vy > 160) g.ev.push({ e: 'bounce', v: Math.min(1, b.vy / 900), x: b.x });
@@ -1239,6 +1247,7 @@
     for (let i = 0; i < g.players.length; i++) {
       for (let j = i + 1; j < g.players.length; j++) separate(g.players[i], g.players[j]);
     }
+    if (g.world) g.world.step(g, dt);
     updateBall(g, dt);
     if (g.special && g.special.phase === 'flight' &&
         (g.ball.held >= 0 || (!g.ball.flight && !g.ball.live))) {
@@ -1348,7 +1357,7 @@
   }
   function setCap(g, txt, p, q) { g.cap = { x: txt, p, t: 0, d: 2.4, q: q || '' }; }
   function maybeStartCine(g) {
-    if (g.cine || g.cw || g.training || g.phase !== 'play') return;
+    if (g.noCine || g.cine || g.cw || g.training || g.phase !== 'play') return;
     const b = g.ball;
     if (b.held < 0 || b.flight || g.special) return;
     const h = g.players[b.held];
@@ -1473,10 +1482,10 @@
     const s = {
       t: Math.round(g.time * 10) / 10, ph: g.phase, pt: Math.round(g.phaseT * 100) / 100,
       ot: g.ot ? 1 : 0, w: g.winner, tr: g.training ? 1 : 0, tp: g.tip ? 1 : 0, intro: g.intro ? 1 : 0,
-      sc: g.scores.slice(), md: g.mode, hy: r1(HY), gt: Math.round(g.t * 100) / 100,
+      sc: g.scores.slice(), md: g.mode, rl: g.rules ? Object.assign({}, g.rules) : null, wd: g.world ? g.world.view() : null, hy: r1(HY), gt: Math.round(g.t * 100) / 100,
       sp: g.special ? { sy: r1(g.special.sayT || 0), k: g.special.kind, p: g.special.player, d: g.special.defender, side: g.special.side, ph: g.special.phase, t: r1(g.special.t), id: g.special.id } : null,
       p: g.players.map((p) => ({
-        x: r1(p.x), y: r1(p.y), vx: Math.round(p.vx), vy: Math.round(p.vy), f: p.face, b: p.ball ? 1 : 0,
+        x: r1(p.x), y: r1(p.y), vx: Math.round(p.vx), vy: Math.round(p.vy), f: p.face, b: p.ball ? 1 : 0, gr: p.ground ? 1 : 0, iv: p.invert ? 1 : 0, sf: p.safeT > 0 ? 1 : 0,
         sh: p.shoot ? (p.shoot.sup ? 2 : 1) : 0, st: p.shoot ? Math.round(p.shoot.t * 100) / 100 : 0,
         sm: p.shoot && !p.shoot.rel ? clamp(Number.isFinite(p.shoot.aim) ? p.shoot.aim : 0.5, 0, 1) : -1,
         sg: p.shoot ? shotGreenSize(Math.abs(hoopFor(p).cx - p.shoot.fromX)) : 0, du: p.dunkT > 0 ? 1 : 0,

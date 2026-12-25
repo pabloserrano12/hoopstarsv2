@@ -23,6 +23,9 @@
     // Solo salen en el cofre del día 7.
     item('ball', 'eight', 'Bola 8'), item('hat', 'antlers', 'Cuernos de reno'), item('title', 'early', 'Madrugador'),
     item('trail', 'hearts', 'Estela de corazones'), item('pet', 'snowman', 'Muñeco de nieve'),
+    // Uno por cada jefe final.
+    item('trail', 'springs', 'Estela de muelles'), item('ball', 'ice', 'Balón de hielo'), item('pet', 'octopus', 'Pulpito'), item('hat', 'robot', 'Casco robot'), item('hat', 'tophat', 'Chistera'),
+    item('trail', 'shadow', 'Estela de sombra'), item('pet', 'golem', 'Mini golem'), item('pet', 'bee', 'Abejita'), item('ball', 'planet', 'Balón planeta'), item('hat', 'laurel', 'Corona suprema'), item('title', 'hunter', 'Cazajefes'),
   ];
   const BY_KEY = Object.fromEntries(ITEMS.map((i) => [i.key, i]));
   const CHEST = ['ball:eight', 'hat:antlers', 'title:early', 'trail:hearts', 'pet:snowman'];
