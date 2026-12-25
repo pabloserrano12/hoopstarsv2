@@ -138,7 +138,7 @@ Todo el arte y los sonidos se generan por código; no se usa ningún recurso del
 
 ## Visitas
 
-El código `estadisticas` de la tienda abre un panel con quién entra, desde qué país, cuándo, cuánto rato y con qué aparato (`visits.js`). Solo lo ve una cuenta: la primera que lo abre o la que diga la variable `STATS_OWNER`. No se guarda la IP; el detalle de cada visita se borra a los 90 días sin actividad y como mucho se guardan 300.
+El código `estadisticas` de la tienda abre un panel con quién entra, desde qué país, cuándo, cuánto rato y con qué aparato (`visits.js`). Solo lo ve una cuenta: la primera que lo abre o la que diga la variable `STATS_OWNER`. No se guarda la IP; el detalle de cada visita se borra a los 90 días sin actividad y como mucho se guardan 300. También cuenta qué se juega, a qué horas, cómo llega la gente (invitación, otra web o directo), quién vuelve y el récord de gente a la vez. La ficha de cada persona (apodo, país, visitas, rato y partidos) no caduca.
 
 ## Cuentas (variables de entorno)
 

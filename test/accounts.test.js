@@ -22,6 +22,9 @@ function command([op, key, ...args]) {
   if (op === 'LPUSH') { redis.set(key, [args[0]].concat(redis.get(key) || [])); return 1; }
   if (op === 'LTRIM') { redis.set(key, (redis.get(key) || []).slice(args[0], Number(args[1]) + 1)); return 'OK'; }
   if (op === 'LRANGE') return (redis.get(key) || []).slice(args[0], Number(args[1]) + 1);
+  if (op === 'HSET') { const h = redis.get(key) || {}; h[args[0]] = args[1]; redis.set(key, h); return 1; }
+  if (op === 'HGET') return (redis.get(key) || {})[args[0]] ?? null;
+  if (op === 'HVALS') return Object.values(redis.get(key) || {});
   if (op === 'HGETALL') return Object.entries(redis.get(key) || {}).flat().map(String);
   return 1;
 }
@@ -91,10 +94,16 @@ async function scenario(remote) {
   assert.strictEqual((await call('account/stats', null, other)).http, 403);
   assert.strictEqual((await call('account/stats', null, token)).claimed, false);
   assert.deepStrictEqual(panel.online.map((v) => [v.n, v.p, v.d, v.m, v.f]), [['Ana', 'ES', 'movil', 1, 1]]);
+  accounts.visits.played({ visit: conn.visit }, { k: 'training' }); accounts.visits.played({ visit: conn.visit }, { k: 'party', g: 'football', x: '__proto__' }); accounts.visits.alone(conn);
   accounts.visits.leave(conn); await accounts.visits.flush();
   accounts.visits.enter({ gid: 'a'.repeat(32), name: 'Ana' }, from); await accounts.visits.flush();
   const after = await call('account/stats', null, token), today = after.days[13];
-  assert.deepStrictEqual([today.people, today.fresh, today.visits, today.matches], [1, 1, 2, 1]);
+  assert.deepStrictEqual([today.people, today.fresh, today.visits, today.matches], [1, 1, 2, 2]);
+  assert.deepStrictEqual([after.week['k:cpu'], after.week['k:training'], after.week['k:party'], after.week['g:football'], after.week.alone, after.total.peak, after.week['r:directo']], [1, 1, 1, 1, 1, 1, 1]);
+  assert.ok(!Object.keys(after.week).some((k) => k.startsWith('x:')));
+  assert.deepStrictEqual([after.week.ended, after.week.played, after.players.count, after.players.back], [2, 1, 1, 1]);
+  assert.deepStrictEqual([after.players.top[0].n, after.players.top[0].v, after.players.top[0].m], ['Ana', 2, 2]);
+  assert.strictEqual(after.total.accounts, 2);
   assert.deepStrictEqual(after.log.map((v) => v.f), [0, 1]);
   assert.strictEqual(after.total['p:ES'], 1);
   assert.ok(!JSON.stringify(after).includes('1.2.3.4') && !JSON.stringify(after).includes('a'.repeat(32)), 'ni IP ni código secreto');

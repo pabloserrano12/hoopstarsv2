@@ -1058,28 +1058,69 @@
   }
   // ------------------------------------------- panel de visitas (código ESTADISTICAS)
   const DEVICES = { movil: 'Móvil', tablet: 'Tablet', ordenador: 'Ordenador' };
+  const KIND_NAMES = { online: 'JUGAR online', party: 'Party con amigos', career: 'Carrera', tourney: 'Torneo local', cpu: 'Contra la CPU', training: 'Entrenamiento' };
+  const STAT_TABS = { resumen: 'Resumen', juegan: 'Qué juegan', gente: 'Jugadores', visitas: 'Visitas' };
   function placeName(p) {
     if (!p || p === '?') return 'Sin datos';
     if (p.length === 2) { try { return String.fromCodePoint(...[...p].map((c) => 127397 + c.charCodeAt(0))) + ' ' + new Intl.DisplayNames('es', { type: 'region' }).of(p); } catch (e) { return p; } }
     return 'Zona ' + p.split('/').pop().replace(/_/g, ' ');
   }
-  const spent = (s) => (s < 60 ? s + ' s' : s < 3600 ? Math.round(s / 60) + ' min' : Math.floor(s / 3600) + ' h ' + Math.round(s % 3600 / 60) + ' min');
+  const sourceName = (r) => (r === 'invitacion' ? 'Enlace de un amigo' : r === 'directo' ? 'Directo (sin saber de dónde)' : r);
+  const spent = (s) => (s < 60 ? s + ' s' : s < 3600 ? Math.round(s / 60) + ' min' : Math.floor(s / 3600) + ' h ' + Math.floor(s % 3600 / 60) + ' min');
+  const pct = (a, b) => (b ? Math.round(a / b * 100) : 0);
   async function openStats() {
     if (!app.account) { toast('Inicia sesión con tu cuenta y vuelve a poner el código.'); return; }
     let d; try { d = await api('account/stats'); } catch (e) { toast(e.message); return; }
-    const days = d.days, today = days[13], week = days.slice(7), max = Math.max(1, ...days.map((x) => x.people)), T = d.total;
-    const sum = (k) => week.reduce((n, x) => n + x[k], 0);
-    const num = (v, label, cls) => '<div class="' + (cls || '') + '"><b>' + v + '</b><small>' + label + '</small></div>';
-    const top = (prefix, name) => Object.entries(T).filter(([k]) => k.startsWith(prefix)).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, n]) => '<li><span>' + esc(name(k.slice(2))) + '</span><b>' + n + '</b></li>').join('') || '<li>Todavía nada</li>';
-    const when = (t) => new Date(t).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-    const row = (v, on) => '<tr><td' + (on ? ' class="on">● Ahora' : '>' + when(v.at)) + '</td><td>' + esc(v.u || v.n) + (v.u && v.u === d.owner ? ' (tú)' : v.f ? ' <mark>nuevo</mark>' : '') + '</td><td>' + esc(placeName(v.p)) + '</td><td>' + (DEVICES[v.d] || '') + '</td><td>' + spent(v.s) + '</td><td>' + v.m + '</td></tr>';
-    const rows = d.online.map((v) => row(v, true)).concat(d.log.map((v) => row(v, false))).join('');
     if (d.claimed) toast('Listo: este panel es solo de tu cuenta.');
-    showPanel('<div class="panel stats-panel real-emoji"><h2>Visitas a tu juego</h2>' +
-      '<div class="sv-nums">' + num(d.online.length, 'jugando ahora', 'live') + num(today.people, 'personas hoy') + num(sum('fresh'), 'nuevas en 7 días') + num(sum('matches'), 'partidos en 7 días') + num(T.new || 0, 'personas en total') + num(T.visits ? spent(Math.round((T.seconds || 0) / T.visits)) : '—', 'por visita') + '</div>' +
-      '<h3>Personas cada día</h3><div class="sv-bars">' + days.map((x) => '<div><span>' + (x.people || '') + '</span><i style="height:' + x.people / max * 72 + '%"></i><small>' + +x.day.slice(8) + '/' + +x.day.slice(5, 7) + '</small></div>').join('') + '</div>' +
-      '<div class="sv-two"><div><h3>De dónde son</h3><ul>' + top('p:', placeName) + '</ul></div><div><h3>Con qué juegan</h3><ul>' + top('d:', (k) => DEVICES[k] || k) + '</ul></div></div>' +
-      '<h3>Últimas visitas</h3><div class="sv-scroll"><table class="tbl sv-log"><tr><th>Cuándo</th><th>Quién</th><th>Desde</th><th>Aparato</th><th>Rato</th><th>Partidos</th></tr>' + rows + '</table></div>' +
+    app.statsData = d; renderStats();
+  }
+  const statGroup = (data, prefix) => Object.entries(data).filter(([k]) => k.startsWith(prefix)).map(([k, n]) => [k.slice(prefix.length), n]).sort((a, b) => b[1] - a[1]);
+  // Lista con barras: cada fila lleva su cantidad y su porcentaje.
+  function statList(rows, name) {
+    const sum = rows.reduce((n, r) => n + r[1], 0), max = rows.length ? rows[0][1] : 1;
+    return '<ul class="sv-list">' + (rows.slice(0, 9).map(([k, n]) => '<li><span>' + esc(name(k)) + '</span><b>' + n + ' <small>' + pct(n, sum) + '%</small></b><i><u style="width:' + n / max * 100 + '%"></u></i></li>').join('') || '<li>Todavía no hay datos</li>') + '</ul>';
+  }
+  // Lo más importante, en frases. Con pocos datos no se saca ninguna conclusión.
+  function statTips(d) {
+    const w = d.week, b = d.before, tips = [], people = d.players, W = w.people || 0, B = b.people || 0;
+    if ((d.total.new || 0) < 10) tips.push('🌱 Aún ha entrado poca gente para sacar conclusiones. Comparte el enlace y vuelve en unos días.');
+    if (B >= 10) tips.push(W > B * 1.1 ? '📈 Entra más gente que la semana pasada.' : W < B * 0.9 ? '📉 Entra menos gente que la semana pasada. Es buen momento para compartir el juego.' : '➡️ Entra más o menos la misma gente que la semana pasada.');
+    if (people.count >= 10) { const p = pct(people.back, people.count); tips.push(p >= 30 ? '💙 El ' + p + '% de la gente vuelve. ¡Engancha!' : '🔁 Solo vuelve el ' + p + '% de la gente. Faltan motivos para entrar otro día.'); }
+    if ((w.ended || 0) >= 10) { const p = pct(w.played || 0, w.ended); tips.push(p >= 70 ? '✅ En el ' + p + '% de las visitas se juega al menos un partido.' : '🚪 En el ' + (100 - p) + '% de las visitas no se juega ningún partido: se van desde el menú.'); }
+    if ((w.alone || 0) >= 3) tips.push('🔎 ' + w.alone + ' veces alguien pulsó JUGAR esta semana y no encontró rival. Quedar a una hora con gente ayudaría.');
+    const hours = statGroup(d.total, 'h:'); if ((d.total.visits || 0) >= 20 && hours.length) tips.push('⏰ La mejor hora es sobre las ' + +hours[0][0] + ':00. Anuncia tus novedades un poco antes.');
+    const kinds = statGroup(w, 'k:').filter((k) => k[0] !== 'training'); if ((w.matches || 0) >= 10 && kinds.length) tips.push('🏀 Lo que más se juega esta semana: ' + (KIND_NAMES[kinds[0][0]] || kinds[0][0]) + '.');
+    return tips;
+  }
+  function renderStats() {
+    const d = app.statsData; if (!d) return;
+    const T = d.total, w = d.week, b = d.before, days = d.days, today = days[13], tab = STAT_TABS[app.statsTab] ? app.statsTab : 'resumen';
+    const when = (t) => new Date(t).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    const num = (v, label, extra, cls) => '<div class="' + (cls || '') + '"><b>' + v + '</b><small>' + label + '</small>' + (extra || '') + '</div>';
+    const change = (k) => { const was = b[k] || 0, is = w[k] || 0; if (!was) return ''; const p = Math.round((is - was) / was * 100); return '<em class="' + (p > 0 ? 'up' : p < 0 ? 'down' : '') + '">' + (p > 0 ? '▲ ' + p : p < 0 ? '▼ ' + -p : '= 0') + '% que la anterior</em>'; };
+    const who = (v) => esc(v.u || v.n) + (v.u && v.u === d.owner ? ' (tú)' : '');
+    let html = '';
+    if (tab === 'resumen') {
+      const max = Math.max(1, ...days.map((x) => x.people));
+      html = '<div class="sv-nums">' + num(d.online.length, 'jugando ahora', '', 'live') + num(today.people, 'personas hoy', '<em>' + today.fresh + (today.fresh === 1 ? ' nueva' : ' nuevas') + '</em>') + num(today.matches, 'partidos hoy') + num(T.new || 0, 'personas en total') + num(T.peak || 0, 'récord a la vez') + num(T.accounts || 0, 'cuentas nuevas') + '</div>' +
+        '<h3>Qué significa</h3><ul class="sv-tips">' + statTips(d).map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>' +
+        '<h3>Últimos 7 días</h3><div class="sv-nums">' + num(w.new || 0, 'personas nuevas', change('new')) + num(w.visits || 0, 'visitas', change('visits')) + num(w.matches || 0, 'partidos', change('matches')) + num(w.visits ? spent(Math.round((w.seconds || 0) / w.visits)) : '—', 'por visita') + '</div>' +
+        '<h3>Personas cada día</h3><div class="sv-bars">' + days.map((x) => '<div><span>' + (x.people || '') + '</span><i style="height:' + x.people / max * 72 + '%"></i><small>' + +x.day.slice(8) + '/' + +x.day.slice(5, 7) + '</small></div>').join('') + '</div>';
+    } else if (tab === 'juegan') {
+      const hours = Array.from({ length: 24 }, (_, i) => T['h:' + i] || 0), max = Math.max(1, ...hours);
+      html = '<div class="sv-nums">' + num(w.ended ? pct(w.played || 0, w.ended) + '%' : '—', 'de las visitas juega') + num(w.visits ? ((w.matches || 0) / w.visits).toFixed(1).replace('.', ',') : '—', 'partidos por visita') + num(w.alone || 0, 'veces sin encontrar rival') + '</div>' +
+        '<div class="sv-two"><div><h3>Tipo de partido</h3>' + statList(statGroup(w, 'k:'), (k) => KIND_NAMES[k] || k) + '</div><div><h3>Deporte</h3>' + statList(statGroup(w, 'g:'), (k) => (k === 'football' ? 'Fútbol' : 'Baloncesto')) + '<h3>Modos locos</h3>' + statList(statGroup(w, 'x:'), (k) => (Sim.MODES[k] ? Sim.MODES[k].name : k)) + '</div></div>' +
+        '<p class="sv-note">Datos de los últimos 7 días.</p><h3>A qué hora entran (hora de España, desde siempre)</h3><div class="sv-bars hours">' + hours.map((n, i) => '<div><span>' + (n || '') + '</span><i class="' + (n && n === max ? 'best' : '') + '" style="height:' + n / max * 70 + '%"></i><small>' + i + 'h</small></div>').join('') + '</div>';
+    } else if (tab === 'gente') {
+      const p = d.players;
+      html = '<div class="sv-nums">' + num(p.count, 'personas con ficha') + num(p.back, 'han vuelto') + num(p.count ? pct(p.back, p.count) + '%' : '—', 'vuelve') + '</div>' +
+        '<h3>Quién juega más</h3><div class="sv-scroll"><table class="tbl sv-log"><tr><th>#</th><th>Quién</th><th>Rato total</th><th>Visitas</th><th>Partidos</th><th>Última vez</th><th>Desde</th></tr>' + (p.top.map((v, i) => '<tr><td>' + (i + 1) + '</td><td>' + who(v) + '</td><td>' + spent(v.s) + '</td><td>' + v.v + '</td><td>' + v.m + '</td><td>' + when(v.last) + '</td><td>' + esc(placeName(v.p)) + '</td></tr>').join('') || '<tr><td colspan="7">Todavía no hay datos</td></tr>') + '</table></div>' +
+        '<div class="sv-two"><div><h3>De dónde son</h3>' + statList(statGroup(T, 'p:'), placeName) + '</div><div><h3>Cómo llegan</h3>' + statList(statGroup(T, 'r:'), sourceName) + '<h3>Con qué juegan</h3>' + statList(statGroup(T, 'd:'), (k) => DEVICES[k] || k) + '</div></div>';
+    } else {
+      const row = (v, on) => '<tr><td' + (on ? ' class="on">● Ahora' : '>' + when(v.at)) + '</td><td>' + who(v) + (v.f ? ' <mark>nuevo</mark>' : '') + '</td><td>' + esc(placeName(v.p)) + '</td><td>' + (DEVICES[v.d] || '') + '</td><td>' + spent(v.s) + '</td><td>' + v.m + '</td></tr>';
+      html = '<div class="sv-scroll"><table class="tbl sv-log"><tr><th>Cuándo</th><th>Quién</th><th>Desde</th><th>Aparato</th><th>Rato</th><th>Partidos</th></tr>' + d.online.map((v) => row(v, true)).concat(d.log.map((v) => row(v, false))).join('') + '</table></div>';
+    }
+    showPanel('<div class="panel stats-panel real-emoji"><h2>Visitas a tu juego</h2><div class="sv-tabs">' + Object.entries(STAT_TABS).map(([k, n]) => '<button type="button" class="' + (k === tab ? 'on' : '') + '" data-act="stats-tab" data-tab="' + k + '">' + n + '</button>').join('') + '</div>' + html +
       '<div class="end-actions"><button class="btn" data-act="stats-refresh">Actualizar</button><button class="btn primary" data-act="close-modal">Cerrar</button></div></div>');
   }
   function toggleUnlockCode() {
@@ -1183,6 +1224,8 @@
 
   // -------------------------------------------------------------------- red
   let connP = null, pingT = null;
+  // Cómo ha llegado: invitación, otra web (solo su nombre) o directo.
+  const cameFrom = (() => { try { return /[?&]party=/.test(location.search) ? 'invitacion' : document.referrer && new URL(document.referrer).host !== location.host ? new URL(document.referrer).hostname : ''; } catch (e) { return ''; } })();
   function send(o) { if (app.ws && app.ws.readyState === 1) app.ws.send(JSON.stringify(o)); }
   function setStatus(t) { $('#netStatus').textContent = t || ''; }
 
@@ -1195,7 +1238,7 @@
       let opened = false;
       ws.onopen = () => {
         opened = true; app.ws = ws; connP = null;
-        send({ t: 'hello', zone: Intl.DateTimeFormat().resolvedOptions().timeZone, gid: app.gid, name: app.name, char: app.char, team: app.team, customBuild: app.buildMode === 'custom', build: app.build, animations: app.animations, customization: app.customization });
+        send({ t: 'hello', zone: Intl.DateTimeFormat().resolvedOptions().timeZone, from: cameFrom, gid: app.gid, name: app.name, char: app.char, team: app.team, customBuild: app.buildMode === 'custom', build: app.build, animations: app.animations, customization: app.customization });
         sendAuth();
         setStatus('Conectado');
         clearInterval(pingT); pingT = setInterval(() => send({ t: 'ping' }), 20000);
@@ -1258,7 +1301,7 @@
   // ----------------------------------------------------------- partida online
   function startOnlineMatch(m) {
     hidePanel(); stopSearch(); app.looking = false;
-    beginMatch(m.players.length);
+    beginMatch(m.players.length, m.you < 0 ? null : { k: m.kind === 'quick' ? 'online' : 'party', g: m.sport, x: m.mode });
     app.matchStats = Pass.emptyStats(); app.mode = 'online'; app.match = m; app.sport = m.sport === 'football' ? 'football' : 'basketball'; app.you = m.you;
     updateGameControls(); updateTouch(); app.snap = null; app.disp = null; app.ended = false; app.paused = false;
     app.local = null; app.lastIn = ''; app.lastCd = null;
@@ -1459,8 +1502,8 @@
   }
 
   // ------------------------------------------------------------ durante el partido
-  function beginMatch(count) {
-    send({ t: 'played' });
+  function beginMatch(count, what) {
+    if (what) send(Object.assign({ t: 'played' }, what));
     app.tally = Sim.newTally(count); app.rec = Replay.recorder(); app.replay = null; app.endInfo = null; app.h2h = null;
     app.skipEnd = false; app.skipText = ''; app.introSeen = false; app.beatT = 0; app.hintT = 0; app.emoteAt = 0;
     R.quiet = 0; $('#gameControls').classList.add('faded'); $('#emoteWheel').classList.add('hidden');
@@ -1524,7 +1567,7 @@
     if (o.boost && sport === 'basketball') g.players[1].stats = Object.fromEntries(Object.entries(g.players[1].stats).map(([k, v]) => [k, typeof v === 'number' ? v * o.boost : v]));
     if (o.kind === 'career') g.players[0].stats = Object.assign({}, g.players[0].stats, Career.skillStats(app.progress.career, g.players[0].stats));
     const ai = info.map((player, index) => index === 0 ? null : engine.newAI(o.training ? 0 : (o.diff || 2), o.style));
-    beginMatch(info.length);
+    beginMatch(info.length, { k: o.training ? 'training' : o.kind === 'quick' ? 'cpu' : o.kind, g: sport, x: mode });
     app.local = { g, ai, engine, sport, mode, venue, acc: 0, info, kind: o.kind, diff: o.diff, training: !!o.training, endShown: false, opts: Object.assign({}, o, { size, sport }), matchKey: 'local:' + Date.now() };
     app.matchStats = Pass.emptyStats(); app.mode = 'local'; app.match = null; app.you = 0; app.paused = false; app.ended = false; app.lastCd = null;
     updateGameControls(); updateTouch();
@@ -1924,7 +1967,7 @@
   }
   function stopSearch() { clearTimeout(searchT); searchT = null; app.looking = false; $('#lobbyCall').classList.add('hidden'); }
   function showSearch() { showPanel('<div class="panel search-panel"><div class="radar"><i></i><i></i><b>🏀</b></div><h2>Buscando rival…</h2><p>' + 'Juegas contra la primera persona que esté libre.</p><p id="searchOnline" class="acc-note">' + onlineText() + '</p><div class="end-actions"><button class="btn primary" data-act="search-cpu">Jugar contra la CPU</button><button class="btn" data-act="queue-cancel">Cancelar</button></div></div>'); }
-  function searchToCpu() { stopSearch(); send({ t: 'unqueue' }); startLocal({ kind: 'quick', diff: 2, size: 1, sport: pickedSport(), venue: 'random' }); }
+  function searchToCpu() { stopSearch(); send({ t: 'unqueue' }); send({ t: 'alone' }); startLocal({ kind: 'quick', diff: 2, size: 1, sport: pickedSport(), venue: 'random' }); }
   function onLobby(m) {
     app.lobby = m;
     for (const id of ['onlineNow', 'searchOnline']) { const el = $('#' + id); if (el) el.textContent = onlineText(); }
@@ -2047,6 +2090,7 @@
       case 'rank-tab': app.rankTab = el.dataset.tab; renderGoals(); break;
       case 'rank-prize': claimPrize(); break;
       case 'stats-refresh': openStats(); break;
+      case 'stats-tab': app.statsTab = el.dataset.tab; renderStats(); break;
       case 'emotes': $('#emoteWheel').classList.toggle('hidden'); break;
       case 'emote': doEmote(+el.dataset.i); $('#emoteWheel').classList.add('hidden'); break;
       case 'fullscreen': toggleFullscreen(); break;

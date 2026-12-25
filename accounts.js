@@ -34,6 +34,10 @@ function upstashStore(url, token) {
       for (let i = 0; i < flat.length; i += 2) out[flat[i]] = Number(flat[i + 1]);
       return out;
     },
+    // Fichas en JSON dentro de una misma tabla.
+    async hset(key, field, value) { await run('HSET', key, field, JSON.stringify(value)); },
+    async hread(key, field) { const v = await run('HGET', key, field); return v == null ? null : JSON.parse(v); },
+    async hvals(key) { return ((await run('HVALS', key)) || []).map((v) => JSON.parse(v)); },
     // Lista con lo más nuevo primero y un máximo de elementos.
     async push(key, value, max, ttl) { await run('LPUSH', key, JSON.stringify(value)); await run('LTRIM', key, 0, max - 1); await run('EXPIRE', key, ttl); },
     async list(key, n) { return ((await run('LRANGE', key, 0, n - 1)) || []).map((v) => JSON.parse(v)); },
@@ -67,6 +71,9 @@ function fileStore(dir) {
     async del(key) { delete db.kv[key]; save(); },
     async hincr(key, field, n) { const h = db.h[key] || (db.h[key] = {}); h[field] = (h[field] || 0) + n; save(); return h[field]; },
     async hgetall(key) { return Object.assign({}, db.h[key]); },
+    async hset(key, field, value) { (db.h[key] || (db.h[key] = {}))[field] = value; save(); },
+    async hread(key, field) { const h = db.h[key]; return h && h[field] ? Object.assign({}, h[field]) : null; },
+    async hvals(key) { return Object.values(db.h[key] || {}); },
     async push(key, value, max) { const e = live(key); db.kv[key] = { v: [value].concat(e ? e.v : []).slice(0, max), exp: 0 }; save(); },
     async list(key, n) { const e = live(key); return e ? e.v.slice(0, n) : []; },
   };
@@ -201,6 +208,7 @@ function createAccounts({ dataDir }) {
       const user = { username, password: hashPassword(password), createdAt: Date.now(), sv: 1 };
       need(await store.set('user:' + username, user, { nx: true }), 409, 'Ese nombre de usuario ya existe.');
       await store.set('profile:' + username, body.profile || {});
+      visits.add('accounts').catch(() => {});
       return Object.assign({ status: 201, token: await session(user), profile: body.profile || {} }, info(user));
     },
     'POST login': async ({ body, ip }) => {
