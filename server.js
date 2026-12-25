@@ -21,7 +21,10 @@ const accounts = createAccounts({ dataDir: DATA_DIR });
 
 // ------------------------------------------------------------------ HTTP
 const server = http.createServer((req, res) => {
-  const url = decodeURIComponent((req.url || '/').split('?')[0]);
+  let url;
+  try { url = decodeURIComponent((req.url || '/').split('?')[0]); } catch (e) { url = null; }
+  // Una URL mal formada (/%) o con un byte nulo (/%00) lanzaría una excepción y cerraría el servidor.
+  if (url === null || url.includes('\0')) { res.writeHead(400); res.end('400'); return; }
   if (url === '/healthz') { res.writeHead(200, { 'Content-Type': 'text/plain' }); res.end('ok'); return; }
   if (accounts.handle(req, res, url)) return;
   let file = path.normalize(path.join(PUBLIC, url === '/' ? 'index.html' : url));
