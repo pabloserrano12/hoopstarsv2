@@ -52,6 +52,11 @@
     arrowL: '<g transform="rotate(180 12 12)"><path d="M4 12h15M13 6l6 6-6 6"/></g>',
     arrowU: '<g transform="rotate(-90 12 12)"><path d="M4 12h15M13 6l6 6-6 6"/></g>',
     arrowD: '<g transform="rotate(90 12 12)"><path d="M4 12h15M13 6l6 6-6 6"/></g>',
+    monster: '<path d="M5 20v-9a7 7 0 0114 0v9l-2.300-1.800L14.300 20 12 18.200 9.700 20l-2.400-1.800zM6.500 6L4 3M17.500 6L20 3M9 15h6"/><circle cx="9.300" cy="10.800" r="1.200"/><circle cx="14.700" cy="10.800" r="1.200"/>',
+    tools: '<path d="M14.500 6.500a4.500 4.500 0 016-3.300l-2.700 2.700.4 2.300 2.300.4 2.300-2.300a4.500 4.500 0 01-6 5.200L8 20.300a2.500 2.500 0 01-3.600-3.600l8.800-8.800"/>',
+    save: '<path d="M4 4h12.500L20 7.500V20H4zM8 4v5h7V4M7.500 20v-6h9v6"/>',
+    hat: '<path d="M12 5L2 9.500 12 14l10-4.500zM6 11.500V16c3 2.600 9 2.600 12 0v-4.500M22 9.500V15"/>',
+    gear: '<circle cx="12" cy="12" r="3.200"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.200 2.200M16.200 16.200l2.200 2.200M18.400 5.600l-2.200 2.200M7.800 16.200l-2.200 2.200"/>',
     dot: '<circle cx="12" cy="12" r="7" fill="currentColor" stroke="none"/>'
   };
   const DOT = { '🔵': '#3d7bff', '🟢': '#35c46a', '🟡': '#f6c23e', '🟤': '#8a5a3a', '🟠': '#ff8a2a', '🟫': '#7a4b2a', '🩷': '#ff7aa8', '🤍': '#f4f6fb', '🔴': '#ee4444', '🟣': '#9a5cff', '⭕': '#ff4d4d' };
@@ -62,7 +67,7 @@
     '👁': 'eye', '✨': 'sparkle', '✦': 'sparkle', '🔥': 'flame', '❄': 'snow', '🌙': 'moon', '☁': 'cloud', '💎': 'gem', '💠': 'gem', '🔆': 'sparkle',
     '🧢': 'cap', '🕶': 'glasses', '🧔': 'beard', '🙂': 'face', '🩳': 'shorts', '🚩': 'flag', '📣': 'megaphone', '🙌': 'hands', '🧬': 'dna', '🪐': 'planet',
     '🌀': 'spiral', '🌌': 'planet', '🌃': 'stadium', '➜': 'arrow', '→': 'arrow', '←': 'arrowL', '↑': 'arrowU', '↓': 'arrowD', '⬇': 'arrowD', '▶': 'arrow', '✕': 'close', '☰': 'menu', '⬆': 'up', '🎚': 'sparkle', '💈': 'ring', '🐯': 'face',
-    '🪣': 'bag', '🧈': 'ring', '🪄': 'sparkle', '🍳': 'ring', '🕸': 'ring', '💦': 'cloud', '🤖': 'face', '🪽': 'cloud', '🧍': 'person'
+    '🪣': 'bag', '🧈': 'ring', '🪄': 'sparkle', '🍳': 'ring', '🕸': 'ring', '💦': 'cloud', '🤖': 'face', '🪽': 'cloud', '🧍': 'person', '👾': 'monster', '🛠': 'tools', '💾': 'save', '🎓': 'hat', '👋': 'hands', '⚙': 'gear'
   };
   function key(ch) { return ch.replace(/\uFE0F/g, ''); }
   function svg(name, o) {

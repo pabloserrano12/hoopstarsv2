@@ -467,7 +467,12 @@
   const myInfo = () => ({ name: app.name || 'Jugador', char: app.char, team: app.team, customBuild: app.buildMode === 'custom', build: app.build, animations: app.animations, customization: app.customization });
 
   // -------------------------------------------------------------- pantallas
+  const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   function showScreen(name) {
+    // Barrido con los colores del juego al entrar y salir de la pista. No bloquea nada: solo se ve.
+    if (app.screen && app.screen !== name && (name === 'game' || app.screen === 'game') && !calm) {
+      const w = $('#wipe'); w.classList.remove('go'); void w.offsetWidth; w.classList.add('go');
+    }
     app.screen = name;
     for (const id of ['menu', 'party', 'game']) $('#' + id).classList.toggle('hidden', id !== name);
     updateTouch();
@@ -2096,7 +2101,6 @@
     if (!document.documentElement.requestFullscreen) $('#fullBtn').classList.add('hidden');
   }
   // ---- portada viva: un partido de verdad entre CPUs, con tu jugador
-  const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   function drawDemo(dt, t) {
     const canvas = $('#bgCv'), on = (app.menuPage || 'play') === 'play' && (app.menuSub || 'home') === 'home';
     document.body.classList.toggle('live-home', on);
