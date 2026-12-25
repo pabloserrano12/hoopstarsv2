@@ -1761,6 +1761,7 @@
   }
   const poses = {};
   const poseOf = R.poseOf = (i) => poses[i] || (poses[i] = {});
+  R.drawShotMeter = drawShotMeter;
   R.drawBall = function (ctx, b, t, skin) {
     const sh = Math.max(0.35, 1 - (FLOOR - b.y) / 420);
     const celebration = R.fx.celebration;

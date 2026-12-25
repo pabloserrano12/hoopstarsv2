@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="style.css?v=liga-1">
 <link rel="stylesheet" href="modes.css?v=6">
 <link rel="stylesheet" href="shop.css?v=1">
+<link rel="stylesheet" href="home.css?v=1">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,800;1,800&family=Barlow:wght@500;700&display=swap">
 </head>
 <body>
@@ -26,18 +27,15 @@
     <header class="menu-header">
       <h1 class="logo">HOOP<span>STARS</span><small>V2</small></h1>
       <div class="account-bar" id="accountBar">
-        <button class="btn small" data-act="account-register">Crear cuenta</button>
-        <button class="btn small ghost" data-act="account-login">Iniciar sesión</button>
+        <button class="btn small" data-act="account-login">Entrar</button><button type="button" class="gear-btn" data-menu-page="options" aria-label="Ajustes">⚙️</button>
       </div>
     </header>
 
     <nav class="menu-nav" aria-label="Secciones principales">
       <button class="menu-nav-btn active" type="button" data-menu-page="play">🏀 Jugar</button>
-      <button class="menu-nav-btn" type="button" data-menu-page="career">⭐ Carrera</button>
+      <button class="menu-nav-btn" type="button" data-menu-page="modes">🎮 Modos</button>
       <button class="menu-nav-btn" type="button" data-menu-page="player">🛍️ Tienda</button>
-      <button class="menu-nav-btn" type="button" data-menu-page="pass">🏆 Pase<i class="pass-dot hidden" id="passDot"></i></button>
-      <button class="menu-nav-btn" type="button" data-menu-page="goals">🔥 Retos</button>
-      <button class="menu-nav-btn" type="button" data-menu-page="options">⚙️ Ajustes</button>
+      <button class="menu-nav-btn" type="button" data-menu-page="pass">🏆 Premios<i class="pass-dot hidden" id="passDot"></i></button>
     </nav>
 
     <main class="menu-pages">
@@ -46,25 +44,18 @@
           <span class="hero-kicker" id="onlineNow">⚪ Conectando…</span>
           <h2 class="hero-name" id="homeName">JUGADOR</h2>
           <button type="button" class="home-title" id="homeTitle" data-act="home-title"></button>
-          <div class="home-hint hidden" id="homeHint"></div>
-          <button class="hero-play" type="button" data-act="quick-match">JUGAR<small>Rival online al instante</small></button>
-          <div class="hero-row">
-            <button class="btn" type="button" data-act="quick-cpu">Contra la CPU</button>
+          <p class="hero-tag" id="homeTag">Partidos de un minuto. Gana quien meta más.</p>
+          <div class="sport-pick" id="sportPick" role="group" aria-label="Deporte"><button type="button" data-act="sport-pick" data-sport="basketball">🏀 Baloncesto</button><button type="button" data-act="sport-pick" data-sport="football">⚽ Fútbol</button></div>
+          <button class="hero-play" type="button" data-act="quick-match">JUGAR<small id="playSub">Contra otra persona conectada</small></button>
+          <div class="hero-row two">
             <button class="btn" type="button" data-menu-subpage="online">Con amigos</button>
-            <button class="btn" type="button" data-act="training">Entrenar</button>
+            <button class="btn" type="button" data-act="intro-open">¿Cómo se juega?</button>
           </div>
-          <div class="mode-hub">
-            <button class="mode-tile" type="button" data-menu-page="league"><span class="mode-tile-icon">🛡️</span><strong>LIGA</strong><small>Reta a copias de otros</small></button>
-            <button class="mode-tile" type="button" data-menu-page="bosses"><span class="mode-tile-icon">👾</span><strong>JEFES</strong><small>Diez rivales gigantes</small></button>
-            <button class="mode-tile" type="button" data-menu-page="club"><span class="mode-tile-icon">🏟️</span><strong>MI CLUB</strong><small>Ficha, entrena y asciende</small></button>
-            <button class="mode-tile" type="button" data-menu-page="courts"><span class="mode-tile-icon">🛠️</span><strong>PISTAS</strong><small>Crea la tuya y compártela</small></button>
-            <button class="mode-tile" type="button" data-menu-page="career"><span class="mode-tile-icon">⭐</span><strong>CARRERA</strong><small>Del barrio a la galaxia</small></button>
-            <button class="mode-tile" type="button" data-menu-subpage="local"><span class="mode-tile-icon">🏀</span><strong>LOCAL</strong><small>Modos locos y torneos</small></button>
-          </div>
+          <div class="home-hint hidden" id="homeHint"></div>
           <div class="home-stats" id="homeStats"></div>
         </div>
         <section class="menu-subpage hidden" data-menu-subsection="local">
-          <button class="back-link" type="button" data-menu-subpage="home">← Volver a Jugar</button>
+          <button class="back-link" type="button" data-menu-page="modes">← Modos</button>
           <div class="page-heading"><span>PARTIDAS LOCALES</span><h2>Configura tu partido</h2><p>Elige las reglas y empieza a jugar contra la CPU.</p></div>
           <div class="local-settings-list">
             <div class="local-setting-row"><span class="local-setting-label">DEPORTE</span><div class="local-picker" data-local-picker="sport"><button class="local-arrow" type="button" data-local-cycle="localSport" data-direction="-1" aria-label="Anterior">◀</button><span class="local-picker-value" id="localSportValue" aria-live="polite">🏀 Baloncesto</span><button class="local-arrow" type="button" data-local-cycle="localSport" data-direction="1" aria-label="Siguiente">▶</button><select class="local-picker-source" id="localSport" tabindex="-1" aria-hidden="true"><option value="basketball">🏀 Baloncesto</option><option value="football">⚽ Fútbol</option><option value="mixed">🔀 Mixto</option><option value="crazy">🤪 Modos locos</option></select></div></div>
@@ -89,6 +80,28 @@
         </section>
       </section>
 
+      <section class="menu-page hidden" data-menu-section="modes">
+        <div class="page-heading"><h2>Modos de juego</h2><p>Todo lo que puedes jugar. Si es tu primer día, empieza por el tutorial.</p></div>
+        <section class="md-group"><h3>Para empezar</h3><div class="md-list">
+            <button type="button" class="md-card" data-act="tuto-start"><span>🎓</span><b>Tutorial</b><small>Aprende a jugar en dos minutos</small></button>
+            <button type="button" class="md-card" data-menu-subpage="local"><span>🏀</span><b>Contra la máquina</b><small>Elige deporte, dificultad y reglas</small></button>
+            <button type="button" class="md-card" data-act="free-training"><span>✨</span><b>Pista libre</b><small>Practica sin rival y sin reloj</small></button>
+        </div></section>
+        <section class="md-group"><h3>Contra otras personas</h3><div class="md-list">
+            <button type="button" class="md-card" data-act="online-match"><span>🌐</span><b>Partido online</b><small>Juega contra quien esté conectado</small></button>
+            <button type="button" class="md-card" data-menu-subpage="online"><span>👋</span><b>Con amigos</b><small>Crea una sala y pásales el código</small></button>
+            <button type="button" class="md-card" data-menu-page="league"><span>🛡️</span><b>Liga</b><small>Sube de puesto ganando a copias de otros jugadores</small></button>
+        </div></section>
+        <section class="md-group"><h3>Aventuras</h3><div class="md-list">
+            <button type="button" class="md-card" data-menu-page="career"><span>⭐</span><b>Carrera</b><small>Empieza en el barrio y llega a lo más alto</small></button>
+            <button type="button" class="md-card" data-menu-page="bosses"><span>👾</span><b>Jefes</b><small>Vence a diez rivales gigantes</small></button>
+            <button type="button" class="md-card" data-menu-page="club"><span>🏟️</span><b>Mi club</b><small>Funda un equipo, ficha y gana ligas</small></button>
+        </div></section>
+        <section class="md-group"><h3>Crear</h3><div class="md-list">
+            <button type="button" class="md-card" data-menu-page="courts"><span>🛠️</span><b>Pistas</b><small>Dibuja tu propia pista y compártela</small></button>
+        </div></section>
+      </section>
+
       <section class="menu-page hidden" data-menu-section="league"><div id="leagueBody"></div></section>
 
       <section class="menu-page hidden" data-menu-section="club"><div id="clubBody"></div></section>
@@ -97,7 +110,7 @@
 
       <section class="menu-page hidden" data-menu-section="bosses"><div id="bossBody"></div></section>
 
-      <section class="menu-page hidden" data-menu-section="career"><div id="careerBody"></div></section>
+      <section class="menu-page hidden" data-menu-section="career"><button class="back-link" type="button" data-menu-page="modes">← Modos</button><div id="careerBody"></div></section>
 
       <section class="menu-page hidden" data-menu-section="player">
         <div class="hub">
@@ -120,9 +133,9 @@
         </div>
       </section>
 
-      <section class="menu-page hidden" data-menu-section="pass"><div id="passBody"></div></section>
+      <section class="menu-page hidden" data-menu-section="pass"><nav class="sub-tabs" aria-label="Premios"><button type="button" data-menu-page="pass">Pase</button><button type="button" data-menu-page="goals">Retos</button></nav><div id="passBody"></div></section>
 
-      <section class="menu-page hidden" data-menu-section="goals"><div class="page-heading"><span>PARA VOLVER</span><h2>Retos</h2><p>Ranking de la semana y logros.</p></div><div id="goalsBody"></div></section>
+      <section class="menu-page hidden" data-menu-section="goals"><nav class="sub-tabs" aria-label="Premios"><button type="button" data-menu-page="pass">Pase</button><button type="button" data-menu-page="goals">Retos</button></nav><div class="page-heading"><span>PARA VOLVER</span><h2>Retos</h2><p>Ranking de la semana y logros.</p></div><div id="goalsBody"></div></section>
 
       <section class="menu-page hidden" data-menu-section="options">
         <div class="page-heading"><span>PREFERENCIAS</span><h2>Ajustes</h2><p>Configura HoopStars a tu gusto.</p></div>
@@ -132,7 +145,7 @@
           <article class="settings-group"><div class="settings-group-title"><span>🎙️</span><div><b>Comentarista</b><small>Voz masculina, siempre.</small></div></div><label class="switch-row"><span>Narrador con voz</span><input type="checkbox" id="narratorChk" checked><i></i></label><label class="switch-row"><span>Subtítulos</span><input type="checkbox" id="subsChk" checked><i></i></label><label class="range-row"><input type="range" id="narRate" min="0.8" max="1.3" step="0.05" value="1" aria-label="Velocidad del narrador"><output id="narRateOut">1×</output></label><button class="btn ghost" type="button" id="narTest">▶ Probar voz</button></article>
           <article class="settings-group"><div class="settings-group-title"><span>✨</span><div><b>Efectos visuales</b><small>Para jugar más cómodo.</small></div></div><label class="switch-row"><span>Sacudida de cámara</span><input type="checkbox" id="shakeChk" checked><i></i></label><label class="switch-row"><span>Destellos de pantalla</span><input type="checkbox" id="flashChk" checked><i></i></label><label class="switch-row"><span>Vibración (móvil)</span><input type="checkbox" id="vibChk" checked><i></i></label><label class="switch-row"><span>Mostrar FPS</span><input type="checkbox" id="fpsChk"><i></i></label></article>
           <article class="settings-group"><div class="settings-group-title"><span>🎨</span><div><b>Modo daltónico</b><small>Corrige los colores de todo el juego.</small></div></div><label class="editor-field">Tipo<select id="cbMode"><option value="none">Desactivado</option><option value="protanopia">Protanopia (rojo)</option><option value="deuteranopia">Deuteranopia (verde)</option><option value="tritanopia">Tritanopia (azul)</option></select></label></article>
-          <article class="settings-group wide"><div class="settings-group-title"><span>⌨️</span><div><b>Controles</b><small>Consulta las teclas para jugar.</small></div></div><button class="btn ghost" data-act="controls">Ver controles</button><button class="btn ghost" data-act="tuto-start">Repetir el tutorial</button></article>
+          <article class="settings-group wide"><div class="settings-group-title"><span>⌨️</span><div><b>Controles</b><small>Consulta las teclas para jugar.</small></div></div><button class="btn ghost" data-act="controls">Ver controles</button><button class="btn ghost" data-act="tuto-start">Repetir el tutorial</button><button class="btn ghost" data-act="intro-open">Ver la intro</button></article>
         </div>
       </section>
     </main>
@@ -264,24 +277,25 @@
 <script src="maker.js?v=1"></script>
 <script src="club.js?v=1"></script>
 <script src="league.js?v=1"></script>
-<script src="goals.js?v=6"></script>
+<script src="goals.js?v=7"></script>
 <script src="replay.js?v=1"></script>
 <script src="cosmetics.js?v=tienda-1"></script>
 <script src="shop.js?v=1"></script>
 <script src="gear.js?v=1"></script>
 <script src="courts.js?v=2"></script>
-<script src="render.js?v=tienda-1"></script>
+<script src="render.js?v=inicio-1"></script>
 <script src="xmas.js"></script>
-<script src="icons.js?v=3"></script>
+<script src="icons.js?v=4"></script>
 <script src="card.js?v=1"></script>
-<script src="client.js?v=tienda-1"></script>
+<script src="client.js?v=inicio-1"></script>
 <script src="shop-ui.js?v=1"></script>
-<script src="league-ui.js?v=1"></script>
+<script src="league-ui.js?v=2"></script>
 <script src="tutorial.js?v=1"></script>
 <script src="boss-art.js?v=1"></script>
 <script src="world-art.js?v=1"></script>
-<script src="boss-ui.js?v=1"></script>
-<script src="maker-ui.js?v=1"></script>
-<script src="club-ui.js?v=1"></script>
+<script src="boss-ui.js?v=2"></script>
+<script src="maker-ui.js?v=2"></script>
+<script src="club-ui.js?v=2"></script>
+<script src="intro.js?v=1"></script>
 </body>
 </html>

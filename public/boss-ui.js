@@ -10,7 +10,7 @@
     const box = $('#bossBody'); if (!box) return;
     if (pick == null) { const f = Bosses.LIST.findIndex((b) => !save()[b.id]); pick = f < 0 ? 0 : f; }
     const b = Bosses.LIST[pick], open = Bosses.unlocked(save(), pick), won = save()[b.id] || 0, item = Pass.BY_KEY[b.item], total = Bosses.total(save());
-    box.innerHTML = '<button class="back-link" type="button" data-menu-page="play">← Volver</button>' +
+    box.innerHTML = '<button class="back-link" type="button" data-menu-page="modes">← Modos</button>' +
       '<section class="bs-hero' + (open ? '' : ' locked') + '" style="--bc:' + b.color + '"><canvas id="bossCv" width="460" height="460"></canvas><div class="bs-info"><span>JEFE ' + (pick + 1) + ' DE 10 · ' + Sim.VENUES[b.venue].toUpperCase() + '</span><h2>' + (open ? esc(b.name) : '¿?¿?¿?') + '</h2><p class="bs-tag">' + (open ? esc(b.tag) : 'Gana a ' + esc(Bosses.LIST[pick - 1].name) + ' para descubrirlo.') + '</p>' +
       (open ? starHtml(won) + '<p class="bs-tip"><b>Pista:</b> ' + esc(b.tip) + '</p><div class="bs-prize"><canvas id="bossItem" width="96" height="96"></canvas><div><b>' + esc(item.name) + '</b><small>' + (won ? 'Conseguido. Está en Mi jugador → Pase.' : 'Exclusivo, y además ' + Bosses.coinsOf(pick) + ' monedas') + '</small></div></div><button class="btn primary bs-go" data-act="boss-play">¡A POR ÉL!</button>' : '<p class="bs-tip">🔒 Bloqueado</p>') + '</div></section>' +
       '<div class="bs-row"><h3>' + total + ' de 30 estrellas</h3><small>' + (total >= 30 ? 'Tienes el título Cazajefes.' : 'Consigue las 30 y te llevas el título «Cazajefes».') + '</small></div>' +

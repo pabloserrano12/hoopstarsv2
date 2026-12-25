@@ -306,7 +306,7 @@
   function openAccount(mode) {
     const register = mode === 'register';
     formPanel(register ? 'Crear cuenta' : 'Iniciar sesión',
-      register ? 'Apunta tu contraseña: si la olvidas no se puede recuperar.' : '',
+      register ? 'Apunta tu contraseña: si la olvidas no se puede recuperar.' : 'Para seguir con tus monedas y tu jugador en cualquier aparato. ¿No tienes cuenta? <button type="button" class="link-btn" data-act="account-register">Créala aquí</button>',
       field('accountName', 'Nombre de usuario', 'text', 'username', 'maxlength="24"') +
       field('accountPassword', 'Contraseña' + (register ? ' (mínimo 6 caracteres)' : ''), 'password', register ? 'new-password' : 'current-password', 'maxlength="100"' + (register ? ' minlength="6"' : '')),
       register ? 'Crear cuenta' : 'Entrar',
@@ -517,17 +517,18 @@
 
   // -------------------------------------------------------------------- menú
   // Recordatorio de la portada: ponerse nombre y entrar con cuenta. Se puede cerrar hasta la próxima visita.
+  const isNew = () => !app.shop.stats.matches && !app.account && !app.accountToken;
+  function firstMatch() { startLocal({ kind: 'quick', sport: pickedSport(), diff: 1, size: 1, venue: 'random' }); }
   function renderHomeHint() {
     const box = $('#homeHint'); if (!box || !app.restored) return; // hasta saber si hay sesión, nada
-    const newbie = !app.progress.tuto && !(app.shop.stats.matches > 2);
+    if (isNew()) { box.dataset.state = ''; box.classList.add('hidden'); return; } // la primera vez, solo lo justo
     const noName = /^Jugador\d*$/.test(app.name || 'Jugador'), noAccount = !app.account && !app.accountToken;
-    const state = app.hintClosed || (!noName && !noAccount && !newbie) ? '' : (newbie ? 't' : '') + (noName ? 'n' : '') + (noAccount ? 'c' : '');
+    const state = app.hintClosed || (!noName && !noAccount) ? '' : (noName ? 'n' : '') + (noAccount ? 'c' : '');
     if (box.dataset.state === state) return;
     box.dataset.state = state; box.classList.toggle('hidden', !state);
     box.innerHTML = !state ? '' : '<button class="hint-close" type="button" data-act="hint-close" aria-label="Cerrar">✕</button>' +
-      (newbie ? '<b>🎓 ¿Es tu primera vez?</b><div class="hint-row"><button class="btn small primary" type="button" data-act="tuto-start">Aprender y ganar 200 🪙</button><button class="btn small" type="button" data-act="tuto-no">Ya sé jugar</button></div>' : '') +
       (noName ? '<b>👋 ¿Cómo te llamas?</b><form id="hintForm"><input id="hintName" maxlength="14" placeholder="Tu apodo" autocomplete="off" aria-label="Tu apodo"><button class="btn small primary" type="submit">Guardar</button></form>' : '') +
-      (noAccount && !newbie ? '<b>' + (noName ? 'Y no pierdas tu progreso' : '💾 No pierdas tu progreso') + '</b><div class="hint-row"><button class="btn small" type="button" data-act="account-login">Iniciar sesión</button><button class="btn small" type="button" data-act="account-register">Crear cuenta</button></div>' : '') +
+      (noAccount ? '<b>' + (noName ? 'Y no pierdas tu progreso' : '💾 No pierdas tu progreso') + '</b><div class="hint-row"><button class="btn small" type="button" data-act="account-login">Iniciar sesión</button><button class="btn small" type="button" data-act="account-register">Crear cuenta</button></div>' : '') +
       '<small>Usa un apodo, no tu nombre real. El creador del juego ve tu apodo, tu país y cuándo juegas.</small>';
   }
   $('#homeHint').addEventListener('submit', (e) => {
@@ -540,9 +541,10 @@
     $('#nameIn').value = app.name;
     const accountBar = $('#accountBar');
     if (accountBar) {
-      accountBar.innerHTML = app.account
-        ? '<span class="account-name">👤 ' + esc(app.account.username) + '</span><button class="btn small ghost" data-act="account-open">Mi cuenta</button>'
-        : '<button class="btn small" data-act="account-register">Crear cuenta</button><button class="btn small ghost" data-act="account-login">Iniciar sesión</button>';
+      accountBar.innerHTML = (app.account
+        ? '<button class="btn small ghost" data-act="account-open">👤 ' + esc(app.account.username) + '</button>'
+        : '<button class="btn small" data-act="account-login">Entrar</button>') +
+        '<button type="button" class="gear-btn' + (app.menuPage === 'options' ? ' active' : '') + '" data-menu-page="options" aria-label="Ajustes">⚙️</button>';
     }
     renderHomeHint();
     if (Game.shop) Game.shop.render();
@@ -550,7 +552,10 @@
     $('#muteBtn').textContent = app.muted ? '🔇 Sonido' : '🔊 Sonido';
     R.booMode = !!(app.shop && app.shop.booMode);
     const hn = $('#homeName'), hs = $('#homeStats'), ht = $('#homeTitle');
-    if (ht) { const name = Shop.titleName(app.customization.title); ht.textContent = name || 'Elige tu título'; ht.classList.toggle('empty', !name); }
+    if (ht) { const name = Shop.titleName(app.customization.title); ht.textContent = name || 'Elige tu título'; ht.classList.toggle('empty', !name); ht.classList.toggle('hidden', !name && isNew()); }
+    if ($('#playSub')) $('#playSub').textContent = isNew() ? 'Tu primer partido, contra un rival fácil' : 'Contra otra persona conectada';
+    if (hs) hs.classList.toggle('hidden', isNew());
+    for (const b of $$('#sportPick button')) { b.classList.toggle('on', b.dataset.sport === app.sport); b.setAttribute('aria-pressed', b.dataset.sport === app.sport); }
     if (hn) hn.textContent = String(app.name || 'Jugador').toUpperCase();
     if (hs && app.shop) {
       const s = app.shop.stats || {};
@@ -609,7 +614,7 @@
   const rewardText = (r) => (r.coins ? '+' + r.coins + ' monedas' : r.xp ? '+' + r.xp + ' XP' : r.item.name);
   const rewardArt = (r) => '<canvas class="pass-ico" width="120" height="120" data-reward="' + (r.coins ? 'coins' : r.xp ? 'xp' : r.chest ? 'chest' : r.item.key) + '"></canvas>';
   function updatePassBadge() {
-    const dot = $('#passDot'); if (dot) dot.classList.toggle('hidden', !(Pass.canClaimDaily(app.pass, today()) || Pass.claimable(app.pass).length));
+    const dot = $('#passDot'); if (dot) dot.classList.toggle('hidden', isNew() || !(Pass.canClaimDaily(app.pass, today()) || Pass.claimable(app.pass).length));
   }
   function renderPass() {
     updatePassBadge();
@@ -1689,7 +1694,7 @@
   function drawDemo(dt, t) {
     const canvas = $('#bgCv'), on = (app.menuPage || 'play') === 'play' && (app.menuSub || 'home') === 'home';
     document.body.classList.toggle('live-home', on);
-    if (!on) return;
+    if (!on || app.introOpen) return;
     const me = myInfo(), look = JSON.stringify(me);
     let D = app.demo;
     if (!D || D.look !== look || D.age > 75) {
@@ -1789,7 +1794,9 @@
       case 'emote': doEmote(+el.dataset.i); $('#emoteWheel').classList.add('hidden'); break;
       case 'fullscreen': toggleFullscreen(); break;
       case 'share-card': shareCard(el); break;
-      case 'quick-match': quickMatch(); break;
+      case 'quick-match': if (isNew()) firstMatch(); else quickMatch(); break;
+      case 'online-match': quickMatch(); break;
+      case 'sport-pick': { const sel = $('#localSport'); app.sport = el.dataset.sport; if (sel) { sel.value = app.sport; const dv = $('#localSportValue'), op = sel.options[sel.selectedIndex]; if (dv && op) dv.textContent = op.textContent.trim(); } saveProfile(); renderMenu(); break; }
       case 'search-cpu': searchToCpu(); break;
       case 'lt-continue': { const r = app.ltResult; ltAfterMatch(r.win, r.sc); break; }
       case 'ranking-refresh': refreshRanking(); break;
@@ -1851,18 +1858,19 @@
   }
   function setMenuSubpage(page) {
     const isHome = page === 'home';
-    const hub = $('.mode-hub');
-    const heading = $('[data-menu-section="play"] > .page-heading');
-    if (hub) hub.classList.toggle('hidden', !isHome);
+    if ((app.menuPage || 'play') !== 'play') setMenuPage('play');
+    navTo(page === 'local' ? 'modes' : 'play');
     const hc = $('#homeCard'); if (hc) hc.classList.toggle('hidden', !isHome);
     app.menuSub = page;
-    void heading;
     document.querySelectorAll('[data-menu-subsection]').forEach((section) => {
       section.classList.toggle('hidden', section.dataset.menuSubsection !== page);
     });
     const menu = $('#menu');
     if (menu) menu.scrollTop = 0;
   }
+  // El menú tiene cuatro botones: cada pantalla enciende el suyo.
+  const NAV = { career: 'modes', league: 'modes', bosses: 'modes', club: 'modes', courts: 'modes', goals: 'pass' };
+  const navTo = (page) => { for (const b of $$('.menu-nav-btn')) { const on = b.dataset.menuPage === page; b.classList.toggle('active', on); b.setAttribute('aria-current', on ? 'page' : 'false'); } };
   function setMenuPage(page) {
     if (!document.querySelector('[data-menu-section="' + page + '"]')) return;
     document.querySelectorAll('[data-menu-section]').forEach((section) => {
@@ -1873,8 +1881,9 @@
       button.classList.toggle('active', active);
       button.setAttribute('aria-current', active ? 'page' : 'false');
     });
-    if (page === 'play') setMenuSubpage('home');
+    navTo(NAV[page] || page);
     app.menuPage = page;
+    if (page === 'play') setMenuSubpage('home');
     if (page === 'career') renderCareer();
     if (page === 'pass') renderPass();
     if (page === 'goals') { renderGoals(); refreshRanking(); }
@@ -1967,7 +1976,7 @@
   });
   document.addEventListener('pointerup', endDrag); document.addEventListener('pointercancel', endDrag);
   // Puente para las pantallas que viven en su propio archivo (liga, jefes, club, creador...).
-  const Game = window.Game = { onLeave: [() => { Courts.floorText = ''; }], app, $, esc, toast, api, R, showPanel, hidePanel, pv, powerArt, slots: { html: savedSlotsHTML, bar: slotBarHTML, draw: drawSavedSlots, store: storeSlot, action: slotAction }, startLocal, exitToMenu, setMenuPage, saveProfile, renderMenu, myInfo, giveGoalReward, randOpp, acts: {}, pages: {} };
+  const Game = window.Game = { onLeave: [() => { Courts.floorText = ''; }], app, $, esc, toast, api, R, showPanel, hidePanel, pv, powerArt, slots: { html: savedSlotsHTML, bar: slotBarHTML, draw: drawSavedSlots, store: storeSlot, action: slotAction }, startLocal, exitToMenu, setMenuPage, saveProfile, renderMenu, myInfo, firstMatch, giveGoalReward, randOpp, acts: {}, pages: {} };
   // ------------------------------------------------------------------- inicio
   loadProfile();
   renderMenu();
@@ -1982,6 +1991,7 @@
   // Conectar desde el principio permite avisarte cuando alguien busca partido.
   if (!q) connect().catch(() => { /* se puede jugar sin conexión */ });
   if (q) {
+    app.invited = true;
     const code = q.trim().toUpperCase().slice(0, 4);
     $('#codeIn').value = code;
     history.replaceState(null, '', location.pathname);

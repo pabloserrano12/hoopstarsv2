@@ -35,7 +35,7 @@
     look: () => { const c = club(); if (!draft) draft = { name: c.name, crest: c.crest, icon: c.icon, c1: c.c1, c2: c.c2, venue: c.venue }; return form(true); },
   };
   function render() {
-    const box = $('#clubBody'); if (!box) return; const c = club(), back = '<button class="back-link" type="button" data-menu-page="play">← Volver</button>';
+    const box = $('#clubBody'); if (!box) return; const c = club(), back = '<button class="back-link" type="button" data-menu-page="modes">← Modos</button>';
     if (!c) { if (!draft) draft = { name: '', crest: 'shield', icon: 'ball', c1: Club.COLORS[0], c2: '#ffffff', venue: 'arena' }; box.innerHTML = back + '<header class="ct-head"><div><h2>Funda tu club</h2><p>Ficha, entrena, amplía el estadio y sube desde el barrio hasta la Liga Mundial.</p></div></header>' + form(false); }
     else box.innerHTML = back + hero(c) + '<nav class="ct-tabs">' + [['home', 'Temporada'], ['squad', 'Plantilla'], ['market', 'Fichajes'], ['stadium', 'Estadio'], ['look', 'Escudo']].map((x) => '<button type="button" data-act="cl-tab" data-tab="' + x[0] + '" class="' + (tab === x[0] ? 'on' : '') + '">' + x[1] + '</button>').join('') + '</nav>' + VIEW[tab](c);
     const n = $('#clName'); if (n) n.addEventListener('input', () => { draft.name = n.value; $('#clPre').textContent = n.value || 'Tu club'; });

@@ -22,7 +22,7 @@
   }
   function render() {
     const box = $('#leagueBody'); if (!box) return;
-    const head = (inner) => '<button class="back-link" type="button" data-menu-page="play">← Volver</button>' + inner;
+    const head = (inner) => '<button class="back-link" type="button" data-menu-page="modes">← Modos</button>' + inner;
     if (!data) {
       box.innerHTML = head('<div class="hub-panel lg-empty">' + (state === 'error' ? '<h3>La liga no responde</h3><p>Comprueba tu conexión y vuelve a intentarlo.</p><button class="btn primary" data-act="league-reload">Reintentar</button>' : '<div class="spinner"></div><p>Entrando en la liga…</p>') + '</div>');
       return;
