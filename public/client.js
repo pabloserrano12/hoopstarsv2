@@ -1595,8 +1595,9 @@
     if (o.setup) o.setup(g);
     if (o.boost && sport === 'basketball') g.players[1].stats = Object.fromEntries(Object.entries(g.players[1].stats).map(([k, v]) => [k, typeof v === 'number' ? v * o.boost : v]));
     if (o.kind === 'career') g.players[0].stats = Object.assign({}, g.players[0].stats, Career.skillStats(app.progress.career, g.players[0].stats));
-    const ai = info.map((player, index) => index === 0 || o.noAi ? null : engine.newAI(o.training ? 0 : (o.diff || 2), o.style));
+    const ai = info.map((player, index) => index === 0 || o.noAi ? null : engine.newAI(o.training ? 0 : o.levels ? o.levels[index] : (o.diff || 2), o.style));
     beginMatch(info.length, { k: o.training ? 'training' : o.kind === 'quick' ? 'cpu' : o.kind, g: sport, x: mode });
+    Courts.floorText = o.floor || '';
     app.local = { g, ai, engine, sport, mode, venue, acc: 0, info, kind: o.kind, diff: o.diff, training: !!o.training, endShown: false, opts: Object.assign({}, o, { size, sport }), matchKey: 'local:' + Date.now() };
     if (sport === 'basketball' && !mode && !o.training && info.length === 2 && !o.rules) app.tracker = League.tracker(0);
     app.matchStats = Pass.emptyStats(); app.mode = 'local'; app.match = null; app.you = 0; app.paused = false; app.ended = false; app.lastCd = null;
@@ -2385,7 +2386,7 @@
   });
   document.addEventListener('pointerup', endDrag); document.addEventListener('pointercancel', endDrag);
   // Puente para las pantallas que viven en su propio archivo (liga, jefes, club, creador...).
-  const Game = window.Game = { onLeave: [], app, $, esc, toast, api, R, showPanel, hidePanel, startLocal, exitToMenu, setMenuPage, saveProfile, renderMenu, myInfo, giveGoalReward, randOpp, acts: {}, pages: {} };
+  const Game = window.Game = { onLeave: [() => { Courts.floorText = ''; }], app, $, esc, toast, api, R, showPanel, hidePanel, startLocal, exitToMenu, setMenuPage, saveProfile, renderMenu, myInfo, giveGoalReward, randOpp, acts: {}, pages: {} };
   // ------------------------------------------------------------------- inicio
   bindHub();
   loadProfile();

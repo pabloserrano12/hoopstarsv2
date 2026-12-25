@@ -179,7 +179,7 @@
     ctx.globalAlpha = 0.75; ctx.strokeStyle = th.line; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.moveTo(W / 2, FLOOR - 59); ctx.lineTo(W / 2, b.Y1); ctx.stroke(); ctx.beginPath(); ctx.ellipse(W / 2, FLOOR + 22, 60, 20, 0, 0, TAU); ctx.stroke();
     ctx.globalAlpha = 1; ctx.fillStyle = th.paint[1]; ctx.beginPath(); ctx.ellipse(W / 2, FLOOR + 22, 56, 17, 0, 0, TAU); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,.92)'; ctx.font = 'italic 900 15px "Barlow Condensed",Arial,sans-serif'; ctx.textAlign = 'center'; ctx.fillText('HOOPSTARS', W / 2, FLOOR + 27);
+    ctx.fillStyle = 'rgba(255,255,255,.92)'; ctx.font = 'italic 900 15px "Barlow Condensed",Arial,sans-serif'; ctx.textAlign = 'center'; ctx.fillText((window.Courts.floorText || 'HOOPSTARS').toUpperCase(), W / 2, FLOOR + 27, 98);
     if (b.Y1 > H + 60) { ctx.fillStyle = grad(ctx, H, b.Y1, ['rgba(0,0,0,0)', 'rgba(0,0,0,.45)']); ctx.fillRect(b.X0, H, w, b.Y1 - H); }
   }
   window.Courts = { back, wall, floor, theme };

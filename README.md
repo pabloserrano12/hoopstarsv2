@@ -146,6 +146,10 @@ Diez rivales gigantes en `public/bosses.js`: vida, tus corazones, fases, ataques
 
 `public/maker.js` define qué se puede cambiar y limpia cada pista (también en el servidor); `public/maker-ui.js` es el editor y la galería; `tracks.js` las publica. Cada pista tiene un código de 6 letras y se abre con `/?pista=CODIGO`. Con tres denuncias desde sitios distintos se esconde sola. En una party se elige en «Deporte → Pista creada».
 
+## Mi Club
+
+`public/club.js` lleva toda la lógica (plantilla, mercado, entrenamiento, estadio, liga de ocho equipos, copa y ascensos) y `public/club-ui.js` las pantallas. Se guarda en `progress.club`. El azar sale de una semilla guardada: recargar la página no cambia el mercado ni los resultados.
+
 ## Visitas
 
 El código `estadisticas` de la tienda abre un panel con quién entra, desde qué país, cuándo, cuánto rato y con qué aparato (`visits.js`). Solo lo ve una cuenta: la primera que lo abre o la que diga la variable `STATS_OWNER`. No se guarda la IP; el detalle de cada visita se borra a los 90 días sin actividad y como mucho se guardan 300. También cuenta qué se juega, a qué horas, cómo llega la gente (invitación, otra web o directo), quién vuelve y el récord de gente a la vez. La ficha de cada persona (apodo, país, visitas, rato y partidos) no caduca. Las pruebas hechas con `?claude` en la dirección salen con el nombre "claude".

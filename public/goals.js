@@ -1,8 +1,8 @@
 /* Logros: solo lógica (sin DOM), para poder probarla en Node. */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./career.js'), require('./league.js'), require('./bosses.js'));
-  else root.Goals = factory(root.Career, root.League, root.Bosses);
-})(this, function (Career, League, Bosses) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./career.js'), require('./league.js'), require('./bosses.js'), require('./club.js'));
+  else root.Goals = factory(root.Career, root.League, root.Bosses, root.Club);
+})(this, function (Career, League, Bosses, Club) {
   const STATS = ['wins', 'threes', 'dunks', 'blocks', 'goals', 'clean', 'hard', 'online'];
   const a = (id, name, text, stat, goal, coins, title) => ({ id, name, text, stat, goal, coins, title: title || null });
   const ACHIEVEMENTS = [
@@ -24,7 +24,7 @@
     const fresh = !v || typeof v !== 'object';
     v = fresh ? {} : v;
     const stats = v.stats && typeof v.stats === 'object' ? v.stats : {};
-    const out = { stats: {}, done: [], career: Career.normalize(v.career), style: League.normalizeStyle(v.style), tuto: v.tuto ? 1 : 0, bosses: Bosses.normalize(v.bosses) };
+    const out = { stats: {}, done: [], career: Career.normalize(v.career), style: League.normalizeStyle(v.style), tuto: v.tuto ? 1 : 0, bosses: Bosses.normalize(v.bosses), club: Club.normalize(v.club) };
     for (const k of STATS) out.stats[k] = int(stats[k]);
     if (fresh && seed) out.stats.wins = int(seed.wins);
     if (Array.isArray(v.done)) out.done = v.done.filter((id, i, l) => ACHIEVEMENTS.some((x) => x.id === id) && l.indexOf(id) === i);
