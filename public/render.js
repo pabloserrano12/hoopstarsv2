@@ -1106,7 +1106,7 @@
     venue = venue || 'arena';
     if (!window.Courts) return;
     window.Courts.back(ctx, t, venue, b);
-    if ((info || []).some((p) => p && p.customization && p.customization.court === 'aurora') && window.Cosmetics) window.Cosmetics.aurora(ctx, t, W, 178, FLOOR - 120);
+    if (window.Cosmetics) for (const id of new Set((info || []).map((p) => p && p.customization && p.customization.court).filter(Boolean))) window.Cosmetics.court(ctx, id, t, W, 178, FLOOR - 120);
     const xmas = window.Xmas && window.Xmas.active() ? window.Xmas : null;
     if (!xmas && venue === 'arena') for (let i = Math.floor((b.X0 - 20) / 40); 20 + i * 40 < b.X1; i++) {
       const px = 20 + i * 40, sag = Math.abs(Math.sin(i / 23 * Math.PI)) * 14, sw = Math.sin(t * 2 + i) * 2;
@@ -1249,13 +1249,13 @@
     limb(ctx, mx, my, x1, y1, w * 0.94, col);
   }
   // Si dos jugadores están pegados, sus nombres se apilan en vez de pisarse (el tuyo, arriba).
-  function tagUp(s, i, you) {
-    const rank = (k) => (k === you ? 99 : k), base = (k) => s.p[k].y, placed = [];
+  function tagUp(s, i, you, info) {
+    const tall = (k) => (info && info[k] && info[k].customization && info[k].customization.title ? 34 : 20), rank = (k) => (k === you ? 99 : k), base = (k) => s.p[k].y, placed = [];
     for (const k of s.p.map((_, j) => j).sort((a, b) => rank(a) - rank(b))) {
       let y = base(k), hit;
-      while ((hit = placed.find((q) => Math.abs(q.x - s.p[k].x) < 112 && Math.abs(q.y - y) < 19.5))) y = hit.y - 20;
+      while ((hit = placed.find((q) => Math.abs(q.x - s.p[k].x) < 124 && (q.y >= y ? q.y - y < q.h - 0.5 : y - q.y < tall(k) - 0.5)))) y = hit.y - hit.h;
       if (k === i) return base(k) - y;
-      placed.push({ x: s.p[k].x, y });
+      placed.push({ x: s.p[k].x, y, h: tall(k) });
     }
     return 0;
   }
@@ -1308,7 +1308,8 @@
     if (pose) { pose.lean = pose.lean == null ? lean : pose.lean + (lean - pose.lean) * (1 - Math.exp(-frameDt * 14)); lean = pose.lean; }
     ctx.rotate(lean);
 
-    const boss = info.boss && window.BossArt; if (boss) boss.back(ctx, info.boss, t, p);
+    const boss = info.boss && window.BossArt, Gear = window.Gear; if (boss) boss.back(ctx, info.boss, t, p);
+    else if (Gear && customization.back) Gear.back(ctx, customization.back, t, p);
     // piernas
     let a1, a2;
     if (p.ss && (p.ss.k === 'antman-victim' || p.ss.k === 'nico-victim')) { a1 = -0.82; a2 = 0.82; }
@@ -1360,8 +1361,8 @@
       const lift = soccerKick ? 0 : liftOf(!shade), fy = soccerKick ? (opt.football ? 40 : kickLen) : -4 - (1 - Math.cos(a)) * 12 - lift;
       if (soccerKick) limb(ctx, 0, 0, fx, fy, 10, ch.skin);
       else jointLimb(ctx, hx, -38, fx, fy, 10.5, ch.skin, 2.5 + Math.max(0, Math.sin(a)) * 6 + lift * 0.45 + (opt.guard && !moving ? 5 : 0), -lift * 0.2);
-      const shoe = ({ sky: '#36c9ff', fire: '#ff6a38', void: '#b67cff', mint: '#35e0a8', gold: '#ffc83d', neon: '#c6ff3d' })[customization.shoes] || accent;
-      if (!soccerKick) { ctx.fillStyle = '#f2f4fb'; ctx.fillRect(fx - 4.5, fy - 12, 9, 9); ctx.fillStyle = accent; ctx.fillRect(fx - 4.5, fy - 12, 9, 2.2); ctx.fillStyle = 'rgba(0,0,40,.12)'; ctx.fillRect(fx + 1.5, fy - 12, 3, 9); }
+      const shoe = ({ sky: '#36c9ff', fire: '#ff6a38', void: '#b67cff', mint: '#35e0a8', gold: '#ffc83d', neon: '#c6ff3d' })[customization.shoes] || (Gear && Gear.shoe(customization.shoes, t)) || accent;
+      if (!soccerKick && !(Gear && customization.socks && Gear.sock(ctx, customization.socks, fx, fy, shade, t))) { ctx.fillStyle = '#f2f4fb'; ctx.fillRect(fx - 4.5, fy - 12, 9, 9); ctx.fillStyle = accent; ctx.fillRect(fx - 4.5, fy - 12, 9, 2.2); ctx.fillStyle = 'rgba(0,0,40,.12)'; ctx.fillRect(fx + 1.5, fy - 12, 3, 9); }
       ctx.fillStyle = '#18203e'; ctx.beginPath();
       ctx.moveTo(fx - 7, fy + 2); ctx.quadraticCurveTo(fx - 4, fy - 6, fx + 2, fy - 5);
       ctx.lineTo(fx + 13, fy - 3); ctx.quadraticCurveTo(fx + 17, fy, fx + 15, fy + 4);
@@ -1379,6 +1380,7 @@
       }
       ctx.strokeStyle = '#fff'; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(fx - 5, fy + 3); ctx.lineTo(fx + 13, fy + 3); ctx.stroke();
+      if (Gear) Gear.shoeExtra(ctx, customization.shoes, fx, fy, t);
       if (soccerKick) ctx.restore();
     };
     leg(a2, -3, true); leg(a1, 3, false);
@@ -1442,6 +1444,7 @@
     } else if (pose) { pose.nh = nh.slice(); pose.fh = fh.slice(); }
     ctx.fillStyle = shade(ch.skin, 0.9); ctx.beginPath(); ctx.arc(sx - 4, sy + 1, 5.2, 0, TAU); ctx.fill();
     jointLimb(ctx, sx - 4, sy + 1, fh[0], fh[1], 7.6, shade(ch.skin, 0.92), -1.5, 3.5);
+    if (Gear && customization.arm) Gear.arm(ctx, customization.arm, sx - 4, sy + 1, fh[0], fh[1], true, t);
 
     // cuerpo
     const shortColor = customization.shorts === 'chrome' ? '#dfeaff' : customization.shorts === 'striped' ? tm.c1 : accent;
@@ -1453,7 +1456,8 @@
     ctx.strokeStyle = 'rgba(16,24,54,.72)'; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(1, -46); ctx.lineTo(1, -39); ctx.stroke();
     ctx.fillStyle = 'rgba(255,255,255,.82)'; ctx.fillRect(-10, -45, 20, 2);
-    if (customization.shorts === 'striped') {
+    if (Gear && Gear.shorts(ctx, customization.shorts, tm, accent, t)) { /* tela de la tienda */ }
+    else if (customization.shorts === 'striped') {
       ctx.fillStyle = tm.c2; ctx.fillRect(-10, -44, 3, 8); ctx.fillRect(6, -44, 3, 8);
       ctx.fillStyle = tm.c2; ctx.fillRect(-10, -34, 7, 2); ctx.fillRect(4, -34, 7, 2);
     } else if (customization.shorts === 'sidebar') {
@@ -1486,7 +1490,8 @@
     for (let seam = 0; seam < 4; seam++) {
       ctx.beginPath(); ctx.moveTo(-9 + seam * 5, -63); ctx.lineTo(-9 + seam * 5, -58); ctx.stroke();
     }
-    if (customization.jersey === 'striped') {
+    if (Gear && Gear.cloth(ctx, customization.jersey, -15, -75, 30, 36, tm, accent, t)) { /* tela de la tienda */ }
+    else if (customization.jersey === 'striped') {
       ctx.fillStyle = tm.c2; ctx.fillRect(-9, -65, 20, 3); ctx.fillRect(-9, -54, 20, 3);
       ctx.fillStyle = accent; ctx.fillRect(-11, -62, 2, 7); ctx.fillRect(9, -62, 2, 7);
     } else if (customization.jersey === 'split') {
@@ -1538,7 +1543,8 @@
     ctx.strokeStyle = shade(ch.skin, 0.62); ctx.lineWidth = 1; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(3, -88.5); ctx.lineTo(8.5, -89.3); ctx.moveTo(10, -89.2); ctx.lineTo(14, -88.2); ctx.stroke();
     ctx.fillStyle = ch.hair;
-    if (customization.hairStyle === 'afro') {
+    if (Gear && Gear.hair(ctx, customization.hairStyle, ch.hair, t)) { /* peinado de la tienda */ }
+    else if (customization.hairStyle === 'afro') {
       ctx.beginPath(); ctx.arc(1, -89, 15, Math.PI, TAU); ctx.lineTo(15, -83); ctx.lineTo(-13, -83); ctx.closePath(); ctx.fill();
       for (let i = 0; i < 7; i++) { ctx.beginPath(); ctx.arc(-10 + i * 3.7, -96 + (i % 2) * 2, 4.5, 0, TAU); ctx.fill(); }
     } else if (customization.hairStyle === 'mohawk') {
@@ -1580,7 +1586,8 @@
     }
     ctx.strokeStyle = shade(ch.skin, 0.6); ctx.lineWidth = 1; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(11.8, -82); ctx.quadraticCurveTo(13.4, -80.6, 12.2, -79.6); ctx.stroke();
-    if (customization.face === 'shades') {
+    if (Gear && Gear.face(ctx, customization.face, ch.hair, t)) { /* cara de la tienda */ }
+    else if (customization.face === 'shades') {
       ctx.fillStyle = '#172234'; rr(ctx, 5, -88, 15, 7, 2); ctx.fill();
       ctx.strokeStyle = '#baf7ff'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(7, -86); ctx.lineTo(12, -86); ctx.stroke();
     } else if (customization.face === 'paint') {
@@ -1608,6 +1615,7 @@
     // brazo cercano
     jointLimb(ctx, sx + 4, sy + 1, nh[0], nh[1], 8.2, ch.skin, -1.5, 3.5);
     ctx.fillStyle = ch.skin; ctx.beginPath(); ctx.arc(sx + 4, sy + 1, 5.4, 0, TAU); ctx.fill();
+    if (Gear && customization.arm) Gear.arm(ctx, customization.arm, sx + 4, sy + 1, nh[0], nh[1], false, t);
     ctx.fillStyle = ch.skin; ctx.beginPath(); ctx.ellipse(nh[0], nh[1] + 0.5, 3.4, 3.8, 0.15, 0, TAU); ctx.fill();
     {
       // mano natural: muñeca, palma, cuatro dedos largos algo curvados y pulgar aparte (dibujada en el eje del antebrazo)
@@ -1717,7 +1725,7 @@
       ctx.save();
       ctx.font = '700 13px Arial'; ctx.textAlign = 'center';
       let ty = Math.max(24, p.y - PH * (info.size || 1) - 36 - (opt.head > 1 ? 30 : 0) - (opt.tagUp || 0));
-      if (window.Cosmetics && (customization.frame || customization.title)) {
+      if (window.Cosmetics && (customization.frame || customization.title || customization.ink)) {
         ty = Math.max(36, ty); window.Cosmetics.nameTag(ctx, info.name, p.x, ty, customization);
         if (customization.title) ty -= 13;
       } else {
@@ -2710,7 +2718,7 @@
       const guard = carrier >= 0 && sideOf(carrier) !== sideOf(i) && Math.abs(s.p[carrier].x - me.x) < 190 && me.y >= FLOOR - 1;
       if (c && c.defender === i && c.t < 0.72 && (c.moment === 'magic' || c.moment === 'eject')) continue;
       const C = window.Cosmetics, moved = C && C.celebrationBefore(ctx, i, s.p[i].x, s.p[i].y, 1);
-      R.drawPlayer(ctx, s.p[i], v.info[i], v.t, { you: v.you === i && !v.replay && !v.demo, ball: s.b, out: handOut, noTag: !!moved || !!(v.info[i] && v.info[i].boss) || !!v.replay || !!v.demo, tagUp: tagUp(s, i, v.you), pose: poseOf(i), mood, guard, head: v.head, dust: true });
+      R.drawPlayer(ctx, s.p[i], v.info[i], v.t, { you: v.you === i && !v.replay && !v.demo, ball: s.b, out: handOut, noTag: !!moved || !!(v.info[i] && v.info[i].boss) || !!v.replay || !!v.demo, tagUp: tagUp(s, i, v.you, v.info), pose: poseOf(i), mood, guard, head: v.head, dust: true });
       if (C) C.celebrationAfter(ctx, i, s.p[i].x, s.p[i].y, 1, moved);
       if (!v.replay && !v.demo) drawShotMeter(ctx, s.p[i]);
     }
@@ -2764,13 +2772,16 @@
     if (Math.abs(c) < 0.42) c = c < 0 ? -0.42 : 0.42;
     ctx.save();
     // plataforma
-    const cx = cv.width / 2, base = cv.height - 36;
+    const cx = cv.width / 2, base = cv.height - 36, bare = view && view.bare;
+    if (view && view.court) window.Cosmetics.court(ctx, view.court, t, cv.width, 0, cv.height * 0.8);
+    if (!bare) {
     const g = ctx.createRadialGradient(cx, base, 4, cx, base, cv.width * 0.42);
     g.addColorStop(0, 'rgba(27,134,255,.55)'); g.addColorStop(1, 'rgba(27,134,255,0)');
     ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(cx, base + 8, cv.width * 0.42, 24, 0, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = 'rgba(255,255,255,.28)'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.ellipse(cx, base + 8, cv.width * 0.3, 14, 0, 0, Math.PI * 2); ctx.stroke();
-    const k = Math.min(cv.width / 300, cv.height / 360) * 2.9;
+    }
+    const k = Math.min(cv.width / 300, cv.height / 360) * 2.9 * (view && view.k || 1);
     ctx.translate(cx, base); ctx.scale(k * c, k);
     ctx.translate(0, -FLOOR);
     const p = { x: 0, y: FLOOR, vx: 0, vy: 0, f: 1, b: 0, sh: 0, st: 0, du: 0, fk: 0, dh: 0, sl: 0, sn: 0, sa: 0, m: 0 };

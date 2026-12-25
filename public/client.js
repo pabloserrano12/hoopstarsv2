@@ -78,13 +78,12 @@
 
   // ---------------------------------------------------------------- estado
   const app = {
-    hubSection: 'look', name: '', char: 0, team: 0, sport: 'basketball', buildMode: 'preset', build: Sim.normalizeBuild(), animations: Sim.normalizeAnimations(),
+    name: '', char: 0, team: 0, sport: 'basketball', buildMode: 'preset', build: Sim.normalizeBuild(), animations: Sim.normalizeAnimations(),
     ws: null, myId: null, party: null, screen: 'menu', mode: null,
     match: null, you: -1, snap: null, disp: null, local: null, lt: null, paused: false, ended: false,
     lastIn: '', lastCd: null, muted: false, account: null, accountToken: '',
     shop: { coins: 0, owned: ['uniforms:classic', 'colors:team', 'shoes:court', 'characters:char-0', 'hair:fade', 'faces:clean', 'skin:skin-light', 'crowd:colors', 'shorts:classic', 'calls:two-0', 'calls:three-0', 'calls:dunk-0', 'calls:block-0', 'specials:stick', 'specials:bird', 'specials:catapult-bomb'], stats: { matches: 0, wins: 0, threes: 0, dunks: 0, blocks: 0 } },
     customization: Sim.normalizeCustomization(),
-    shopCategory: 'uniforms', shopCallKind: 'two',
     rewardGuard: null,
     saved: Sim.normalizeSavedPlayers(), slot: null, pass: Pass.normalize(), matchStats: Pass.emptyStats(), lastXp: 0, progress: Goals.normalize(), server: null, me: null,
     demo: null, replay: null, lobby: null, looking: false, h2h: null, endInfo: null, rankTab: 'points', gid: '',
@@ -96,17 +95,9 @@
     const keys = ['matches', 'wins', 'threes', 'dunks', 'blocks'];
     const normalizedStats = {};
     for (const key of keys) normalizedStats[key] = Math.max(0, Math.floor(Number(stats[key]) || 0));
-    const owned = Array.isArray(value.owned) ? value.owned.filter((id) => typeof id === 'string').slice(0, 500) : [];
+    const owned = Array.isArray(value.owned) ? value.owned.filter((id) => typeof id === 'string').slice(0, 1200) : [];
     for (const basic of ['uniforms:classic', 'colors:team', 'shoes:court', 'characters:char-0', 'hair:fade', 'faces:clean', 'skin:skin-light', 'crowd:colors', 'shorts:classic', 'calls:two-0', 'calls:three-0', 'calls:dunk-0', 'calls:block-0', 'specials:stick', 'specials:bird', 'specials:catapult-bomb']) if (!owned.includes(basic)) owned.push(basic);
-    if (value.unlockAll === true) {
-      for (const category of ['uniforms', 'shorts', 'colors', 'shoes', 'characters', 'hair', 'faces', 'skin', 'crowd', 'builds', 'calls', 'specials']) {
-        for (const item of Sim.SHOP_CATALOG[category]) {
-          const key = category + ':' + item.id;
-          if (!owned.includes(key)) owned.push(key);
-        }
-      }
-    }
-    return { coins: Math.max(0, Math.floor(Number(value.coins) || 0)), owned, stats: normalizedStats, unlockAll: value.unlockAll === true, booMode: value.booMode === true };
+    return { coins: Math.max(0, Math.floor(Number(value.coins) || 0)), owned, stats: normalizedStats, unlockAll: value.unlockAll === true, wish: Shop.BY_KEY[value.wish] ? value.wish : '', booMode: value.booMode === true };
   }
   function recordPassEvent(event) {
     const online = app.mode === 'online', L = app.local;
@@ -141,9 +132,12 @@
     if (app.rewardGuard === key) return 0;
     app.rewardGuard = key;
     if (app.tracker) { app.progress.style = League.learn(app.progress.style, app.tracker); app.tracker = null; }
+    const titles = Shop.earned({ shop: app.shop, pass: app.pass, progress: app.progress });
     app.shop.stats.matches++;
     if (won) app.shop.stats.wins++;
     app.shop.coins += won ? 120 : 45;
+    const mine = { shop: app.shop, pass: app.pass, progress: app.progress }, wish = Shop.BY_KEY[app.shop.wish], day = today();
+    const rich = wish && app.shop.coins >= Shop.price(wish, day);
     const L = app.mode === 'local' ? app.local : null;
     const fresh = Goals.applyMatch(app.progress, { win: won, sport: (L ? L.sport : app.sport), stats: app.matchStats, hard: !!(L && L.diff >= 3), online: app.mode === 'online' });
     for (const a of fresh) giveGoalReward(a);
@@ -152,6 +146,9 @@
     if (gained.bonus) { app.shop.coins += gained.bonus.coins; setTimeout(() => toast('🎯 ¡Las 3 misiones de hoy completadas! +' + gained.bonus.coins + ' monedas y +' + gained.bonus.xp + ' XP'), 3400); }
     app.matchStats = Pass.emptyStats(); app.lastXp = gained.xp;
     if (gained.done.length || gained.firstWin) toast((gained.firstWin ? '¡Primera victoria del día: XP doble! ' : '') + (gained.done.length ? '✅ Misión: ' + gained.done.join(' · ') : ''));
+    const news = Shop.earned(mine).filter((id) => !titles.includes(id));
+    if (news.length) setTimeout(() => toast('👑 Título nuevo: ' + news.map(Shop.titleName).join(' · ') + '. Póntelo en la Tienda.'), 4600);
+    else if (wish && !rich && app.shop.coins >= Shop.price(wish, day)) setTimeout(() => toast('🛍️ Ya tienes monedas para: ' + wish.name), 4600);
     saveProfile();
     return won ? 120 : 45;
   }
@@ -173,7 +170,7 @@
       app.slot = validSlot(p.slot);
       app.pass = Pass.normalize(p.pass); dropUnowned();
       app.progress = Goals.normalize(p.progress, app.shop.stats);
-      if (app.buildMode === 'custom' && !app.shop.owned.includes('builds:my-build')) app.buildMode = 'preset';
+      if (app.buildMode === 'custom' && !isOwned('builds', 'my-build')) app.buildMode = 'preset';
     } catch (e) { /* ignore */ }
     if (!app.name) app.name = 'Jugador' + (100 + Math.floor(Math.random() * 900));
     // Las pruebas de Claude entran con ?claude y salen con ese nombre en el panel de visitas.
@@ -228,7 +225,7 @@
     if (profile.pass) app.pass = Pass.normalize(profile.pass);
     app.progress = Goals.normalize(profile.progress, app.shop.stats);
     dropUnowned();
-    if (app.buildMode === 'custom' && !app.shop.owned.includes('builds:my-build')) app.buildMode = 'preset';
+    if (app.buildMode === 'custom' && !isOwned('builds', 'my-build')) app.buildMode = 'preset';
     app.customization = Sim.normalizeCustomization(profile.customization);
     R.setMuted(app.muted);
     try { localStorage.setItem('hoopstars.profile', JSON.stringify(accountProfileData())); } catch (e) { /* ignore */ }
@@ -485,10 +482,12 @@
     clearTimeout(toastT); toastT = setTimeout(() => t.classList.add('hidden'), 3200);
   }
   function showPanel(html) {
+    if (Game.shop) Game.shop.home();
     if (app.screen === 'game') { const o = $('#overlay'); o.innerHTML = html; o.classList.remove('hidden'); }
     else { const m = $('#modal'); m.innerHTML = html; m.classList.remove('hidden'); }
   }
   function hidePanel() {
+    if (Game.shop) Game.shop.home();
     $('#overlay').classList.add('hidden'); $('#overlay').innerHTML = '';
     $('#modal').classList.add('hidden'); $('#modal').innerHTML = '';
     $('#overlay').classList.remove('replaying');
@@ -546,11 +545,12 @@
         : '<button class="btn small" data-act="account-register">Crear cuenta</button><button class="btn small ghost" data-act="account-login">Iniciar sesión</button>';
     }
     renderHomeHint();
-    renderHub();
+    if (Game.shop) Game.shop.render();
     renderPass();
     $('#muteBtn').textContent = app.muted ? '🔇 Sonido' : '🔊 Sonido';
     R.booMode = !!(app.shop && app.shop.booMode);
-    const hn = $('#homeName'), hs = $('#homeStats');
+    const hn = $('#homeName'), hs = $('#homeStats'), ht = $('#homeTitle');
+    if (ht) { const name = Shop.titleName(app.customization.title); ht.textContent = name || 'Elige tu título'; ht.classList.toggle('empty', !name); }
     if (hn) hn.textContent = String(app.name || 'Jugador').toUpperCase();
     if (hs && app.shop) {
       const s = app.shop.stats || {};
@@ -563,25 +563,25 @@
     const cpuQuickBtn = $('#cpuQuickBtn'), cpuModeEl = $('#cpuMode');
     if (cpuQuickBtn) cpuQuickBtn.textContent = (app.sport === 'football' ? '⚽ ' : '🏀 ') + (cpuModeEl && +cpuModeEl.value === 2 ? 'Partida rápida 2v2 vs CPU' : 'Partida rápida vs CPU') + ' · ' + sportLabel;
   }
-  function shopArtwork(category, item) {
+  function powerArt(item) {
     const color = /^#[\da-f]{6}$/i.test(item.accent) ? item.accent : '#9fb2da';
     const svg = (art) => '<svg class="shop-art" viewBox="0 0 100 76" aria-hidden="true">' + art + '</svg>';
-    if (category === 'specials' && item.id === 'stick') return svg(
+    if (item.id === 'stick') return svg(
       '<path d="M50 67 43 12m4 37L24 25m25 14 24-22M47 48 30 63m18-15 20 15" fill="none" stroke="' + color + '" stroke-width="8" stroke-linecap="round"/>' +
       '<path d="M23 23c-9-10 2-17 11-10m36-1c9-8 18 2 10 10M42 8c0-11 16-11 16 0" fill="none" stroke="#adffb5" stroke-width="5" stroke-linecap="round"/>' +
       '<circle cx="50" cy="12" r="13" fill="none" stroke="#e8ffcf" stroke-width="2" opacity=".8"/>'
     );
-    if (category === 'specials' && item.id === 'bird') return svg(
+    if (item.id === 'bird') return svg(
       '<path d="M50 58c-12-16-23-23-36-25 8-5 18-5 27 1-3-10-10-17-20-20 15-1 27 6 34 19 7-13 19-20 34-19-10 3-17 10-20 20 9-6 19-6 27-1-13 2-24 9-36 25Z" fill="' + color + '" stroke="#ecffff" stroke-width="2"/>' +
       '<path d="M50 58v12m-12 0h24" stroke="#fff" stroke-width="4" stroke-linecap="round"/>' +
       '<circle cx="50" cy="40" r="27" fill="none" stroke="#baf7ff" stroke-width="2" opacity=".65"/>'
     );
-    if (category === 'specials' && item.id === 'catapult-bomb') return svg(
+    if (item.id === 'catapult-bomb') return svg(
       '<path d="m22 63 17-28m-17 28h55M39 35l17 28m-17-28 33-19" fill="none" stroke="' + color + '" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>' +
       '<circle cx="39" cy="35" r="8" fill="#ffe5aa" stroke="#fff" stroke-width="2"/><path d="M72 16 84 8m-11 14 16-2" stroke="#fff2b0" stroke-width="4" stroke-linecap="round"/>' +
       '<circle cx="74" cy="14" r="13" fill="none" stroke="#ffb365" stroke-width="2" opacity=".8"/>'
     );
-    if (category === 'specials') {
+    {
       const marks = {
         guillermo: '<path d="M20 53h18l7-12 9 8 8-20 10 5" fill="none" stroke="' + color + '" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="m64 19 9 15 10-13" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>',
         gonzalo: '<path d="M18 54h20l-8-13 12-10 10-13" fill="none" stroke="' + color + '" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="m45 17 10 1-2 10" fill="none" stroke="#fff" stroke-width="3"/>',
@@ -594,135 +594,17 @@
         return svg('<circle cx="50" cy="38" r="29" fill="#151d42" stroke="' + color + '" stroke-width="2.5"/>' + marks[item.id]);
       }
     }
-    if (category === 'uniforms') return svg(
-      '<path d="m34 8 10 6h12l10-6 21 12-10 18-11-6v35H34V32l-11 6-10-18L34 8Z" fill="' + color + '" stroke="#f4f6ff" stroke-width="2.4" stroke-linejoin="round"/>' +
-      '<path d="m43 14 7 8 7-8M35 31l9 5m21-5-9 5M37 43h26M37 48h4m18 0h4" fill="none" stroke="#f4f6ff" stroke-width="2.2" stroke-linecap="round"/>' +
-      '<path d="M46 26h8l-4 5-4-5Z" fill="#141b3f"/><path d="M47 54h6" stroke="#141b3f" stroke-width="2"/>'
-    );
-    if (category === 'shorts') return svg(
-      '<path d="M26 8h48l-4 59H52l-2-26-3 26H30L26 8Z" fill="' + color + '" stroke="#f4f6ff" stroke-width="2.5" stroke-linejoin="round"/>' +
-      '<path d="M27 17h46M50 18v23M33 53h12m10 0h12" fill="none" stroke="#f4f6ff" stroke-width="2.3" stroke-linecap="round"/>' +
-      '<path d="M32 13h8m20 0h8M32 60h10m16 0h9" stroke="#141b3f" stroke-width="2.5" stroke-linecap="round"/>'
-    );
-    if (category === 'shoes') return svg(
-      '<path d="M18 45c8 0 14-7 18-18l8 3c4 11 11 16 24 19l11 3c5 2 7 5 7 10v4H19c-6 0-9-3-9-8s3-13 8-13Z" fill="' + color + '" stroke="#f4f6ff" stroke-width="2.5" stroke-linejoin="round"/>' +
-      '<path d="M10 61c9 3 22 2 38 1 14-1 27 0 38 2v4H18c-5 0-8-2-8-7Z" fill="#eaf0ff" stroke="#1b2449" stroke-width="1.6"/>' +
-      '<path d="m34 35 15 6m-17-1 14 6m-17-1 13 6m-6-15 5-4m3 8 5-4m2 8 5-4" stroke="#182044" stroke-width="2.5" stroke-linecap="round"/>' +
-      '<path d="M18 53h12m31 1 7 3" stroke="#fff" stroke-width="2" stroke-linecap="round"/>'
-    );
-    if (category === 'colors') return svg(
-      '<circle cx="50" cy="38" r="29" fill="#171d42" stroke="#e8edff" stroke-width="2"/>' +
-      '<path d="M50 9a29 29 0 0 1 0 58V9Z" fill="' + color + '"/><path d="M50 9a29 29 0 0 0 0 58V9Z" fill="#fff" opacity=".92"/>' +
-      '<circle cx="50" cy="38" r="7" fill="#141a3b"/><path d="M20 70h60" stroke="' + color + '" stroke-width="3" stroke-linecap="round"/>'
-    );
-    if (category === 'calls') return svg(
-      '<path d="M15 12h70a6 6 0 0 1 6 6v34a6 6 0 0 1-6 6H49L32 69V58H15a6 6 0 0 1-6-6V18a6 6 0 0 1 6-6Z" fill="#131a3c" stroke="' + color + '" stroke-width="3" stroke-linejoin="round"/>' +
-      '<path d="M24 39h5m5-9v18m7-24v30m7-18h5m7-9v18m7-24v30m7-18h5" stroke="' + color + '" stroke-width="3" stroke-linecap="round"/>'
-    );
-    if (category === 'characters' || category === 'hair' || category === 'faces' || category === 'skin') return svg(
-      '<path d="M20 70c2-16 13-25 30-25s28 9 30 25" fill="' + (category === 'skin' ? color : '#25315e') + '" stroke="#f4f6ff" stroke-width="2"/>' +
-      '<ellipse cx="50" cy="31" rx="20" ry="23" fill="' + (category === 'characters' || category === 'skin' ? color : '#d69d72') + '" stroke="#f4f6ff" stroke-width="2"/>' +
-      '<path d="M30 29c1-16 10-24 21-24 13 0 19 10 19 23-5-5-9-8-18-8-8 0-14 3-22 9Z" fill="#22203a"/>' +
-      '<path d="M40 33h3m14 0h3m-16 10q6 5 12 0" fill="none" stroke="#1b203a" stroke-width="2.4" stroke-linecap="round"/>' +
-      '<path d="M32 67q18-12 36 0" fill="none" stroke="' + color + '" stroke-width="4"/>'
-    );
-    if (category === 'crowd') return svg(
-      '<path d="M11 67c1-13 8-20 18-20s17 7 18 20M53 67c1-13 8-20 18-20s17 7 18 20" fill="' + color + '" stroke="#f4f6ff" stroke-width="2"/>' +
-      '<circle cx="29" cy="32" r="11" fill="#d69d72" stroke="#f4f6ff" stroke-width="2"/><circle cx="71" cy="32" r="11" fill="#e7b98b" stroke="#f4f6ff" stroke-width="2"/>' +
-      '<path d="M20 28 29 16l9 12m24 0 9-12 9 12" fill="none" stroke="' + color + '" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>' +
-      '<path d="M45 20v32m-6-5 6 6 6-6" fill="none" stroke="#f4f6ff" stroke-width="2.5" stroke-linecap="round"/>'
-    );
     return svg(
       '<path d="M50 8 73 21v34L50 68 27 55V21L50 8Z" fill="#1e2851" stroke="' + color + '" stroke-width="3"/>' +
       '<path d="M39 25c15 0 15 26 0 26m22-26c-15 0-15 26 0 26m-22-13h22m-19-9h16m-16 18h16" fill="none" stroke="' + color + '" stroke-width="2.5" stroke-linecap="round"/>'
     );
   }
-  function isShopItemEquipped(category, id, item) {
-    if (category === 'uniforms') return app.customization.jersey === id;
-    if (category === 'shorts') return app.customization.shorts === id;
-    if (category === 'colors') return app.customization.accent === (Sim.SHOP_CATALOG.colors.find((item) => item.id === id) || {}).accent;
-    if (category === 'shoes') return app.customization.shoes === id;
-    if (category === 'characters') return app.char === Number(id.replace('char-', '') || 0);
-    if (category === 'calls') return (app.customization.calls[item.callKind] || []).includes(item.callIndex);
-    if (category === 'hair') return app.customization.hairStyle === id;
-    if (category === 'faces') return app.customization.face === id;
-    if (category === 'skin') return app.customization.skin === (Sim.SHOP_CATALOG.skin.find((item) => item.id === id) || {}).value;
-    if (category === 'crowd') return app.customization.crowd === id;
-    if (category === 'builds') return app.buildMode === 'custom';
-    if (category === 'specials') return app.customization.special === id;
-    if (category === 'effects') return app.animations.pack === id;
-    return false;
-  }
-  function shopItemRequirementMet(category, item) {
-    if (item.price === 0 || item.requirement === 'Incluido') return true;
-    const s = app.shop.stats, id = item.id;
-    if (category === 'effects') {
-      const m = /^(\d+)\s+(\S+)/.exec(item.requirement || ''), stat = m && { victorias: 'wins', triples: 'threes', mates: 'dunks', bloques: 'blocks', bloqueos: 'blocks' }[m[2]];
-      return !!stat && s[stat] >= Number(m[1]);
-    }
-    if (app.shop.unlockAll) return true;
-    if (category === 'uniforms') return id === 'striped' ? s.threes >= 0 : id === 'split' ? s.wins >= 5 : id === 'galaxy' ? s.dunks >= 10 : s.wins >= 20;
-    if (category === 'colors') return id === 'cyan' ? s.wins >= 3 : id === 'pink' ? s.threes >= 5 : id === 'lime' ? s.blocks >= 8 : s.wins >= 15;
-    if (category === 'shoes') return id === 'sky' ? s.dunks >= 5 : id === 'fire' ? s.wins >= 8 : s.dunks >= 12;
-    if (category === 'characters') return id === 'char-0' || s.wins >= (Number(id.replace('char-', '') || 0) < 4 ? 3 : 12);
-    if (category === 'hair') return id === 'afro' ? s.wins >= 3 : id === 'mohawk' ? s.wins >= 5 : id === 'curls' ? s.wins >= 8 : s.wins >= 12;
-    if (category === 'faces') return id === 'shades' ? s.threes >= 5 : id === 'paint' ? s.wins >= 8 : id === 'beard' ? s.wins >= 10 : s.wins >= 15;
-    if (category === 'skin') return s.wins >= ({ 'skin-sand': 2, 'skin-copper': 4, 'skin-umber': 6, 'skin-deep': 10 }[id] || 0);
-    if (category === 'crowd') return ({ ultras: 25, mascots: 50, packed: 75, superfans: 100 }[id] || 0) <= s.wins;
-    if (category === 'shorts') return id === 'striped' ? s.wins >= 5 : s.wins >= 12;
-    if (category === 'calls') {
-      const stat = { two: 'wins', three: 'threes', dunk: 'dunks', block: 'blocks' }[item.callKind];
-      return !!stat && s[stat] >= item.callIndex * 2;
-    }
-    if (category === 'builds') return s.wins >= 60;
-    return true;
-  }
   const pv = { angle: 0.35, auto: true, drag: null, football: false };
   document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-pvsport]'); if (!b) return; pv.football = b.dataset.pvsport === 'football'; $$('[data-pvsport]').forEach((x) => x.classList.toggle('on', x === b)); });
-  function previewLook() {
-    const cust = JSON.parse(JSON.stringify(app.customization));
-    let char = app.char;
-    if (app.standsDraft) cust.stands = Sim.normalizeStands(app.standsDraft);
-    const T = app.tryOn;
-    if (T) {
-      const item = findItem(T.category, T.id);
-      if (item) {
-        if (T.category === 'crowd') cust.crowd = T.id;
-        if (T.category === 'effects') cust.packPreview = T.id;
-        if (T.category === 'uniforms') cust.jersey = T.id;
-        if (T.category === 'shorts') cust.shorts = T.id;
-        if (T.category === 'colors') cust.accent = item.accent;
-        if (T.category === 'shoes') cust.shoes = T.id;
-        if (T.category === 'characters') char = Number(T.id.replace('char-', '') || 0);
-        if (T.category === 'hair') { cust.hairStyle = T.id; cust.hair = item.accent; }
-        if (T.category === 'faces') cust.face = T.id;
-        if (T.category === 'skin') cust.skin = item.value;
-      }
-    }
-    return { char, cust };
-  }
-  function shopActionHTML() {
-    const T = app.tryOn;
-    if (!T) return '<p class="shop-hint">Pulsa un artículo para probártelo antes de comprarlo.</p>';
-    const item = (Sim.SHOP_CATALOG[T.category] || []).find((x) => x.id === T.id);
-    if (!item) return '';
-    const owned = app.shop.owned.includes(T.category + ':' + T.id);
-    const equipped = isShopItemEquipped(T.category, T.id, item);
-    const ready = shopItemRequirementMet(T.category, item);
-    let label, dis = false;
-    if (equipped) { label = '✓ Equipado'; dis = true; }
-    else if (owned) label = 'Equipar';
-    else if (!ready) { label = '🔒 ' + item.requirement; dis = true; }
-    else label = 'Comprar · ' + item.price + ' monedas';
-    return '<div class="try-name">Probando: <b>' + esc(item.name) + '</b></div><button type="button" class="btn primary" data-shop-action' + (dis ? ' disabled' : '') + '>' + esc(label) + '</button>';
-  }
-  function rotControlsHTML() {
-    return '<div class="rot-controls"><button type="button" class="mini" data-rot-step="-1" aria-label="Girar a la izquierda">⟲</button><button type="button" class="mini" data-rot-auto aria-label="Giro automático">⟳ auto</button><button type="button" class="mini" data-rot-step="1" aria-label="Girar a la derecha">⟳</button></div><small class="rot-hint">Arrastra para girar al personaje</small>';
-  }
   // ======================================================================= HOOP PASS
   const today = () => Pass.dayKey(new Date());
   function dropUnowned() {
-    for (const key of Sim.PASS_KEYS) if (app.customization[key] && !app.pass.owned.includes(key + ':' + app.customization[key])) app.customization[key] = '';
+    for (const key of Sim.PASS_KEYS) if (app.customization[key] && !isOwned(key, app.customization[key])) app.customization[key] = '';
   }
   const rewardText = (r) => (r.coins ? '+' + r.coins + ' monedas' : r.xp ? '+' + r.xp + ' XP' : r.item.name);
   const rewardArt = (r) => '<canvas class="pass-ico" width="120" height="120" data-reward="' + (r.coins ? 'coins' : r.xp ? 'xp' : r.chest ? 'chest' : r.item.key) + '"></canvas>';
@@ -806,7 +688,7 @@
     app.name = copy.name; app.char = copy.char; app.team = copy.team; app.build = copy.build; app.animations = copy.animations;
     app.buildMode = copy.buildMode === 'custom' && isOwned('builds', 'my-build') ? 'custom' : 'preset';
     Object.assign(app.customization, copy.customization);
-    app.slot = i; app.tryOn = null;
+    app.slot = i;
     $('#nameIn').value = app.name;
     saveProfile(); renderMenu();
     return true;
@@ -815,7 +697,7 @@
     const p = app.saved[i];
     if (action === 'save') { if (!p || confirm('¿Reemplazar «' + p.name + '» por tu jugador actual?')) storeSlot(i); }
     else if (action === 'use') { if (loadSlot(i)) toast('Ahora juegas con ' + p.name + '.'); }
-    else if (action === 'edit') { if (loadSlot(i)) { app.hubSection = 'look'; app.shopCategory = 'uniforms'; renderHub(); toast('Cambia lo que quieras y pulsa «Guardar cambios».'); } }
+    else if (action === 'edit') { if (loadSlot(i)) { Game.shop.go('wear', 'uniforms'); toast('Cambia lo que quieras y pulsa «Guardar cambios».'); } }
     else if (action === 'delete' && p && confirm('¿Borrar «' + p.name + '» de la ranura ' + (i + 1) + '?')) {
       app.saved[i] = null; if (app.slot === i) app.slot = null;
       saveProfile(); renderMenu();
@@ -843,250 +725,7 @@
     }
   }
 
-  // ======================================================================= MI JUGADOR (hub de 6 secciones)
-  const HUB = [
-    { id: 'saved', label: 'Mis jugadores', icon: '💾', groups: [] },
-    { id: 'look', label: 'Ropa y apariencia', icon: '👕', groups: [['uniforms', 'Camisetas'], ['shorts', 'Pantalones'], ['shoes', 'Zapatillas'], ['colors', 'Colores'], ['hair', 'Pelo'], ['faces', 'Cara'], ['skin', 'Piel'], ['characters', 'Personaje']] },
-    { id: 'stands', label: 'Grada', icon: '🏟️', groups: [['crowd', 'Público']] },
-    { id: 'fx', label: 'Efectos', icon: '✨', groups: [['effects', 'Estilo de explosión']] },
-    { id: 'voice', label: 'Comentarista', icon: '🎙️', groups: [['calls', 'Frases']] },
-    { id: 'team', label: 'Identidad del equipo', icon: '🛡️', groups: [] },
-    { id: 'skills', label: 'Habilidades', icon: '⚡', groups: [['builds', 'Mi build'], ['specials', 'Poderes']] },
-  ];
-  const CATEGORY_LABEL = { uniforms: 'Camiseta', shorts: 'Pantalón', shoes: 'Zapatillas', colors: 'Color', hair: 'Pelo', faces: 'Cara', skin: 'Piel', characters: 'Personaje', crowd: 'Público', effects: 'Efecto', calls: 'Frase', builds: 'Build', specials: 'Poder' };
-  const SWATCHES = ['#ff4d4d', '#ff8a1a', '#ffd34d', '#4be07a', '#36c9ff', '#4d6bff', '#b67cff', '#ff5fb0', '#ffffff', '#1b1f3a'];
-  const effectItems = () => Sim.ANIMATION_PACKS.map((p) => ({ id: p.id, name: p.name, category: 'effects', price: p.price, requirement: p.requirement, accent: p.accent, icon: p.icon, desc: p.desc, rarity: p.rarity }));
-  const catalogItems = (category) => category === 'effects' ? effectItems() : (Sim.SHOP_CATALOG[category] || []);
-  const findItem = (category, id) => catalogItems(category).find((x) => x.id === id);
-  const isOwned = (category, id) => app.shop.unlockAll || app.shop.owned.includes(category + ':' + id) || (category === 'effects' && app.shop.owned.includes(id));
-  function itemName(category, predicate) { const it = catalogItems(category).find(predicate); return it ? it.name : '—'; }
-  function refreshShopViews() {
-    renderHub();
-    if (!$('#modal').classList.contains('hidden') && app.screen !== 'game') openShop();
-  }
-  function hubCardHTML(category, item) {
-    const owned = isOwned(category, item.id), equipped = isShopItemEquipped(category, item.id, item);
-    const ready = shopItemRequirementMet(category, item), previewing = app.tryOn && app.tryOn.category === category && app.tryOn.id === item.id;
-    const state = equipped ? '<span class="state st-eq">✓ EQUIPADO</span>' : owned ? '<span class="state st-own">DESBLOQUEADO</span>' : '<span class="state st-lock">🔒 ' + (ready ? item.price + ' monedas' : esc(item.requirement)) + '</span>';
-    const art = category === 'effects' ? '<span class="fx-art" style="--c:' + item.accent + '">' + item.icon + '</span>' : shopArtwork(category, item);
-    return '<button type="button" class="shop-card hub-card' + (equipped ? ' selected' : '') + (previewing ? ' previewing' : '') + (owned ? '' : ' locked') + '" style="--shop-accent:' + item.accent + '" data-shop-category="' + category + '" data-shop-item="' + item.id + '">' +
-      '<span class="shop-art-wrap">' + art + '</span><b>' + esc(item.name) + '</b>' + (item.desc ? '<span class="shop-description">' + esc(item.desc) + '</span>' : '') + state + '</button>';
-  }
-  function hubActionHTML() {
-    const T = app.tryOn;
-    if (!T) return '<span class="hint">Pulsa un elemento para verlo en tu jugador antes de equiparlo.</span>';
-    const item = findItem(T.category, T.id); if (!item) return '';
-    const owned = isOwned(T.category, T.id), equipped = isShopItemEquipped(T.category, T.id, item), ready = shopItemRequirementMet(T.category, item);
-    let label, dis = false;
-    if (T.category === 'calls') label = equipped ? 'Quitar frase' : owned ? 'Añadir frase' : !ready ? '🔒 ' + item.requirement : 'Desbloquear · ' + item.price + ' monedas';
-    else if (equipped && T.category === 'specials') label = 'Quitar poder';
-    else if (equipped) { label = '✓ Equipado'; dis = true; }
-    else if (owned) label = 'Equipar';
-    else if (!ready) { label = '🔒 ' + item.requirement; dis = true; }
-    else label = 'Desbloquear · ' + item.price + ' monedas';
-    return '<span class="try-name">Viendo: <b>' + esc(item.name) + '</b> · ' + CATEGORY_LABEL[T.category] + '</span><button type="button" class="btn primary small" data-shop-action' + (dis ? ' disabled' : '') + '>' + esc(label) + '</button><button type="button" class="btn ghost small" data-hub-cancel>Cancelar vista</button>';
-  }
-  const swatchRow = (attr, current, extra) => '<div class="swatches">' + (extra || '') + SWATCHES.map((c) => '<button type="button" class="swatch' + (current === c ? ' on' : '') + '" style="background:' + c + '" ' + attr + '="' + c + '" aria-label="Color ' + c + '"></button>').join('') + '</div>';
-  const standSwatches = (key, current, none) => '<div class="swatches"><button type="button" class="swatch team' + (current === none.val ? ' on' : '') + '" data-stand-color="' + key + '" data-val="' + none.val + '">' + none.label + '</button>' + SWATCHES.map((c) => '<button type="button" class="swatch' + (current === c ? ' on' : '') + '" style="background:' + c + '" data-stand-color="' + key + '" data-val="' + c + '" aria-label="Color ' + c + '"></button>').join('') + '</div>';
-  const seg = (key, current, opts) => '<div class="seg">' + opts.map(([v, l]) => '<button type="button" class="' + (current === v ? 'on' : '') + '" data-stand="' + key + '" data-val="' + v + '">' + l + '</button>').join('') + '</div>';
-  function hubSectionBody(sec) {
-    const cust = app.customization;
-    if (sec.id === 'saved') return savedSlotsHTML();
-    if (sec.id === 'team') {
-      const id = cust.identity, eff = Sim.resolveTeam({ team: app.team, customization: cust });
-      return '<div class="hub-panel"><h3>Tu equipo</h3><p class="hint">Estos datos salen en el marcador, la camiseta, la grada y las presentaciones.</p>' +
-        '<label class="editor-field">Nombre del equipo<input id="identName" maxlength="14" value="' + esc(id.name || eff.name) + '" autocomplete="off"></label>' +
-        '<label class="editor-field">Número de camiseta (0–99)<input id="identNum" type="number" min="0" max="99" value="' + (Number.isInteger(id.number) ? id.number : app.char + 1) + '"></label>' +
-        '<div class="editor-field">Color principal' + swatchRow('data-ident-c1', eff.c1) + '<input class="color-in" type="color" id="identC1" value="' + eff.c1 + '" aria-label="Color principal personalizado"></div>' +
-        '<div class="editor-field">Color secundario' + swatchRow('data-ident-c2', eff.c2) + '<input class="color-in" type="color" id="identC2" value="' + eff.c2 + '" aria-label="Color secundario personalizado"></div>' +
-        '<button type="button" class="btn ghost small" data-ident-reset>Restablecer identidad</button></div>';
-    }
-    const g = sec.groups.find((x) => x[0] === app.shopCategory) || sec.groups[0];
-    const category = g ? g[0] : null;
-    const groupTabs = sec.groups.length > 1 ? '<div class="call-tabs">' + sec.groups.map(([k, l]) => '<button type="button" class="call-tab' + (k === category ? ' active' : '') + '" data-hub-group="' + k + '">' + l + '</button>').join('') + '</div>' : '';
-    let extra = '', extraTop = '', before = '';
-    if (sec.id === 'voice') {
-      const kinds = { two: '2 puntos', three: 'Triples', dunk: 'Mates / jugadas especiales', block: 'Tapones / defensa' };
-      before = '<div class="call-tabs">' + Object.entries(kinds).map(([k, l]) => '<button type="button" class="call-tab' + (app.shopCallKind === k ? ' active' : '') + '" data-shop-call-kind="' + k + '">' + l + ' · ' + ((cust.calls[k] || []).length) + '</button>').join('') + '</div><p class="hint">Activa todas las frases que quieras: se elegirá una al azar (sin repetir la anterior) cuando anotes. Los subtítulos salen en mayúsculas.</p>';
-    }
-    if (sec.id === 'stands') {
-      const s = standsDraft(), dirty = !!app.standsDraft;
-      const SH = [['rect', '▭ Rectángulo'], ['round', '◯ Ovalado'], ['pennant', '▽ Banderín'], ['arrow', '➜ Flecha'], ['shield', '⛉ Escudo']], SZ = [['s', 'Pequeño'], ['m', 'Mediano'], ['l', 'Grande']];
-      const bseg = (i, key, cur, opts) => '<div class="seg">' + opts.map(([v, l]) => '<button type="button" class="' + (cur === v ? 'on' : '') + '" data-bn="' + i + '" data-bn-key="' + key + '" data-val="' + v + '">' + l + '</button>').join('') + '</div>';
-      const bcards = s.banners.map((b, i) => '<div class="banner-card"><div class="banner-head"><b>Cartel ' + (i + 1) + '</b><button type="button" class="btn ghost small" data-bn-del="' + i + '">Quitar</button></div>' +
-        '<input class="bn-text" data-bn-text="' + i + '" maxlength="18" value="' + esc(b.text) + '" placeholder="TU MENSAJE" autocomplete="off">' +
-        bseg(i, 'shape', b.shape, SH) + bseg(i, 'size', b.size, SZ) +
-        '<div class="swatches">' + SWATCHES.map((c) => '<button type="button" class="swatch' + (b.color === c ? ' on' : '') + '" style="background:' + c + '" data-bn="' + i + '" data-bn-key="color" data-val="' + c + '" aria-label="Color ' + c + '"></button>').join('') + '</div></div>').join('');
-      extraTop = '<div class="hub-panel"><h3>Previsualización de la grada</h3><canvas id="standsPv" width="480" height="150"></canvas></div>';
-      extra = '<div class="hub-panel stand-ctrls"><h3>Ajustes de la grada <small>(gratis)</small></h3>' +
-        '<div class="stand-save' + (dirty ? ' dirty' : '') + '"><span>' + (dirty ? '● Cambios sin guardar' : '✓ Todo guardado') + '</span><div>' +
-        (dirty ? '<button type="button" class="btn ghost small" data-stands-discard>Descartar</button> ' : '') +
-        '<button type="button" class="btn primary small" data-stands-save' + (dirty ? '' : ' disabled') + '>Guardar grada</button></div></div>' +
-        '<div class="editor-field">Cantidad de público' + seg('density', s.density, [['low', 'Pocos'], ['mid', 'Normal'], ['high', 'Lleno']]) + '</div>' +
-        '<div class="editor-field">Camisetas del público' + standSwatches('shirts', s.shirts, { val: 'team', label: 'Equipo' }) + '</div>' +
-        '<div class="editor-field">Banderas' + standSwatches('flag', s.flag || '', { val: '', label: 'Ninguna' }) + '</div>' +
-        '<div class="editor-field">Carteles <small>(' + s.banners.length + '/5 · se reparten sueltos por la grada)</small>' + bcards +
-        (s.banners.length < 5 ? '<button type="button" class="btn ghost small" data-bn-add>+ Añadir cartel</button>' : '') + '</div>' +
-        '<div class="editor-field">Iluminación decorativa' + standSwatches('lights', s.lights, { val: 'none', label: 'Apagada' }) + '</div>' +
-        '<div class="editor-field">Reacciones del público' + seg('cheer', s.cheer, [['calm', 'Tranquilo'], ['normal', 'Normal'], ['wild', 'Eufórico']]) + '</div></div>';
-    }
-    if (sec.id === 'fx') {
-      const look = previewLook();
-      extraTop = '<div class="hub-panel"><h3>Previsualización del efecto</h3><canvas id="fxPv" width="480" height="150"></canvas><p class="hint">Es la animación del aro de tus canastas de 2 y 3 puntos (el triple es algo más intenso). Los efectos grandes son solo de los poderes.</p>' +
-        '<div class="editor-field">Color de la animación' + swatchRow('data-fx-color', look.cust.fxColor, '<button type="button" class="swatch team' + (!look.cust.fxColor ? ' on' : '') + '" data-fx-color="">Auto</button>') + '</div></div>';
-    }
-    let cards;
-    if (sec.id === 'voice') cards = catalogItems('calls').filter((i) => i.callKind === app.shopCallKind).map((i) => hubCardHTML('calls', i)).join('');
-    else if (sec.id === 'skills' && category === 'builds') cards = '';
-    else cards = category ? catalogItems(category).map((i) => hubCardHTML(category, i)).join('') : '';
-    let skills = '';
-    if (sec.id === 'skills' && category === 'builds') skills = skillsPanelHTML();
-    const panel = '<div class="hub-panel"><div class="hub-action" id="hubAction">' + hubActionHTML() + '</div>' + groupTabs + before + (skills || '<div class="shop-grid hub-grid' + (category === 'specials' ? ' special-grid' : '') + '">' + cards + '</div>') + '</div>';
-    return (sec.id === 'stands' || sec.id === 'fx') ? extraTop + panel + extra : panel + extra;
-  }
-  const STAT_LABEL = { speed: ['Velocidad', 'Rapidez al correr y al hacer dash'], jump: ['Salto', 'Altura del salto y del tiro'], shoot: ['Tiro', 'Probabilidad de encestar'], steal: ['Robo', 'Probabilidad de robar el balón'], block: ['Defensa / tapón', 'Alcance de tus bloqueos'] };
-  function skillsPanelHTML() {
-    const custom = app.buildMode === 'custom', unlocked = isOwned('builds', 'my-build');
-    const c = CHARS[app.char];
-    const spent = Object.values(app.build).reduce((n, v) => n + v, 0);
-    const rows = Sim.BUILD_STATS.map((k) => {
-      const pts = custom ? app.build[k] : Math.round((c[k] - 0.75) / 0.05);
-      const controls = custom ? '<button class="stat-step" data-act="build-point" data-stat="' + k + '" data-delta="-1"' + (app.build[k] <= Sim.BUILD_MIN ? ' disabled' : '') + '>−</button><b>' + pts + '</b><button class="stat-step" data-act="build-point" data-stat="' + k + '" data-delta="1"' + (spent >= Sim.BUILD_POINTS || app.build[k] >= Sim.BUILD_MAX ? ' disabled' : '') + '>+</button>' : '<b>' + pts + '</b>';
-      return '<div class="skill-row"><div><span>' + STAT_LABEL[k][0] + '</span><small>' + STAT_LABEL[k][1] + '</small></div><div class="skill-bar"><i style="width:' + Math.min(100, pts / Sim.BUILD_MAX * 100) + '%"></i></div><div class="skill-ctl">' + controls + '</div></div>';
-    }).join('');
-    const buildItem = findItem('builds', 'my-build');
-    const toggle = unlocked
-      ? '<button type="button" class="btn small' + (custom ? ' ghost' : ' primary') + '" data-act="build-toggle">' + (custom ? 'Usar personaje predefinido' : 'Activar Mi build') + '</button>'
-      : '<button type="button" class="btn small primary" data-shop-category="builds" data-shop-item="my-build">' + (shopItemRequirementMet('builds', buildItem) ? 'Desbloquear Mi build · ' + buildItem.price + ' monedas' : '🔒 ' + esc(buildItem.requirement)) + '</button>';
-    return '<div class="skills"><div class="build-budget">' + (custom ? 'Mi build activo · puntos <b>' + spent + ' / ' + Sim.BUILD_POINTS + '</b>' : 'Atributos de ' + esc(c.name) + ' (personaje predefinido)') + '</div>' + rows + '<div class="skills-foot">' + toggle + '</div>' +
-      '<p class="hint">Cada habilidad afecta directamente al partido. No existen (todavía) estadísticas de pase, manejo, triple o resistencia, por eso no se muestran.</p></div>';
-  }
-  function equipSummaryHTML() {
-    const c = app.customization, team = Sim.resolveTeam({ team: app.team, customization: c });
-    const ch = CHARS[app.char], custom = app.buildMode === 'custom';
-    const row = (k, v) => '<div class="eq-row"><span>' + k + '</span><b>' + v + '</b></div>';
-    const chip = (col) => '<i class="chip" style="background:' + col + '"></i>';
-    const pack = Sim.animationPack(app.animations.pack);
-    const callCount = Object.entries(c.calls).map(([k, v]) => ({ two: '2P', three: '3P', dunk: 'Mate', block: 'Tapón' }[k]) + ' ' + v.length).join(' · ');
-    const stats = Sim.BUILD_STATS.map((k) => { const pts = custom ? app.build[k] : Math.round((ch[k] - 0.75) / 0.05); return '<span class="mini-stat" title="' + STAT_LABEL[k][0] + '">' + STAT_LABEL[k][0].slice(0, 3).toUpperCase() + ' <b>' + pts + '</b></span>'; }).join('');
-    return '<h3>MI EQUIPAMIENTO</h3>' +
-      '<div class="eq-group"><h4>Mi jugador</h4>' + row('Personaje', esc(ch.name)) + row('Camiseta', esc(itemName('uniforms', (i) => i.id === c.jersey))) + row('Pantalón', esc(itemName('shorts', (i) => i.id === c.shorts))) + row('Zapatillas', esc(itemName('shoes', (i) => i.id === c.shoes))) + row('Pelo', esc(itemName('hair', (i) => i.id === c.hairStyle))) + row('Cara', esc(itemName('faces', (i) => i.id === c.face))) + row('Piel', esc(itemName('skin', (i) => i.value === c.skin))) + '</div>' +
-      '<div class="eq-group"><h4>Mi identidad</h4>' + row('Equipo', esc(team.name)) + row('Número', '#' + Sim.jerseyNumber({ char: app.char, customization: c })) + row('Colores', chip(team.c1) + chip(team.c2)) + '</div>' +
-      '<div class="eq-group"><h4>Mi partido</h4>' + row('Efecto', esc(pack.name) + (c.fxColor ? ' ' + chip(c.fxColor) : '')) + row('Frases', callCount) + row('Grada', esc(itemName('crowd', (i) => i.id === c.crowd)) + ' · ' + { low: 'poca', mid: 'normal', high: 'llena' }[c.stands.density] + (c.stands.banners.length ? ' · ' + c.stands.banners.length + ' cartel' + (c.stands.banners.length > 1 ? 'es' : '') : '')) + row('Poder', esc(c.special === 'none' ? 'Ninguno' : c.special)) + '</div>' +
-      '<div class="eq-group"><h4>Mis habilidades' + (custom ? ' · Mi build' : '') + '</h4><div class="mini-stats">' + stats + '</div></div>';
-  }
-  function renderHub() {
-    const tabs = $('#hubTabs'), body = $('#hubBody'); if (!tabs || !body) return;
-    const sec = HUB.find((s) => s.id === app.hubSection) || HUB[0];
-    $('#hubCoins').innerHTML = '🪙 <b>' + app.shop.coins + '</b> monedas';
-    tabs.innerHTML = HUB.map((s) => '<button type="button" class="hub-tab' + (s.id === sec.id ? ' active' : '') + '" data-hub-tab="' + s.id + '"><span>' + s.icon + '</span>' + s.label + '</button>').join('');
-    const keepScroll = ($('#hubBody .hub-grid') || {}).scrollTop || 0;
-    body.innerHTML = '<div id="slotBar">' + slotBarHTML() + '</div>' + hubSectionBody(sec);
-    drawSavedSlots();
-    const gr = $('#hubBody .hub-grid'); if (gr) gr.scrollTop = keepScroll;
-    body.insertAdjacentHTML('beforeend', '<div class="hub-code"><span class="hub-code-title">CÓDIGOS</span><input id="hubCode" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Introduce un código"><button class="btn small primary" data-act="shop-code">Canjear</button></div>');
-    $('#equipSummary').innerHTML = equipSummaryHTML();
-    const nm = $('#nameIn'); if (nm && document.activeElement !== nm) nm.value = app.name;
-  }
-  function standsDraft() { return app.standsDraft || app.customization.stands; }
-  function editStands() { if (!app.standsDraft) app.standsDraft = JSON.parse(JSON.stringify(app.customization.stands)); return app.standsDraft; }
-  // Quitar un cartel se aplica al momento, sin necesidad de «Guardar grada».
-  function removeBanner(i) {
-    const draft = editStands(), saved = app.customization.stands;
-    draft.banners.splice(i, 1);
-    if (i < saved.banners.length) saved.banners.splice(i, 1);
-    if (JSON.stringify(Sim.normalizeStands(draft)) === JSON.stringify(Sim.normalizeStands(saved))) app.standsDraft = null;
-    saveProfile(); renderHub(); toast('Cartel quitado.');
-  }
-  function setStand(key, val) { editStands()[key] = val; renderHub(); }
-  function bindHub() {
-    const root = $('#hubBody'), tabs = $('#hubTabs');
-    tabs.addEventListener('click', (e) => {
-      const t = e.target.closest('[data-hub-tab]'); if (!t) return;
-      app.hubSection = t.dataset.hubTab; app.tryOn = null;
-      const sec = HUB.find((s) => s.id === app.hubSection);
-      app.shopCategory = sec.groups.length ? sec.groups[0][0] : app.shopCategory;
-      renderHub();
-    });
-    root.addEventListener('click', (e) => {
-      const slot = e.target.closest('[data-slot]');
-      if (slot) { if (slot.dataset.slot === 'save-current') storeSlot(app.slot); else slotAction(slot.dataset.slot, +slot.dataset.i); return; }
-      const grp = e.target.closest('[data-hub-group]');
-      if (grp) { app.shopCategory = grp.dataset.hubGroup; app.tryOn = null; renderHub(); return; }
-      const ck = e.target.closest('[data-shop-call-kind]');
-      if (ck) { app.shopCallKind = ck.dataset.shopCallKind; app.tryOn = null; renderHub(); return; }
-      if (e.target.closest('[data-hub-cancel]')) { app.tryOn = null; renderHub(); return; }
-      if (e.target.closest('[data-shop-action]')) { if (app.tryOn) commitShop(app.tryOn.category, app.tryOn.id); return; }
-      const item = e.target.closest('[data-shop-item]');
-      if (item) { app.tryOn = { category: item.dataset.shopCategory, id: item.dataset.shopItem }; renderHub(); return; }
-      if (e.target.closest('[data-stands-save]')) { app.customization.stands = Sim.normalizeStands(app.standsDraft); app.standsDraft = null; saveProfile(); renderHub(); toast('Grada guardada.'); return; }
-      if (e.target.closest('[data-stands-discard]')) { app.standsDraft = null; renderHub(); return; }
-      if (e.target.closest('[data-bn-add]')) { const d = editStands(); if (d.banners.length < 5) d.banners.push({ text: '', shape: 'rect', size: 'm', color: SWATCHES[2] }); renderHub(); return; }
-      const bd = e.target.closest('[data-bn-del]'); if (bd) { removeBanner(+bd.dataset.bnDel); return; }
-      const bn = e.target.closest('[data-bn]'); if (bn) { const b = editStands().banners[+bn.dataset.bn]; if (b) b[bn.dataset.bnKey] = bn.dataset.val; renderHub(); return; }
-      const sc = e.target.closest('[data-stand-color]');
-      if (sc) { const key = sc.dataset.standColor, v = sc.dataset.val; setStand(key, key === 'flag' && v === '' ? null : v); return; }
-      const sg = e.target.closest('[data-stand]'); if (sg) { setStand(sg.dataset.stand, sg.dataset.val); return; }
-      const fx = e.target.closest('[data-fx-color]'); if (fx) { app.customization.fxColor = fx.dataset.fxColor || null; saveProfile(); renderHub(); return; }
-      const c1 = e.target.closest('[data-ident-c1]'); if (c1) { app.customization.identity.c1 = c1.dataset.identC1; saveProfile(); renderHub(); return; }
-      const c2 = e.target.closest('[data-ident-c2]'); if (c2) { app.customization.identity.c2 = c2.dataset.identC2; saveProfile(); renderHub(); return; }
-      if (e.target.closest('[data-ident-reset]')) { app.customization.identity = Sim.normalizeIdentity(); saveProfile(); renderHub(); toast('Identidad restablecida.'); }
-    });
-    root.addEventListener('input', (e) => {
-      const id = app.customization.identity;
-      if (e.target.id === 'identName') { id.name = e.target.value.slice(0, 14); saveProfile(); $('#equipSummary').innerHTML = equipSummaryHTML(); }
-      else if (e.target.id === 'identNum') { const n = parseInt(e.target.value, 10); id.number = Number.isInteger(n) && n >= 0 && n <= 99 ? n : null; saveProfile(); $('#equipSummary').innerHTML = equipSummaryHTML(); }
-      else if (e.target.id === 'identC1') { id.c1 = e.target.value; saveProfile(); $('#equipSummary').innerHTML = equipSummaryHTML(); }
-      else if (e.target.id === 'identC2') { id.c2 = e.target.value; saveProfile(); $('#equipSummary').innerHTML = equipSummaryHTML(); }
-      else if (e.target.dataset && e.target.dataset.bnText != null) {
-        const b = editStands().banners[+e.target.dataset.bnText]; if (b) { b.text = e.target.value.toUpperCase().slice(0, 18); e.target.value = b.text; }
-        const bar = $('.stand-save'); if (bar) { bar.classList.add('dirty'); bar.querySelector('span').textContent = '● Cambios sin guardar'; const sv = bar.querySelector('[data-stands-save]'); if (sv) sv.disabled = false; }
-      }
-    });
-  }
-
-  function partySlotsHTML() {
-    const buttons = app.saved.map((p, i) => p ? '<button type="button" class="call-tab' + (app.slot === i ? ' active' : '') + '" data-use-slot="' + i + '">' + esc(p.name) + '</button>' : '').join('');
-    return buttons ? '<p class="shop-hint">💾 Usar un jugador guardado</p><div class="call-tabs">' + buttons + '</div>' : '';
-  }
-  function openShop() {
-    const prevScroll = ($('#modal .shop-grid') || {}).scrollTop || 0;
-    const labels = {
-      uniforms: 'Camisetas', shorts: 'Pantalones', colors: 'Colores', shoes: 'Zapatillas',
-      calls: 'Frases', characters: 'Personajes', hair: 'Pelo', faces: 'Cara', skin: 'Piel',
-      crowd: 'Público', builds: 'Mi build', specials: 'Poderes',
-    };
-    const tabs = Object.keys(labels).map((key) => '<button type="button" class="shop-tab' + (app.shopCategory === key ? ' active' : '') + '" data-shop-category="' + key + '">' + labels[key] + '</button>').join('');
-    const items = Sim.SHOP_CATALOG[app.shopCategory] || [];
-    const callKinds = { two: '2 puntos', three: 'Triples', dunk: 'Mates', block: 'Tapones' };
-    const callTabs = app.shopCategory === 'calls'
-      ? '<div class="call-tabs">' + Object.entries(callKinds).map(([kind, label]) =>
-        '<button type="button" class="call-tab' + (app.shopCallKind === kind ? ' active' : '') + '" data-shop-call-kind="' + kind + '">' + label + '</button>'
-      ).join('') + '</div><p class="shop-hint">Activa o desactiva todas las frases que quieras entre las desbloqueadas. Se elegirá una al azar en cada jugada.</p>'
-      : '';
-    const cards = items.map((item) => {
-      if (app.shopCategory === 'calls' && item.callKind !== app.shopCallKind) return '';
-      const ownedKey = app.shopCategory + ':' + item.id;
-      const owned = app.shop.owned.includes(ownedKey);
-      const equipped = isShopItemEquipped(app.shopCategory, item.id, item);
-      const ready = shopItemRequirementMet(app.shopCategory, item);
-      return '<button type="button" class="shop-card' + (app.shopCategory === 'specials' ? ' special-card' : '') + (equipped ? ' selected' : '') + (app.tryOn && app.tryOn.category === app.shopCategory && app.tryOn.id === item.id ? ' previewing' : '') + (owned ? '' : ' locked') +
-        '" style="--shop-accent:' + item.accent + '" data-shop-category="' + app.shopCategory + '" data-shop-item="' + item.id + '">' +
-        '<span class="shop-art-wrap">' + shopArtwork(app.shopCategory, item) + '</span><b>' + esc(item.name) + '</b>' +
-        (app.shopCategory === 'specials'
-          ? '<span class="shop-description">' + esc(item.desc) + '</span>'
-          : '<span class="shop-type" style="color:' + item.accent + '">' + labels[app.shopCategory].toUpperCase() + '</span>') +
-        '<span class="shop-price">' + (owned ? (app.shopCategory === 'calls' ? (equipped ? '✓ Añadida · quitar' : '＋ Añadir frase') : (equipped ? 'Seleccionado' : 'Elegir')) : ready ? item.price + ' monedas' : esc(item.requirement)) + '</span></button>';
-    }).join('');
-    const specialHeader = app.shopCategory === 'specials'
-      ? '<div class="specials-banner"><span class="specials-sigil">✦</span><div><b>HABILIDADES ESPECIALES</b><small>Equipa una técnica y activa SUPER durante el partido</small></div><span class="specials-sigil">✦</span></div>'
-      : '';
-    showPanel('<div class="panel shop shop-v2"><div class="shop-stage"><canvas id="shopPv" class="rot-canvas" width="320" height="400"></canvas>' + rotControlsHTML() + '<div class="shop-action">' + shopActionHTML() + '</div></div><div class="shop-side"><h2>Tienda Hoops</h2><p class="shop-wallet"><svg class="currency-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M14.8 8.3c-.6-.7-1.6-1.1-2.8-1.1-1.5 0-2.5.7-2.5 1.8 0 2.8 5.2 1.1 5.2 4.1 0 1.2-1.1 2-2.8 2-1.3 0-2.4-.5-3.1-1.3M12 5.5v13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg> <b>' + app.shop.coins + '</b> monedas</p>' +
-      partySlotsHTML() + '<div class="shop-tabs">' + tabs + '</div>' + specialHeader + callTabs + '<div class="shop-items shop-grid' + (app.shopCategory === 'specials' ? ' special-grid' : '') + '">' + cards + '</div>' +
-      '<div class="shop-stats">Victorias: <b>' + app.shop.stats.wins + '</b> · Triples: <b>' + app.shop.stats.threes + '</b> · Mates: <b>' + app.shop.stats.dunks + '</b> · Bloqueos: <b>' + app.shop.stats.blocks + '</b></div>' +
-      '<button class="btn primary" data-act="' + (app.screen === 'party' ? 'party-shop-close' : 'close-modal') + '">' + (app.screen === 'party' ? 'Volver a la party' : 'Cerrar') + '</button></div></div>');
-    const g2 = $('#modal .shop-grid'); if (g2) g2.scrollTop = prevScroll;
-  }
+  const isOwned = (category, id) => Shop.has({ shop: app.shop, pass: app.pass, progress: app.progress }, Shop.find(category, id));
   // ------------------------------------------- panel de visitas (código ESTADISTICAS)
   const DEVICES = { movil: 'Móvil', tablet: 'Tablet', ordenador: 'Ordenador' };
   const KIND_NAMES = { online: 'JUGAR online', party: 'Party con amigos', career: 'Carrera', league: 'Liga de Copias', boss: 'Jefes finales', club: 'Mi Club', court: 'Pistas creadas', tourney: 'Torneo local', cpu: 'Contra la CPU', training: 'Entrenamiento' };
@@ -1176,11 +815,6 @@
     // XXXX is a one-way unlock reward: never reset or remove existing progress.
     app.shop.unlockAll = true;
     app.shop.coins = Math.max(Number(app.shop.coins) || 0, 99999);
-    const owned = new Set(Array.isArray(app.shop.owned) ? app.shop.owned : []);
-    for (const category of ['uniforms', 'shorts', 'colors', 'shoes', 'characters', 'calls', 'hair', 'faces', 'skin', 'crowd', 'builds', 'specials', 'effects']) {
-      for (const item of catalogItems(category)) owned.add(category + ':' + item.id);
-    }
-    app.shop.owned = Array.from(owned);
     toast('¡Código XXXX canjeado! Todo desbloqueado.');
     input.value = '';
     saveProfile(); renderMenu();
@@ -1192,63 +826,6 @@
     if (delta < 0 && app.build[stat] <= Sim.BUILD_MIN) return;
     app.build[stat] += delta;
     saveProfile(); renderMenu();
-  }
-  $('#modal').addEventListener('click', (e) => {
-    const saved = e.target.closest('[data-use-slot]');
-    if (saved) { if (loadSlot(+saved.dataset.useSlot)) openShop(); return; }
-    const tab = e.target.closest('[data-shop-category][data-shop-category]:not([data-shop-item])');
-    if (tab) { app.shopCategory = tab.dataset.shopCategory; openShop(); return; }
-    const callTab = e.target.closest('[data-shop-call-kind]');
-    if (callTab) { app.shopCallKind = callTab.dataset.shopCallKind; openShop(); return; }
-    if (e.target.closest('[data-shop-action]')) {
-      if (app.tryOn) { const t0 = app.tryOn; commitShop(t0.category, t0.id); }
-      return;
-    }
-    const choice = e.target.closest('[data-shop-item]');
-    if (!choice) return;
-    const category = choice.dataset.shopCategory, id = choice.dataset.shopItem;
-    if (category !== 'calls') { app.tryOn = { category, id }; openShop(); return; }
-    commitShop(category, id);
-  });
-  function commitShop(category, id) {
-    const item = findItem(category, id);
-    if (!item) return;
-    const ownedKey = category + ':' + id;
-    const owned = isOwned(category, id);
-    const equip = () => {
-      if (category === 'uniforms') app.customization.jersey = id;
-      if (category === 'shorts') app.customization.shorts = id;
-      if (category === 'colors') app.customization.accent = item.accent;
-      if (category === 'shoes') app.customization.shoes = id;
-      if (category === 'characters') app.char = Number(id.replace('char-', '') || 0);
-      if (category === 'calls') { const selected = app.customization.calls[item.callKind] || (app.customization.calls[item.callKind] = []); if (!selected.includes(item.callIndex)) selected.push(item.callIndex); }
-      if (category === 'hair') { app.customization.hairStyle = id; app.customization.hair = item.accent; }
-      if (category === 'faces') app.customization.face = id;
-      if (category === 'skin') app.customization.skin = item.value;
-      if (category === 'crowd') app.customization.crowd = id;
-      if (category === 'builds') app.buildMode = 'custom';
-      if (category === 'specials') app.customization.special = id;
-      if (category === 'effects') app.animations = Sim.normalizeAnimations(Object.assign({}, app.animations, { pack: id }));
-    };
-    if (owned) {
-      if (category === 'specials' && app.customization.special === id) { app.customization.special = 'none'; app.tryOn = null; saveProfile(); renderMenu(); refreshShopViews(); toast('Poder quitado.'); return; }
-      if (category === 'calls') {
-        const selected = app.customization.calls[item.callKind] || (app.customization.calls[item.callKind] = []);
-        app.customization.calls[item.callKind] = selected.includes(item.callIndex)
-          ? selected.filter((index) => index !== item.callIndex)
-          : selected.concat(item.callIndex);
-      } else equip();
-      app.tryOn = null; saveProfile(); renderMenu(); refreshShopViews(); return;
-    }
-    if (!shopItemRequirementMet(category, item)) { toast('Aún no cumples el requisito: ' + item.requirement + '.'); return; }
-    if (app.shop.coins < item.price) { toast('Necesitas ' + (item.price - app.shop.coins) + ' monedas más.'); return; }
-    app.shop.coins -= item.price;
-    app.shop.owned.push(ownedKey);
-    equip();
-    saveProfile(); renderMenu();
-    toast(item.name + ' desbloqueado y equipado.');
-    app.tryOn = null;
-    refreshShopViews();
   }
   $('#nameIn').addEventListener('input', (e) => { app.name = e.target.value.slice(0, 14); saveProfile(); });
   $('#codeIn').addEventListener('input', (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, ''); });
@@ -1407,7 +984,7 @@
         ? owner.customization.calls[kind] : [0];
       let selected = Array.isArray(raw) ? raw : Number.isInteger(raw) ? [raw] : [0];
       // Solo suenan frases desbloqueadas y equipadas (las del jugador local se validan contra su inventario).
-      if (owner && owner.name === (app.name || 'Jugador') && !/\(CPU\)/.test(owner.name)) selected = selected.filter((i) => i === 0 || app.shop.owned.includes('calls:' + kind + '-' + i));
+      if (owner && owner.name === (app.name || 'Jugador') && !/\(CPU\)/.test(owner.name)) selected = selected.filter((i) => i === 0 || isOwned('calls', kind + '-' + i));
       if (!selected.length) return -1;
       // Variedad: no repetir la última frase mientras haya alternativas.
       const key = player + ':' + kind, last = lastCall[key];
@@ -1562,7 +1139,15 @@
   function randOpp(avoidTeam) {
     const names = ['Max', 'Luna', 'Rayo', 'Kira', 'Dani', 'Zeta', 'Toni', 'Nova', 'Biel', 'Ari', 'Leo', 'Mia', 'Hugo', 'Sol'];
     let team; do { team = Math.floor(Math.random() * TEAMS.length); } while (team === avoidTeam);
-    return { name: names[(randOpp.n = ((randOpp.n || 0) + 1 + Math.floor(Math.random() * 3)) % names.length)] + ' (CPU)', char: Math.floor(Math.random() * CHARS.length), team };
+    return { name: names[(randOpp.n = ((randOpp.n || 0) + 1 + Math.floor(Math.random() * 3)) % names.length)] + ' (CPU)', char: Math.floor(Math.random() * CHARS.length), team, customization: cpuLook() };
+  }
+  // Los rivales de la CPU llevan cosas de la tienda: así se ven puestas antes de comprarlas.
+  function cpuLook() {
+    const c = {}, any = (cat) => { const l = Shop.items(cat).filter((it) => !it.only && !it.need && it.price < 700); return l[Math.floor(Math.random() * l.length)]; };
+    for (const [cat, chance] of [['skin', 1], ['haircolor', 1], ['hair', 1], ['uniforms', 0.6], ['shorts', 0.4], ['shoes', 0.7], ['socks', 0.4], ['faces', 0.4], ['hat', 0.3], ['arm', 0.3], ['back', 0.2], ['title', 0.45]]) {
+      if (Math.random() < chance) { const it = any(cat); c[Shop.CATS[cat].slot] = cat === 'skin' ? it.value : cat === 'haircolor' ? it.accent : it.id; }
+    }
+    return Sim.normalizeCustomization(c);
   }
 
   // Deporte elegido en el selector de "Jugar" (si es mixto o no existe, el último deporte usado).
@@ -1818,7 +1403,7 @@
     const freeMembers = p.members.filter((member) => !member.busy).length;
     $('#pMembers').innerHTML = p.members.map((m) => {
       const canChal = m.id !== me && !running && !m.busy && !(meBusy && meBusy.busy);
-      return '<div class="mcard' + (m.id === me ? ' me' : '') + '"><canvas class="mthumb" width="120" height="150" data-mid="' + m.id + '"></canvas><div class="mname">' + (m.id === p.host ? '👑 ' : '') + esc(m.name) + '</div><div class="mtags">' +
+      return '<div class="mcard' + (m.id === me ? ' me' : '') + '"><canvas class="mthumb" width="120" height="150" data-mid="' + m.id + '"></canvas><div class="mname">' + (m.id === p.host ? '👑 ' : '') + esc(m.name) + '</div>' + (m.customization && Shop.titleName(m.customization.title) ? '<div class="mtitle">' + esc(Shop.titleName(m.customization.title)) + '</div>' : '') + '<div class="mtags">' +
         (m.id === me ? '<span class="tag">(tú)</span>' : '') + (m.busy ? '<span class="tag busy">jugando</span>' : '') + '</div>' +
         (canChal ? '<button class="btn small" data-act="challenge" data-id="' + m.id + '">Retar</button>' : '') + '</div>';
     }).join('');
@@ -2180,9 +1765,8 @@
       case 'char+': app.char = (app.char + 1) % CHARS.length; saveProfile(); renderMenu(); break;
       case 'build-toggle': app.buildMode = app.buildMode === 'custom' ? 'preset' : 'custom'; saveProfile(); renderMenu(); break;
       case 'build-point': adjustBuild(el.dataset.stat, +el.dataset.delta); break;
-      case 'shop': app.tryOn = null; openShop(); break;
-      case 'party-shop': app.tryOn = null; app.shopCategory = app.shopCategory || 'uniforms'; openShop(); break;
-      case 'party-shop-close': app.tryOn = null; hidePanel(); break;
+      case 'shop': case 'party-shop': Game.shop.open(); break;
+      case 'party-shop-close': hidePanel(); break;
       case 'shop-code': toggleUnlockCode(); break;
       case 'account-register': openAccount('register'); break;
       case 'account-login': openAccount('login'); break;
@@ -2212,7 +1796,7 @@
       case 'mute': app.muted = !app.muted; R.setMuted(app.muted); saveProfile(); renderMenu(); if (app.screen === 'game' && !$('#overlay').classList.contains('hidden')) openPause(); break;
       case 'controls': showPanel(controlsHTML('close-modal')); break;
       case 'controls-game': showPanel(controlsHTML('pause-open')); break;
-      case 'close-modal': app.tryOn = null; hidePanel(); break;
+      case 'close-modal': hidePanel(); break;
       case 'pause-open': openPause(); break;
       case 'pause': togglePause(); break;
       case 'resume': hidePanel(); app.paused = false; resetInputs(); break;
@@ -2355,14 +1939,9 @@
       drawPassPreview(t);
       const pg = Game.pages[app.menuPage]; if (pg && pg.draw) pg.draw(t, dt);
       const hcv = $('#homeCv');
-      if (hcv && hcv.offsetParent) { const look = previewLook(); R.drawPreview(hcv, look.char, app.team, t, app.animations, look.cust, { angle: 0.55 + Math.sin(t * 0.7) * 0.4 }); }
-      const cv = $('#prevCv');
-      if (cv) { const look = previewLook(); R.drawPreview(cv, look.char, app.team, t, app.animations, look.cust, pv); }
-      const sp2 = $('#standsPv');
-      if (sp2) { const look = previewLook(); R.drawStandsPreview(sp2, { team: app.team, name: app.name, customization: look.cust }, t); }
-      const fp = $('#fxPv');
-      if (fp) { const look = previewLook(); R.drawEffectPreview(fp, look.cust.packPreview || app.animations.pack, look.cust.fxColor, t); }
+      if (hcv && hcv.offsetParent) { const look = Game.shop.previewLook(); R.drawPreview(hcv, look.char, app.team, t, app.animations, look.cust, { angle: 0.55 + Math.sin(t * 0.7) * 0.4 }); }
     }
+    if (app.screen !== 'game' && Game.shop) Game.shop.draw(t);
     if (app.screen === 'party' && app.partyMembers) {
       for (const cv of $$('.mthumb')) {
         const m = app.partyMembers.find((x) => String(x.id) === cv.dataset.mid);
@@ -2370,8 +1949,6 @@
       }
     }
     if (pv.auto && !pv.drag) pv.angle += 0.012;
-    const sp = $('#shopPv');
-    if (sp && !$('#modal').classList.contains('hidden')) { const look = previewLook(); R.drawPreview(sp, look.char, app.team, t, app.animations, look.cust, pv); }
     if (R.opts.fps) { fpsN++; if (t - fpsT >= 0.5) { const fb = $('#fpsBadge'); if (fb) { fb.textContent = Math.round(fpsN / (t - fpsT)) + ' FPS'; fb.classList.remove('hidden'); } fpsN = 0; fpsT = t; } }
     requestAnimationFrame(frame);
   }
@@ -2390,9 +1967,8 @@
   });
   document.addEventListener('pointerup', endDrag); document.addEventListener('pointercancel', endDrag);
   // Puente para las pantallas que viven en su propio archivo (liga, jefes, club, creador...).
-  const Game = window.Game = { onLeave: [() => { Courts.floorText = ''; }], app, $, esc, toast, api, R, showPanel, hidePanel, startLocal, exitToMenu, setMenuPage, saveProfile, renderMenu, myInfo, giveGoalReward, randOpp, acts: {}, pages: {} };
+  const Game = window.Game = { onLeave: [() => { Courts.floorText = ''; }], app, $, esc, toast, api, R, showPanel, hidePanel, pv, powerArt, slots: { html: savedSlotsHTML, bar: slotBarHTML, draw: drawSavedSlots, store: storeSlot, action: slotAction }, startLocal, exitToMenu, setMenuPage, saveProfile, renderMenu, myInfo, giveGoalReward, randOpp, acts: {}, pages: {} };
   // ------------------------------------------------------------------- inicio
-  bindHub();
   loadProfile();
   renderMenu();
   restoreAccount();

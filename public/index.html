@@ -8,6 +8,7 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css?v=liga-1">
 <link rel="stylesheet" href="modes.css?v=6">
+<link rel="stylesheet" href="shop.css?v=1">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,800;1,800&family=Barlow:wght@500;700&display=swap">
 </head>
 <body>
@@ -33,7 +34,7 @@
     <nav class="menu-nav" aria-label="Secciones principales">
       <button class="menu-nav-btn active" type="button" data-menu-page="play">🏀 Jugar</button>
       <button class="menu-nav-btn" type="button" data-menu-page="career">⭐ Carrera</button>
-      <button class="menu-nav-btn" type="button" data-menu-page="player">👕 Jugador</button>
+      <button class="menu-nav-btn" type="button" data-menu-page="player">🛍️ Tienda</button>
       <button class="menu-nav-btn" type="button" data-menu-page="pass">🏆 Pase<i class="pass-dot hidden" id="passDot"></i></button>
       <button class="menu-nav-btn" type="button" data-menu-page="goals">🔥 Retos</button>
       <button class="menu-nav-btn" type="button" data-menu-page="options">⚙️ Ajustes</button>
@@ -44,6 +45,7 @@
         <div class="hero" id="homeCard">
           <span class="hero-kicker" id="onlineNow">⚪ Conectando…</span>
           <h2 class="hero-name" id="homeName">JUGADOR</h2>
+          <button type="button" class="home-title" id="homeTitle" data-act="home-title"></button>
           <div class="home-hint hidden" id="homeHint"></div>
           <button class="hero-play" type="button" data-act="quick-match">JUGAR<small>Rival online al instante</small></button>
           <div class="hero-row">
@@ -101,7 +103,7 @@
         <div class="hub">
           <aside class="hub-left">
             <div class="player-preview-panel">
-              <div class="player-preview-label">VISTA PREVIA · TU JUGADOR</div>
+              <div class="player-preview-label">TU JUGADOR</div>
               <div class="seg pv-sport" id="pvSport"><button type="button" class="on" data-pvsport="basket">🏀 Baloncesto</button><button type="button" data-pvsport="football">⚽ Fútbol</button></div>
               <div class="player-preview-stage"><canvas id="prevCv" class="rot-canvas" width="360" height="500"></canvas></div>
               <div class="rot-bar"><button type="button" class="mini" data-rot-step="-1" aria-label="Girar a la izquierda">⟲</button><small>Arrastra para girar</small><button type="button" class="mini" data-rot-step="1" aria-label="Girar a la derecha">⟳</button></div>
@@ -110,9 +112,10 @@
             <div class="equip-card" id="equipSummary"></div>
           </aside>
           <div class="hub-main">
-            <div class="hub-head"><div class="page-heading player-heading"><span>PERSONALIZACIÓN</span><h2>Mi jugador</h2></div><div class="hub-coins" id="hubCoins"></div></div>
-            <nav class="hub-tabs" id="hubTabs" aria-label="Secciones de Mi jugador"></nav>
+            <div class="hub-head"><div class="page-heading player-heading"><span>TU JUGADOR</span><h2>Tienda</h2></div><div class="hub-coins" id="hubCoins"></div></div>
+            <nav class="hub-tabs" id="hubTabs" aria-label="Secciones de la tienda"></nav>
             <div class="hub-body" id="hubBody"></div>
+            <div class="sh-bar" id="shopBar" role="status"></div>
           </div>
         </div>
       </section>
@@ -251,8 +254,8 @@
 <div id="modal" class="hidden"></div>
 <div id="toast" class="hidden"></div>
 
-<script src="sim.js?v=6"></script>
-<script src="football.js?v=2"></script>
+<script src="sim.js?v=tienda-1"></script>
+<script src="football.js?v=tienda-1"></script>
 <script src="pass.js?v=jefes-1"></script>
 <script src="career.js?v=1"></script>
 <script src="audio.js?v=1"></script>
@@ -263,13 +266,16 @@
 <script src="league.js?v=1"></script>
 <script src="goals.js?v=6"></script>
 <script src="replay.js?v=1"></script>
-<script src="cosmetics.js?v=jefes-1"></script>
+<script src="cosmetics.js?v=tienda-1"></script>
+<script src="shop.js?v=1"></script>
+<script src="gear.js?v=1"></script>
 <script src="courts.js?v=2"></script>
-<script src="render.js?v=pistas-1"></script>
+<script src="render.js?v=tienda-1"></script>
 <script src="xmas.js"></script>
 <script src="icons.js?v=3"></script>
 <script src="card.js?v=1"></script>
-<script src="client.js?v=club-2"></script>
+<script src="client.js?v=tienda-1"></script>
+<script src="shop-ui.js?v=1"></script>
 <script src="league-ui.js?v=1"></script>
 <script src="tutorial.js?v=1"></script>
 <script src="boss-art.js?v=1"></script>

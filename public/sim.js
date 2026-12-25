@@ -281,7 +281,7 @@
     }
     return out;
   }
-  const PASS_KEYS = ['ball', 'trail', 'celebration', 'pet', 'hat', 'title', 'frame', 'court'];
+  const PASS_KEYS = ['ball', 'trail', 'celebration', 'pet', 'hat', 'title', 'frame', 'court', 'socks', 'arm', 'back', 'ink'];
   function normalizeCustomization(value) {
     value = value && typeof value === 'object' ? value : {};
     return {
@@ -298,20 +298,20 @@
         const indices = Array.isArray(selected) ? selected : Number.isInteger(selected) ? [selected] : [0];
         return [kind, [...new Set(indices.filter((index) => Number.isInteger(index) && index >= 0 && index < lines.length))]];
       })),
-      hairStyle: ['fade', 'afro', 'mohawk', 'curls', 'braids', 'buzz', 'bun', 'long', 'spikes'].includes(value.hairStyle) ? value.hairStyle : DEFAULT_CUSTOMIZATION.hairStyle,
-      face: ['clean', 'shades', 'paint', 'beard', 'bandana', 'freckles', 'eyeblack', 'scar'].includes(value.face) ? value.face : DEFAULT_CUSTOMIZATION.face,
+      hairStyle: ['fade', 'afro', 'mohawk', 'curls', 'braids', 'buzz', 'bun', 'long', 'spikes', 'ponytail', 'pigtails', 'bob', 'side', 'bowl', 'mullet', 'dreads', 'tupe', 'flat', 'shaved'].includes(value.hairStyle) ? value.hairStyle : DEFAULT_CUSTOMIZATION.hairStyle,
+      face: ['clean', 'shades', 'paint', 'beard', 'bandana', 'freckles', 'eyeblack', 'scar', 'glasses', 'blush', 'mustache', 'goatee', 'bandaid', 'star', 'mask', 'patch', 'monocle', 'laser'].includes(value.face) ? value.face : DEFAULT_CUSTOMIZATION.face,
       crowd: ['colors', 'ultras', 'mascots', 'packed', 'superfans'].includes(value.crowd) ? value.crowd : DEFAULT_CUSTOMIZATION.crowd,
       identity: normalizeIdentity(value.identity),
       stands: normalizeStands(value.stands),
       fxColor: HEX.test(value.fxColor) ? value.fxColor.toLowerCase() : null,
-      // Objetos exclusivos del Hoop Pass ('' = ninguno).
+      // Objetos que se pueden llevar o no ('' = ninguno).
       ...Object.fromEntries(PASS_KEYS.map((key) => [key, /^[a-z]{1,16}$/.test(value[key]) ? value[key] : ''])),
     };
   }
 
   // Jugadores guardados: 5 ranuras con la apariencia, identidad y habilidades (no la grada ni las frases).
   const SAVED_SLOTS = 5;
-  const PLAYER_LOOK_KEYS = ['skin', 'hair', 'jersey', 'shorts', 'shoes', 'accent', 'special', 'hairStyle', 'face', 'identity', 'fxColor', 'ball', 'trail', 'celebration', 'pet', 'hat', 'title', 'frame', 'court'];
+  const PLAYER_LOOK_KEYS = ['skin', 'hair', 'jersey', 'shorts', 'shoes', 'accent', 'special', 'hairStyle', 'face', 'identity', 'fxColor', 'ball', 'trail', 'celebration', 'pet', 'hat', 'title', 'frame', 'court', 'socks', 'arm', 'back', 'ink'];
   function normalizePlayer(value) {
     if (!value || typeof value !== 'object') return null;
     const custom = normalizeCustomization(value.customization);

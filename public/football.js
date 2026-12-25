@@ -636,7 +636,7 @@
         const nm = String(pinfo.name || ('J' + (e.i + 1))).replace(/\s*\(CPU\)/, '').slice(0, 12), ty = o.y - 112 * k;
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '800 ' + Math.max(9, Math.round(11 * o.sc)) + 'px Arial';
         const look = pinfo.customization || {};
-        if (typeof window !== 'undefined' && window.Cosmetics && (look.frame || look.title)) { ctx.textBaseline = 'alphabetic'; window.Cosmetics.nameTag(ctx, nm, o.x, ty + 3, look, 0.85); ctx.textBaseline = 'middle'; }
+        if (typeof window !== 'undefined' && window.Cosmetics && (look.frame || look.title || look.ink)) { ctx.textBaseline = 'alphabetic'; window.Cosmetics.nameTag(ctx, nm, o.x, ty + 3, look, 0.85); ctx.textBaseline = 'middle'; }
         else {
           ctx.fillStyle = 'rgba(5,8,22,.7)'; const tw = ctx.measureText(nm).width + 10; ctx.beginPath(); ctx.roundRect(o.x - tw / 2, ty - 8, tw, 15, 7); ctx.fill();
           ctx.fillStyle = '#fff'; ctx.fillText(nm, o.x, ty);
