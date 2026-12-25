@@ -248,7 +248,7 @@
   }
   function setMe(data) {
     app.account = { username: data.username };
-    app.me = { username: data.username, createdAt: data.createdAt, email: data.email || '', pendingEmail: data.pendingEmail || '' };
+    app.me = { username: data.username, createdAt: data.createdAt };
   }
   function signedIn(data) {
     setToken(data.token);
@@ -282,10 +282,10 @@
 
   const field = (id, label, type, auto, extra) => '<label>' + label + '<input id="' + id + '" type="' + type + '" autocomplete="' + auto + '" ' + (extra || '') + ' required></label>';
   // Formulario en ventana. onSubmit devuelve el aviso a mostrar; si falla, se queda abierto.
-  function formPanel(title, note, fields, button, onSubmit, footer) {
+  function formPanel(title, note, fields, button, onSubmit) {
     showPanel('<div class="panel account-panel"><h2>' + title + '</h2>' + (note ? '<p class="account-note">' + note + '</p>' : '') +
       '<form id="accountForm">' + fields + '<button class="btn primary" type="submit">' + button + '</button></form>' +
-      (footer || '') + '<button class="btn ghost" data-act="close-modal">Cancelar</button></div>');
+      '<button class="btn ghost" data-act="close-modal">Cancelar</button></div>');
     const form = $('#accountForm');
     form.onsubmit = async (event) => {
       event.preventDefault();
@@ -301,34 +301,14 @@
   function openAccount(mode) {
     const register = mode === 'register';
     formPanel(register ? 'Crear cuenta' : 'Iniciar sesión',
-      register ? 'Después añade tu correo en Ajustes → Mi cuenta para poder recuperarla.' : '',
-      field('accountName', register ? 'Nombre de usuario' : 'Usuario o correo', 'text', 'username', 'maxlength="' + (register ? 24 : 120) + '"') +
+      register ? 'Apunta tu contraseña: si la olvidas no se puede recuperar.' : '',
+      field('accountName', 'Nombre de usuario', 'text', 'username', 'maxlength="24"') +
       field('accountPassword', 'Contraseña' + (register ? ' (mínimo 6 caracteres)' : ''), 'password', register ? 'new-password' : 'current-password', 'maxlength="100"' + (register ? ' minlength="6"' : '')),
       register ? 'Crear cuenta' : 'Entrar',
       async (v) => {
         const data = await api('account/' + (register ? 'register' : 'login'), { username: v('accountName').trim(), password: v('accountPassword'), profile: register ? accountProfileData() : undefined });
         hidePanel(); signedIn(data);
         return register ? 'Cuenta creada y perfil guardado.' : 'Sesión iniciada.';
-      }, register ? '' : '<button class="btn small ghost" data-act="account-forgot">¿Olvidaste tu contraseña?</button>');
-  }
-  function openForgot() {
-    formPanel('Recuperar cuenta', 'Te mandamos un código al correo que añadiste a tu cuenta.',
-      field('accountName', 'Usuario o correo', 'text', 'username', 'maxlength="120"'), 'Enviar código',
-      async (v) => {
-        const username = v('accountName').trim();
-        await api('account/forgot', { username });
-        openReset(username);
-        return 'Si la cuenta tiene correo, el código va de camino.';
-      });
-  }
-  function openReset(username) {
-    formPanel('Nueva contraseña', 'Escribe el código de 6 cifras del correo (mira también en spam). Caduca en 15 minutos.',
-      field('accountCode', 'Código', 'text', 'one-time-code', 'inputmode="numeric" maxlength="6"') +
-      field('accountPassword', 'Contraseña nueva', 'password', 'new-password', 'minlength="6" maxlength="100"'), 'Cambiar contraseña',
-      async (v) => {
-        const data = await api('account/reset', { username, code: v('accountCode'), password: v('accountPassword') });
-        hidePanel(); signedIn(data);
-        return 'Contraseña cambiada. Ya estás dentro.';
       });
   }
   function openPasswordChange() {
@@ -341,34 +321,6 @@
         const data = await api('account/password', { current: v('accountCurrent'), password: v('accountPassword') });
         setToken(data.token); hidePanel();
         return 'Contraseña cambiada.';
-      });
-  }
-  function openEmail() {
-    formPanel(app.me && app.me.email ? 'Cambiar correo' : 'Añadir correo', 'Solo se usa para recuperar tu cuenta.',
-      field('accountEmail', 'Correo', 'email', 'email', 'maxlength="120"') +
-      field('accountPassword', 'Tu contraseña', 'password', 'current-password', 'maxlength="100"'), 'Enviar código',
-      async (v) => {
-        setMe(await api('account/email', { email: v('accountEmail').trim(), password: v('accountPassword') }));
-        renderAccount(); openEmailCode();
-        return 'Código enviado.';
-      });
-  }
-  function openEmailCode() {
-    formPanel('Confirma tu correo', 'Escribe el código que hemos enviado a ' + esc(app.me.pendingEmail) + ' (mira también en spam).',
-      field('accountCode', 'Código', 'text', 'one-time-code', 'inputmode="numeric" maxlength="6"'), 'Confirmar',
-      async (v) => {
-        setMe(await api('account/email-verify', { code: v('accountCode') }));
-        renderAccount(); hidePanel();
-        return 'Correo confirmado.';
-      });
-  }
-  function removeEmail() {
-    formPanel('Quitar correo', 'Sin correo no podrás recuperar la cuenta si olvidas la contraseña.',
-      field('accountPassword', 'Tu contraseña', 'password', 'current-password', 'maxlength="100"'), 'Quitar',
-      async (v) => {
-        setMe(await api('account/email-remove', { password: v('accountPassword') }));
-        renderAccount(); hidePanel();
-        return 'Correo eliminado.';
       });
   }
   async function logoutEverywhere() {
@@ -389,17 +341,14 @@
     let html = '<div class="settings-group-title"><span>👤</span><div><b>Mi cuenta</b><small>Tu progreso, guardado y a salvo.</small></div></div>';
     if (!app.account) {
       html += '<p class="acc-note">No has iniciado sesión: tu progreso solo está en este dispositivo.</p><div class="acc-actions">' +
-        '<button class="btn primary" type="button" data-act="account-register">Crear cuenta</button>' + btn('account-login', 'Iniciar sesión') + btn('account-forgot', 'He olvidado la contraseña') + '</div>';
+        '<button class="btn primary" type="button" data-act="account-register">Crear cuenta</button>' + btn('account-login', 'Iniciar sesión') + '</div>';
     } else {
       const me = app.me || {};
       html += row('Usuario', esc(app.account.username)) +
         row('Miembro desde', me.createdAt ? new Date(me.createdAt).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' }) : '—') +
-        row('Contraseña', '••••••••', btn('account-password', 'Cambiar')) +
-        row('Correo de recuperación', me.email ? esc(me.email) + ' ✔' : 'Sin correo', btn('account-email', me.email ? 'Cambiar' : 'Añadir') + (me.email ? btn('account-email-remove', 'Quitar') : ''));
-      if (me.pendingEmail) html += row('Pendiente de confirmar', esc(me.pendingEmail), btn('account-email-code', 'Poner código'));
+        row('Contraseña', '••••••••', btn('account-password', 'Cambiar'));
       html += '<div class="acc-actions">' + btn('account-sync', 'Sincronizar ahora') + btn('account-logout', 'Cerrar sesión') + btn('account-logout-all', 'Cerrar en otros dispositivos') + '</div>';
     }
-    if (server.email === false) html += '<p class="acc-note warn">📭 La recuperación por correo todavía no está activada en el servidor.</p>';
     if (server.persistent === false) html += '<p class="acc-note warn">⚠️ El servidor aún no guarda las cuentas de forma permanente: se pueden perder al actualizar el juego.</p>';
     box.innerHTML = html;
   }
@@ -1831,11 +1780,7 @@
       case 'account-sync': syncAccountProfile(); toast('Perfil sincronizado con la cuenta.'); break;
       case 'account-logout': logoutHere(); break;
       case 'account-logout-all': logoutEverywhere(); break;
-      case 'account-forgot': openForgot(); break;
       case 'account-password': openPasswordChange(); break;
-      case 'account-email': openEmail(); break;
-      case 'account-email-code': openEmailCode(); break;
-      case 'account-email-remove': removeEmail(); break;
       case 'account-open': setMenuPage('options'); break;
       case 'career-play': playCareer(app.progress.career); break;
       case 'career-final': playCareer(Goals.CAREER.length - 1); break;

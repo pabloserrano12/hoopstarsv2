@@ -1,13 +1,12 @@
 'use strict';
-// Cuentas, recuperación por correo y ranking semanal.
+// Cuentas y ranking semanal.
 // Datos: Upstash Redis (UPSTASH_REDIS_REST_URL/TOKEN) o, sin esas variables, un archivo local.
-// Correo: Brevo por HTTPS (BREVO_API_KEY y MAIL_FROM). Render gratis bloquea SMTP.
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
 const env = (name) => String(process.env[name] || '').trim().replace(/^["']|["']$/g, '');
-const DAY = 86400, SESSION_TTL = 180 * DAY, CODE_TTL = 15 * 60, RANK_TTL = 30 * DAY, PAIR_CAP = 5;
+const DAY = 86400, SESSION_TTL = 180 * DAY, RANK_TTL = 30 * DAY, PAIR_CAP = 5;
 const PASSWORD_MIN = 6;
 
 // ------------------------------------------------------------ almacenamiento
@@ -77,33 +76,15 @@ function weekOf(now = new Date(), offset = 0) {
   return { id: d.toISOString().slice(0, 10), daysLeft: 7 - dow };
 }
 
-// ------------------------------------------------------------------ correo
-async function sendCode(to, username, code, purpose) {
-  const what = purpose === 'reset' ? 'cambiar tu contraseña' : 'confirmar tu correo';
-  const res = await fetch(env('BREVO_URL') || 'https://api.brevo.com/v3/smtp/email', {
-    method: 'POST',
-    headers: { 'api-key': env('BREVO_API_KEY'), 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify({
-      sender: { name: 'Hoop Stars', email: env('MAIL_FROM') }, to: [{ email: to }],
-      subject: code + ' es tu código de Hoop Stars',
-      textContent: 'Hola ' + username + ':\n\nTu código para ' + what + ' es ' + code + '. Caduca en 15 minutos.\n\nSi no lo has pedido tú, no hagas nada.',
-    }),
-    signal: AbortSignal.timeout(10000),
-  });
-  if (!res.ok) throw new Error('Brevo ' + res.status + ' ' + (await res.text()).slice(0, 200));
-}
-
 // ------------------------------------------------------------------ API
 function createAccounts({ dataDir }) {
   const url = env('UPSTASH_REDIS_REST_URL').replace(/\/+$/, ''), token = env('UPSTASH_REDIS_REST_TOKEN');
   const store = url && token ? upstashStore(url, token) : fileStore(dataDir);
-  const mailOn = () => !!(env('BREVO_API_KEY') && env('MAIL_FROM'));
 
   const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
   const hashPassword = (password, salt = crypto.randomBytes(16).toString('hex')) => ({ salt, hash: crypto.scryptSync(password, salt, 64).toString('hex') });
   const verifyPassword = (password, data) => !!data && crypto.timingSafeEqual(Buffer.from(hashPassword(password, data.salt).hash, 'hex'), Buffer.from(data.hash, 'hex'));
   const normalizeUsername = (v) => String(v || '').trim().toLowerCase();
-  const normalizeEmail = (v) => { const e = String(v || '').trim().toLowerCase(); return e.length <= 120 && /^[^\s@<>,;]+@[^\s@<>,;]+\.[a-z]{2,}$/.test(e) ? e : ''; };
 
   // Límite de intentos en memoria: como mucho `max` cada `seconds`.
   const hits = new Map();
@@ -132,31 +113,7 @@ function createAccounts({ dataDir }) {
   }
   const saveUser = (user) => store.set('user:' + user.username, user);
   const profileOf = async (user) => (await store.get('profile:' + user.username)) || {};
-  const info = (user) => ({ username: user.username, createdAt: user.createdAt, email: user.email || '', pendingEmail: user.pendingEmail || '' });
-
-  async function issueCode(user, purpose, email, ip) {
-    need(mailOn(), 503, 'El envío de correos todavía no está activado en el servidor.');
-    need(allow('mail-min:' + purpose + user.username, 1, 60), 429, 'Espera un minuto antes de pedir otro código.');
-    need(allow('mail-user:' + user.username, 5, 3600) && allow('mail-ip:' + ip, 10, 3600) && allow('mail-to:' + email, 5, 3600) && allow('mail-all', 250, DAY), 429, 'Demasiados correos. Prueba más tarde.');
-    const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
-    await store.set('code:' + purpose + ':' + user.username, { hash: sha(code), email, exp: Date.now() + CODE_TTL * 1000, tries: 0 }, { ttl: CODE_TTL });
-    try { await sendCode(email, user.username, code, purpose); }
-    catch (e) { console.error(e.message); throw new Fail(502, 'No se pudo enviar el correo. Prueba más tarde.'); }
-  }
-  async function useCode(username, purpose, code) {
-    const bad = 'Código incorrecto o caducado.', key = 'code:' + purpose + ':' + username;
-    need(allow('code:' + purpose + username, 10, CODE_TTL), 429, 'Demasiados intentos. Espera un rato.');
-    const data = await store.get(key);
-    need(data && data.exp > Date.now(), 400, bad);
-    if (data.hash !== sha(String(code || '').trim())) {
-      data.tries++;
-      if (data.tries >= 5) await store.del(key);
-      else await store.set(key, data, { ttl: Math.max(1, Math.ceil((data.exp - Date.now()) / 1000)) });
-      throw new Fail(400, bad);
-    }
-    await store.del(key);
-    return data;
-  }
+  const info = (user) => ({ username: user.username, createdAt: user.createdAt });
 
   async function ranking(user) {
     const now = weekOf(), prev = weekOf(new Date(), -1);
@@ -191,7 +148,7 @@ function createAccounts({ dataDir }) {
   }
 
   const routes = {
-    'GET status': async () => ({ persistent: store.remote || !process.env.RENDER, email: mailOn() }),
+    'GET status': async () => ({ persistent: store.remote || !process.env.RENDER }),
     'GET ranking': async ({ user }) => ranking(user),
     'POST register': async ({ body, ip }) => {
       const username = normalizeUsername(body.username), password = String(body.password || '');
@@ -204,8 +161,7 @@ function createAccounts({ dataDir }) {
       return Object.assign({ status: 201, token: await session(user), profile: body.profile || {} }, info(user));
     },
     'POST login': async ({ body, ip }) => {
-      let username = normalizeUsername(body.username);
-      if (username.includes('@')) username = (await store.get('email:' + username)) || '';
+      const username = normalizeUsername(body.username);
       need(allow('login:' + ip + ':' + username, 10, 600) && allow('login:' + username, 30, 900), 429, 'Demasiados intentos. Espera unos minutos.');
       const user = username ? await store.get('user:' + username) : null;
       need(user && verifyPassword(String(body.password || ''), user.password), 401, 'Nombre o contraseña incorrectos.');
@@ -229,63 +185,8 @@ function createAccounts({ dataDir }) {
       await saveUser(user);
       return { token: await session(user) };
     },
-    'POST email': async ({ body, user, ip }) => {
-      need(allow('pass:' + user.username, 10, 900), 429, 'Demasiados intentos. Espera unos minutos.');
-      need(verifyPassword(String(body.password || ''), user.password), 403, 'La contraseña no es correcta.');
-      const email = normalizeEmail(body.email);
-      need(email, 400, 'Ese correo no parece válido.');
-      const owner = await store.get('email:' + email);
-      need(!owner || owner === user.username, 409, 'Ese correo ya está en otra cuenta.');
-      await issueCode(user, 'verify', email, ip);
-      user.pendingEmail = email;
-      await saveUser(user);
-      return info(user);
-    },
-    'POST email-verify': async ({ body, user }) => {
-      const data = await useCode(user.username, 'verify', body.code);
-      const owner = await store.get('email:' + data.email);
-      need(!owner || owner === user.username, 409, 'Ese correo ya está en otra cuenta.');
-      if (user.email && user.email !== data.email) await store.del('email:' + user.email);
-      await store.set('email:' + data.email, user.username);
-      user.email = data.email; delete user.pendingEmail;
-      await saveUser(user);
-      return info(user);
-    },
-    'POST email-remove': async ({ body, user }) => {
-      need(allow('pass:' + user.username, 10, 900), 429, 'Demasiados intentos. Espera unos minutos.');
-      need(verifyPassword(String(body.password || ''), user.password), 403, 'La contraseña no es correcta.');
-      if (user.email) await store.del('email:' + user.email);
-      await store.del('code:reset:' + user.username);
-      await store.del('code:verify:' + user.username);
-      delete user.email; delete user.pendingEmail;
-      await saveUser(user);
-      return info(user);
-    },
-    // Responde igual exista o no la cuenta, para no revelar quién está registrado.
-    'POST forgot': async ({ body, ip }) => {
-      need(mailOn(), 503, 'La recuperación por correo todavía no está activada.');
-      need(allow('forgot:' + ip, 8, 3600), 429, 'Demasiados intentos. Prueba más tarde.');
-      let username = normalizeUsername(body.username);
-      if (username.includes('@')) username = (await store.get('email:' + username)) || '';
-      const user = username ? await store.get('user:' + username) : null;
-      if (user && user.email) issueCode(user, 'reset', user.email, ip).catch((e) => console.error(e.message));
-      return { ok: true };
-    },
-    'POST reset': async ({ body, ip }) => {
-      let username = normalizeUsername(body.username);
-      if (username.includes('@')) username = (await store.get('email:' + username)) || '';
-      need(allow('reset:' + ip, 20, 900), 429, 'Demasiados intentos. Espera unos minutos.');
-      const password = String(body.password || '');
-      checkPassword(password);
-      const user = username ? await store.get('user:' + username) : null;
-      need(user, 400, 'Código incorrecto o caducado.');
-      await useCode(user.username, 'reset', body.code);
-      user.password = hashPassword(password); user.sv++;
-      await saveUser(user);
-      return Object.assign({ token: await session(user), profile: await profileOf(user) }, info(user));
-    },
   };
-  const PRIVATE = new Set(['GET profile', 'PUT profile', 'GET me', 'POST logout', 'POST logout-all', 'POST password', 'POST email', 'POST email-verify', 'POST email-remove']);
+  const PRIVATE = new Set(['GET profile', 'PUT profile', 'GET me', 'POST logout', 'POST logout-all', 'POST password']);
 
   function readJson(req) {
     return new Promise((resolve, reject) => {

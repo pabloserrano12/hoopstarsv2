@@ -44,7 +44,7 @@ El fútbol tiene campo en dos dimensiones, posesión, pases, entradas, porteros 
 - **Builds**: escoge un personaje predefinido o desbloquea **Mi build** al final de la tienda (60 victorias) para repartir 25 puntos entre velocidad, salto, tiro, robo y bloqueo.
 - **Presentación y repeticiones**: cada jugador tiene cinco segundos para mostrar su equipación antes del partido. Algunos triples y mates paran la acción y activan una escena exagerada a cámara lenta con zoom, expresiones, polvo o petrificación.
 - **Comentarista**: selecciona manualmente una frase para canastas de 2, triples, mates y tapones. La voz masculina disponible depende de las voces instaladas en el navegador o sistema.
-- **Cuenta opcional**: crea una cuenta con nombre de usuario y contraseña, sin correo ni Google. La contraseña se cifra en el servidor y el perfil se sincroniza al iniciar sesión desde otro dispositivo. Si olvidas la contraseña no existe recuperación sin correo.
+- **Cuenta opcional**: crea una cuenta con nombre de usuario y contraseña, sin correo ni Google. La contraseña se cifra en el servidor y el perfil se sincroniza al iniciar sesión desde otro dispositivo. Si olvidas la contraseña no hay forma de recuperarla.
 - 60 s por partido (en las parties se puede elegir 30, 60, 90 o 120 s).
 - Canasta de **2 puntos** dentro de la línea discontinua y de **3** desde detrás.
 - Gana quien tenga más puntos al acabar el tiempo. Si hay empate, **prórroga a muerte súbita**.
@@ -132,10 +132,8 @@ Todo el arte y los sonidos se generan por código; no se usa ningún recurso del
 
 ## Cuentas (variables de entorno)
 
-Sin ellas el juego funciona, pero las cuentas se guardan en un archivo local (Render gratis lo borra en cada despliegue) y no hay correos.
+Sin ellas el juego funciona, pero las cuentas se guardan en un archivo local (Render gratis lo borra en cada despliegue).
 
 | Variable | De dónde sale |
 |---|---|
 | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | upstash.com → base de datos Redis → REST API |
-| `BREVO_API_KEY` | brevo.com → SMTP & API → API Keys |
-| `MAIL_FROM` | remitente verificado en Brevo |
