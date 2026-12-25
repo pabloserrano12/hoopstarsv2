@@ -783,13 +783,13 @@
       toast(app.shop.booMode ? '¡GO BOOBIE!! Las gradas están cubiertas de carteles.' : 'Carteles desactivados.');
       input.value = ''; saveProfile(); renderMenu(); return;
     }
-    if (code !== 'zzzz') { toast('Código no válido.'); return; }
+    if (code !== 'xxxx') { toast('Código no válido.'); return; }
     if (app.shop.unlockAll) {
       toast('Este código ya se ha canjeado.');
       input.value = '';
       return;
     }
-    // ZZZZ is a one-way unlock reward: never reset or remove existing progress.
+    // XXXX is a one-way unlock reward: never reset or remove existing progress.
     app.shop.unlockAll = true;
     app.shop.coins = Math.max(Number(app.shop.coins) || 0, 99999);
     const owned = new Set(Array.isArray(app.shop.owned) ? app.shop.owned : []);
@@ -797,7 +797,7 @@
       for (const item of catalogItems(category)) owned.add(category + ':' + item.id);
     }
     app.shop.owned = Array.from(owned);
-    toast('¡Código ZZZZ canjeado! Todo desbloqueado.');
+    toast('¡Código XXXX canjeado! Todo desbloqueado.');
     input.value = '';
     saveProfile(); renderMenu();
   }
