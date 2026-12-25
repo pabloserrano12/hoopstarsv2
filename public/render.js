@@ -10,12 +10,12 @@
   }
   // Lo que se ve: el lienzo ocupa toda la pantalla y la cancha (960×540) se coloca dentro.
   // En horizontal sobra escenario alrededor; en vertical la cámara sigue la jugada de cerca.
-  const view = { cw: W, ch: H, px: 1, s: 1, VW: W, VH: H, yo: 0, fx: W / 2, win: 620, portrait: false };
+  const view = { pad: 0, right: 0, cw: W, ch: H, px: 1, s: 1, VW: W, VH: H, yo: 0, fx: W / 2, win: 620, portrait: false };
   const layoutView = () => {
     view.portrait = view.cw / view.ch < 1.1;
     view.s = view.portrait ? view.cw / view.win : Math.min(view.cw / W, view.ch / H);
     view.VW = view.cw / view.s; view.VH = view.ch / view.s;
-    view.yo = view.portrait ? Math.max(0, Math.min(view.VH - H, view.VH * 0.62 - H + 40)) : (view.VH - H) * 0.42;
+    view.yo = view.portrait ? Math.max(0, Math.min(view.VH - H, view.VH * (view.demo ? 0.42 : 0.62) - H + 40)) : (view.VH - H) * 0.42;
     if (!view.portrait) view.fx = W / 2;
   };
   const viewIn = (ctx) => { const k = view.s * view.px; ctx.setTransform(k, 0, 0, k, 0, 0); };
@@ -23,7 +23,7 @@
   // Rótulos pensados para 960×540, centrados sobre la cancha.
   const uiK = () => Math.min(1, view.VW / W), uiX = () => (view.VW - W * uiK()) / 2, uiY = () => view.yo + (H - H * uiK()) / 2;
   const uiIn = (ctx) => { viewIn(ctx); ctx.translate(uiX(), uiY()); ctx.scale(uiK(), uiK()); };
-  const bounds = () => ({ X0: Math.min(-30, view.fx - view.VW / 2 - 30), X1: Math.max(W + 30, view.fx + view.VW / 2 + 30), Y0: -view.yo - 30, Y1: Math.max(H + 30, view.VH - view.yo + 30) });
+  const bounds = () => ({ X0: Math.min(-30, view.fx - view.VW / 2 - 30) - view.pad, X1: Math.max(W + 30, view.fx + view.VW / 2 + 30) + view.right, Y0: -view.yo - 30, Y1: Math.max(H + 30, view.VH - view.yo + 30) });
   const fillAll = (ctx) => ctx.fillRect(-1600, -1600, W + 3200, H + 3200);
   const R = {};
   R.view = view;
@@ -1049,9 +1049,36 @@
     if (!c.mirror) { c.mirror = Object.assign({}, c, { x: c.side ? 2 * W - c.x : -c.x, signText: '' }); }
     return c.mirror;
   }
-  R.drawCourt = function (ctx, t, info, venue, mode) {
+  // El fondo (paisaje y público) se guarda en una imagen y cada fotograma solo renueva
+  // una de sus franjas: el público se sigue moviendo y dibujarlo cuesta la cuarta parte.
+  const STRIPS = 4;
+  let court = null;
+  function courtLayer(ctx, t, info, venue, mode) {
     makeCrowd(info);
-    const b = bounds();
+    const need = bounds(), k = view.s * view.px, key = [crowdSignature, venue, mode, k, view.pad, view.right, window.Xmas && window.Xmas.active()].join('/');
+    if (!court || court.key !== key || need.X0 < court.b.X0 || need.X1 > court.b.X1 || need.Y0 < court.b.Y0 || need.Y1 > court.b.Y1) {
+      const room = view.portrait ? 260 : 0, b = { X0: need.X0 - room, X1: need.X1 + room, Y0: need.Y0, Y1: need.Y1 };
+      const c = (court && court.c) || document.createElement('canvas');
+      c.width = Math.ceil((b.X1 - b.X0) * k); c.height = Math.ceil((b.Y1 - b.Y0) * k);
+      court = { c, key, b, n: 0, g: c.getContext('2d', { alpha: false }), full: true };
+    }
+    const { b, g } = court, cut = (n) => b.X0 + Math.round(court.c.width / STRIPS * n) / k; // cortes en píxeles enteros: sin costuras
+    g.save(); g.setTransform(k, 0, 0, k, -b.X0 * k, -b.Y0 * k);
+    if (court.full) { crowdLayer(g, t, info, venue, b, b.X0, b.X1); court.full = false; }
+    else {
+      const x = cut(court.n), w = cut(court.n + 1) - x; court.n = (court.n + 1) % STRIPS;
+      g.beginPath(); g.rect(x, b.Y0, w, b.Y1 - b.Y0); g.clip();
+      crowdLayer(g, t, info, venue, b, x - 90, x + w + 90);
+    }
+    g.restore();
+    ctx.drawImage(court.c, b.X0, b.Y0, court.c.width / k, court.c.height / k);
+    groundLayer(ctx, t, venue, mode, bounds());
+  }
+  R.drawCourt = function (ctx, t, info, venue, mode) {
+    const b = bounds(); makeCrowd(info);
+    crowdLayer(ctx, t, info, venue, b, b.X0, b.X1); groundLayer(ctx, t, venue, mode, b);
+  };
+  function crowdLayer(ctx, t, info, venue, b, x0, x1) {
     venue = venue || 'arena';
     if (!window.Courts) return;
     window.Courts.back(ctx, t, venue, b);
@@ -1076,11 +1103,15 @@
     }
     // Público
     for (const c of crowd) {
-      if (c.x > b.X0 && c.x < b.X1) drawFan(ctx, c, t);
-      const m = mirrored(c); if (m.x > b.X0 && m.x < b.X1) drawFan(ctx, m, t);
+      if (c.x > x0 && c.x < x1) drawFan(ctx, c, t);
+      const m = mirrored(c); if (m.x > x0 && m.x < x1) drawFan(ctx, m, t);
     }
     for (const p of crowd.banners) drawBanner(ctx, p, t);
     ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.fillRect(W / 2 - 1, 58, 2, 118);
+  }
+  function groundLayer(ctx, t, venue, mode, b) {
+    if (!window.Courts) return;
+    venue = venue || 'arena'; const xmas = window.Xmas && window.Xmas.active() ? window.Xmas : null;
     window.Courts.wall(ctx, t, venue, b);
     window.Courts.floor(ctx, t, venue, b, mode, HOOPS);
     if (xmas) {
@@ -1177,6 +1208,17 @@
     const mx = (x0 + x1) / 2 + jx, my = (y0 + y1) / 2 + jy;
     limb(ctx, x0, y0, mx, my, w * 1.12, col);
     limb(ctx, mx, my, x1, y1, w * 0.94, col);
+  }
+  // Si dos jugadores están pegados, sus nombres se apilan en vez de pisarse (el tuyo, arriba).
+  function tagUp(s, i, you) {
+    const rank = (k) => (k === you ? 99 : k), base = (k) => s.p[k].y, placed = [];
+    for (const k of s.p.map((_, j) => j).sort((a, b) => rank(a) - rank(b))) {
+      let y = base(k), hit;
+      while ((hit = placed.find((q) => Math.abs(q.x - s.p[k].x) < 112 && Math.abs(q.y - y) < 19.5))) y = hit.y - 20;
+      if (k === i) return base(k) - y;
+      placed.push({ x: s.p[k].x, y });
+    }
+    return 0;
   }
   R.drawPlayer = function (ctx, p, info, t, opt) {
     opt = opt || {};
@@ -1633,7 +1675,7 @@
     if (!opt.noTag) {
       ctx.save();
       ctx.font = '700 13px Arial'; ctx.textAlign = 'center';
-      let ty = Math.max(24, p.y - PH * (info.size || 1) - 36 - (opt.head > 1 ? 30 : 0));
+      let ty = Math.max(24, p.y - PH * (info.size || 1) - 36 - (opt.head > 1 ? 30 : 0) - (opt.tagUp || 0));
       if (window.Cosmetics && (customization.frame || customization.title)) {
         ty = Math.max(36, ty); window.Cosmetics.nameTag(ctx, info.name, p.x, ty, customization);
         if (customization.title) ty -= 13;
@@ -2143,8 +2185,8 @@
   R.cam = cam;
   function cineTarget(s, v) {
     const P = s.p, home = { cx: view.fx, cy: H / 2, z: 1 };
-    if (v && v.replay) { const who = P[v.replay.p] || P[0]; return { cx: s.b.x * 0.5 + who.x * 0.5, cy: Math.min(s.b.y, who.y - 70) * 0.6 + 300 * 0.4, z: view.portrait ? 1.15 : 1.55 }; }
-    if (v && v.demo) return { cx: s.b.x * 0.55 + W * 0.225, cy: 300, z: 1.18 };
+    if (v && v.replay) { const who = P[v.replay.p] || P[0]; return { cx: s.b.x * 0.5 + who.x * 0.5 + view.right * 0.4, cy: Math.min(s.b.y, who.y - 70) * 0.6 + 300 * 0.4, z: view.portrait ? 1.15 : 1.55 }; }
+    if (v && v.demo) return { cx: s.b.x * 0.5 + W * 0.25 - view.pad * 0.62, cy: 300, z: 1.18 };
     if (s.cn) {
       const c = s.cn, a = P[c.a], b = P[c.b];
       if (!a || !b) return home;
@@ -2171,8 +2213,8 @@
     const want = s.cn ? 1 : s.bt ? 0.55 : 0;
     cam.bars += (want - cam.bars) * (1 - Math.exp(-dt * 6));
     if (cam.z < 1.005 && !s.cn && !s.bt && tg.z <= 1) { cam.z = 1; cam.ax = null; return false; }
-    const z = cam.z, half = view.VW / 2 / z, lo = Math.min(0, W / 2 - view.VW / 2), up = (H / 2 + view.yo) / z, down = (view.VH - view.yo - H / 2) / z;
-    const cx = Math.max(lo + half, Math.min(W - lo - half, cam.cx));
+    const z = cam.z, half = view.VW / 2 / z, lo = Math.min(0, W / 2 - view.VW / 2), left = lo - view.pad, up = (H / 2 + view.yo) / z, down = (view.VH - view.yo - H / 2) / z;
+    const cx = Math.max(left + half, Math.min(W - lo + view.right - half, cam.cx));
     const cy = Math.max(-view.yo + up, Math.min(view.VH - view.yo - down, cam.cy));
     cam.ax = cx; cam.ay = cy;
     ctx.translate(view.fx, H / 2); ctx.scale(z, z); ctx.translate(-cx, -cy);
@@ -2223,6 +2265,7 @@
         const label = { dominant: 'PALIZA', close: 'PARTIDAZO', comeback: 'REMONTADA', respect: 'BUEN PARTIDO', ot: 'CANASTA DE ORO' }[c.st] || 'FINAL';
         const wn = info[c.a] ? info[c.a].name : '', ln = info[c.b] ? info[c.b].name : '';
         ctx.save(); ctx.globalAlpha = a; ctx.translate(0, (1 - a) * 24);
+        if (view.portrait) { ctx.translate(W / 2, H * 1.02); ctx.scale(1.75, 1.75); ctx.translate(-W / 2, -H * 0.64); } // en vertical: más grande y bajo los jugadores
         ctx.fillStyle = 'rgba(8,11,34,.9)'; R.rr(ctx, W / 2 - 230, H * 0.64, 460, 98, 16); ctx.fill();
         ctx.strokeStyle = '#ffd34d'; ctx.lineWidth = 3; ctx.stroke();
         ctx.textAlign = 'center'; ctx.fillStyle = '#ffd34d'; ctx.font = '900 14px Arial'; ctx.fillText('FINAL · ' + label, W / 2, H * 0.64 + 24);
@@ -2543,6 +2586,9 @@
     dt = dt == null ? 0.016 : dt; setHoops(s);
     const tense = !s.tr && !s.ot && s.t <= 10 && s.t > 0 && s.ph !== 'countdown';
     f.golden = !!s.ot && s.ph !== 'over'; f.hypeMin = tense ? 0.75 : s.ot || s.ph === 'over' ? 1 : 0;
+    if (view.demo !== !!v.demo) { view.demo = !!v.demo; layoutView(); }
+    view.right = v.replay && v.replay.side ? 420 : 0; // en las repeticiones, la jugada va a la izquierda del panel
+    view.pad = v.demo && !view.portrait ? 380 : 0; // en la portada la jugada va a la derecha, fuera de los botones
     R.updateFx(dt); followPlay(s, v, dt);
     v.head = mode.head || 1;
     if (s.ph === 'countdown' && s.intro && v.info && v.info.length && !v.demo) { R.drawIntro(ctx, v); return; }
@@ -2609,7 +2655,7 @@
     ctx.save();
     R.cineBegin(ctx, s, dt || 0.016, v);
     if (f.shake > 0 && R.opts.shake) ctx.translate((Math.random() - 0.5) * f.shake, (Math.random() - 0.5) * f.shake);
-    R.drawCourt(ctx, v.t, v.info, v.venue, s.md);
+    courtLayer(ctx, v.t, v.info, v.venue, s.md);
     drawSpecialEnvironment(ctx, s.sp);
     R.drawHoopBack(ctx, 0, f.boardBreak && f.boardBreak.side === 0 && f.boardBreak.t < 1.05);
     R.drawHoopBack(ctx, 1, f.boardBreak && f.boardBreak.side === 1 && f.boardBreak.t < 1.05);
@@ -2621,7 +2667,7 @@
       const guard = carrier >= 0 && sideOf(carrier) !== sideOf(i) && Math.abs(s.p[carrier].x - me.x) < 190 && me.y >= FLOOR - 1;
       if (c && c.defender === i && c.t < 0.72 && (c.moment === 'magic' || c.moment === 'eject')) continue;
       const C = window.Cosmetics, moved = C && C.celebrationBefore(ctx, i, s.p[i].x, s.p[i].y, 1);
-      R.drawPlayer(ctx, s.p[i], v.info[i], v.t, { you: v.you === i && !v.replay && !v.demo, ball: s.b, out: handOut, noTag: !!moved || !!v.replay, pose: poseOf(i), mood, guard, head: v.head, dust: true });
+      R.drawPlayer(ctx, s.p[i], v.info[i], v.t, { you: v.you === i && !v.replay && !v.demo, ball: s.b, out: handOut, noTag: !!moved || !!v.replay || !!v.demo, tagUp: tagUp(s, i, v.you), pose: poseOf(i), mood, guard, head: v.head, dust: true });
       if (C) C.celebrationAfter(ctx, i, s.p[i].x, s.p[i].y, 1, moved);
       if (!v.replay && !v.demo) drawShotMeter(ctx, s.p[i]);
     }

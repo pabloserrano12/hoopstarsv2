@@ -58,6 +58,12 @@ El fútbol tiene campo en dos dimensiones, posesión, pases, entradas, porteros 
 
 ## Modos
 
+- **Modos locos** (en local y en la party): canasta gigante, gravedad lunar, pista de hielo, canasta que se mueve, turbo, balón saltarín, cabezones, a oscuras y fútbol sobre hielo. Se definen en `MODES`, en `public/sim.js`.
+- **Pistas**: pabellón, playa, azotea, barrio, espacio y volcán (`public/courts.js`).
+- **Partida rápida**: el botón JUGAR empareja con la primera persona conectada que busque partido; a los 20 segundos sin rival, juegas contra la CPU.
+- **Durante el partido**: teclas `1`–`6` (o el botón 😀) para los emotes, `Espacio` o un toque para saltar la presentación.
+- **Al acabar**: repeticiones de fondo, tabla de estadísticas, historial entre los dos jugadores y tarjeta para compartir.
+
 **Online**
 - *Partida rápida 1v1 o 2v2*: te empareja con otro jugador o con otros tres jugadores. Tras la partida 1v1, revancha.
 - *Crear party*: te da un código de 4 letras y un enlace para invitar (hasta 8 jugadores).
@@ -126,8 +132,8 @@ Todo el arte y los sonidos se generan por código; no se usa ningún recurso del
 
 ## Retos
 
-- **Modo carrera**: 10 rivales cada vez más duros, con dos jefes. Cada uno da monedas la primera vez que lo ganas; el último, además, un título.
-- **Ranking semanal**: victorias y triples en partidos online entre cuentas distintas (máx. 5 al día contra el mismo rival). Se reinicia los lunes (hora de España).
+- **Modo carrera** (`public/career.js`): tres divisiones con cinco rivales cada una, clasificación, ascensos, patrocinador, objetivos por jornada, entrenamiento de cinco habilidades, fans y noticias.
+- **Ranking semanal**: puntos (3 por ganar, 1 por jugar), victorias, triples, mates y tapones en partidos online entre cuentas distintas (máx. 5 al día contra el mismo rival). Los tres primeros por puntos cobran 1000, 500 y 250 monedas. Se reinicia los lunes (hora de España).
 - **Logros**: metas a largo plazo con monedas y títulos exclusivos.
 
 ## Cuentas (variables de entorno)

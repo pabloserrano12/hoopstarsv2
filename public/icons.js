@@ -73,7 +73,7 @@
   function fromEmoji(ch) {
     const k = key(ch);
     if (DOT[k]) return '<svg class="ico" viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true"><circle cx="12" cy="12" r="7" fill="' + DOT[k] + '" stroke="rgba(0,0,0,.25)" stroke-width="1.2"/></svg>';
-    return svg(MAP[k] || 'ring');
+    return MAP[k] ? svg(MAP[k]) : ch; // sin icono propio se queda el emoji
   }
   const RE = /[\u2190-\u21ff\u2600-\u27bf\u2b00-\u2bff\u2300-\u23ff\u{1F000}-\u{1FAFF}]\uFE0F?/gu;
   const HAS = new RegExp(RE.source, 'u');
@@ -84,7 +84,7 @@
     const hits = [];
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
       const par = n.parentNode && n.parentNode.nodeName;
-      if (par === 'SCRIPT' || par === 'STYLE' || par === 'TEXTAREA' || par === 'TITLE' || par === 'OPTION') continue;
+      if (par === 'SCRIPT' || par === 'STYLE' || par === 'TEXTAREA' || par === 'TITLE' || par === 'OPTION' || (n.parentNode && n.parentNode.closest('.ico-wrap, .real-emoji'))) continue;
       if (HAS.test(n.nodeValue)) hits.push(n);
     }
     for (const n of hits) {

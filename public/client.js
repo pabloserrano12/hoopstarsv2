@@ -397,10 +397,10 @@
     return '<div class="hub-panel rank-panel"><h3>Ranking semanal <small>⏳ ' + r.daysLeft + (r.daysLeft === 1 ? ' día' : ' días') + '</small></h3>' +
       (r.prize ? '<button class="btn primary rk-prize" type="button" data-act="rank-prize">🎁 Quedaste ' + r.prize.pos + 'º la semana pasada: cobra ' + r.prize.coins + ' monedas</button>' : '') +
       '<div class="rk-tabs">' + Object.entries(BOARDS).map(([k, v]) => '<button type="button" class="' + (k === tab ? 'on' : '') + '" data-act="rank-tab" data-tab="' + k + '">' + v[0] + '</button>').join('') + '</div>' +
-      '<div class="rk-podium">' + podium + '</div>' +
+      '<div class="rk-podium real-emoji">' + podium + '</div>' +
       (rows.length > 3 ? '<ol class="rank" start="4">' + rows.slice(3).map(([u, n]) => '<li' + (u === me ? ' class="me"' : '') + '><b>' + esc(u) + '</b><span>' + n + ' ' + unit + '</span></li>').join('') + '</ol>' : '') + my +
-      '<p class="acc-note">Premios por puntos: 🥇 ' + r.prizes[0] + ' · 🥈 ' + r.prizes[1] + ' · 🥉 ' + r.prizes[2] + ' monedas. Ganar da 3 puntos y jugar, 1. Cuentan los partidos online entre cuentas (máx. 5 al día contra el mismo rival).</p>' +
-      (r.podium.length ? '<p class="acc-note">Semana pasada: ' + r.podium.map((x, i) => ['🥇', '🥈', '🥉'][i] + ' ' + esc(x[0])).join(' · ') + '</p>' : '') + again;
+      '<p class="acc-note real-emoji">Premios por puntos: 🥇 ' + r.prizes[0] + ' · 🥈 ' + r.prizes[1] + ' · 🥉 ' + r.prizes[2] + ' monedas. Ganar da 3 puntos y jugar, 1. Cuentan los partidos online entre cuentas (máx. 5 al día contra el mismo rival).</p>' +
+      (r.podium.length ? '<p class="acc-note real-emoji">Semana pasada: ' + r.podium.map((x, i) => ['🥇', '🥈', '🥉'][i] + ' ' + esc(x[0])).join(' · ') + '</p>' : '') + again;
   }
   async function claimPrize() {
     const prize = await api('account/ranking-prize', {}).catch((e) => { toast(e.message); return null; });
@@ -424,7 +424,7 @@
     } else {
       const r = dv.rivals[d], rec = c.record[Career.rivalIndex(c, d)], sponsor = Career.SPONSORS.find((x) => x.id === c.sponsor);
       next = '<div class="hub-panel cr-next"><canvas id="careerCv" width="260" height="330"></canvas><div><span class="cr-kicker">JORNADA ' + (d + 1) + ' DE ' + Career.DAYS + ' · ' + Sim.VENUES[r.venue].toUpperCase() + '</span><h3>' + esc(r.name) + '</h3><b class="cr-tag">' + r.tagline + '</b><p>' + r.bio + '</p><blockquote>«' + r.says[0] + '»</blockquote>' +
-        '<ul class="cr-facts"><li>Nivel <b>' + '★'.repeat(r.diff) + '☆'.repeat(5 - r.diff) + '</b></li><li>Historial <b>' + (rec ? rec[0] + ' – ' + rec[1] : 'primera vez') + '</b></li><li>Premio <b>🪙 ' + r.coins + '</b></li><li>Objetivo <b>' + Career.objective(c).text + '</b> (+1 punto)</li></ul>' +
+        '<ul class="cr-facts"><li>Nivel <b>' + '<span class="cr-level">' + [1, 2, 3, 4, 5].map((n) => '<i class="' + (n <= r.diff ? 'on' : '') + '"></i>').join('') + '</span>' + '</b></li><li>Historial <b>' + (rec ? rec[0] + ' – ' + rec[1] : 'primera vez') + '</b></li><li>Premio <b>🪙 ' + r.coins + '</b></li><li>Objetivo <b>' + Career.objective(c).text + '</b> (+1 punto)</li></ul>' +
         (sponsor ? '<p class="cr-sponsor">' + sponsor.icon + ' Patrocina <b>' + sponsor.name + '</b>: ' + sponsor.text + '.</p><button class="btn primary big" data-act="career-play">JUGAR LA JORNADA →</button>'
           : '<p class="cr-sponsor"><b>Antes de empezar, elige patrocinador para la temporada:</b></p><div class="cr-sponsors">' + Career.SPONSORS.map((x) => '<button class="btn" data-act="career-sponsor" data-id="' + x.id + '"><b>' + x.icon + ' ' + x.name + '</b><small>' + x.text + '</small></button>').join('') + '</div>') + '</div></div>';
     }
@@ -485,7 +485,8 @@
   }
 
   // El lienzo ocupa toda la ventana. `quality` baja si el dispositivo no llega a 45 fotogramas por segundo.
-  let quality = 1, slowT = 0, slowN = 0;
+  // Si bajarla no acelera nada (hay móviles que se limitan solos a 30), se recupera la nitidez.
+  let quality = 1, slowT = 0, slowN = 0, slowFps = 0, slowFixed = false;
   function fit() {
     const target = app.screen === 'game' ? cv : $('#bgCv'), w = window.innerWidth, h = window.innerHeight;
     const px = Math.min(window.devicePixelRatio || 1, Math.sqrt((app.screen === 'game' ? 2400000 : 1100000) / (w * h))) * quality;
@@ -495,7 +496,12 @@
   function watchSpeed(dt) {
     slowT += dt; slowN++;
     if (slowT < 2.5) return;
-    if (slowN / slowT < 45 && quality > 0.5 && !document.hidden) { quality = Math.max(0.5, quality - 0.2); fit(); }
+    const fps = slowN / slowT;
+    if (!document.hidden && !slowFixed) {
+      if (slowFps && fps < slowFps * 1.12) { quality = 1; slowFixed = true; fit(); }
+      else if (fps < 45 && quality > 0.5) { quality = Math.max(0.5, quality - 0.25); slowFps = fps; fit(); }
+      else slowFps = 0;
+    }
     slowT = 0; slowN = 0;
   }
   window.addEventListener('resize', fit);
@@ -1353,15 +1359,16 @@
     basketball: [['Puntos', (s) => s.pts], ['Triples', (s) => s.three], ['Mates', (s) => s.dunk], ['Tapones', (s) => s.block], ['Robos', (s) => s.steal], ['Rebotes', (s) => s.reb], ['% de tiro', (s) => (s.att ? Math.round(Math.min(1, s.made / s.att) * 100) : 0)]],
     football: [['Goles', (s) => s.goal], ['Tiros', (s) => s.shot], ['Pases', (s) => s.pass], ['Robos', (s) => s.steal], ['Paradas', (s) => s.save]],
   };
+  const SHORT = { Puntos: 'PTS', Triples: '3P', Mates: 'MAT', Tapones: 'TAP', Robos: 'ROB', Rebotes: 'REB', '% de tiro': '%', Goles: 'GOL', Tiros: 'TIR', Pases: 'PAS', Paradas: 'PAR' };
   const sideOfInfo = (info, i) => (info[i].side == null ? (info.length === 4 ? i >> 1 : i) : info[i].side);
   function teamStats(info, stats, side) { const sum = {}; stats.forEach((s, i) => { if (sideOfInfo(info, i) === side) for (const k in s) sum[k] = (sum[k] || 0) + s[k]; }); return sum; }
   function statsHTML(o) {
     const rows = STAT_ROWS[o.football ? 'football' : 'basketball'], n = o.info.map((p) => esc(cleanName(p.name)));
     const value = (s) => (o.football ? s.goal * 5 + s.steal + s.pass * 0.5 + s.save : s.pts + (s.block + s.steal) * 2 + s.reb + s.dunk);
     const mvp = o.stats.reduce((b, s, i) => (value(s) > value(o.stats[b]) ? i : b), 0);
-    let h = '<div class="end-stats"><p class="mvp">⭐ Mejor jugador: <b>' + n[mvp] + '</b></p>';
+    let h = '<div class="end-stats">' + (value(o.stats[mvp]) ? '<p class="mvp">⭐ Mejor jugador: <b>' + n[mvp] + '</b></p>' : '');
     if (o.info.length === 2) h += rows.map(([label, f]) => { const a = f(o.stats[0]), b = f(o.stats[1]), max = Math.max(1, a, b); return '<div class="st-row"><b class="' + (a > b ? 'hi' : '') + '">' + a + '</b><i class="l"><u style="width:' + a / max * 100 + '%"></u></i><span>' + label + '</span><i class="r"><u style="width:' + b / max * 100 + '%"></u></i><b class="' + (b > a ? 'hi' : '') + '">' + b + '</b></div>'; }).join('');
-    else h += '<table class="tbl"><tr><th></th>' + rows.map(([label]) => '<th>' + label.replace('% de tiro', '%').slice(0, 4) + '</th>').join('') + '</tr>' + o.stats.map((s, i) => '<tr class="' + (i === o.you ? 'me' : '') + '"><td>' + n[i] + '</td>' + rows.map(([, f]) => '<td>' + f(s) + '</td>').join('') + '</tr>').join('') + '</table>';
+    else h += '<table class="tbl"><tr><th></th>' + rows.map(([label]) => '<th>' + (SHORT[label] || label) + '</th>').join('') + '</tr>' + o.stats.map((s, i) => '<tr class="' + (i === o.you ? 'me' : '') + '"><td>' + n[i] + '</td>' + rows.map(([, f]) => '<td>' + f(s) + '</td>').join('') + '</tr>').join('') + '</table>';
     return h + '</div>';
   }
   function historyHTML(info, h) {
@@ -1380,7 +1387,7 @@
     const title = o.title || (o.win ? '¡VICTORIA!' : 'DERROTA'), mode = Sim.MODES[o.mode];
     showPanel('<div class="panel end-card ' + (o.win ? 'is-win' : 'is-lose') + '">' +
       '<div class="end-banner"><span class="end-kicker">' + (mode ? mode.icon + ' ' + mode.name.toUpperCase() : o.football ? 'FÚTBOL' : 'BALONCESTO') + ' · FINAL</span><h2>' + title + '</h2></div>' +
-      '<div class="end-score"><div class="end-team' + (o.you >= 0 && sideOfInfo(o.info, o.you) === 0 ? ' me' : '') + '"><span>' + esc(teamName(o.info, 0)) + '</span><b>' + o.sc[0] + '</b></div><div class="end-vs">' + Icons.svg(o.football ? 'soccer' : 'ball') + '</div><div class="end-team' + (o.you >= 0 && sideOfInfo(o.info, o.you) === 1 ? ' me' : '') + '"><span>' + esc(teamName(o.info, 1)) + '</span><b>' + o.sc[1] + '</b></div></div>' +
+      '<div class="end-score"><div class="end-team' + (o.you >= 0 && sideOfInfo(o.info, o.you) === 0 ? ' me' : '') + '"><span>' + esc(teamName(o.info, 0).replace(/ \(CPU\)/g, '')) + '</span><b>' + o.sc[0] + '</b></div><div class="end-vs">' + Icons.svg(o.football ? 'soccer' : 'ball') + '</div><div class="end-team' + (o.you >= 0 && sideOfInfo(o.info, o.you) === 1 ? ' me' : '') + '"><span>' + esc(teamName(o.info, 1).replace(/ \(CPU\)/g, '')) + '</span><b>' + o.sc[1] + '</b></div></div>' +
       (o.note ? '<p class="end-note">' + o.note + '</p>' : '') + (o.quote ? '<blockquote class="end-quote">«' + o.quote[1] + '» <small>— ' + esc(o.quote[0]) + '</small></blockquote>' : '') +
       (o.reward ? '<div class="end-reward">' + Icons.svg('coin') + '<b>+' + o.reward + '</b> monedas' + (app.lastXp ? ' · <b>+' + app.lastXp + '</b> XP' : '') + '</div>' : '') + (o.extra || '') +
       '<p id="endH2h" class="end-h2h">' + historyHTML(o.info, o.h2h) + '</p>' + (o.stats && o.stats.length ? statsHTML(o) : '') +
@@ -1406,7 +1413,7 @@
     if (f.cut) { R.resetFx(); R.fx.flash = 1; R.fx.flashCol = '#fff'; }
     const fc = fxCtx(); for (const e of f.ev) playEvent(e, sport, fc);
     R.fx.stop = 0;
-    const v = { s: f.s, info, you: -1, sport, venue: online ? app.match.venue : app.local.venue, replay: { p: f.p }, t };
+    const v = { s: f.s, info, you: -1, sport, venue: online ? app.match.venue : app.local.venue, replay: { p: f.p, side: innerWidth > innerHeight }, t };
     if (sport === 'football') FootballSim.drawScene(ctx, v, dt * 0.45); else R.drawScene(ctx, v, dt * 0.45);
   }
 
@@ -1428,7 +1435,7 @@
   function beginMatch(count) {
     app.tally = Sim.newTally(count); app.rec = Replay.recorder(); app.replay = null; app.endInfo = null; app.h2h = null;
     app.skipEnd = false; app.skipText = ''; app.introSeen = false; app.beatT = 0; app.hintT = 0; app.emoteAt = 0;
-    R.quiet = 0; $('#gameControls').classList.remove('faded'); $('#emoteWheel').classList.add('hidden');
+    R.quiet = 0; $('#gameControls').classList.add('faded'); $('#emoteWheel').classList.add('hidden');
   }
   function playEvent(e, sport, fc) {
     if (sport !== 'football') { R.onEvent(e, fc); return; }
@@ -1444,13 +1451,14 @@
   }
   function controlsHint(s, dt) {
     if (s.ph === 'countdown' || app.hintT < 0) return;
+    if (!app.hintT) $('#gameControls').classList.remove('faded');
     app.hintT += dt; if (app.hintT > 8) { app.hintT = -1; $('#gameControls').classList.add('faded'); }
   }
   // --------------------------------------------------------------- partida local
   function randOpp(avoidTeam) {
     const names = ['Max', 'Luna', 'Rayo', 'Kira', 'Dani', 'Zeta', 'Toni', 'Nova', 'Biel', 'Ari', 'Leo', 'Mia', 'Hugo', 'Sol'];
     let team; do { team = Math.floor(Math.random() * TEAMS.length); } while (team === avoidTeam);
-    return { name: names[Math.floor(Math.random() * names.length)] + ' (CPU)', char: Math.floor(Math.random() * CHARS.length), team };
+    return { name: names[(randOpp.n = ((randOpp.n || 0) + 1 + Math.floor(Math.random() * 3)) % names.length)] + ' (CPU)', char: Math.floor(Math.random() * CHARS.length), team };
   }
 
   // Deporte elegido en el selector de "Jugar" (si es mixto o no existe, el último deporte usado).
