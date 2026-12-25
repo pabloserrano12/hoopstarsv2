@@ -2,6 +2,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const Pass = require('../public/pass.js');
+const Sim = require('../public/sim.js');
+const Shop = require('../public/shop.js');
 const next = (d) => new Date(Date.parse(d) + 864e5).toISOString().slice(0, 10);
 
 test('las temporadas van seguidas, sin huecos y sin repetir premios', () => {
@@ -9,6 +11,7 @@ test('las temporadas van seguidas, sin huecos y sin repetir premios', () => {
   Pass.SEASONS.forEach((s, i) => {
     assert.ok(s.start < s.end); assert.equal(s.n, i + 1); assert.equal(s.zones.length, 3);
     if (i) assert.equal(s.start, next(Pass.SEASONS[i - 1].end), s.id);
+    assert.equal(s.track[9], 'characters:char-' + s.hero); assert.ok(Sim.CHARS[s.hero].form); assert.equal(Pass.BY_KEY[s.track[9]].name, Sim.CHARS[s.hero].name); if (i) assert.equal(s.hints.length, 2);
     for (const k of s.track) if (typeof k === 'string') { assert.ok(!seen.has(k), k); seen.add(k); assert.equal(Pass.seasonOf(k), s); }
   });
   assert.equal(Pass.ITEMS.length, new Set(Pass.ITEMS.map((x) => x.key)).size);
@@ -19,7 +22,8 @@ test('cada temporada entra el día que toca', () => {
   assert.equal(id('2020-01-01'), 's1'); assert.equal(id('2027-01-31'), 's1'); assert.equal(id('2027-02-01'), 's2');
   assert.equal(id('2027-03-31'), 's2'); assert.equal(id('2027-04-01'), 's3'); assert.equal(id('2027-06-01'), 's4'); assert.equal(id('2027-07-31'), 's4');
   assert.equal(Pass.daysLeft('2027-01-31'), 1); assert.equal(Pass.daysLeft('2027-02-01'), 59);
-  assert.ok(Pass.seasonOpen('2027-07-31')); assert.ok(!Pass.seasonOpen('2027-08-01')); assert.equal(Pass.daysLeft('2027-08-01'), 0);
+  assert.ok(Pass.seasonOpen('2027-07-31')); assert.equal(id('2027-08-01'), 's5'); assert.equal(id('2027-11-30'), 's6'); assert.ok(!Pass.seasonOpen('2027-12-01')); assert.equal(Pass.daysLeft('2027-12-01'), 0);
+  assert.equal(Pass.nextSeason('2020-01-01').id, 's2'); assert.equal(Pass.nextSeason('2027-02-01').id, 's3'); assert.equal(Pass.nextSeason('2027-10-01'), null);
 });
 
 test('al cambiar de temporada se guarda lo ganado y se empieza de cero', () => {
@@ -41,7 +45,21 @@ test('al cambiar de temporada se guarda lo ganado y se empieza de cero', () => {
 });
 
 test('saltarse una temporada entera no rompe nada', () => {
-  const p = Pass.normalize(); Pass.roll(p, '2027-06-10'); assert.equal(p.season, 's4');
-  Pass.applyMatch(p, { win: false, stats: {} }, '2027-06-10'); assert.ok(p.xp > 0);
-  const xp = p.xp; Pass.applyMatch(p, { win: false, stats: {} }, '2027-08-15'); assert.equal(p.xp, xp, 'cerrada la última, no suma');
+  const p = Pass.normalize(); Pass.roll(p, '2027-10-10'); assert.equal(p.season, 's6');
+  Pass.applyMatch(p, { win: false, stats: {} }, '2027-10-10'); assert.ok(p.xp > 0);
+  const xp = p.xp; Pass.applyMatch(p, { win: false, stats: {} }, '2027-12-15'); assert.equal(p.xp, xp, 'cerrada la última, no suma');
+});
+
+test('los personajes de temporada no se venden, no son mejores y no los lleva la máquina', () => {
+  const sum = (c) => c.speed + c.jump + c.shoot + c.steal + c.block, base = Sim.CHARS.slice(0, Sim.BASE_CHARS), best = Math.max(...base.map(sum));
+  assert.equal(Sim.BASE_CHARS, 8); assert.ok(base.every((c) => !c.form)); assert.equal(Sim.CHARS.length, 8 + Pass.SEASONS.length);
+  for (const c of Sim.CHARS.slice(8)) { assert.ok(sum(c) <= best, c.name); for (const k of ['speed', 'jump', 'shoot', 'steal', 'block']) assert.ok(c[k] >= 0.9 && c[k] <= 1.2, c.name + ' ' + k); }
+  const me = { shop: { coins: 1e6, owned: [], stats: {}, unlockAll: true }, pass: { owned: [] }, progress: {} }, it = Shop.find('characters', 'char-9');
+  assert.equal(Shop.has(me, it), false); assert.ok(Shop.buy(me, it)); me.pass.owned.push('characters:char-9'); assert.ok(Shop.has(me, it));
+  assert.equal(Sim.normalizePlayer({ char: 13 }).char, 13);
+});
+
+test('quien ya recogió un nivel que ahora da otra cosa, la recibe', () => {
+  const p = Pass.normalize({ season: 's1', xp: 5000, claimed: [8, 10], owned: ['pet:penguin'] });
+  assert.deepEqual(p.owned, ['pet:penguin', 'characters:char-8']);
 });

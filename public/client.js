@@ -611,6 +611,7 @@
   const today = () => Pass.dayKey(new Date());
   function dropUnowned() {
     for (const key of Sim.PASS_KEYS) if (app.customization[key] && !isOwned(key, app.customization[key])) app.customization[key] = '';
+    if (CHARS[app.char].form && !isOwned('characters', 'char-' + app.char)) app.char = 0;
   }
   // Si ha entrado una temporada nueva, se guarda lo que quedó sin recoger y se avisa.
   function rollSeason() {
@@ -642,7 +643,7 @@
     app.name = copy.name; app.char = copy.char; app.team = copy.team; app.build = copy.build; app.animations = copy.animations;
     app.buildMode = copy.buildMode === 'custom' && isOwned('builds', 'my-build') ? 'custom' : 'preset';
     Object.assign(app.customization, copy.customization);
-    app.slot = i;
+    app.slot = i; dropUnowned();
     $('#nameIn').value = app.name;
     saveProfile(); renderMenu();
     return true;
@@ -1093,7 +1094,7 @@
   function randOpp(avoidTeam) {
     const names = ['Max', 'Luna', 'Rayo', 'Kira', 'Dani', 'Zeta', 'Toni', 'Nova', 'Biel', 'Ari', 'Leo', 'Mia', 'Hugo', 'Sol'];
     let team; do { team = Math.floor(Math.random() * TEAMS.length); } while (team === avoidTeam);
-    return { name: names[(randOpp.n = ((randOpp.n || 0) + 1 + Math.floor(Math.random() * 3)) % names.length)] + ' (CPU)', char: Math.floor(Math.random() * CHARS.length), team, customization: cpuLook() };
+    return { name: names[(randOpp.n = ((randOpp.n || 0) + 1 + Math.floor(Math.random() * 3)) % names.length)] + ' (CPU)', char: Math.floor(Math.random() * Sim.BASE_CHARS), team, customization: cpuLook() };
   }
   // Los rivales de la CPU llevan cosas de la tienda: así se ven puestas antes de comprarlas.
   function cpuLook() {
@@ -1202,13 +1203,13 @@
       entrants.push({ name: app.name + ' + ' + teammate.name, players: [myInfo(), teammate] });
       for (let i = 0; i < 6; i += 2) {
         const team = (app.team + 1 + i / 2) % TEAMS.length;
-        const roster = [0, 1].map((j) => ({ name: pool[i + j] + ' (CPU)', char: Math.floor(Math.random() * CHARS.length), team }));
+        const roster = [0, 1].map((j) => ({ name: pool[i + j] + ' (CPU)', char: Math.floor(Math.random() * Sim.BASE_CHARS), team }));
         entrants.push({ name: roster.map((player) => player.name).join(' + '), players: roster });
       }
     } else {
       entrants.push({ name: app.name, players: [myInfo()] });
       for (let i = 0; i < 7; i++) {
-        const player = { name: pool[i] + ' (CPU)', char: Math.floor(Math.random() * CHARS.length), team: (app.team + 1 + i) % TEAMS.length };
+        const player = { name: pool[i] + ' (CPU)', char: Math.floor(Math.random() * Sim.BASE_CHARS), team: (app.team + 1 + i) % TEAMS.length };
         entrants.push({ name: player.name, players: [player] });
       }
     }
@@ -1715,8 +1716,6 @@
       try { window.R.unlock(); } catch (error) { console.warn('Audio unlock failed:', error); }
     }
     switch (a) {
-      case 'char-': app.char = (app.char + CHARS.length - 1) % CHARS.length; saveProfile(); renderMenu(); break;
-      case 'char+': app.char = (app.char + 1) % CHARS.length; saveProfile(); renderMenu(); break;
       case 'build-toggle': app.buildMode = app.buildMode === 'custom' ? 'preset' : 'custom'; saveProfile(); renderMenu(); break;
       case 'build-point': adjustBuild(el.dataset.stat, +el.dataset.delta); break;
       case 'shop': case 'party-shop': Game.shop.open(); break;

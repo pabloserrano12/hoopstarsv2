@@ -53,7 +53,7 @@
       if (thumbs.size > 500) thumbs.clear();
       img = document.createElement('canvas'); img.width = img.height = S; const g = img.getContext('2d');
       if (crop || it.cat === 'celebration') {
-        const L = lookWith([it]), c = L.cust; if (it.cat === 'hair' || it.cat === 'haircolor' || it.cat === 'faces') c.hat = ''; if (it.cat !== 'back') c.back = ''; if (it.cat === 'faces') c.hairStyle = c.hairStyle === 'bowl' ? 'fade' : c.hairStyle;
+        const L = lookWith([it]), c = L.cust; if (it.cat === 'hair' || it.cat === 'haircolor' || it.cat === 'faces') c.hat = ''; if (it.cat === 'characters') c.hat = c.face = ''; if (it.cat !== 'back') c.back = ''; if (it.cat === 'faces') c.hairStyle = c.hairStyle === 'bowl' ? 'fade' : c.hairStyle;
         if (crop) { R.drawPreview(big, L.char, app.team, t, app.animations, c, { angle: it.cat === 'back' ? 0.2 : 0, bare: true }); g.drawImage(big, crop[0], crop[1], crop[2], crop[2], 0, 0, S, S); }
         else { g.save(); g.translate(S / 2, S * 0.92); g.scale(S / 190, S / 190); const u = 0.4, G = window.Gear, m = { id: it.id, u }; g.save(); if (it.id === 'croquette') { g.translate(20, -22); g.rotate(2.2); g.translate(0, 45); } else if (it.id === 'angel') { g.translate(45, -14); g.rotate(-Math.PI / 2); } else if (G.CEL_MOVE[it.id]) G.CEL_MOVE[it.id](g, it.id === 'spin' ? 0.02 : it.id === 'flip' ? 0.3 : it.id === 'giant' ? 0.5 : 0.12, 1); g.translate(0, -Sim.FLOOR); R.drawPlayer(g, { x: 0, y: Sim.FLOOR, vx: 0, vy: 0, f: 1, b: 0, sh: 0, st: 0, du: 0, fk: 0, dh: 0, sl: 0, sn: 0, sa: 1, m: 0 }, { char: L.char, team: app.team, name: '', animations: app.animations, customization: c }, t, { noTag: true }); g.restore(); G.celAfter(g, m, 0, 0, 1); if (it.id === 'cash') for (let i = 0; i < 9; i++) { g.save(); g.translate((i * 41) % 120 - 60, -30 - (i * 29) % 130); g.rotate(i); g.fillStyle = '#3fbf6a'; g.fillRect(-9, -5, 18, 10); g.fillStyle = '#e9ffe9'; g.fillRect(-2, -2, 4, 4); g.restore(); } g.restore(); }
       } else if (it.cat === 'crowd') { const w = document.createElement('canvas'); w.width = 480; w.height = 150; R.drawStandsPreview(w, { team: app.team, name: '', customization: Sim.normalizeCustomization({ crowd: it.id, identity: look().identity }) }, t); g.drawImage(w, 165, 0, 150, 150, 0, 0, S, S); }
@@ -67,7 +67,7 @@
     x.clearRect(0, 0, S, S); x.drawImage(img, 0, 0);
   }
   const art = (it) => {
-    if (it.cat === 'title' || it.cat === 'characters') return '';
+    if (it.cat === 'title' || (it.cat === 'characters' && !it.only)) return '';
     if (it.cat === 'specials') return '<span class="sh-art">' + Game.powerArt(it) + '</span>';
     if (it.cat === 'effects') { const p = Sim.animationPack(it.id); return '<span class="sh-art fx" style="--c:' + p.accent + '">' + p.icon + '</span>'; }
     return '<span class="sh-art"><canvas width="150" height="150" data-art="' + it.key + '"></canvas></span>';
@@ -75,7 +75,6 @@
 
   // ---------------------------------------------------------------- tarjetas
   const tag = (it) => {
-    if (it.cat === 'characters') return '';
     if (has(it)) return '<span class="sh-tag own">' + (isOn(it) ? 'Puesto' : it.price ? 'Tuyo' : it.only ? 'Tuyo' : it.need ? 'Ganado' : 'Gratis') + '</span>';
     if (it.only) return '<span class="sh-tag">' + it.only + '</span>';
     if (it.need) { const n = Math.min(it.need[1], Shop.count(me(), it.need[0])); return '<span class="sh-need"><i style="width:' + n / it.need[1] * 100 + '%"></i></span><span class="sh-tag">' + it.need[2] + (it.need[1] > 1 ? ' · ' + n + '/' + it.need[1] : '') + '</span>'; }
@@ -86,14 +85,14 @@
     const on = isOn(it), own = has(it), t = tryOn && tryOn.it === it, ch = it.cat === 'characters' ? CHARS[+it.id.slice(5)] : null;
     return '<button type="button" class="sh-card c-' + it.cat + (on ? ' on' : '') + (own ? '' : ' no') + (t ? ' try' : '') + (it.only && !own ? ' far' : '') + '" data-item="' + it.key + '" aria-pressed="' + on + '">' + art(it) +
       (label ? '<small>' + Shop.CATS[it.cat].one + '</small>' : '') + '<b>' + esc(it.name) + '</b>' + (it.desc && it.cat !== 'characters' ? '<em>' + esc(it.desc) + '</em>' : '') +
-      (ch ? '<em>' + ch.desc + '</em><span class="sh-stats">' + Sim.BUILD_STATS.map((k) => '<i title="' + STAT[k][0] + '"><span>' + STAT[k][0] + '</span><u style="width:' + Math.round((ch[k] - 0.8) / 0.42 * 100) + '%"></u></i>').join('') + '</span>' + (own ? '<span class="sh-tag own">' + (on ? 'Puesto' : 'Tuyo') + '</span>' : '<span class="sh-tag price' + (app.shop.coins >= it.price ? ' can' : '') + '">' + coins(it.price) + '</span>') : tag(it)) + '</button>';
+      (ch ? '<em>' + ch.desc + '</em><span class="sh-stats">' + Sim.BUILD_STATS.map((k) => '<i title="' + STAT[k][0] + '"><span>' + STAT[k][0] + '</span><u style="width:' + Math.round((ch[k] - 0.8) / 0.42 * 100) + '%"></u></i>').join('') + '</span>' + (own ? '<span class="sh-tag own">' + (on ? 'Puesto' : 'Tuyo') + '</span>' : it.only ? tag(it) : '<span class="sh-tag price' + (app.shop.coins >= it.price ? ' can' : '') + '">' + coins(it.price) + '</span>') : tag(it)) + '</button>';
   }
   const grid = (list, cls, label) => '<div class="sh-grid ' + (cls || '') + '">' + list.map((it) => card(it, label)).join('') + '</div>';
   const group = (name, list, cls, note) => (list.length ? '<h4 class="sh-h">' + name + '<small>' + (note || list.length) + '</small></h4>' + grid(list, cls) : '');
   function catalog(id) {
     const all = Shop.items(id), k = Shop.CATS[id], cls = 'g-' + id, mine = all.filter(has), sale = all.filter((it) => !has(it) && Shop.sellable(it) && !it.need).sort((a, b) => a.price - b.price), goals = all.filter((it) => !has(it) && it.need), now = Pass.seasonAt(day()), far = all.filter((it) => !has(it) && it.only && (it.only !== 'Hoop Pass' || Pass.seasonOf(it.key) === now)); // solo los de la temporada en marcha
     const none = k.off && look()[k.slot] ? '<button type="button" class="btn small ghost sh-off" data-off="' + k.slot + '">Quitar ' + k.one.toLowerCase() + '</button>' : '';
-    if (['characters', 'specials', 'haircolor', 'skin', 'crowd', 'effects'].includes(id)) return grid(all.slice().sort((a, b) => (id === 'characters' ? 0 : a.price - b.price)), cls);
+    if (['characters', 'specials', 'haircolor', 'skin', 'crowd', 'effects'].includes(id)) return grid(all.filter((it) => has(it) || !it.only || far.includes(it)).sort((a, b) => (id === 'characters' ? 0 : a.price - b.price)), cls);
     return none + group('Lo tuyo', mine, cls) + (!mine.length ? '<p class="sh-empty">Todavía no tienes nada aquí. Pulsa cualquiera para probarlo gratis.</p>' : '') +
       (id === 'title' ? group('Se ganan jugando', goals, cls) + group('Se compran', sale, cls) : group('En venta', sale, cls)) + group('Premios', far, cls, 'No se compran');
   }
@@ -151,7 +150,7 @@
     if (cat === 'form:saved') return Game.slots.html();
     const chips = '<div class="sh-chips" role="group">' + s.cats.map((x) => '<button type="button" class="' + (x === cat ? 'on' : '') + '" data-cat="' + x + '">' + nameOf(x) + '</button>').join('') + '</div>';
     const fx = cat === 'effects' ? '<canvas id="fxPv" width="480" height="150"></canvas><div class="editor-field">Color del efecto' + swatches('data-fx-color', look().fxColor, '<button type="button" class="swatch team' + (!look().fxColor ? ' on' : '') + '" data-fx-color="">Auto</button>') + '</div>' : '';
-    const note = { characters: 'Cada personaje juega distinto. El aspecto lo eliges tú en «Aspecto».', specials: 'Llena la barra SUPER en el partido y lánzalo. Todos son gratis.', title: 'Sale encima de tu nombre en los partidos.', court: 'Lo ven todos en la pista cuando juegas tú.', effects: 'Sale en el aro cuando metes una canasta.', pet: 'Te acompaña al borde de la pista.' }[cat];
+    const note = { characters: 'Cada personaje juega distinto. Los de temporada salen en el Hoop Pass y traen su propia cara.', specials: 'Llena la barra SUPER en el partido y lánzalo. Todos son gratis.', title: 'Sale encima de tu nombre en los partidos.', court: 'Lo ven todos en la pista cuando juegas tú.', effects: 'Sale en el aro cuando metes una canasta.', pet: 'Te acompaña al borde de la pista.' }[cat];
     return '<div class="hub-panel sh-panel">' + chips + (note ? '<p class="hint">' + note + '</p>' : '') + (cat === 'form:team' ? teamHTML() : cat === 'form:stands' ? standsHTML() : cat === 'calls' ? callsHTML() : cat === 'builds' ? buildHTML() : fx + catalog(cat)) + '</div>';
   }
   function barHTML() {

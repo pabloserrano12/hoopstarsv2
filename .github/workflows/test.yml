@@ -27,7 +27,7 @@ jobs:
           node --check clones.js
           node --check public/league.js
           node --check public/league-ui.js
-          for f in season-art worlds pass-ui scenes intro shop shop-ui gear club club-ui maker maker-ui world bosses boss-art world-art boss-ui; do node --check public/$f.js; done
+          for f in season-art worlds pass-ui scenes intro shop shop-ui gear club club-ui maker maker-ui world bosses boss-art hero-art world-art boss-ui; do node --check public/$f.js; done
           node --check tracks.js
           node --check public/audio.js
           node --check public/tutorial.js

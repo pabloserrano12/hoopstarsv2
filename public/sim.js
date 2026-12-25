@@ -336,8 +336,17 @@
     { name: 'Hops',   skin: '#a0522d', hair: '#111111', speed: 1.00, jump: 1.10, shoot: 0.97, steal: 0.95, block: 1.10, desc: 'Saltarín' },
     { name: 'Nova',   skin: '#f5cba7', hair: '#a33a2a', speed: 1.06, jump: 1.03, shoot: 1.05, steal: 0.92, block: 0.92, desc: 'Anotador' },
     { name: 'Dash',   skin: '#6f4e37', hair: '#111111', speed: 1.15, jump: 0.95, shoot: 0.90, steal: 1.10, block: 0.95, desc: 'Velocista' },
+    // De temporada: solo salen en el Hoop Pass. `form` es su dibujo (hero-art.js). No son mejores, solo distintos.
+    { name: 'Yeti',     form: 'yeti',    skin: '#e9f3ff', hair: '#ffffff', speed: 0.93, jump: 0.98, shoot: 1.00, steal: 0.95, block: 1.18, desc: 'Muralla de nieve' },
+    { name: 'Voltio',   form: 'volt',    skin: '#8b93d6', hair: '#111111', speed: 1.10, jump: 1.00, shoot: 1.06, steal: 1.00, block: 0.90, desc: 'Pura chispa' },
+    { name: 'Balam',    form: 'jaguar',  skin: '#f4a92c', hair: '#4a2408', speed: 1.08, jump: 1.08, shoot: 0.92, steal: 1.08, block: 0.92, desc: 'Cazador' },
+    { name: 'Colmillo', form: 'shark',   skin: '#6aa3cf', hair: '#4a7ba6', speed: 1.00, jump: 0.95, shoot: 0.92, steal: 1.10, block: 1.10, desc: 'Depredador' },
+    { name: 'Zyx',      form: 'alien',   skin: '#7be05a', hair: '#58b83f', speed: 0.97, jump: 1.12, shoot: 1.06, steal: 0.97, block: 0.95, desc: 'Ingrávido' },
+    { name: 'Calabazo', form: 'pumpkin', skin: '#6b4a8f', hair: '#3f7d32', speed: 1.00, jump: 0.95, shoot: 1.10, steal: 1.08, block: 0.93, desc: 'Pillo' },
   ];
-  SHOP_CATALOG.characters = CHARS.map((char, index) => ({
+  // Los de siempre van primero: son los que se venden y los que puede llevar la máquina.
+  const BASE_CHARS = CHARS.filter((c) => !c.form).length;
+  SHOP_CATALOG.characters = CHARS.slice(0, BASE_CHARS).map((char, index) => ({
     id: 'char-' + index, name: char.name, price: index === 0 ? 0 : 320 + index * 180,
     requirement: index === 0 ? 'Incluido' : (index < 4 ? '3 victorias' : '12 victorias'),
     category: 'characters', icon: index === 0 ? '🏀' : '⭐', accent: char.skin,
@@ -1604,7 +1613,7 @@
   }
 
   return {
-    W, H, FLOOR, PH, G, BR, HOOP_Y, THREE, DT, CHARS, TEAMS, HOOPS, INTRO_ENTRY_SECONDS, INTRO_PLAYER_SECONDS, introSeconds,
+    W, H, FLOOR, PH, G, BR, HOOP_Y, THREE, DT, CHARS, BASE_CHARS, TEAMS, HOOPS, INTRO_ENTRY_SECONDS, INTRO_PLAYER_SECONDS, introSeconds,
     MODES, resolveMode, hoopsOf, VENUES, resolveVenue, newTally, tally, skipIntro,
     ANIMATION_PACKS, HOOP_STYLES, SPECIAL_SAY, soccerBallRel, COMMENTARY_CALLS, SHOP_CATALOG, ANIMATION_OPTIONS, DEFAULT_ANIMATIONS, normalizeAnimations, animationPack, packAnimation, packMoment,
     BUILD_STATS, BUILD_POINTS, BUILD_MIN, BUILD_MAX, DEFAULT_BUILD, normalizeBuild, buildStats,

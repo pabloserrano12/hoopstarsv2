@@ -1264,7 +1264,7 @@
     const chBase = CHARS[info.char % CHARS.length], tm = Sim.resolveTeam(info);
     const anim = Sim.normalizeAnimations(info.animations);
     const customization = Sim.normalizeCustomization(info.customization);
-    const ch = Object.assign({}, chBase, { skin: customization.skin, hair: customization.hair });
+    const ch = Object.assign({}, chBase, { skin: chBase.form ? chBase.skin : customization.skin, hair: customization.hair });
     const accent = customization.accent === '#ffffff' ? Sim.animationPack(anim.pack).accent : customization.accent;
     const air = p.y < FLOOR - 6 && !p.gr, body = info.size || 1;
     const sh = body * Math.max(0.4, 1 - (FLOOR - p.y) / 240);
@@ -1308,8 +1308,8 @@
     if (pose) { pose.lean = pose.lean == null ? lean : pose.lean + (lean - pose.lean) * (1 - Math.exp(-frameDt * 14)); lean = pose.lean; }
     ctx.rotate(lean);
 
-    const boss = info.boss && window.BossArt, Gear = window.Gear; if (boss) boss.back(ctx, info.boss, t, p);
-    else if (Gear && customization.back) Gear.back(ctx, customization.back, t, p);
+    const boss = info.boss && window.BossArt, Gear = window.Gear, hero = !boss && chBase.form && window.HeroArt; if (boss) boss.back(ctx, info.boss, t, p);
+    else { if (hero) hero.back(ctx, chBase.form, t); if (Gear && customization.back) Gear.back(ctx, customization.back, t, p); }
     // piernas
     let a1, a2;
     if (p.ss && (p.ss.k === 'antman-victim' || p.ss.k === 'nico-victim')) { a1 = -0.82; a2 = 0.82; }
@@ -1543,7 +1543,8 @@
     ctx.strokeStyle = shade(ch.skin, 0.62); ctx.lineWidth = 1; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(3, -88.5); ctx.lineTo(8.5, -89.3); ctx.moveTo(10, -89.2); ctx.lineTo(14, -88.2); ctx.stroke();
     ctx.fillStyle = ch.hair;
-    if (Gear && Gear.hair(ctx, customization.hairStyle, ch.hair, t)) { /* peinado de la tienda */ }
+    if (hero) { /* el personaje trae su propia cabeza */ }
+    else if (Gear && Gear.hair(ctx, customization.hairStyle, ch.hair, t)) { /* peinado de la tienda */ }
     else if (customization.hairStyle === 'afro') {
       ctx.beginPath(); ctx.arc(1, -89, 15, Math.PI, TAU); ctx.lineTo(15, -83); ctx.lineTo(-13, -83); ctx.closePath(); ctx.fill();
       for (let i = 0; i < 7; i++) { ctx.beginPath(); ctx.arc(-10 + i * 3.7, -96 + (i % 2) * 2, 4.5, 0, TAU); ctx.fill(); }
@@ -1586,7 +1587,8 @@
     }
     ctx.strokeStyle = shade(ch.skin, 0.6); ctx.lineWidth = 1; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(11.8, -82); ctx.quadraticCurveTo(13.4, -80.6, 12.2, -79.6); ctx.stroke();
-    if (Gear && Gear.face(ctx, customization.face, ch.hair, t)) { /* cara de la tienda */ }
+    if (hero) { /* ídem */ }
+    else if (Gear && Gear.face(ctx, customization.face, ch.hair, t)) { /* cara de la tienda */ }
     else if (customization.face === 'shades') {
       ctx.fillStyle = '#172234'; rr(ctx, 5, -88, 15, 7, 2); ctx.fill();
       ctx.strokeStyle = '#baf7ff'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(7, -86); ctx.lineTo(12, -86); ctx.stroke();
@@ -1607,6 +1609,7 @@
     } else if (opt.expression === 'smug') {
       ctx.strokeStyle = '#552b23'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(5, -77); ctx.quadraticCurveTo(10, -73, 15, -78); ctx.stroke();
     }
+    if (hero) hero.head(ctx, chBase.form, t);
     if (boss) boss.head(ctx, info.boss, t, p); else if (customization.hat && window.Cosmetics) window.Cosmetics.hat(ctx, customization.hat, t);
 
     ctx.restore();
