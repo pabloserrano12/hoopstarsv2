@@ -106,10 +106,10 @@
     for (let i = 0; i < 40 && reach.length < 4 && pool.length; i++) { const it = pool[(seed * 31 + i * 97) % pool.length]; if (!reach.some((r) => r.cat === it.cat)) reach.push(it); }
     let html = '';
     if (wish && !has(wish)) { const p = Shop.price(wish, d); html += '<div class="hub-panel sh-wish" data-item="' + wish.key + '" role="button" tabindex="0">' + art(wish) + '<div><small>Estás ahorrando para</small><b>' + esc(wish.name) + '</b><span class="sh-need"><i style="width:' + Math.min(100, c / p * 100) + '%"></i></span><small>' + (c >= p ? '¡Ya puedes comprarlo!' : 'Te faltan ' + coins(p - c)) + '</small></div></div>'; }
-    if (deals.length) html += '<div class="hub-panel"><h3>Ofertas de hoy <small>30 % menos · mañana hay otras</small></h3>' + grid(deals, 'four', true) + '</div>';
+    if (deals.length) html += '<div class="hub-panel sh-deals"><h3>Ofertas de hoy <small>30 % menos · mañana hay otras</small></h3>' + grid(deals, 'four', true) + '</div>';
     html += '<div class="hub-panel"><h3>Con tus monedas <small>Tienes ' + coins(c) + '</small></h3>' + (reach.length ? grid(reach, 'four', true) : '<p class="sh-empty">' + (c >= 1000 ? 'Ya tienes casi todo lo que puedes pagar. ' : '') + 'Cada partido da 45 monedas, y 120 si ganas. El Pase y los Retos dan más.</p>') + '</div>';
     html += '<div class="hub-panel"><h3>Conjuntos <small>25 % menos. Solo pagas lo que te falta</small></h3><div class="sh-sets">' + Shop.BUNDLES.map(bundleCard).join('') + '</div></div>';
-    html += '<div class="hub-panel"><h3>Tu colección</h3><div class="sh-coll">' + Shop.SECTIONS.filter((s) => s.cats.some((x) => Shop.CATS[x])).map((s) => { let a = 0, b = 0; for (const x of s.cats) if (Shop.CATS[x]) { const p = Shop.progress(me(), x); a += p[0]; b += p[1]; } return '<button type="button" data-sec="' + s.id + '"><span>' + s.icon + '</span><b>' + s.name + '</b><span class="sh-need"><i style="width:' + a / b * 100 + '%"></i></span><small>' + a + ' de ' + b + '</small></button>'; }).join('') + '</div></div>';
+    html += '<div class="hub-panel"><h3>Tu colección <small>Toca una sección para entrar</small></h3><div class="sh-coll">' + Shop.SECTIONS.filter((s) => s.cats.some((x) => Shop.CATS[x])).map((s) => { let a = 0, b = 0; for (const x of s.cats) if (Shop.CATS[x]) { const p = Shop.progress(me(), x); a += p[0]; b += p[1]; } return '<button type="button" style="--c:' + s.color + '" data-sec="' + s.id + '">' + Scenes.scene('shop-' + s.id) + '<b>' + s.name + '</b><span class="sh-need"><i style="width:' + a / b * 100 + '%"></i></span><small>' + a + ' de ' + b + '</small></button>'; }).join('') + '</div></div>';
     return html + '<div class="hub-panel sh-tools"><button type="button" class="btn" data-shuffle>🔀 Look sorpresa con lo que tengo</button><div class="hub-code"><span class="hub-code-title">Códigos</span><input id="hubCode" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Escribe un código" aria-label="Código"><button class="btn small primary" type="button" data-act="shop-code">Canjear</button></div></div>';
   }
 
@@ -170,7 +170,8 @@
   function render() {
     const s = Shop.SECTIONS.find((x) => x.id === sec) || Shop.SECTIONS[0]; if (!s.cats.includes(cat)) cat = s.cats[0] || '';
     $('#hubCoins').innerHTML = '🪙 <b>' + app.shop.coins.toLocaleString('es') + '</b> monedas';
-    $('#hubTabs').innerHTML = Shop.SECTIONS.map((x) => '<button type="button" class="hub-tab' + (x === s ? ' active' : '') + '" data-sec="' + x.id + '"><span>' + x.icon + '</span>' + x.name + '</button>').join('');
+    $('#hubTabs').innerHTML = Shop.SECTIONS.map((x) => '<button type="button" class="hub-tab' + (x === s ? ' active' : '') + '" style="--c:' + x.color + '" data-sec="' + x.id + '"><span>' + x.icon + '</span>' + x.name + '</button>').join('');
+    const bn = $('#hubBanner'); hub.style.setProperty('--sec', s.color); bn.style.setProperty('--c', s.color); bn.querySelector('h2').textContent = s.id === 'home' ? 'Tienda' : s.name; bn.querySelector('p').textContent = s.text; bn.querySelector('canvas').dataset.scene = 'shop-' + s.id;
     const at = sec + cat + call, sets = $('.sh-sets', body), left = at === prev && sets ? sets.scrollLeft : 0; body.classList.toggle('still', at === prev); prev = at;
     body.innerHTML = '<div id="slotBar">' + Game.slots.bar() + '</div>' + pageHTML(s);
     const bar = $('#shopBar'), html = barHTML(); bar.innerHTML = html; bar.classList.toggle('on', !!html);
@@ -180,6 +181,7 @@
     if (hub.offsetParent) paintAll();
   }
   function paintAll() {
+    if (window.Scenes) Scenes.refresh(hub);
     Game.slots.draw(); $$('canvas[data-art]', hub).forEach(paint);
     $$('canvas[data-setart]', hub).forEach((cv) => { const L = lookWith(Shop.BUNDLES.find((b) => b.id === cv.dataset.setart).keys.map((k) => Shop.BY_KEY[k])); R.drawPreview(cv, L.char, app.team, 1, app.animations, L.cust, { angle: 0, k: 0.78 }); extras(cv, L.cust, 1, true); });
   }

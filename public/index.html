@@ -9,7 +9,8 @@
 <link rel="stylesheet" href="style.css?v=liga-1">
 <link rel="stylesheet" href="modes.css?v=6">
 <link rel="stylesheet" href="shop.css?v=1">
-<link rel="stylesheet" href="home.css?v=1">
+<link rel="stylesheet" href="home.css?v=2">
+<link rel="stylesheet" href="scenes.css?v=1">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,800;1,800&family=Barlow:wght@500;700&display=swap">
 </head>
 <body>
@@ -83,22 +84,22 @@
       <section class="menu-page hidden" data-menu-section="modes">
         <div class="page-heading"><h2>Modos de juego</h2><p>Todo lo que puedes jugar. Si es tu primer día, empieza por el tutorial.</p></div>
         <section class="md-group"><h3>Para empezar</h3><div class="md-list">
-            <button type="button" class="md-card" data-act="tuto-start"><span>🎓</span><b>Tutorial</b><small>Aprende a jugar en dos minutos</small></button>
-            <button type="button" class="md-card" data-menu-subpage="local"><span>🏀</span><b>Contra la máquina</b><small>Elige deporte, dificultad y reglas</small></button>
-            <button type="button" class="md-card" data-act="free-training"><span>✨</span><b>Pista libre</b><small>Practica sin rival y sin reloj</small></button>
+            <button type="button" class="md-card m-tutorial" data-act="tuto-start"><canvas data-scene="tutorial" aria-hidden="true"></canvas><b>Tutorial</b><small>Aprende a jugar en dos minutos</small></button>
+            <button type="button" class="md-card m-local" data-menu-subpage="local"><canvas data-scene="local" aria-hidden="true"></canvas><b>Contra la máquina</b><small>Elige deporte, dificultad y reglas</small></button>
+            <button type="button" class="md-card m-free" data-act="free-training"><canvas data-scene="free" aria-hidden="true"></canvas><b>Pista libre</b><small>Practica sin rival y sin reloj</small></button>
         </div></section>
         <section class="md-group"><h3>Contra otras personas</h3><div class="md-list">
-            <button type="button" class="md-card" data-act="online-match"><span>🌐</span><b>Partido online</b><small>Juega contra quien esté conectado</small></button>
-            <button type="button" class="md-card" data-menu-subpage="online"><span>👋</span><b>Con amigos</b><small>Crea una sala y pásales el código</small></button>
-            <button type="button" class="md-card" data-menu-page="league"><span>🛡️</span><b>Liga</b><small>Sube de puesto ganando a copias de otros jugadores</small></button>
+            <button type="button" class="md-card m-online" data-act="online-match"><canvas data-scene="online" aria-hidden="true"></canvas><b>Partido online</b><small>Juega contra quien esté conectado</small></button>
+            <button type="button" class="md-card m-friends" data-menu-subpage="online"><canvas data-scene="friends" aria-hidden="true"></canvas><b>Con amigos</b><small>Crea una sala y pásales el código</small></button>
+            <button type="button" class="md-card m-league" data-menu-page="league"><canvas data-scene="league" aria-hidden="true"></canvas><b>Liga</b><small>Sube de puesto ganando a copias de otros jugadores</small></button>
         </div></section>
         <section class="md-group"><h3>Aventuras</h3><div class="md-list">
-            <button type="button" class="md-card" data-menu-page="career"><span>⭐</span><b>Carrera</b><small>Empieza en el barrio y llega a lo más alto</small></button>
-            <button type="button" class="md-card" data-menu-page="bosses"><span>👾</span><b>Jefes</b><small>Vence a diez rivales gigantes</small></button>
-            <button type="button" class="md-card" data-menu-page="club"><span>🏟️</span><b>Mi club</b><small>Funda un equipo, ficha y gana ligas</small></button>
+            <button type="button" class="md-card m-career" data-menu-page="career"><canvas data-scene="career" aria-hidden="true"></canvas><b>Carrera</b><small>Empieza en el barrio y llega a lo más alto</small></button>
+            <button type="button" class="md-card m-bosses" data-menu-page="bosses"><canvas data-scene="bosses" aria-hidden="true"></canvas><b>Jefes</b><small>Vence a diez rivales gigantes</small></button>
+            <button type="button" class="md-card m-club" data-menu-page="club"><canvas data-scene="club" aria-hidden="true"></canvas><b>Mi club</b><small>Funda un equipo, ficha y gana ligas</small></button>
         </div></section>
         <section class="md-group"><h3>Crear</h3><div class="md-list">
-            <button type="button" class="md-card" data-menu-page="courts"><span>🛠️</span><b>Pistas</b><small>Dibuja tu propia pista y compártela</small></button>
+            <button type="button" class="md-card m-courts" data-menu-page="courts"><canvas data-scene="courts" aria-hidden="true"></canvas><b>Pistas</b><small>Dibuja tu propia pista y compártela</small></button>
         </div></section>
       </section>
 
@@ -125,8 +126,8 @@
             <div class="equip-card" id="equipSummary"></div>
           </aside>
           <div class="hub-main">
-            <div class="hub-head"><div class="page-heading player-heading"><span>TU JUGADOR</span><h2>Tienda</h2></div><div class="hub-coins" id="hubCoins"></div></div>
-            <nav class="hub-tabs" id="hubTabs" aria-label="Secciones de la tienda"></nav>
+                        <nav class="hub-tabs" id="hubTabs" aria-label="Secciones de la tienda"></nav>
+            <header class="sc-banner" id="hubBanner"><canvas data-scene="shop-home" data-side="1" aria-hidden="true"></canvas><div><h2></h2><p></p><div class="hub-coins" id="hubCoins"></div></div></header>
             <div class="hub-body" id="hubBody"></div>
             <div class="sh-bar" id="shopBar" role="status"></div>
           </div>
@@ -135,7 +136,7 @@
 
       <section class="menu-page hidden" data-menu-section="pass"><nav class="sub-tabs" aria-label="Premios"><button type="button" data-menu-page="pass">Pase</button><button type="button" data-menu-page="goals">Retos</button></nav><div id="passBody"></div></section>
 
-      <section class="menu-page hidden" data-menu-section="goals"><nav class="sub-tabs" aria-label="Premios"><button type="button" data-menu-page="pass">Pase</button><button type="button" data-menu-page="goals">Retos</button></nav><div class="page-heading"><span>PARA VOLVER</span><h2>Retos</h2><p>Ranking de la semana y logros.</p></div><div id="goalsBody"></div></section>
+      <section class="menu-page hidden" data-menu-section="goals"><nav class="sub-tabs" aria-label="Premios"><button type="button" data-menu-page="pass">Pase</button><button type="button" data-menu-page="goals">Retos</button></nav><div id="goalsBody"></div></section>
 
       <section class="menu-page hidden" data-menu-section="options">
         <div class="page-heading"><span>PREFERENCIAS</span><h2>Ajustes</h2><p>Configura HoopStars a tu gusto.</p></div>
@@ -280,15 +281,16 @@
 <script src="goals.js?v=7"></script>
 <script src="replay.js?v=1"></script>
 <script src="cosmetics.js?v=tienda-1"></script>
-<script src="shop.js?v=1"></script>
+<script src="shop.js?v=2"></script>
 <script src="gear.js?v=1"></script>
 <script src="courts.js?v=2"></script>
 <script src="render.js?v=inicio-1"></script>
 <script src="xmas.js"></script>
 <script src="icons.js?v=4"></script>
 <script src="card.js?v=1"></script>
-<script src="client.js?v=inicio-1"></script>
-<script src="shop-ui.js?v=1"></script>
+<script src="client.js?v=escenas-1"></script>
+<script src="scenes.js?v=1"></script>
+<script src="shop-ui.js?v=2"></script>
 <script src="league-ui.js?v=2"></script>
 <script src="tutorial.js?v=1"></script>
 <script src="boss-art.js?v=1"></script>

@@ -18,14 +18,14 @@
   };
   // Secciones de la tienda. «form» son pantallas propias que no son una lista de objetos.
   const SECTIONS = [
-    { id: 'home', name: 'Portada', icon: '🛍', cats: [] },
-    { id: 'look', name: 'Aspecto', icon: '👤', cats: ['skin', 'hair', 'haircolor', 'faces', 'hat'] },
-    { id: 'wear', name: 'Ropa', icon: '👕', cats: ['uniforms', 'shorts', 'shoes', 'socks', 'arm', 'back', 'colors'] },
-    { id: 'name', name: 'Título y nombre', icon: '👑', cats: ['title', 'ink', 'frame', 'form:team'] },
-    { id: 'ball', name: 'Balón y efectos', icon: '🏀', cats: ['ball', 'trail', 'effects', 'celebration'] },
-    { id: 'court', name: 'Pista y grada', icon: '🏟', cats: ['pet', 'court', 'crowd', 'form:stands', 'calls'] },
-    { id: 'skills', name: 'Habilidades', icon: '⚡', cats: ['characters', 'specials', 'builds'] },
-    { id: 'saved', name: 'Mis jugadores', icon: '💾', cats: ['form:saved'] },
+    { id: 'home', name: 'Portada', color: '#a81d50', text: 'Ofertas de hoy, conjuntos y tu colección', icon: '🛍', cats: [] },
+    { id: 'look', name: 'Aspecto', color: '#0a666d', text: 'Cambia de piel, pelo, cara y gorro', icon: '👤', cats: ['skin', 'hair', 'haircolor', 'faces', 'hat'] },
+    { id: 'wear', name: 'Ropa', color: '#1a4fb0', text: 'Camisetas, pantalones y zapatillas', icon: '👕', cats: ['uniforms', 'shorts', 'shoes', 'socks', 'arm', 'back', 'colors'] },
+    { id: 'name', name: 'Título y nombre', color: '#5a2bb0', text: 'Que todo el mundo sepa quién eres', icon: '👑', cats: ['title', 'ink', 'frame', 'form:team'] },
+    { id: 'ball', name: 'Balón y efectos', color: '#a83c0a', text: 'Dale estilo al balón y a tus canastas', icon: '🏀', cats: ['ball', 'trail', 'effects', 'celebration'] },
+    { id: 'court', name: 'Pista y grada', color: '#1c6b35', text: 'Tu mascota, tu público y tu grada', icon: '🏟', cats: ['pet', 'court', 'crowd', 'form:stands', 'calls'] },
+    { id: 'skills', name: 'Habilidades', color: '#8f1d1d', text: 'Elige con quién juegas y tu poder', icon: '⚡', cats: ['characters', 'specials', 'builds'] },
+    { id: 'saved', name: 'Mis jugadores', color: '#3a4a6b', text: 'Guarda tus looks y cambia con un toque', icon: '💾', cats: ['form:saved'] },
   ];
   const FORMS = { 'form:team': 'Mi equipo', 'form:stands': 'Mi grada', 'form:saved': 'Mis jugadores' };
 

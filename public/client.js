@@ -376,14 +376,14 @@
   }
   function renderGoals() {
     const box = $('#goalsBody');
-    if (!box) return;
+    if (!box || !window.Scenes) return;
     const p = app.progress;
     const rank = rankingHTML();
-    const goals = '<div class="hub-panel"><h3>Logros <small>(' + p.done.length + '/' + Goals.ACHIEVEMENTS.length + ')</small></h3>' + Goals.ACHIEVEMENTS.map((a) => {
+    const total = Goals.ACHIEVEMENTS.length, goals = '<div class="hub-panel"><h3>Logros <small>' + p.done.length + ' de ' + total + '</small></h3><div class="ac-grid">' + Goals.ACHIEVEMENTS.map((a) => {
       const done = p.done.includes(a.id), value = Math.min(a.goal, p.stats[a.stat]);
-      return '<div class="mission' + (done ? ' done' : '') + '"><div><b>' + (done ? '🏅 ' : '') + esc(a.name) + '</b><span>' + value + '/' + a.goal + '</span></div><p class="acc-note">' + esc(a.text) + ' · 🪙 ' + a.coins + (a.title ? ' + título «' + esc(Pass.BY_KEY['title:' + a.title].name) + '»' : '') + '</p><div class="pass-bar"><i style="width:' + Math.round(value / a.goal * 100) + '%"></i></div></div>';
-    }).join('') + '</div>';
-    box.innerHTML = rank + goals;
+      return '<article class="ac' + (done ? ' done' : '') + '">' + Scenes.badge(a.stat, { metal: Scenes.metalOf(a), on: done ? 1 : 0, u: (value / a.goal).toFixed(3) }) + '<b>' + esc(a.name) + '</b><p>' + esc(a.text) + '</p><span>' + (done ? '✓ Conseguido' : value + ' de ' + a.goal) + '</span><small>🪙 ' + a.coins + (a.title ? '<br>Título «' + esc(Pass.BY_KEY['title:' + a.title].name) + '»' : '') + '</small></article>';
+    }).join('') + '</div></div>';
+    box.innerHTML = Scenes.banner('goals', '#0f4a38', 'Retos', '<p>' + (p.done.length ? 'Tienes ' + p.done.length + ' de ' + total + ' medallas en la vitrina' : 'Llena la vitrina de medallas') + '</p>') + rank + goals;
   }
   // ----------------------------------------------------------- ranking semanal
   const BOARDS = { points: ['Puntos', 'pts'], wins: ['Victorias', 'V'], threes: ['Triples', 'triples'], dunks: ['Mates', 'mates'], blocks: ['Tapones', 'tapones'] };
@@ -398,7 +398,7 @@
     else my = '<p class="rk-mine">Aún no puntúas esta semana. Gana un partido online contra otra cuenta y entras.</p>';
     return '<div class="hub-panel rank-panel"><h3>Ranking semanal <small>⏳ ' + r.daysLeft + (r.daysLeft === 1 ? ' día' : ' días') + '</small></h3>' +
       (r.prize ? '<button class="btn primary rk-prize" type="button" data-act="rank-prize">🎁 Quedaste ' + r.prize.pos + 'º la semana pasada: cobra ' + r.prize.coins + ' monedas</button>' : '') +
-      '<div class="rk-tabs">' + Object.entries(BOARDS).map(([k, v]) => '<button type="button" class="' + (k === tab ? 'on' : '') + '" data-act="rank-tab" data-tab="' + k + '">' + v[0] + '</button>').join('') + '</div>' +
+      '<div class="rk-tabs">' + Object.entries(BOARDS).map(([k, v]) => '<button type="button" class="' + (k === tab ? 'on' : '') + '" data-act="rank-tab" data-tab="' + k + '">' + Scenes.badge(k) + v[0] + '</button>').join('') + '</div>' +
       '<div class="rk-podium real-emoji">' + podium + '</div>' +
       (rows.length > 3 ? '<ol class="rank" start="4">' + rows.slice(3).map(([u, n]) => '<li' + (u === me ? ' class="me"' : '') + '><b>' + esc(u) + '</b><span>' + n + ' ' + unit + '</span></li>').join('') + '</ol>' : '') + my +
       '<p class="acc-note real-emoji">Premios por puntos: 🥇 ' + r.prizes[0] + ' · 🥈 ' + r.prizes[1] + ' · 🥉 ' + r.prizes[2] + ' monedas. Ganar da 3 puntos y jugar, 1. Cuentan los partidos online entre cuentas (máx. 5 al día contra el mismo rival).</p>' +
@@ -618,16 +618,15 @@
   }
   function renderPass() {
     updatePassBadge();
-    const body = $('#passBody'); if (!body) return;
+    const body = $('#passBody'); if (!body || !window.Scenes) return;
     const pass = app.pass, day = today(), lvl = Pass.level(pass), open = Pass.seasonOpen(day), pending = Pass.claimable(pass);
     const into = lvl >= Pass.LEVELS ? Pass.LEVEL_XP : pass.xp % Pass.LEVEL_XP;
     const bar = (v, max) => '<div class="pass-bar"><i style="width:' + Math.min(100, v / max * 100) + '%"></i></div>';
-    const head = '<div class="hub-panel pass-head"><span>TEMPORADA 1 · ' + Pass.SEASON.name.toUpperCase() + '</span><h2>HOOP PASS</h2><p>' + (open ? '⏳ Quedan ' + Pass.daysLeft(day) + ' días' : 'Temporada terminada') + '</p>' +
-      '<div class="pass-level"><b>Nivel ' + lvl + '</b><span>' + (lvl >= Pass.LEVELS ? '¡Completado!' : into + ' / ' + Pass.LEVEL_XP + ' XP') + '</span></div>' + bar(into, Pass.LEVEL_XP) + '</div>';
+    const head = Scenes.banner('pass', '#1b2c70', 'Hoop Pass', '<p>Temporada 1: ' + Pass.SEASON.name + '. ' + (open ? 'Quedan ' + Pass.daysLeft(day) + ' días' : 'Terminada') + '</p><div class="pass-level"><b>Nivel ' + lvl + '</b><span>' + (lvl >= Pass.LEVELS ? '¡Completado!' : into + ' / ' + Pass.LEVEL_XP + ' XP') + '</span></div>' + bar(into, Pass.LEVEL_XP));
     const ready = Pass.canClaimDaily(pass, day), pos = (ready ? pass.streak : pass.streak - 1) % 7;
-    const days = Pass.CALENDAR.map((r, i) => '<div class="day' + (i < pos || (!ready && i === pos) ? ' done' : '') + (ready && i === pos ? ' today' : '') + '"><small>DÍA ' + (i + 1) + '</small>' + rewardArt(r) + '<b>' + (r.chest ? 'Cofre' : r.coins ? r.coins : r.xp + ' XP') + '</b></div>').join('');
+    const days = Pass.CALENDAR.map((r, i) => '<div class="day' + (i < pos || (!ready && i === pos) ? ' done' : '') + (ready && i === pos ? ' today' : '') + (r.chest ? ' chest' : '') + '"><small>DÍA ' + (i + 1) + '</small>' + rewardArt(r) + '<b>' + (r.chest ? 'Cofre' : r.coins ? r.coins : r.xp + ' XP') + '</b></div>').join('');
     const daily = '<div class="hub-panel"><h3>Recompensa diaria</h3><div class="days">' + days + '</div><button type="button" class="btn primary" data-pass="daily"' + (ready ? '' : ' disabled') + '>' + (ready ? '🎁 Reclamar' : '✓ Vuelve mañana') + '</button><p class="hint">Si fallas un día no pierdes el progreso. El cofre del día 7 trae un objeto que solo sale ahí.</p></div>';
-    const missions = '<div class="hub-panel"><h3>Misiones de hoy</h3>' + Pass.missionState(pass, day).map((m) => '<div class="mission' + (m.value >= m.goal ? ' done' : '') + '"><div><b>' + m.text + '</b><span>' + (m.value >= m.goal ? '✓ Completada' : m.value + '/' + m.goal + ' · +' + Pass.MISSION_XP + ' XP') + '</span></div>' + bar(m.value, m.goal) + '</div>').join('') + '<p class="hint">Primera victoria del día: XP doble en ese partido. El entrenamiento no da XP.</p></div>';
+    const missions = '<div class="hub-panel"><h3>Misiones de hoy</h3>' + Pass.missionState(pass, day).map((m) => '<div class="mission' + (m.value >= m.goal ? ' done' : '') + '">' + Scenes.badge(m.stat) + '<div><b>' + m.text + '</b><span>' + (m.value >= m.goal ? '✓ Completada' : m.value + '/' + m.goal + ' · +' + Pass.MISSION_XP + ' XP') + '</span></div>' + bar(m.value, m.goal) + '</div>').join('') + '<p class="hint">Primera victoria del día: XP doble en ese partido. El entrenamiento no da XP.</p></div>';
     const track = Pass.TRACK.map((r, i) => {
       const n = i + 1, reward = typeof r === 'string' ? { item: Pass.BY_KEY[r] } : r, claimed = pass.claimed.includes(n), can = pending.includes(n);
       return '<div class="tier' + (claimed ? ' done' : can ? ' can' : ' locked') + (reward.item ? ' rare' : '') + '"><small>NIVEL ' + n + '</small>' + rewardArt(reward) + '<b>' + rewardText(reward) + '</b>' +
@@ -1889,6 +1888,8 @@
     if (page === 'goals') { renderGoals(); refreshRanking(); }
     if (page === 'options') renderAccount();
     if (Game.pages[page]) Game.pages[page].render();
+    if (page === 'player' && Game.shop) Game.shop.shown(); // las miniaturas solo se pintan con la tienda a la vista
+    if (window.Scenes) Scenes.refresh($('#menu'));
     const menu = $('#menu');
     if (menu) menu.scrollTop = 0;
   }
@@ -1950,7 +1951,7 @@
       const hcv = $('#homeCv');
       if (hcv && hcv.offsetParent) { const look = Game.shop.previewLook(); R.drawPreview(hcv, look.char, app.team, t, app.animations, look.cust, { angle: 0.55 + Math.sin(t * 0.7) * 0.4 }); }
     }
-    if (app.screen !== 'game' && Game.shop) Game.shop.draw(t);
+    if (app.screen !== 'game' && Game.shop) { Game.shop.draw(t); if (window.Scenes) Scenes.draw(t * 1000); }
     if (app.screen === 'party' && app.partyMembers) {
       for (const cv of $$('.mthumb')) {
         const m = app.partyMembers.find((x) => String(x.id) === cv.dataset.mid);
