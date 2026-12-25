@@ -148,3 +148,19 @@ test('party: los modos locos llegan a los dos jugadores', async (t) => {
   assert.equal((await a.wait((m) => m.t === 'snap')).s.md, 'giant');
   a.close(); b.close();
 });
+
+test('party: se puede jugar en una pista creada', async (t) => {
+  const port = await freePort(), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hs-'));
+  const child = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], { env: { ...process.env, PORT: String(port), DATA_DIR: dir, UPSTASH_REDIS_REST_URL: '', UPSTASH_REDIS_REST_TOKEN: '' }, stdio: ['ignore', 'pipe', 'ignore'] });
+  t.after(() => { child.kill(); fs.rmSync(dir, { recursive: true, force: true }); });
+  await new Promise((ok) => child.stdout.once('data', ok));
+  const [a, b] = await Promise.all([client(port), client(port)]);
+  a.send({ t: 'party_create' }); const p = await a.wait((m) => m.t === 'party');
+  b.send({ t: 'party_join', code: p.code }); const pb = await b.wait((m) => m.t === 'party');
+  a.send({ t: 'party_set', track: 'NOEXIS' }); await a.wait((m) => m.t === 'error');
+  a.send({ t: 'party_set', track: 'CASA-3' }); await a.wait((m) => m.t === 'party' && m.settings.sport === 'court');
+  a.send({ t: 'party_challenge', to: pb.you }); const ch = await b.wait((m) => m.t === 'challenge'); assert.equal(ch.track, 'Vendaval');
+  b.send({ t: 'challenge_reply', from: ch.from, ok: true });
+  const { s } = await b.wait((m) => m.t === 'snap'); assert.equal(s.rl.wind, 250); assert.equal(s.wd.it.length, 2);
+  a.close(); b.close();
+});

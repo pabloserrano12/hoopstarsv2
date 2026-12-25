@@ -7,7 +7,7 @@
 <title>HoopStars V2</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css?v=liga-1">
-<link rel="stylesheet" href="modes.css?v=3">
+<link rel="stylesheet" href="modes.css?v=4">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,800;1,800&family=Barlow:wght@500;700&display=swap">
 </head>
 <body>
@@ -53,6 +53,7 @@
           <div class="mode-hub">
             <button class="mode-tile" type="button" data-menu-page="league"><span class="mode-tile-icon">🛡️</span><strong>LIGA</strong><small>Reta a copias de otros</small></button>
             <button class="mode-tile" type="button" data-menu-page="bosses"><span class="mode-tile-icon">👾</span><strong>JEFES</strong><small>Diez rivales gigantes</small></button>
+            <button class="mode-tile" type="button" data-menu-page="courts"><span class="mode-tile-icon">🛠️</span><strong>PISTAS</strong><small>Crea la tuya y compártela</small></button>
             <button class="mode-tile" type="button" data-menu-page="career"><span class="mode-tile-icon">⭐</span><strong>CARRERA</strong><small>Del barrio a la galaxia</small></button>
             <button class="mode-tile" type="button" data-menu-subpage="local"><span class="mode-tile-icon">🏀</span><strong>LOCAL</strong><small>Modos locos y torneos</small></button>
           </div>
@@ -85,6 +86,8 @@
       </section>
 
       <section class="menu-page hidden" data-menu-section="league"><div id="leagueBody"></div></section>
+
+      <section class="menu-page hidden" data-menu-section="courts"><div id="courtBody"></div></section>
 
       <section class="menu-page hidden" data-menu-section="bosses"><div id="bossBody"></div></section>
 
@@ -149,9 +152,10 @@
       <div class="card">
         <h3>Ajustes de los partidos</h3>
         <label class="setrow">Deporte
-          <select id="pSport"><option value="basketball">🏀 Baloncesto</option><option value="football">⚽ Fútbol</option><option value="mixed">🔀 Mixto · final baloncesto</option><option value="crazy">🤪 Modos locos</option></select>
+          <select id="pSport"><option value="basketball">🏀 Baloncesto</option><option value="football">⚽ Fútbol</option><option value="mixed">🔀 Mixto · final baloncesto</option><option value="crazy">🤪 Modos locos</option><option value="court">🛠️ Pista creada</option></select>
         </label>
         <label class="setrow hidden" id="pCrazyRow">Modo loco<select id="pCrazy"></select></label>
+        <label class="setrow hidden" id="pTrackRow">Pista<select id="pTrack"></select></label>
         <p class="hint" id="pCrazyHint"></p>
         <label class="setrow" id="pVenueRow">Pista<select id="pVenue"></select></label>
         <label class="setrow">Duración de cada partido
@@ -250,20 +254,22 @@
 <script src="audio.js?v=1"></script>
 <script src="world.js?v=1"></script>
 <script src="bosses.js?v=1"></script>
+<script src="maker.js?v=1"></script>
 <script src="league.js?v=1"></script>
 <script src="goals.js?v=5"></script>
 <script src="replay.js?v=1"></script>
 <script src="cosmetics.js?v=jefes-1"></script>
 <script src="courts.js?v=1"></script>
-<script src="render.js?v=jefes-1"></script>
+<script src="render.js?v=pistas-1"></script>
 <script src="xmas.js"></script>
 <script src="icons.js?v=2"></script>
 <script src="card.js?v=1"></script>
-<script src="client.js?v=jefes-1"></script>
+<script src="client.js?v=pistas-1"></script>
 <script src="league-ui.js?v=1"></script>
 <script src="tutorial.js?v=1"></script>
 <script src="boss-art.js?v=1"></script>
 <script src="world-art.js?v=1"></script>
 <script src="boss-ui.js?v=1"></script>
+<script src="maker-ui.js?v=1"></script>
 </body>
 </html>

@@ -1315,7 +1315,7 @@
       case 'party_left': app.party = null; hidePanel(); showScreen('menu'); break;
       case 'chat': addChat(m.name, m.text); break;
       case 'challenge':
-        showPanel('<div class="panel"><h2>¡Reto!</h2><p><b>' + esc(m.name) + '</b> te reta a un 1v1 de ' + (m.sport === 'crazy' ? 'modo loco: ' + (Sim.MODES[m.crazy] ? Sim.MODES[m.crazy].name.toLowerCase() : 'sorpresa') : m.sport === 'football' ? 'fútbol' : 'baloncesto') + ', ' + m.dur + ' s.</p>' +
+        showPanel('<div class="panel"><h2>¡Reto!</h2><p><b>' + esc(m.name) + '</b> te reta a un 1v1 ' + (m.sport === 'court' ? 'en la pista «' + esc(m.track) + '»' : 'de ' + (m.sport === 'crazy' ? 'modo loco: ' + (Sim.MODES[m.crazy] ? Sim.MODES[m.crazy].name.toLowerCase() : 'sorpresa') : m.sport === 'football' ? 'fútbol' : 'baloncesto')) + ', ' + m.dur + ' s.</p>' +
           '<button class="btn primary" data-act="chal-yes" data-id="' + m.from + '">Aceptar</button><button class="btn" data-act="chal-no" data-id="' + m.from + '">Rechazar</button></div>');
         break;
       case 'rematch_req': { const el = $('#rmInfo'); if (el) el.textContent = 'Tu rival quiere la revancha.'; else toast('Tu rival quiere la revancha.'); break; }
@@ -1825,8 +1825,11 @@
     const crazy = $('#pCrazy'), venue = $('#pVenue');
     if (document.activeElement !== crazy) crazy.value = p.settings.crazy;
     if (document.activeElement !== venue) venue.value = p.settings.venue;
-    $('#pCrazyRow').classList.toggle('hidden', p.settings.sport !== 'crazy'); $('#pVenueRow').classList.toggle('hidden', p.settings.sport === 'football');
-    $('#pCrazyHint').textContent = p.settings.sport === 'crazy' ? (Sim.MODES[p.settings.crazy] ? Sim.MODES[p.settings.crazy].text : 'Un modo distinto y al azar en cada partido.') : '';
+    $('#pCrazyRow').classList.toggle('hidden', p.settings.sport !== 'crazy'); $('#pVenueRow').classList.toggle('hidden', p.settings.sport === 'football' || p.settings.sport === 'court');
+    const track = $('#pTrack'), tr0 = p.settings.track; $('#pTrackRow').classList.toggle('hidden', p.settings.sport !== 'court');
+    if (document.activeElement !== track) { const own = Maker.HOUSE.map((c) => [c.id, c.name]); if (tr0 && !own.some((c) => c[0] === tr0.id)) own.unshift([tr0.id, tr0.name]); track.innerHTML = own.map((c) => '<option value="' + esc(c[0]) + '">' + esc(c[1]) + '</option>').join('') + '<option value="?">Escribir un código…</option>'; if (tr0) track.value = tr0.id; }
+    track.disabled = !isHost || running;
+    $('#pCrazyHint').textContent = p.settings.sport === 'crazy' ? (Sim.MODES[p.settings.crazy] ? Sim.MODES[p.settings.crazy].text : 'Un modo distinto y al azar en cada partido.') : p.settings.sport === 'court' && p.settings.track ? Maker.tags(p.settings.track).join(' · ') : '';
     crazy.disabled = venue.disabled = !isHost || running;
     dur.disabled = mode.disabled = sport.disabled = !isHost || running;
     fmt.disabled = !isHost || running || p.settings.sport === 'mixed';
@@ -1861,7 +1864,12 @@
   $('#pMode').addEventListener('change', (e) => send({ t: 'party_set', mode: +e.target.value }));
   $('#pCrazy').addEventListener('change', (e) => send({ t: 'party_set', crazy: e.target.value }));
   $('#pVenue').addEventListener('change', (e) => send({ t: 'party_set', venue: e.target.value }));
-  $('#pSport').addEventListener('change', (e) => send({ t: 'party_set', sport: e.target.value }));
+  $('#pSport').addEventListener('change', (e) => send(e.target.value === 'court' ? { t: 'party_set', track: (app.party && app.party.settings.track || Maker.HOUSE[0]).id } : { t: 'party_set', sport: e.target.value }));
+  $('#pTrack').addEventListener('change', (e) => {
+    if (e.target.value !== '?') return send({ t: 'party_set', track: e.target.value });
+    e.target.blur(); showPanel('<div class="panel"><h2>Código de la pista</h2><p>Son 6 letras o números. Lo ves al abrir una pista.</p><form id="trackForm"><input id="trackIn" maxlength="6" autocomplete="off" autocapitalize="characters" placeholder="ABC234"><button class="btn primary">Usar esta pista</button></form><button class="btn ghost" data-act="ct-close">Cancelar</button></div>');
+    $('#trackForm').addEventListener('submit', (ev) => { ev.preventDefault(); send({ t: 'party_set', track: $('#trackIn').value }); hidePanel(); }); $('#trackIn').focus();
+  });
   // ---- ajustes reales (se guardan aparte del perfil)
   const settings = { volume: 80, music: 50, vib: true, narrator: true, cb: 'none', subs: true, shake: true, flash: true, fps: false, narRate: 1 };
   try { Object.assign(settings, JSON.parse(localStorage.getItem('hoopstars.settings') || '{}')); } catch (e) { /* ignore */ }

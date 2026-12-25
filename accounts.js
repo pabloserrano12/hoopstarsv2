@@ -5,7 +5,8 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { createVisits } = require('./visits.js');
-const { createLeague } = require('./clones.js');
+const { createLeague, createIdentity } = require('./clones.js');
+const { createTracks } = require('./tracks.js');
 
 const env = (name) => String(process.env[name] || '').trim().replace(/^["']|["']$/g, '');
 const DAY = 86400, SESSION_TTL = 180 * DAY, RANK_TTL = 30 * DAY, PAIR_CAP = 5;
@@ -255,6 +256,8 @@ function createAccounts({ dataDir, leagueMinMatch }) {
     },
   };
   Object.assign(routes, createLeague({ store, allow, need, weekOf, minMatch: leagueMinMatch }));
+  const tracks = createTracks({ store, allow, need, identify: createIdentity(need) });
+  Object.assign(routes, tracks.routes);
   const PRIVATE = new Set(['GET profile', 'PUT profile', 'GET me', 'POST logout', 'POST logout-all', 'POST password', 'POST ranking-prize', 'GET stats']);
 
   function readJson(req) {
@@ -296,7 +299,7 @@ function createAccounts({ dataDir, leagueMinMatch }) {
   }
 
   if (process.env.RENDER && !store.remote) console.warn('AVISO: sin UPSTASH_REDIS_REST_URL/TOKEN las cuentas se pierden en cada despliegue.');
-  return { handle, userOfToken, recordMatch, ranking, history, addHistory, visits };
+  return { handle, userOfToken, recordMatch, ranking, history, addHistory, visits, track: tracks.load };
 }
 
 module.exports = { createAccounts, weekOf };

@@ -8,6 +8,15 @@ const Sim = require('./public/sim.js');
 
 const KEY = 'league:clones', TICKET_TTL = 86400, LOG_TTL = 30 * 86400, MATCH_MIN = 40000, FREE_CANCEL = 15000;
 
+// Quién es: la cuenta o, sin ella, este dispositivo.
+function createIdentity(need) {
+  return ({ user, device }) => {
+    const dev = /^[a-z0-9]{16,40}$/i.test(device || '') ? 'd:' + crypto.createHash('sha256').update(device).digest('hex').slice(0, 24) : '';
+    need(user || dev, 401, 'No se puede identificar este dispositivo.');
+    return { id: user ? 'u:' + user.username : dev, dev };
+  };
+}
+
 function createLeague({ store, allow, need, weekOf, minMatch = MATCH_MIN }) {
   let cache = null;
   async function all() {
@@ -44,12 +53,8 @@ function createLeague({ store, allow, need, weekOf, minMatch = MATCH_MIN }) {
     return { win, delta: me.r - before, r: me.r, up: League.divisionOf(me.r) - League.divisionOf(before) };
   }
 
-  // Quién es: la cuenta o, sin ella, este dispositivo. Al crear cuenta se conserva lo jugado sin ella.
-  function whoIs({ user, device }) {
-    const dev = /^[a-z0-9]{16,40}$/i.test(device || '') ? 'd:' + crypto.createHash('sha256').update(device).digest('hex').slice(0, 24) : '';
-    need(user || dev, 401, 'No se puede identificar este dispositivo.');
-    return { id: user ? 'u:' + user.username : dev, dev };
-  }
+  // Al crear cuenta se conserva lo jugado sin ella.
+  const whoIs = createIdentity(need);
   async function mine(ctx, body) {
     const { id, dev } = whoIs(ctx);
     let me = await store.hread(KEY, id);
@@ -111,4 +116,4 @@ function createLeague({ store, allow, need, weekOf, minMatch = MATCH_MIN }) {
     },
   };
 }
-module.exports = { createLeague };
+module.exports = { createLeague, createIdentity };

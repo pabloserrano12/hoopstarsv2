@@ -6,6 +6,8 @@ const path = require('path');
 const crypto = require('crypto');
 const Sim = require('./public/sim.js');
 const Football = require('./public/football.js');
+const World = require('./public/world.js');
+const Maker = require('./public/maker.js');
 const { createAccounts } = require('./accounts.js');
 
 const PORT = process.env.PORT || 3000;
@@ -169,6 +171,7 @@ const identity = (c) => (c.user ? 'u:' + c.user : c.gid ? 'g:' + c.gid : '');
 function rulesOf(set) {
   const mode = set.sport === 'crazy' ? Sim.resolveMode(set.crazy) || Sim.resolveMode('random') : '';
   const sport = mode ? Sim.MODES[mode].sport || 'basketball' : set.sport;
+  if (set.sport === 'court' && set.track) return { sport: 'basketball', mode: '', venue: set.track.venue, track: set.track };
   return { sport: sport === 'football' ? 'football' : 'basketball', mode, venue: Sim.resolveVenue(set.venue) };
 }
 const parties = new Map();
@@ -235,6 +238,14 @@ function handle(c, m) {
       if (m.fmt === 'elim' || m.fmt === 'liga') p.settings.fmt = m.fmt;
       if (m.mode === 1 || m.mode === 2) p.settings.mode = m.mode;
       if (['football', 'basketball', 'mixed', 'crazy'].includes(m.sport)) p.settings.sport = m.sport;
+      if (typeof m.track === 'string') { // jugar en una pista creada
+        accounts.track(m.track.trim().toUpperCase().slice(0, 8)).then((tr) => {
+          if (!tr) return c.send({ t: 'error', msg: 'No hay ninguna pista con ese código.' });
+          if (p.t && p.t.status === 'running') return;
+          p.settings.track = tr; p.settings.sport = 'court'; broadcastParty(p);
+        }).catch((e) => console.error('Pista:', e.message));
+        return;
+      }
       if (m.crazy === 'random' || Sim.resolveMode(m.crazy)) p.settings.crazy = m.crazy;
       if (m.venue === 'random' || Object.prototype.hasOwnProperty.call(Sim.VENUES, m.venue)) p.settings.venue = m.venue;
       if (p.settings.sport === 'mixed') p.settings.fmt = 'elim';
@@ -256,7 +267,7 @@ function handle(c, m) {
       const to = p.members.get(m.to | 0);
       if (!to || to === c || to.match || to.spec) return c.send({ t: 'error', msg: 'Ese jugador no está disponible.' });
       p.chal = { from: c.id, to: to.id, exp: Date.now() + 20000 };
-      to.send({ t: 'challenge', from: c.id, name: c.name, dur: durOf(p.settings.dur), sport: p.settings.sport, crazy: p.settings.crazy });
+      to.send({ t: 'challenge', from: c.id, name: c.name, dur: durOf(p.settings.dur), sport: p.settings.sport, crazy: p.settings.crazy, track: p.settings.sport === 'court' && p.settings.track ? p.settings.track.name : '' });
       c.send({ t: 'toast', msg: 'Reto enviado a ' + to.name + '.' });
       break;
     }
@@ -405,7 +416,7 @@ function startMatch(a, b, o) {
     info,
   };
   m.g = engine.createGame({
-    duration: o.dur, mode: m.mode, players: m.info, intro: true,
+    duration: o.dur, mode: m.mode, players: m.info, intro: true, ...(o.track ? { rules: Maker.rules(o.track), world: World.create(Maker.spec(o.track).world) } : {}),
     // El fútbol añade su cuenta atrás de 3 s a la presentación.
     countdown: Sim.introSeconds(conns.length) + (sport === 'football' ? 3 : 0), introSeconds: Sim.introSeconds(conns.length),
   });
@@ -617,7 +628,7 @@ function startTourney(p) {
   const mode = p.settings.mode === 2 ? 2 : 1;
   const entries = [];
   const teams = {};
-  const selectedSport = ['football', 'basketball', 'mixed', 'crazy'].includes(p.settings.sport) ? p.settings.sport : 'basketball';
+  const selectedSport = ['football', 'basketball', 'mixed', 'crazy', 'court'].includes(p.settings.sport) ? p.settings.sport : 'basketball';
   const t = { fmt: selectedSport === 'mixed' ? 'elim' : p.settings.fmt, mode, sport: selectedSport, teams, status: 'running', names: {}, rounds: [], round: -1, champion: null, dur: durOf(p.settings.dur), table: null, nextAt: 0, totalRounds: 0, roundSports: [] };
   if (mode === 2) {
     for (let i = 0; i + 1 < members.length; i += 2) {
@@ -639,9 +650,9 @@ function startTourney(p) {
   t.totalRounds = t.fmt === 'elim' ? Math.ceil(Math.log2(Math.max(2, entries.length))) : t.rounds.length;
   p.settings.fmt = t.fmt;
   p.t = t;
-  t.rules = { sport: selectedSport, crazy: p.settings.crazy, venue: p.settings.venue };
-  const sportLabel = t.sport === 'crazy' ? 'de modos locos' : t.sport === 'mixed' ? 'mixto (rondas alternas y final de baloncesto)' : (t.sport === 'football' ? 'fútbol' : 'baloncesto');
-  sys(p, '¡Empieza el torneo ' + (t.sport === 'crazy' || t.sport === 'mixed' ? '' : 'de ') + sportLabel + ' ' + (mode === 2 ? '2v2' : '1v1') + '! (' + (t.fmt === 'elim' ? 'eliminatoria' : 'liga') + ')');
+  t.rules = { sport: selectedSport, crazy: p.settings.crazy, venue: p.settings.venue, track: p.settings.track };
+  const sportLabel = t.sport === 'court' ? 'en la pista «' + p.settings.track.name + '»' : t.sport === 'crazy' ? 'de modos locos' : t.sport === 'mixed' ? 'mixto (rondas alternas y final de baloncesto)' : (t.sport === 'football' ? 'fútbol' : 'baloncesto');
+  sys(p, '¡Empieza el torneo ' + (t.sport === 'crazy' || t.sport === 'mixed' || t.sport === 'court' ? '' : 'de ') + sportLabel + ' ' + (mode === 2 ? '2v2' : '1v1') + '! (' + (t.fmt === 'elim' ? 'eliminatoria' : 'liga') + ')');
   runRound(p, 0);
 }
 
@@ -690,7 +701,7 @@ function runRound(p, idx) {
       continue;
     }
     const m = startMatch([...sideA, ...sideB], null, {
-      kind: 'tourney', party: p, dur: t.dur, sport: roundSport, mode: rules.mode, venue: rules.venue,
+      kind: 'tourney', party: p, dur: t.dur, sport: roundSport, mode: rules.mode, venue: rules.venue, track: rules.track,
       label: (t.fmt === 'elim' ? 'Ronda ' : 'Jornada ') + (idx + 1) + ' · ' + (rules.mode ? Sim.MODES[rules.mode].name : roundSport === 'football' ? 'Fútbol' : 'Baloncesto'),
       onEnd: (winSlot, sc) => { recordResult(p, t, slot, winSlot, sc); roundCheck(p, idx); },
     });

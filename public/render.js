@@ -1149,6 +1149,21 @@
 
   // El aro vibra como un muelle tras cada golpe: `rim` guarda su ángulo y velocidad.
   const rimOf = (k) => R.fx.rim[k];
+  // Pista quieta para miniaturas y para el editor. `part`: 'court' (solo el fondo) o 'items' (aros y objetos).
+  R.drawStage = function (ctx, spec, t, cw, ch, part) {
+    const keep = Object.assign({}, view), hoops = HOOPS, hy = HOOP_Y, info = [{ team: 0 }, { team: 1 }];
+    Object.assign(view, { pad: 0, right: 0, cw, ch, px: 1, s: cw / W, VW: W, VH: H, yo: 0, fx: W / 2, portrait: false });
+    const h = Sim.hoopsOf(spec.rules, t); HOOPS = h.hoops; HOOP_Y = h.y;
+    ctx.save(); ctx.setTransform(cw / W, 0, 0, ch / H, 0, 0);
+    if (part !== 'items') { ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip(); R.drawCourt(ctx, t, info, spec.venue, ''); }
+    if (part !== 'court') {
+      const w = World.create(spec.world); for (const it of w.items) { if (it.mv) { it.x = it.ox + Math.sin(t * it.mv.sp) * it.mv.dx; it.y = it.oy + Math.sin(t * it.mv.sp + 0.9) * it.mv.dy; } if (it.k === 'laser') it.on = t % 4.2 > 3.1 || !part ? 1 : 0; }
+      const s = { wd: w.view(), rl: spec.rules, p: [] };
+      R.drawHoopBack(ctx, 0); R.drawHoopBack(ctx, 1); window.WorldArt.under(ctx, s, t); R.drawHoopFront(ctx, 0, 0); R.drawHoopFront(ctx, 1, 0); window.WorldArt.over(ctx, s, t);
+      if (spec.rules.dark) { ctx.fillStyle = 'rgba(2,3,16,.55)'; ctx.fillRect(0, 0, W, H); }
+    }
+    ctx.restore(); Object.assign(view, keep); HOOPS = hoops; HOOP_Y = hy; if (part !== 'items') crowdSignature = '';
+  };
   R.drawHoopBack = function (ctx, k, broken) {
     const h = HOOPS[k], big = h.ix !== DEF_HOOPS[k].ix && Math.abs(h.ix - h.ex) > 60, top = HOOP_Y - (big ? 140 : 90), bot = HOOP_Y + 40;
     // poste
