@@ -125,6 +125,7 @@ server.on('upgrade', (req, socket) => {
   const accept = crypto.createHash('sha1').update(key + GUID).digest('base64');
   socket.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ' + accept + '\r\n\r\n');
   const c = new Conn(socket);
+  c.info = { ip: String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || socket.remoteAddress || '', country: req.headers['cf-ipcountry'], agent: req.headers['user-agent'] };
   c.send({ t: 'welcome', id: c.id, online: conns.size });
   lobbyDirty = true;
 });
@@ -176,13 +177,14 @@ let nextMatch = 1;
 
 function handle(c, m) {
   switch (m.t) {
-    case 'hello': c.gid = /^[a-z0-9]{16,40}$/i.test(m.gid) ? m.gid : ''; profile(c, m); if (c.party) broadcastParty(c.party); break;
-    case 'profile': profile(c, m); if (c.party) broadcastParty(c.party); break;
+    case 'hello': c.gid = /^[a-z0-9]{16,40}$/i.test(m.gid) ? m.gid : ''; profile(c, m); accounts.visits.enter(c, Object.assign({ zone: m.zone }, c.info)); if (c.party) broadcastParty(c.party); break;
+    case 'played': accounts.visits.played(c); break;
+    case 'profile': profile(c, m); if (c.visit) c.visit.name = c.name; if (c.party) broadcastParty(c.party); break;
     case 'ping': break;
     case 'auth': { // vincula la conexión a una cuenta (para el ranking)
       const seq = ++c.authSeq;
       c.user = '';
-      accounts.userOfToken(m.token).then((u) => { if (u && seq === c.authSeq) c.user = u.username; }).catch(() => {});
+      accounts.userOfToken(m.token).then((u) => { if (u && seq === c.authSeq) { c.user = u.username; if (c.visit) c.visit.user = c.user; } }).catch(() => {});
       break;
     }
     case 'in': {
@@ -468,6 +470,7 @@ function stopSpectating(c) {
 }
 
 function disconnect(c) {
+  accounts.visits.leave(c);
   lobbyDirty = true;
   leaveQueue(c);
   leaveMatch(c);
@@ -727,5 +730,7 @@ function finishTourney(p, champId) {
 // ---------------------------------------------------------------- inicio
 if (require.main === module) {
   server.listen(PORT, '0.0.0.0', () => console.log('HoopStars V2 listening on port ' + PORT));
+  // Render avisa antes de apagar: se guardan las visitas en curso.
+  process.once('SIGTERM', () => { accounts.visits.flush().finally(() => process.exit(0)); });
 }
 module.exports = { server };

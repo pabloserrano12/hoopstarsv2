@@ -1056,6 +1056,32 @@
       '<button class="btn primary" data-act="' + (app.screen === 'party' ? 'party-shop-close' : 'close-modal') + '">' + (app.screen === 'party' ? 'Volver a la party' : 'Cerrar') + '</button></div></div>');
     const g2 = $('#modal .shop-grid'); if (g2) g2.scrollTop = prevScroll;
   }
+  // ------------------------------------------- panel de visitas (código ESTADISTICAS)
+  const DEVICES = { movil: 'Móvil', tablet: 'Tablet', ordenador: 'Ordenador' };
+  function placeName(p) {
+    if (!p || p === '?') return 'Sin datos';
+    if (p.length === 2) { try { return String.fromCodePoint(...[...p].map((c) => 127397 + c.charCodeAt(0))) + ' ' + new Intl.DisplayNames('es', { type: 'region' }).of(p); } catch (e) { return p; } }
+    return 'Zona ' + p.split('/').pop().replace(/_/g, ' ');
+  }
+  const spent = (s) => (s < 60 ? s + ' s' : s < 3600 ? Math.round(s / 60) + ' min' : Math.floor(s / 3600) + ' h ' + Math.round(s % 3600 / 60) + ' min');
+  async function openStats() {
+    if (!app.account) { toast('Inicia sesión con tu cuenta y vuelve a poner el código.'); return; }
+    let d; try { d = await api('account/stats'); } catch (e) { toast(e.message); return; }
+    const days = d.days, today = days[13], week = days.slice(7), max = Math.max(1, ...days.map((x) => x.people)), T = d.total;
+    const sum = (k) => week.reduce((n, x) => n + x[k], 0);
+    const num = (v, label, cls) => '<div class="' + (cls || '') + '"><b>' + v + '</b><small>' + label + '</small></div>';
+    const top = (prefix, name) => Object.entries(T).filter(([k]) => k.startsWith(prefix)).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, n]) => '<li><span>' + esc(name(k.slice(2))) + '</span><b>' + n + '</b></li>').join('') || '<li>Todavía nada</li>';
+    const when = (t) => new Date(t).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    const row = (v, on) => '<tr><td' + (on ? ' class="on">● Ahora' : '>' + when(v.at)) + '</td><td>' + esc(v.u || v.n) + (v.u && v.u === d.owner ? ' (tú)' : v.f ? ' <mark>nuevo</mark>' : '') + '</td><td>' + esc(placeName(v.p)) + '</td><td>' + (DEVICES[v.d] || '') + '</td><td>' + spent(v.s) + '</td><td>' + v.m + '</td></tr>';
+    const rows = d.online.map((v) => row(v, true)).concat(d.log.map((v) => row(v, false))).join('');
+    if (d.claimed) toast('Listo: este panel es solo de tu cuenta.');
+    showPanel('<div class="panel stats-panel real-emoji"><h2>Visitas a tu juego</h2>' +
+      '<div class="sv-nums">' + num(d.online.length, 'jugando ahora', 'live') + num(today.people, 'personas hoy') + num(sum('fresh'), 'nuevas en 7 días') + num(sum('matches'), 'partidos en 7 días') + num(T.new || 0, 'personas en total') + num(T.visits ? spent(Math.round((T.seconds || 0) / T.visits)) : '—', 'por visita') + '</div>' +
+      '<h3>Personas cada día</h3><div class="sv-bars">' + days.map((x) => '<div><span>' + (x.people || '') + '</span><i style="height:' + x.people / max * 72 + '%"></i><small>' + +x.day.slice(8) + '/' + +x.day.slice(5, 7) + '</small></div>').join('') + '</div>' +
+      '<div class="sv-two"><div><h3>De dónde son</h3><ul>' + top('p:', placeName) + '</ul></div><div><h3>Con qué juegan</h3><ul>' + top('d:', (k) => DEVICES[k] || k) + '</ul></div></div>' +
+      '<h3>Últimas visitas</h3><div class="sv-scroll"><table class="tbl sv-log"><tr><th>Cuándo</th><th>Quién</th><th>Desde</th><th>Aparato</th><th>Rato</th><th>Partidos</th></tr>' + rows + '</table></div>' +
+      '<div class="end-actions"><button class="btn" data-act="stats-refresh">Actualizar</button><button class="btn primary" data-act="close-modal">Cerrar</button></div></div>');
+  }
   function toggleUnlockCode() {
     const input = $('#hubCode');
     const code = input ? input.value.trim().toLowerCase() : '';
@@ -1068,6 +1094,7 @@
       toast(app.shop.booMode ? '¡GO BOOBIE!! Las gradas están cubiertas de carteles.' : 'Carteles desactivados.');
       input.value = ''; saveProfile(); renderMenu(); return;
     }
+    if (code === 'estadisticas' || code === 'estadísticas') { input.value = ''; openStats(); return; }
     if (code !== 'xxxx') { toast('Código no válido.'); return; }
     if (app.shop.unlockAll) {
       toast('Este código ya se ha canjeado.');
@@ -1168,7 +1195,7 @@
       let opened = false;
       ws.onopen = () => {
         opened = true; app.ws = ws; connP = null;
-        send({ t: 'hello', gid: app.gid, name: app.name, char: app.char, team: app.team, customBuild: app.buildMode === 'custom', build: app.build, animations: app.animations, customization: app.customization });
+        send({ t: 'hello', zone: Intl.DateTimeFormat().resolvedOptions().timeZone, gid: app.gid, name: app.name, char: app.char, team: app.team, customBuild: app.buildMode === 'custom', build: app.build, animations: app.animations, customization: app.customization });
         sendAuth();
         setStatus('Conectado');
         clearInterval(pingT); pingT = setInterval(() => send({ t: 'ping' }), 20000);
@@ -1433,6 +1460,7 @@
 
   // ------------------------------------------------------------ durante el partido
   function beginMatch(count) {
+    send({ t: 'played' });
     app.tally = Sim.newTally(count); app.rec = Replay.recorder(); app.replay = null; app.endInfo = null; app.h2h = null;
     app.skipEnd = false; app.skipText = ''; app.introSeen = false; app.beatT = 0; app.hintT = 0; app.emoteAt = 0;
     R.quiet = 0; $('#gameControls').classList.add('faded'); $('#emoteWheel').classList.add('hidden');
@@ -2018,6 +2046,7 @@
       case 'career-open': exitToMenu(); setMenuPage('career'); break;
       case 'rank-tab': app.rankTab = el.dataset.tab; renderGoals(); break;
       case 'rank-prize': claimPrize(); break;
+      case 'stats-refresh': openStats(); break;
       case 'emotes': $('#emoteWheel').classList.toggle('hidden'); break;
       case 'emote': doEmote(+el.dataset.i); $('#emoteWheel').classList.add('hidden'); break;
       case 'fullscreen': toggleFullscreen(); break;

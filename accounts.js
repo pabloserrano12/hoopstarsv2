@@ -4,6 +4,7 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const { createVisits } = require('./visits.js');
 
 const env = (name) => String(process.env[name] || '').trim().replace(/^["']|["']$/g, '');
 const DAY = 86400, SESSION_TTL = 180 * DAY, RANK_TTL = 30 * DAY, PAIR_CAP = 5;
@@ -33,6 +34,9 @@ function upstashStore(url, token) {
       for (let i = 0; i < flat.length; i += 2) out[flat[i]] = Number(flat[i + 1]);
       return out;
     },
+    // Lista con lo más nuevo primero y un máximo de elementos.
+    async push(key, value, max, ttl) { await run('LPUSH', key, JSON.stringify(value)); await run('LTRIM', key, 0, max - 1); await run('EXPIRE', key, ttl); },
+    async list(key, n) { return ((await run('LRANGE', key, 0, n - 1)) || []).map((v) => JSON.parse(v)); },
   };
 }
 
@@ -63,6 +67,8 @@ function fileStore(dir) {
     async del(key) { delete db.kv[key]; save(); },
     async hincr(key, field, n) { const h = db.h[key] || (db.h[key] = {}); h[field] = (h[field] || 0) + n; save(); return h[field]; },
     async hgetall(key) { return Object.assign({}, db.h[key]); },
+    async push(key, value, max) { const e = live(key); db.kv[key] = { v: [value].concat(e ? e.v : []).slice(0, max), exp: 0 }; save(); },
+    async list(key, n) { const e = live(key); return e ? e.v.slice(0, n) : []; },
   };
 }
 
@@ -94,6 +100,8 @@ function createAccounts({ dataDir }) {
     list.push(now); hits.set(key, list); return true;
   }
   setInterval(() => { const old = Date.now() - 3600000; for (const [k, v] of hits) if (!v.some((t) => t > old)) hits.delete(k); }, 600000).unref();
+
+  const visits = createVisits({ store, dayOf: madridDay, allow });
 
   class Fail extends Error { constructor(status, message) { super(message); this.status = status; } }
   const need = (ok, status, message) => { if (!ok) throw new Fail(status, message); };
@@ -214,6 +222,14 @@ function createAccounts({ dataDir }) {
       need(await store.set('prize:' + prize.week + ':' + user.username, 1, { nx: true, ttl: RANK_TTL }), 409, 'Ese premio ya está cobrado.');
       return prize;
     },
+    // Panel de visitas: solo para el dueño, que es la primera cuenta que lo abre (o STATS_OWNER).
+    'GET stats': async ({ user }) => {
+      const fixed = normalizeUsername(env('STATS_OWNER'));
+      let owner = fixed || await store.get('stats:owner'), claimed = false;
+      if (!owner) { claimed = await store.set('stats:owner', user.username, { nx: true }); owner = claimed ? user.username : await store.get('stats:owner'); }
+      need(owner === user.username, 403, 'Este panel es solo para el dueño del juego.');
+      return Object.assign({ claimed, owner }, await visits.report());
+    },
     'GET me': async ({ user }) => info(user),
     'POST logout': async ({ token: t }) => { await store.del('sess:' + sha(t)); return { ok: true }; },
     'POST logout-all': async ({ user }) => { user.sv++; await saveUser(user); return { token: await session(user) }; },
@@ -227,7 +243,7 @@ function createAccounts({ dataDir }) {
       return { token: await session(user) };
     },
   };
-  const PRIVATE = new Set(['GET profile', 'PUT profile', 'GET me', 'POST logout', 'POST logout-all', 'POST password', 'POST ranking-prize']);
+  const PRIVATE = new Set(['GET profile', 'PUT profile', 'GET me', 'POST logout', 'POST logout-all', 'POST password', 'POST ranking-prize', 'GET stats']);
 
   function readJson(req) {
     return new Promise((resolve, reject) => {
@@ -268,7 +284,7 @@ function createAccounts({ dataDir }) {
   }
 
   if (process.env.RENDER && !store.remote) console.warn('AVISO: sin UPSTASH_REDIS_REST_URL/TOKEN las cuentas se pierden en cada despliegue.');
-  return { handle, userOfToken, recordMatch, ranking, history, addHistory };
+  return { handle, userOfToken, recordMatch, ranking, history, addHistory, visits };
 }
 
 module.exports = { createAccounts, weekOf };

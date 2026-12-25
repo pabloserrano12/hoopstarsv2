@@ -23,6 +23,7 @@ jobs:
           node --check public/render.js
           node --check public/xmas.js
           node --check public/pass.js
+          node --check visits.js
           node --check public/goals.js
           node --check public/career.js
           node --check public/replay.js

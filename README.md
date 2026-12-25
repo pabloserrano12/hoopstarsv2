@@ -136,6 +136,10 @@ Todo el arte y los sonidos se generan por código; no se usa ningún recurso del
 - **Ranking semanal**: puntos (3 por ganar, 1 por jugar), victorias, triples, mates y tapones en partidos online entre cuentas distintas (máx. 5 al día contra el mismo rival). Los tres primeros por puntos cobran 1000, 500 y 250 monedas. Se reinicia los lunes (hora de España).
 - **Logros**: metas a largo plazo con monedas y títulos exclusivos.
 
+## Visitas
+
+El código `estadisticas` de la tienda abre un panel con quién entra, desde qué país, cuándo, cuánto rato y con qué aparato (`visits.js`). Solo lo ve una cuenta: la primera que lo abre o la que diga la variable `STATS_OWNER`. No se guarda la IP; el detalle de cada visita se borra a los 90 días sin actividad y como mucho se guardan 300.
+
 ## Cuentas (variables de entorno)
 
 Sin ellas el juego funciona, pero las cuentas se guardan en un archivo local (Render gratis lo borra en cada despliegue).

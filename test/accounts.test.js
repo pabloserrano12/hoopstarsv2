@@ -19,6 +19,9 @@ function command([op, key, ...args]) {
   if (op === 'SET') { if (args.includes('NX') && redis.has(key)) return null; redis.set(key, args[0]); return 'OK'; }
   if (op === 'DEL') { redis.delete(key); return 1; }
   if (op === 'HINCRBY') { const h = redis.get(key) || {}; h[args[0]] = (h[args[0]] || 0) + Number(args[1]); redis.set(key, h); return h[args[0]]; }
+  if (op === 'LPUSH') { redis.set(key, [args[0]].concat(redis.get(key) || [])); return 1; }
+  if (op === 'LTRIM') { redis.set(key, (redis.get(key) || []).slice(args[0], Number(args[1]) + 1)); return 'OK'; }
+  if (op === 'LRANGE') return (redis.get(key) || []).slice(args[0], Number(args[1]) + 1);
   if (op === 'HGETALL') return Object.entries(redis.get(key) || {}).flat().map(String);
   return 1;
 }
@@ -76,6 +79,25 @@ async function scenario(remote) {
   assert.deepStrictEqual(await accounts.addHistory('u:pablo', 'g:abc', 1), [2, 1]);
   assert.deepStrictEqual(await accounts.history('g:abc', 'u:pablo'), [1, 2]);
   assert.strictEqual(await accounts.history('u:pablo', ''), null);
+
+  // Panel de visitas: se lo queda la primera cuenta que lo abre y nadie más entra.
+  const other = (await call('account/register', { username: 'cotilla', password: 'secreto1' })).token;
+  assert.strictEqual((await call('account/stats')).http, 401);
+  const conn = { gid: 'a'.repeat(32), name: 'Ana', user: '' }, tab = { gid: 'a'.repeat(32), name: 'Ana' }, from = { ip: '1.2.3.4', country: 'ES', agent: 'iPhone Mobile' };
+  accounts.visits.enter(conn, from); accounts.visits.enter(tab, from); accounts.visits.played(conn); accounts.visits.played(conn); accounts.visits.leave(tab);
+  await new Promise((r) => setTimeout(r, 300));
+  const panel = await call('account/stats', null, token);
+  assert.strictEqual(panel.claimed, true);
+  assert.strictEqual((await call('account/stats', null, other)).http, 403);
+  assert.strictEqual((await call('account/stats', null, token)).claimed, false);
+  assert.deepStrictEqual(panel.online.map((v) => [v.n, v.p, v.d, v.m, v.f]), [['Ana', 'ES', 'movil', 1, 1]]);
+  accounts.visits.leave(conn); await accounts.visits.flush();
+  accounts.visits.enter({ gid: 'a'.repeat(32), name: 'Ana' }, from); await accounts.visits.flush();
+  const after = await call('account/stats', null, token), today = after.days[13];
+  assert.deepStrictEqual([today.people, today.fresh, today.visits, today.matches], [1, 1, 2, 1]);
+  assert.deepStrictEqual(after.log.map((v) => v.f), [0, 1]);
+  assert.strictEqual(after.total['p:ES'], 1);
+  assert.ok(!JSON.stringify(after).includes('1.2.3.4') && !JSON.stringify(after).includes('a'.repeat(32)), 'ni IP ni código secreto');
 
   if (!remote) { // sobrevive a un reinicio
     const again = createAccounts({ dataDir: dir });
