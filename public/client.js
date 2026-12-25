@@ -174,6 +174,8 @@
       if (app.buildMode === 'custom' && !app.shop.owned.includes('builds:my-build')) app.buildMode = 'preset';
     } catch (e) { /* ignore */ }
     if (!app.name) app.name = 'Jugador' + (100 + Math.floor(Math.random() * 900));
+    // Las pruebas de Claude entran con ?claude y salen con ese nombre en el panel de visitas.
+    if (new URLSearchParams(location.search).has('claude')) app.name = 'claude';
     R.setMuted(app.muted);
     // Código secreto de este dispositivo: permite llevar el historial entre amigos sin cuenta.
     try { app.gid = localStorage.getItem('hoopstars.gid') || ''; if (!app.gid) { app.gid = [...crypto.getRandomValues(new Uint8Array(16))].map((n) => n.toString(16).padStart(2, '0')).join(''); localStorage.setItem('hoopstars.gid', app.gid); } } catch (e) { /* sin almacenamiento no hay historial */ }
@@ -271,6 +273,7 @@
         if (e.status === 401) setToken('');
       }
     }
+    app.restored = true;
     renderMenu(); renderAccount(); refreshRanking();
   }
   function logoutAccount(clearProfile) {
@@ -507,6 +510,24 @@
   window.addEventListener('resize', fit);
 
   // -------------------------------------------------------------------- menú
+  // Recordatorio de la portada: ponerse nombre y entrar con cuenta. Se puede cerrar hasta la próxima visita.
+  function renderHomeHint() {
+    const box = $('#homeHint'); if (!box || !app.restored) return; // hasta saber si hay sesión, nada
+    const noName = /^Jugador\d*$/.test(app.name || 'Jugador'), noAccount = !app.account && !app.accountToken;
+    const state = app.hintClosed || (!noName && !noAccount) ? '' : (noName ? 'n' : '') + (noAccount ? 'c' : '');
+    if (box.dataset.state === state) return;
+    box.dataset.state = state; box.classList.toggle('hidden', !state);
+    box.innerHTML = !state ? '' : '<button class="hint-close" type="button" data-act="hint-close" aria-label="Cerrar">✕</button>' +
+      (noName ? '<b>👋 ¿Cómo te llamas?</b><form id="hintForm"><input id="hintName" maxlength="14" placeholder="Tu apodo" autocomplete="off" aria-label="Tu apodo"><button class="btn small primary" type="submit">Guardar</button></form>' : '') +
+      (noAccount ? '<b>' + (noName ? 'Y no pierdas tu progreso' : '💾 No pierdas tu progreso') + '</b><div class="hint-row"><button class="btn small" type="button" data-act="account-login">Iniciar sesión</button><button class="btn small" type="button" data-act="account-register">Crear cuenta</button></div>' : '') +
+      '<small>Usa un apodo, no tu nombre real. El creador del juego ve tu apodo, tu país y cuándo juegas.</small>';
+  }
+  $('#homeHint').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const name = $('#hintName').value.trim().slice(0, 14);
+    if (!name) { $('#hintName').focus(); return; }
+    app.name = name; saveProfile(); renderMenu(); toast('¡Hola, ' + name + '!');
+  });
   function renderMenu() {
     $('#nameIn').value = app.name;
     const accountBar = $('#accountBar');
@@ -515,6 +536,7 @@
         ? '<span class="account-name">👤 ' + esc(app.account.username) + '</span><button class="btn small ghost" data-act="account-open">Mi cuenta</button>'
         : '<button class="btn small" data-act="account-register">Crear cuenta</button><button class="btn small ghost" data-act="account-login">Iniciar sesión</button>';
     }
+    renderHomeHint();
     renderHub();
     renderPass();
     $('#muteBtn').textContent = app.muted ? '🔇 Sonido' : '🔊 Sonido';
@@ -2089,6 +2111,7 @@
       case 'career-open': exitToMenu(); setMenuPage('career'); break;
       case 'rank-tab': app.rankTab = el.dataset.tab; renderGoals(); break;
       case 'rank-prize': claimPrize(); break;
+      case 'hint-close': app.hintClosed = true; renderHomeHint(); break;
       case 'stats-refresh': openStats(); break;
       case 'stats-tab': app.statsTab = el.dataset.tab; renderStats(); break;
       case 'emotes': $('#emoteWheel').classList.toggle('hidden'); break;
