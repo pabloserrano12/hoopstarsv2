@@ -851,3 +851,24 @@ body.xmas .mode-tile::before, body.xmas .home-card::before { content: ""; positi
 .mine-item span { font-size: 11px; font-weight: 800; color: var(--dim); }
 #passPv { display: block; width: min(100%, 280px); margin: 0 auto 8px; }
 @media (max-width: 520px) { .menu-nav { gap: 2px; } .menu-nav-btn { min-width: 0; padding: 9px 2px; font-size: 12px; letter-spacing: 0; } }
+
+/* Mi cuenta y Retos */
+.acc-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); text-align: left; }
+.acc-row small { display: block; color: var(--dim); font-size: 12px; }
+.acc-row b { overflow-wrap: anywhere; }
+.acc-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.acc-actions .btn { margin: 0; }
+.acc-note { color: var(--dim); font-size: 13px; margin: 6px 0; }
+.acc-note.warn { color: var(--accent2); }
+#goalsBody { display: grid; gap: 14px; }
+.ladder, .rank { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
+.ladder li, .rank li { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 10px; text-align: left; }
+.ladder li span { width: 24px; text-align: center; font-weight: 900; }
+.ladder li small, .rank li span { margin-left: auto; color: var(--dim); white-space: nowrap; }
+.ladder li.done { opacity: .6; }
+.ladder li.now, .rank li.me { border-color: var(--accent); }
+.ladder li.locked b { color: var(--dim); }
+.ladder li.boss b { color: var(--bad); }
+.rank { counter-reset: r; }
+.rank li::before { counter-increment: r; content: counter(r) "º"; font-weight: 900; color: var(--accent2); }
+@media (max-width: 520px) { .menu-nav { flex-wrap: wrap; } }

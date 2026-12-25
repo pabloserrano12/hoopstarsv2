@@ -6,6 +6,7 @@ const path = require('path');
 const crypto = require('crypto');
 const Sim = require('./public/sim.js');
 const Football = require('./public/football.js');
+const { createAccounts } = require('./accounts.js');
 
 const PORT = process.env.PORT || 3000;
 const DUR_OVERRIDE = +process.env.DUR_OVERRIDE || 0; // solo para pruebas
@@ -16,104 +17,13 @@ const MIME = {
 };
 
 const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(__dirname, 'data');
-const USERS_FILE = path.join(DATA_DIR, 'accounts.json');
-if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
-let accounts = { users: {}, sessions: {} };
-try {
-  if (fs.existsSync(USERS_FILE)) accounts = Object.assign(accounts, JSON.parse(fs.readFileSync(USERS_FILE, 'utf8')));
-} catch (e) {
-  console.error('Could not read account database:', e.message);
-}
-function saveAccounts() {
-  const temp = USERS_FILE + '.tmp';
-  fs.writeFileSync(temp, JSON.stringify(accounts));
-  fs.renameSync(temp, USERS_FILE);
-}
-const normalizeUsername = (value) => clean(value, 24).toLowerCase();
-function hashPassword(password, salt) {
-  salt = salt || crypto.randomBytes(16).toString('hex');
-  const hash = crypto.scryptSync(String(password), salt, 64).toString('hex');
-  return { salt, hash };
-}
-function verifyPassword(password, stored) {
-  if (!stored || !stored.salt || !stored.hash) return false;
-  try {
-    const actual = crypto.scryptSync(String(password), stored.salt, 64);
-    const expected = Buffer.from(stored.hash, 'hex');
-    return expected.length === actual.length && crypto.timingSafeEqual(actual, expected);
-  } catch (e) { return false; }
-}
-function jsonResponse(res, status, value) {
-  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-  res.end(JSON.stringify(value));
-}
-function readJson(req, callback) {
-  let body = '';
-  req.on('data', (chunk) => {
-    body += chunk;
-    if (body.length > 65536) { req.destroy(); }
-  });
-  req.on('end', () => {
-    try { callback(null, body ? JSON.parse(body) : {}); }
-    catch (e) { callback(e); }
-  });
-}
-function authUser(req) {
-  const header = req.headers.authorization || '';
-  const token = header.startsWith('Bearer ') ? header.slice(7) : '';
-  const username = token && accounts.sessions[token];
-  return username ? accounts.users[username] : null;
-}
-function publicProfile(account) {
-  return { username: account.username, profile: account.profile || {} };
-}
+const accounts = createAccounts({ dataDir: DATA_DIR });
 
 // ------------------------------------------------------------------ HTTP
 const server = http.createServer((req, res) => {
   const url = decodeURIComponent((req.url || '/').split('?')[0]);
   if (url === '/healthz') { res.writeHead(200, { 'Content-Type': 'text/plain' }); res.end('ok'); return; }
-  if (url === '/api/account/register' && req.method === 'POST') {
-    return readJson(req, (err, body) => {
-      if (err) return jsonResponse(res, 400, { error: 'Datos inválidos.' });
-      const username = normalizeUsername(body.username);
-      const password = String(body.password || '');
-      if (!/^[a-z0-9_-]{3,24}$/.test(username)) return jsonResponse(res, 400, { error: 'El nombre debe tener 3-24 caracteres: letras, números, _ o -.' });
-      if (password.length < 4 || password.length > 100) return jsonResponse(res, 400, { error: 'La contraseña debe tener entre 4 y 100 caracteres.' });
-      if (accounts.users[username]) return jsonResponse(res, 409, { error: 'Ese nombre de usuario ya existe.' });
-      const passwordData = hashPassword(password);
-      const token = crypto.randomBytes(32).toString('hex');
-      const account = { username, password: passwordData, profile: body.profile || {}, createdAt: Date.now() };
-      accounts.users[username] = account;
-      accounts.sessions[token] = username;
-      saveAccounts();
-      return jsonResponse(res, 201, Object.assign({ token }, publicProfile(account)));
-    });
-  }
-  if (url === '/api/account/login' && req.method === 'POST') {
-    return readJson(req, (err, body) => {
-      if (err) return jsonResponse(res, 400, { error: 'Datos inválidos.' });
-      const username = normalizeUsername(body.username);
-      const account = accounts.users[username];
-      if (!account || !verifyPassword(String(body.password || ''), account.password)) return jsonResponse(res, 401, { error: 'Nombre o contraseña incorrectos.' });
-      const token = crypto.randomBytes(32).toString('hex');
-      accounts.sessions[token] = username;
-      saveAccounts();
-      return jsonResponse(res, 200, Object.assign({ token }, publicProfile(account)));
-    });
-  }
-  if (url === '/api/account/profile') {
-    const account = authUser(req);
-    if (!account) return jsonResponse(res, 401, { error: 'Sesión no válida.' });
-    if (req.method === 'GET') return jsonResponse(res, 200, publicProfile(account));
-    if (req.method === 'PUT') {
-      return readJson(req, (err, body) => {
-        if (err) return jsonResponse(res, 400, { error: 'Perfil inválido.' });
-        account.profile = body.profile && typeof body.profile === 'object' ? body.profile : {};
-        saveAccounts();
-        return jsonResponse(res, 200, publicProfile(account));
-      });
-    }
-  }
+  if (accounts.handle(req, res, url)) return;
   let file = path.normalize(path.join(PUBLIC, url === '/' ? 'index.html' : url));
   if (!file.startsWith(PUBLIC)) { res.writeHead(403); res.end('403'); return; }
   fs.readFile(file, (err, data) => {
@@ -145,6 +55,7 @@ class Conn {
     this.id = nextConn++;
     this.name = 'Jugador'; this.char = 0; this.team = 0; this.animations = Sim.normalizeAnimations();
     this.customBuild = false; this.build = Sim.normalizeBuild(); this.customization = Sim.normalizeCustomization();
+    this.user = ''; this.authSeq = 0;
     this.party = null; this.match = null; this.slot = -1; this.spec = null; this.queued = false;
     this.msgCount = 0; this.msgWin = Date.now();
     conns.set(this.id, this);
@@ -247,6 +158,12 @@ function handle(c, m) {
     case 'hello': profile(c, m); if (c.party) broadcastParty(c.party); break;
     case 'profile': profile(c, m); if (c.party) broadcastParty(c.party); break;
     case 'ping': break;
+    case 'auth': { // vincula la conexión a una cuenta (para el ranking)
+      const seq = ++c.authSeq;
+      c.user = '';
+      accounts.userOfToken(m.token).then((u) => { if (u && seq === c.authSeq) c.user = u.username; }).catch(() => {});
+      break;
+    }
     case 'in': {
       const mt = c.match;
       if (mt && !mt.ended && c.slot >= 0) {
@@ -426,7 +343,7 @@ function startMatch(a, b, o) {
   const engine = sport === 'football' ? Football : Sim;
   const m = {
     id: nextMatch++, sport, engine, kind: o.kind, label: o.label, dur: o.dur, party: o.party || null, onEnd: o.onEnd || null,
-    conns, specs: new Set(), ended: false, endSent: false, rematch: new Set(), teamSize,
+    conns, users: conns.map((c) => c.user), threes: conns.map(() => 0), specs: new Set(), ended: false, endSent: false, rematch: new Set(), teamSize,
     info,
   };
   m.g = engine.createGame({
@@ -445,6 +362,11 @@ function endMatch(m, winSlot, forfeit) {
   if (m.ended) return;
   m.ended = true;
   const sc = m.g.scores.slice();
+  // Ranking semanal: solo partidos online terminados (sin abandonos) entre cuentas distintas.
+  if (!forfeit) {
+    const played = m.info.map((p, i) => ({ user: m.users[i], side: p.side, threes: m.threes[i] }));
+    accounts.recordMatch(played, winSlot).catch((e) => console.error('Ranking:', e.message));
+  }
   const msg = { t: 'match_end', mid: m.id, winner: winSlot, sc, forfeit: !!forfeit, kind: m.kind, label: m.label, sport: m.sport, players: m.info };
   for (const c of m.conns) if (c && c.alive && c.match === m) c.send(msg);
   for (const c of m.specs) { c.send(msg); c.spec = null; }
@@ -508,6 +430,7 @@ setInterval(() => {
 function broadcastSnaps() {
   for (const m of matches.values()) {
     if (m.ended) continue;
+    for (const e of m.g.ev) if (e.e === 'score' && e.three && m.threes[e.scorer] != null) m.threes[e.scorer]++;
     const s = m.engine.snapshot(m.g);
     s.t2 = 's';
     const str = JSON.stringify({ t: 'snap', mid: m.id, s });

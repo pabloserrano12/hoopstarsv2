@@ -15,6 +15,9 @@
     item('pet', 'penguin', 'Pingüino'), item('pet', 'reindeer', 'Reno'), item('pet', 'dragon', 'Dragón bebé'),
     item('hat', 'elf', 'Gorro de elfo'), item('hat', 'halo', 'Halo'), item('hat', 'crown', 'Corona'),
     item('title', 'triple', 'Rey del triple'), item('title', 'legend', 'Leyenda T1'),
+    // Premios de logros, modo carrera y ranking semanal.
+    item('title', 'unstoppable', 'Imparable'), item('title', 'sniper', 'Francotirador'), item('title', 'hammer', 'El Martillo'), item('title', 'wall', 'La Muralla'),
+    item('title', 'fortress', 'Cerrojo'), item('title', 'career', 'Campeón'), item('title', 'weekly', 'Nº1 de la semana'),
     item('frame', 'ice', 'Marco de hielo'), item('frame', 'gold', 'Marco dorado'),
     item('court', 'aurora', 'Pista aurora boreal'),
     // Solo salen en el cofre del día 7.

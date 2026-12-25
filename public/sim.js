@@ -1451,6 +1451,9 @@
     1: { react: 0.2, range: [190, 330], pS: 0.5, pB: 0.3, pF: 0.05 },
     2: { react: 0.11, range: [220, 400], pS: 1.0, pB: 0.6, pF: 0.15 },
     3: { react: 0.06, range: [250, 430], pS: 1.8, pB: 0.9, pF: 0.3 },
+    // Solo en el modo carrera.
+    4: { react: 0.045, range: [260, 440], pS: 2.4, pB: 0.95, pF: 0.4 },
+    5: { react: 0.03, range: [280, 450], pS: 3.0, pB: 1.0, pF: 0.45 },
   };
 
   function newAI(level) {

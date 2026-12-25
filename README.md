@@ -123,3 +123,19 @@ render.yaml        Configuración para Render
 ```
 
 Todo el arte y los sonidos se generan por código; no se usa ningún recurso del juego original.
+
+## Retos
+
+- **Modo carrera**: 10 rivales cada vez más duros, con dos jefes. Cada uno da monedas la primera vez que lo ganas; el último, además, un título.
+- **Ranking semanal**: victorias y triples en partidos online entre cuentas distintas (máx. 5 al día contra el mismo rival). Se reinicia los lunes (hora de España).
+- **Logros**: metas a largo plazo con monedas y títulos exclusivos.
+
+## Cuentas (variables de entorno)
+
+Sin ellas el juego funciona, pero las cuentas se guardan en un archivo local (Render gratis lo borra en cada despliegue) y no hay correos.
+
+| Variable | De dónde sale |
+|---|---|
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | upstash.com → base de datos Redis → REST API |
+| `BREVO_API_KEY` | brevo.com → SMTP & API → API Keys |
+| `MAIL_FROM` | remitente verificado en Brevo |

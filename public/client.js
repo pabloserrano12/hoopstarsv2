@@ -90,7 +90,7 @@
     customization: Sim.normalizeCustomization(),
     shopCategory: 'uniforms', shopCallKind: 'two',
     rewardGuard: null,
-    saved: Sim.normalizeSavedPlayers(), slot: null, pass: Pass.normalize(), matchStats: Pass.emptyStats(), lastXp: 0,
+    saved: Sim.normalizeSavedPlayers(), slot: null, pass: Pass.normalize(), matchStats: Pass.emptyStats(), lastXp: 0, progress: Goals.normalize(), server: null, me: null,
   };
 
   function normalizeShop(value) {
@@ -120,6 +120,10 @@
     }
     if (me < 0 || (!online && L && L.training)) return;
     const s = app.matchStats;
+    if (event.e === 'score' && event.dunk && info && info[event.scorer] && info[me]) {
+      const sideOf = (i) => (info[i].side != null ? info[i].side : i);
+      if (sideOf(event.scorer) !== sideOf(me)) s.dunked = (s.dunked || 0) + 1;
+    }
     if (event.e === 'score' && event.scorer === me) { if (event.goal) s.goals++; else { s.baskets++; if (event.three) s.threes++; if (event.dunk) s.dunks++; } }
     if ((event.e === 'block' && event.p === me) || (event.e === 'dunk_block' && event.blocker === me)) s.blocks++;
   }
@@ -138,6 +142,10 @@
     app.shop.stats.matches++;
     if (won) app.shop.stats.wins++;
     app.shop.coins += won ? 120 : 45;
+    const L = app.mode === 'local' ? app.local : null;
+    const fresh = Goals.applyMatch(app.progress, { win: won, sport: (L ? L.sport : app.sport), stats: app.matchStats, hard: !!(L && L.diff >= 3), online: app.mode === 'online' });
+    for (const a of fresh) giveGoalReward(a);
+    if (fresh.length) setTimeout(() => toast('🏅 Logro: ' + fresh.map((a) => a.name).join(' · ')), 2600);
     const gained = Pass.applyMatch(app.pass, { win: won, sport: app.sport === 'football' || (app.local && app.mode === 'local' && app.local.sport === 'football') ? 'football' : 'basketball', stats: app.matchStats }, today());
     app.matchStats = Pass.emptyStats(); app.lastXp = gained.xp;
     if (gained.done.length || gained.firstWin) toast((gained.firstWin ? '¡Primera victoria del día: XP doble! ' : '') + (gained.done.length ? '✅ Misión: ' + gained.done.join(' · ') : ''));
@@ -161,6 +169,7 @@
       app.saved = Sim.normalizeSavedPlayers(p.saved);
       app.slot = validSlot(p.slot);
       app.pass = Pass.normalize(p.pass); dropUnowned();
+      app.progress = Goals.normalize(p.progress, app.shop.stats);
       if (app.buildMode === 'custom' && !app.shop.owned.includes('builds:my-build')) app.buildMode = 'preset';
     } catch (e) { /* ignore */ }
     if (!app.name) app.name = 'Jugador' + (100 + Math.floor(Math.random() * 900));
@@ -168,7 +177,7 @@
   }
   function saveProfile() {
     const customBuild = app.buildMode === 'custom';
-    try { localStorage.setItem('hoopstars.profile', JSON.stringify({ name: app.name, char: app.char, team: app.team, sport: app.sport, buildMode: app.buildMode, build: app.build, animations: app.animations, muted: app.muted, shop: app.shop, customization: app.customization, saved: app.saved, slot: app.slot, pass: app.pass })); } catch (e) { /* ignore */ }
+    try { localStorage.setItem('hoopstars.profile', JSON.stringify({ name: app.name, char: app.char, team: app.team, sport: app.sport, buildMode: app.buildMode, build: app.build, animations: app.animations, muted: app.muted, shop: app.shop, customization: app.customization, saved: app.saved, slot: app.slot, pass: app.pass, progress: app.progress })); } catch (e) { /* ignore */ }
     send({ t: 'profile', name: app.name, char: app.char, team: app.team, customBuild, build: app.build, animations: app.animations, customization: app.customization });
     syncAccountProfile();
     updateSlotBar();
@@ -178,7 +187,7 @@
     return {
       name: app.name, char: app.char, team: app.team, sport: app.sport,
       buildMode: app.buildMode, build: app.build, animations: app.animations, muted: app.muted,
-      shop: app.shop, customization: app.customization, saved: app.saved, slot: app.slot, pass: app.pass,
+      shop: app.shop, customization: app.customization, saved: app.saved, slot: app.slot, pass: app.pass, progress: app.progress,
     };
   }
   let accountSyncT = null;
@@ -194,7 +203,7 @@
         });
         if (response.status === 401) logoutAccount(false);
       } catch (e) { /* The server profile may sync when connection is restored. */ }
-    }, 300);
+    }, 1000);
   }
   function applyAccountProfile(profile) {
     if (!profile || typeof profile !== 'object') return;
@@ -210,76 +219,247 @@
     // Cuentas antiguas sin ranuras: se conservan las de este dispositivo.
     if (profile.saved) { app.saved = Sim.normalizeSavedPlayers(profile.saved); app.slot = validSlot(profile.slot); }
     if (profile.pass) app.pass = Pass.normalize(profile.pass);
+    app.progress = Goals.normalize(profile.progress, app.shop.stats);
     dropUnowned();
     if (app.buildMode === 'custom' && !app.shop.owned.includes('builds:my-build')) app.buildMode = 'preset';
     app.customization = Sim.normalizeCustomization(profile.customization);
     R.setMuted(app.muted);
     try { localStorage.setItem('hoopstars.profile', JSON.stringify(accountProfileData())); } catch (e) { /* ignore */ }
   }
-  async function restoreAccount() {
-    app.accountToken = '';
-    try { app.accountToken = localStorage.getItem('hoopstars.account.token') || ''; } catch (e) { /* ignore */ }
-    if (!app.accountToken) return;
+  // ------------------------------------------------------------ cuenta
+  async function api(path, body, method) {
+    let response, data;
     try {
-      const response = await fetch('/api/account/profile', { headers: { Authorization: 'Bearer ' + app.accountToken } });
-      if (!response.ok) { logoutAccount(false); return; }
-      const data = await response.json();
-      app.account = { username: data.username };
-      applyAccountProfile(data.profile);
-      renderMenu();
-    } catch (e) { /* Keep the local profile if the account server is unavailable. */ }
+      response = await fetch('/api/' + path, {
+        method: method || (body ? 'POST' : 'GET'),
+        headers: Object.assign(body ? { 'Content-Type': 'application/json' } : {}, app.accountToken ? { Authorization: 'Bearer ' + app.accountToken } : {}),
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      data = await response.json();
+    } catch (e) { throw new Error('No hay conexión con el servidor.'); }
+    if (!response.ok) { const err = new Error(data.error || 'Algo ha fallado.'); err.status = response.status; throw err; }
+    return data;
+  }
+  const sendAuth = () => send({ t: 'auth', token: app.accountToken || '' });
+  function setToken(token) {
+    app.accountToken = token || '';
+    try { if (token) localStorage.setItem('hoopstars.account.token', token); else localStorage.removeItem('hoopstars.account.token'); } catch (e) { /* ignore */ }
+    sendAuth();
+  }
+  function setMe(data) {
+    app.account = { username: data.username };
+    app.me = { username: data.username, createdAt: data.createdAt, email: data.email || '', pendingEmail: data.pendingEmail || '' };
+  }
+  function signedIn(data) {
+    setToken(data.token);
+    setMe(data);
+    applyAccountProfile(data.profile);
+    renderMenu(); renderAccount(); refreshRanking();
+  }
+  async function restoreAccount() {
+    try { app.server = await api('account/status'); } catch (e) { /* ignore */ }
+    try { app.accountToken = localStorage.getItem('hoopstars.account.token') || ''; } catch (e) { /* ignore */ }
+    if (app.accountToken) {
+      try {
+        const data = await api('account/profile');
+        setMe(data); applyAccountProfile(data.profile); sendAuth();
+      } catch (e) {
+        // Solo se cierra la sesión si el servidor la rechaza; si está caído se conserva.
+        if (e.status === 401) setToken('');
+      }
+    }
+    renderMenu(); renderAccount(); refreshRanking();
   }
   function logoutAccount(clearProfile) {
-    app.account = null;
-    app.accountToken = '';
-    try { localStorage.removeItem('hoopstars.account.token'); } catch (e) { /* ignore */ }
+    app.account = null; app.me = null;
+    setToken('');
     if (clearProfile) {
       try { localStorage.removeItem('hoopstars.profile'); } catch (e) { /* ignore */ }
       loadProfile();
     }
-    renderMenu();
+    renderMenu(); renderAccount(); refreshRanking();
+  }
+
+  const field = (id, label, type, auto, extra) => '<label>' + label + '<input id="' + id + '" type="' + type + '" autocomplete="' + auto + '" ' + (extra || '') + ' required></label>';
+  // Formulario en ventana. onSubmit devuelve el aviso a mostrar; si falla, se queda abierto.
+  function formPanel(title, note, fields, button, onSubmit, footer) {
+    showPanel('<div class="panel account-panel"><h2>' + title + '</h2>' + (note ? '<p class="account-note">' + note + '</p>' : '') +
+      '<form id="accountForm">' + fields + '<button class="btn primary" type="submit">' + button + '</button></form>' +
+      (footer || '') + '<button class="btn ghost" data-act="close-modal">Cancelar</button></div>');
+    const form = $('#accountForm');
+    form.onsubmit = async (event) => {
+      event.preventDefault();
+      const submit = form.querySelector('button[type="submit"]');
+      submit.disabled = true;
+      const value = (id) => { const el = form.querySelector('#' + id); return el ? el.value : ''; };
+      try {
+        const message = await onSubmit(value);
+        if (message) toast(message);
+      } catch (e) { toast(e.message); submit.disabled = false; }
+    };
   }
   function openAccount(mode) {
     const register = mode === 'register';
-    showPanel(
-      '<div class="panel account-panel"><h2>' + (register ? 'Crear cuenta' : 'Iniciar sesión') + '</h2>' +
-      '<p class="account-note">Recuerda tu contraseña: sin correo no se puede recuperar.</p>' +
-      '<form id="accountForm">' +
-      '<label>Nombre de usuario<input id="accountName" maxlength="24" autocomplete="username" required></label>' +
-      '<label>Contraseña<input id="accountPassword" type="password" maxlength="100" autocomplete="' + (register ? 'new-password' : 'current-password') + '" required></label>' +
-      '<button class="btn primary" type="submit">' + (register ? 'Crear cuenta' : 'Entrar') + '</button>' +
-      '</form><button class="btn ghost" data-act="close-modal">Cancelar</button></div>'
-    );
-    setTimeout(() => {
-      const form = $('#accountForm');
-      if (!form) return;
-      form.onsubmit = async (event) => {
-        event.preventDefault();
-        const username = $('#accountName').value.trim();
-        const password = $('#accountPassword').value;
-        const submit = form.querySelector('button[type="submit"]');
-        submit.disabled = true;
-        try {
-          const response = await fetch('/api/account/' + (register ? 'register' : 'login'), {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ username, password, profile: accountProfileData() }),
-          });
-          const data = await response.json();
-          if (!response.ok) throw new Error(data.error || 'No se pudo acceder a la cuenta.');
-          app.account = { username: data.username };
-          app.accountToken = data.token;
-          try { localStorage.setItem('hoopstars.account.token', app.accountToken); } catch (e) { /* ignore */ }
-          applyAccountProfile(data.profile);
-          hidePanel();
-          toast(register ? 'Cuenta creada y perfil guardado.' : 'Sesión iniciada.');
-          renderMenu();
-        } catch (e) {
-          toast(e.message);
-          submit.disabled = false;
-        }
-      };
-    }, 0);
+    formPanel(register ? 'Crear cuenta' : 'Iniciar sesión',
+      register ? 'Después añade tu correo en Ajustes → Mi cuenta para poder recuperarla.' : '',
+      field('accountName', register ? 'Nombre de usuario' : 'Usuario o correo', 'text', 'username', 'maxlength="' + (register ? 24 : 120) + '"') +
+      field('accountPassword', 'Contraseña' + (register ? ' (mínimo 6 caracteres)' : ''), 'password', register ? 'new-password' : 'current-password', 'maxlength="100"' + (register ? ' minlength="6"' : '')),
+      register ? 'Crear cuenta' : 'Entrar',
+      async (v) => {
+        const data = await api('account/' + (register ? 'register' : 'login'), { username: v('accountName').trim(), password: v('accountPassword'), profile: register ? accountProfileData() : undefined });
+        hidePanel(); signedIn(data);
+        return register ? 'Cuenta creada y perfil guardado.' : 'Sesión iniciada.';
+      }, register ? '' : '<button class="btn small ghost" data-act="account-forgot">¿Olvidaste tu contraseña?</button>');
+  }
+  function openForgot() {
+    formPanel('Recuperar cuenta', 'Te mandamos un código al correo que añadiste a tu cuenta.',
+      field('accountName', 'Usuario o correo', 'text', 'username', 'maxlength="120"'), 'Enviar código',
+      async (v) => {
+        const username = v('accountName').trim();
+        await api('account/forgot', { username });
+        openReset(username);
+        return 'Si la cuenta tiene correo, el código va de camino.';
+      });
+  }
+  function openReset(username) {
+    formPanel('Nueva contraseña', 'Escribe el código de 6 cifras del correo (mira también en spam). Caduca en 15 minutos.',
+      field('accountCode', 'Código', 'text', 'one-time-code', 'inputmode="numeric" maxlength="6"') +
+      field('accountPassword', 'Contraseña nueva', 'password', 'new-password', 'minlength="6" maxlength="100"'), 'Cambiar contraseña',
+      async (v) => {
+        const data = await api('account/reset', { username, code: v('accountCode'), password: v('accountPassword') });
+        hidePanel(); signedIn(data);
+        return 'Contraseña cambiada. Ya estás dentro.';
+      });
+  }
+  function openPasswordChange() {
+    formPanel('Cambiar contraseña', 'Se cerrará la sesión en tus otros dispositivos.',
+      field('accountCurrent', 'Contraseña actual', 'password', 'current-password', 'maxlength="100"') +
+      field('accountPassword', 'Contraseña nueva', 'password', 'new-password', 'minlength="6" maxlength="100"') +
+      field('accountRepeat', 'Repite la nueva', 'password', 'new-password', 'minlength="6" maxlength="100"'), 'Guardar',
+      async (v) => {
+        if (v('accountPassword') !== v('accountRepeat')) throw new Error('Las contraseñas nuevas no coinciden.');
+        const data = await api('account/password', { current: v('accountCurrent'), password: v('accountPassword') });
+        setToken(data.token); hidePanel();
+        return 'Contraseña cambiada.';
+      });
+  }
+  function openEmail() {
+    formPanel(app.me && app.me.email ? 'Cambiar correo' : 'Añadir correo', 'Solo se usa para recuperar tu cuenta.',
+      field('accountEmail', 'Correo', 'email', 'email', 'maxlength="120"') +
+      field('accountPassword', 'Tu contraseña', 'password', 'current-password', 'maxlength="100"'), 'Enviar código',
+      async (v) => {
+        setMe(await api('account/email', { email: v('accountEmail').trim(), password: v('accountPassword') }));
+        renderAccount(); openEmailCode();
+        return 'Código enviado.';
+      });
+  }
+  function openEmailCode() {
+    formPanel('Confirma tu correo', 'Escribe el código que hemos enviado a ' + esc(app.me.pendingEmail) + ' (mira también en spam).',
+      field('accountCode', 'Código', 'text', 'one-time-code', 'inputmode="numeric" maxlength="6"'), 'Confirmar',
+      async (v) => {
+        setMe(await api('account/email-verify', { code: v('accountCode') }));
+        renderAccount(); hidePanel();
+        return 'Correo confirmado.';
+      });
+  }
+  function removeEmail() {
+    formPanel('Quitar correo', 'Sin correo no podrás recuperar la cuenta si olvidas la contraseña.',
+      field('accountPassword', 'Tu contraseña', 'password', 'current-password', 'maxlength="100"'), 'Quitar',
+      async (v) => {
+        setMe(await api('account/email-remove', { password: v('accountPassword') }));
+        renderAccount(); hidePanel();
+        return 'Correo eliminado.';
+      });
+  }
+  async function logoutEverywhere() {
+    try { setToken((await api('account/logout-all', {})).token); toast('Cerradas las sesiones de tus otros dispositivos.'); }
+    catch (e) { toast(e.message); }
+  }
+  async function logoutHere() {
+    try { await api('account/logout', {}); } catch (e) { /* se cierra igualmente */ }
+    logoutAccount(false);
+    toast('Sesión cerrada. Tu perfil local sigue disponible.');
+  }
+  function renderAccount() {
+    const box = $('#accountCard');
+    if (!box) return;
+    const server = app.server || {};
+    const row = (label, value, buttons) => '<div class="acc-row"><div><small>' + label + '</small><b>' + value + '</b></div><div class="acc-actions">' + (buttons || '') + '</div></div>';
+    const btn = (act, text) => '<button class="btn small ghost" type="button" data-act="' + act + '">' + text + '</button>';
+    let html = '<div class="settings-group-title"><span>👤</span><div><b>Mi cuenta</b><small>Tu progreso, guardado y a salvo.</small></div></div>';
+    if (!app.account) {
+      html += '<p class="acc-note">No has iniciado sesión: tu progreso solo está en este dispositivo.</p><div class="acc-actions">' +
+        '<button class="btn primary" type="button" data-act="account-register">Crear cuenta</button>' + btn('account-login', 'Iniciar sesión') + btn('account-forgot', 'He olvidado la contraseña') + '</div>';
+    } else {
+      const me = app.me || {};
+      html += row('Usuario', esc(app.account.username)) +
+        row('Miembro desde', me.createdAt ? new Date(me.createdAt).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' }) : '—') +
+        row('Contraseña', '••••••••', btn('account-password', 'Cambiar')) +
+        row('Correo de recuperación', me.email ? esc(me.email) + ' ✔' : 'Sin correo', btn('account-email', me.email ? 'Cambiar' : 'Añadir') + (me.email ? btn('account-email-remove', 'Quitar') : ''));
+      if (me.pendingEmail) html += row('Pendiente de confirmar', esc(me.pendingEmail), btn('account-email-code', 'Poner código'));
+      html += '<div class="acc-actions">' + btn('account-sync', 'Sincronizar ahora') + btn('account-logout', 'Cerrar sesión') + btn('account-logout-all', 'Cerrar en otros dispositivos') + '</div>';
+    }
+    if (server.email === false) html += '<p class="acc-note warn">📭 La recuperación por correo todavía no está activada en el servidor.</p>';
+    if (server.persistent === false) html += '<p class="acc-note warn">⚠️ El servidor aún no guarda las cuentas de forma permanente: se pueden perder al actualizar el juego.</p>';
+    box.innerHTML = html;
+  }
+
+  // ------------------------------------------------------------- retos
+  function giveGoalReward(goal) {
+    app.shop.coins += goal.coins;
+    const key = 'title:' + goal.title;
+    if (goal.title && !app.pass.owned.includes(key)) app.pass.owned.push(key);
+  }
+  async function refreshRanking() {
+    try { app.ranking = await api('ranking'); } catch (e) { app.ranking = null; }
+    // El título de campeón dura la semana siguiente a ganar.
+    if (app.ranking && app.account) {
+      const key = 'title:weekly', has = app.pass.owned.includes(key);
+      if (app.ranking.champion && !has) { app.pass.owned.push(key); saveProfile(); toast('👑 ¡Ganaste el ranking de la semana pasada! Título desbloqueado.'); }
+      else if (!app.ranking.champion && has) { app.pass.owned = app.pass.owned.filter((k) => k !== key); dropUnowned(); saveProfile(); }
+    }
+    renderGoals();
+  }
+  function renderGoals() {
+    const box = $('#goalsBody');
+    if (!box) return;
+    const p = app.progress, stage = p.career, rival = Goals.CAREER[stage];
+    const ladder = Goals.CAREER.map((r, i) => '<li class="' + (i < stage ? 'done' : i === stage ? 'now' : 'locked') + (r.boss ? ' boss' : '') + '"><span>' + (i < stage ? '✔' : r.boss ? '★' : i + 1) + '</span><b>' + esc(r.name) + '</b><small>🪙 ' + r.coins + (r.title ? ' + título' : '') + '</small></li>').join('');
+    const career = '<div class="hub-panel"><h3>Modo carrera <small>(' + stage + '/' + Goals.CAREER.length + ')</small></h3>' +
+      (rival ? '<button class="btn primary" type="button" data-act="career-play">' + (rival.boss ? 'Jefe: ' : 'Jugar contra ') + esc(rival.name) + ' →</button>'
+        : '<p class="champ">🏆 ¡Has completado la carrera!</p><button class="btn" type="button" data-act="career-final">Volver a retar a EL REY</button>') +
+      '<ol class="ladder">' + ladder + '</ol></div>';
+    const list = (rows, unit) => rows.length ? '<ol class="rank">' + rows.map(([u, n]) => '<li' + (app.account && u === app.account.username ? ' class="me"' : '') + '><b>' + esc(u) + '</b><span>' + n + ' ' + unit + '</span></li>').join('') + '</ol>' : '<p class="acc-note">Nadie todavía. ¡Sé el primero!</p>';
+    const R2 = app.ranking;
+    const rank = '<div class="hub-panel"><h3>Ranking semanal</h3>' + (R2 ? '<p class="acc-note">⏳ Se reinicia en ' + R2.daysLeft + (R2.daysLeft === 1 ? ' día' : ' días') + ' (lunes). El nº1 se lleva el título exclusivo «Nº1 de la semana».</p>' +
+      '<h4>Victorias</h4>' + list(R2.wins, 'V') + '<h4>Triples</h4>' + list(R2.threes, '🏀') +
+      (R2.last.wins.length ? '<p class="acc-note">Campeón de la semana pasada: ' + esc(R2.last.wins.join(', ')) + '</p>' : '') +
+      '<p class="acc-note">' + (app.account ? 'Cuentan los partidos online terminados contra otras cuentas (máx. 5 al día contra el mismo rival).' : 'Inicia sesión para aparecer en el ranking.') + '</p>'
+      : '<p class="acc-note">No se puede cargar ahora mismo.</p>') + '<button class="btn small ghost" type="button" data-act="ranking-refresh">Actualizar</button></div>';
+    const goals = '<div class="hub-panel"><h3>Logros <small>(' + p.done.length + '/' + Goals.ACHIEVEMENTS.length + ')</small></h3>' + Goals.ACHIEVEMENTS.map((a) => {
+      const done = p.done.includes(a.id), value = Math.min(a.goal, p.stats[a.stat]);
+      return '<div class="mission' + (done ? ' done' : '') + '"><div><b>' + (done ? '🏅 ' : '') + esc(a.name) + '</b><span>' + value + '/' + a.goal + '</span></div><p class="acc-note">' + esc(a.text) + ' · 🪙 ' + a.coins + (a.title ? ' + título «' + esc(Pass.BY_KEY['title:' + a.title].name) + '»' : '') + '</p><div class="pass-bar"><i style="width:' + Math.round(value / a.goal * 100) + '%"></i></div></div>';
+    }).join('') + '</div>';
+    box.innerHTML = career + rank + goals;
+  }
+  function playCareer(stage) {
+    const r = Goals.CAREER[stage];
+    if (!r) return;
+    const team = r.team === app.team ? (r.team + 1) % TEAMS.length : r.team;
+    startLocal({ kind: 'career', stage, sport: 'basketball', size: 1, diff: r.diff, boost: r.boost, opp: Object.assign({}, randOpp(app.team), { name: r.name, team, char: r.char % CHARS.length }) });
+  }
+  function onCareerEnd(win, reward) {
+    const L = app.local, g = L.g, stage = L.opts.stage;
+    const beaten = win ? Goals.beat(app.progress, stage) : null;
+    if (beaten) { giveGoalReward({ coins: beaten.coins, title: beaten.title }); saveProfile(); }
+    const next = Goals.CAREER[app.progress.career];
+    showPanel('<div class="panel"><h2 class="' + (win ? 'win' : 'lose') + '">' + (win ? '¡Victoria!' : 'Derrota') + '</h2><div class="score">' + g.scores[0] + ' – ' + g.scores[1] + '</div>' +
+      '<p>' + esc(L.info[0].name) + ' vs ' + esc(L.info[1].name) + '</p><p class="match-reward">+🪙 ' + (reward + (beaten ? beaten.coins : 0)) + ' monedas</p>' +
+      (beaten && beaten.title ? '<p class="champ">🏆 ¡Carrera completada! Título «' + esc(Pass.BY_KEY['title:' + beaten.title].name) + '» desbloqueado.</p>' : '') +
+      (win && beaten && next ? '<button class="btn primary" data-act="career-play">Siguiente: ' + esc(next.name) + ' →</button>' : '') +
+      (!win ? '<button class="btn primary" data-act="local-rematch">Reintentar</button>' : '') +
+      '<button class="btn" data-act="exit-local">Salir al menú</button></div>');
+    renderGoals();
   }
   const myInfo = () => ({ name: app.name || 'Jugador', char: app.char, team: app.team, customBuild: app.buildMode === 'custom', build: app.build, animations: app.animations, customization: app.customization });
 
@@ -318,7 +498,7 @@
     const accountBar = $('#accountBar');
     if (accountBar) {
       accountBar.innerHTML = app.account
-        ? '<span class="account-name">👤 ' + esc(app.account.username) + '</span><button class="btn small" data-act="account-sync">Sincronizar</button><button class="btn small ghost" data-act="account-logout">Cerrar sesión</button>'
+        ? '<span class="account-name">👤 ' + esc(app.account.username) + '</span><button class="btn small ghost" data-act="account-open">Mi cuenta</button>'
         : '<button class="btn small" data-act="account-register">Crear cuenta</button><button class="btn small ghost" data-act="account-login">Iniciar sesión</button>';
     }
     renderHub();
@@ -975,6 +1155,7 @@
       ws.onopen = () => {
         opened = true; app.ws = ws; connP = null;
         send({ t: 'hello', name: app.name, char: app.char, team: app.team, customBuild: app.buildMode === 'custom', build: app.build, animations: app.animations, customization: app.customization });
+        sendAuth();
         setStatus('Conectado');
         clearInterval(pingT); pingT = setInterval(() => send({ t: 'ping' }), 20000);
         res();
@@ -1221,6 +1402,7 @@
     info = Sim.separateTeams(info);
     const countdown = sport === 'football' || o.training ? 3 : Sim.FIT_ENTRY_SECONDS + info.length * Sim.FIT_PLAYER_SECONDS;
     const g = engine.createGame({ duration: o.training ? 60 : 60, training: !!o.training, players: info, countdown, intro: !o.training });
+    if (o.boost && sport === 'basketball') g.players[1].stats = Object.fromEntries(Object.entries(g.players[1].stats).map(([k, v]) => [k, v * o.boost]));
     const ai = info.map((player, index) => index === 0 ? null : engine.newAI(o.training ? 0 : (o.diff || 2)));
     app.local = { g, ai, engine, sport, acc: 0, info, kind: o.kind, diff: o.diff, training: !!o.training, endShown: false, opts: Object.assign({}, o, { size, sport }), matchKey: 'local:' + Date.now() };
     app.matchStats = Pass.emptyStats(); app.mode = 'local'; app.match = null; app.you = 0; app.paused = false; app.ended = false; app.lastCd = null;
@@ -1255,6 +1437,7 @@
     R.sfx(win ? 'win' : 'lose');
     const reward = L.training ? 0 : rewardMatch(win, 'local:' + (L.matchKey || L.g.t));
     if (L.kind === 'tourney') { ltAfterMatch(win, g.scores.slice()); return; }
+    if (L.kind === 'career') { onCareerEnd(win, reward); return; }
     showPanel(endCardHTML(win, g.scores[0], g.scores[1], teamName(L.info, 0), teamName(L.info, 1), reward, L.sport === 'football'));
   }
   // Tarjeta de resultado de partido (estilo retransmisión): banda de resultado, marcador por equipos y premio.
@@ -1646,7 +1829,17 @@
       case 'account-register': openAccount('register'); break;
       case 'account-login': openAccount('login'); break;
       case 'account-sync': syncAccountProfile(); toast('Perfil sincronizado con la cuenta.'); break;
-      case 'account-logout': logoutAccount(false); toast('Sesión cerrada. Tu perfil local sigue disponible.'); break;
+      case 'account-logout': logoutHere(); break;
+      case 'account-logout-all': logoutEverywhere(); break;
+      case 'account-forgot': openForgot(); break;
+      case 'account-password': openPasswordChange(); break;
+      case 'account-email': openEmail(); break;
+      case 'account-email-code': openEmailCode(); break;
+      case 'account-email-remove': removeEmail(); break;
+      case 'account-open': setMenuPage('options'); break;
+      case 'career-play': playCareer(app.progress.career); break;
+      case 'career-final': playCareer(Goals.CAREER.length - 1); break;
+      case 'ranking-refresh': refreshRanking(); break;
       case 'mute': app.muted = !app.muted; R.setMuted(app.muted); saveProfile(); renderMenu(); if (app.screen === 'game' && !$('#overlay').classList.contains('hidden')) openPause(); break;
       case 'controls': showPanel(controlsHTML('close-modal')); break;
       case 'controls-game': showPanel(controlsHTML('pause-open')); break;
@@ -1726,7 +1919,7 @@
     if (menu) menu.scrollTop = 0;
   }
   function setMenuPage(page) {
-    const allowed = ['play', 'player', 'pass', 'options'];
+    const allowed = ['play', 'player', 'pass', 'goals', 'options'];
     if (!allowed.includes(page)) return;
     document.querySelectorAll('[data-menu-section]').forEach((section) => {
       section.classList.toggle('hidden', section.dataset.menuSection !== page);
@@ -1738,6 +1931,8 @@
     });
     if (page === 'play') setMenuSubpage('home');
     if (page === 'pass') renderPass();
+    if (page === 'goals') { renderGoals(); refreshRanking(); }
+    if (page === 'options') renderAccount();
     const menu = $('#menu');
     if (menu) menu.scrollTop = 0;
   }
