@@ -279,6 +279,7 @@
     }
     return out;
   }
+  const PASS_KEYS = ['ball', 'trail', 'celebration', 'pet', 'hat', 'title', 'frame', 'court'];
   function normalizeCustomization(value) {
     value = value && typeof value === 'object' ? value : {};
     return {
@@ -301,12 +302,14 @@
       identity: normalizeIdentity(value.identity),
       stands: normalizeStands(value.stands),
       fxColor: HEX.test(value.fxColor) ? value.fxColor.toLowerCase() : null,
+      // Objetos exclusivos del Hoop Pass ('' = ninguno).
+      ...Object.fromEntries(PASS_KEYS.map((key) => [key, /^[a-z]{1,16}$/.test(value[key]) ? value[key] : ''])),
     };
   }
 
   // Jugadores guardados: 5 ranuras con la apariencia, identidad y habilidades (no la grada ni las frases).
   const SAVED_SLOTS = 5;
-  const PLAYER_LOOK_KEYS = ['skin', 'hair', 'jersey', 'shorts', 'shoes', 'accent', 'special', 'hairStyle', 'face', 'identity', 'fxColor'];
+  const PLAYER_LOOK_KEYS = ['skin', 'hair', 'jersey', 'shorts', 'shoes', 'accent', 'special', 'hairStyle', 'face', 'identity', 'fxColor', 'ball', 'trail', 'celebration', 'pet', 'hat', 'title', 'frame', 'court'];
   function normalizePlayer(value) {
     if (!value || typeof value !== 'object') return null;
     const custom = normalizeCustomization(value.customization);
@@ -1510,7 +1513,7 @@
     ANIMATION_PACKS, HOOP_STYLES, SPECIAL_SAY, soccerBallRel, COMMENTARY_CALLS, SHOP_CATALOG, ANIMATION_OPTIONS, DEFAULT_ANIMATIONS, normalizeAnimations, animationPack, packAnimation, packMoment,
     BUILD_STATS, BUILD_POINTS, BUILD_MIN, BUILD_MAX, DEFAULT_BUILD, normalizeBuild, buildStats,
     DEFAULT_CUSTOMIZATION, normalizeCustomization, normalizeIdentity, normalizeStands, resolveTeam, jerseyNumber, separateTeams,
-    SAVED_SLOTS, normalizePlayer, normalizeSavedPlayers,
+    SAVED_SLOTS, PASS_KEYS, normalizePlayer, normalizeSavedPlayers,
     createGame, step, snapshot, PERSONAS, LINES, setInput, newAI, aiStep,
   };
 });

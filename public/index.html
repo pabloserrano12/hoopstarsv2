@@ -30,6 +30,7 @@
     <nav class="menu-nav" aria-label="Secciones principales">
       <button class="menu-nav-btn active" type="button" data-menu-page="play">Jugar</button>
       <button class="menu-nav-btn" type="button" data-menu-page="player">Mi jugador</button>
+      <button class="menu-nav-btn" type="button" data-menu-page="pass">🏆 Pase<i class="pass-dot hidden" id="passDot"></i></button>
       <button class="menu-nav-btn" type="button" data-menu-page="options">Ajustes</button>
     </nav>
 
@@ -100,6 +101,8 @@
           </div>
         </div>
       </section>
+
+      <section class="menu-page hidden" data-menu-section="pass"><div id="passBody"></div></section>
 
       <section class="menu-page hidden" data-menu-section="options">
         <div class="page-heading"><span>PREFERENCIAS</span><h2>Ajustes</h2><p>Configura HoopStars a tu gusto.</p></div>
@@ -225,9 +228,11 @@
 
 <script src="sim.js"></script>
 <script src="football.js"></script>
+<script src="pass.js"></script>
+<script src="cosmetics.js"></script>
 <script src="render.js"></script>
 <script src="xmas.js"></script>
 <script src="icons.js?v=1"></script>
-<script src="client.js?v=xxxx-1"></script>
+<script src="client.js?v=pass-1"></script>
 </body>
 </html>

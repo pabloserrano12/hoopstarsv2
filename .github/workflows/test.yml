@@ -22,6 +22,8 @@ jobs:
           node --check public/sim.js
           node --check public/render.js
           node --check public/xmas.js
+          node --check public/pass.js
+          node --check public/cosmetics.js
       - name: Run football simulation tests
         run: npm run test:football
 

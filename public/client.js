@@ -90,7 +90,7 @@
     customization: Sim.normalizeCustomization(),
     shopCategory: 'uniforms', shopCallKind: 'two',
     rewardGuard: null,
-    saved: Sim.normalizeSavedPlayers(), slot: null,
+    saved: Sim.normalizeSavedPlayers(), slot: null, pass: Pass.normalize(), matchStats: Pass.emptyStats(), lastXp: 0,
   };
 
   function normalizeShop(value) {
@@ -111,8 +111,21 @@
     }
     return { coins: Math.max(0, Math.floor(Number(value.coins) || 0)), owned, stats: normalizedStats, unlockAll: value.unlockAll === true, booMode: value.booMode === true };
   }
+  function recordPassEvent(event) {
+    const online = app.mode === 'online', L = app.local;
+    const me = online ? app.you : 0, info = online ? app.match && app.match.players : L && L.info;
+    if (event.e === 'score' && window.Cosmetics) {
+      const who = Number.isInteger(event.scorer) ? event.scorer : null;
+      if (who != null && info && info[who]) window.Cosmetics.celebrate(who, Sim.normalizeCustomization(info[who].customization));
+    }
+    if (me < 0 || (!online && L && L.training)) return;
+    const s = app.matchStats;
+    if (event.e === 'score' && event.scorer === me) { if (event.goal) s.goals++; else { s.baskets++; if (event.three) s.threes++; if (event.dunk) s.dunks++; } }
+    if ((event.e === 'block' && event.p === me) || (event.e === 'dunk_block' && event.blocker === me)) s.blocks++;
+  }
   function recordShopEvent(event) {
     if (!event) return;
+    recordPassEvent(event);
     let changed = false;
     if (event.e === 'score' && event.three) { app.shop.stats.threes++; changed = true; }
     if (event.e === 'score' && event.dunk) { app.shop.stats.dunks++; changed = true; }
@@ -125,6 +138,9 @@
     app.shop.stats.matches++;
     if (won) app.shop.stats.wins++;
     app.shop.coins += won ? 120 : 45;
+    const gained = Pass.applyMatch(app.pass, { win: won, sport: app.sport === 'football' || (app.local && app.mode === 'local' && app.local.sport === 'football') ? 'football' : 'basketball', stats: app.matchStats }, today());
+    app.matchStats = Pass.emptyStats(); app.lastXp = gained.xp;
+    if (gained.done.length || gained.firstWin) toast((gained.firstWin ? '¡Primera victoria del día: XP doble! ' : '') + (gained.done.length ? '✅ Misión: ' + gained.done.join(' · ') : ''));
     saveProfile();
     return won ? 120 : 45;
   }
@@ -144,6 +160,7 @@
       app.shop = normalizeShop(p.shop);
       app.saved = Sim.normalizeSavedPlayers(p.saved);
       app.slot = validSlot(p.slot);
+      app.pass = Pass.normalize(p.pass); dropUnowned();
       if (app.buildMode === 'custom' && !app.shop.owned.includes('builds:my-build')) app.buildMode = 'preset';
     } catch (e) { /* ignore */ }
     if (!app.name) app.name = 'Jugador' + (100 + Math.floor(Math.random() * 900));
@@ -151,16 +168,17 @@
   }
   function saveProfile() {
     const customBuild = app.buildMode === 'custom';
-    try { localStorage.setItem('hoopstars.profile', JSON.stringify({ name: app.name, char: app.char, team: app.team, sport: app.sport, buildMode: app.buildMode, build: app.build, animations: app.animations, muted: app.muted, shop: app.shop, customization: app.customization, saved: app.saved, slot: app.slot })); } catch (e) { /* ignore */ }
+    try { localStorage.setItem('hoopstars.profile', JSON.stringify({ name: app.name, char: app.char, team: app.team, sport: app.sport, buildMode: app.buildMode, build: app.build, animations: app.animations, muted: app.muted, shop: app.shop, customization: app.customization, saved: app.saved, slot: app.slot, pass: app.pass })); } catch (e) { /* ignore */ }
     send({ t: 'profile', name: app.name, char: app.char, team: app.team, customBuild, build: app.build, animations: app.animations, customization: app.customization });
     syncAccountProfile();
     updateSlotBar();
+    updatePassBadge();
   }
   function accountProfileData() {
     return {
       name: app.name, char: app.char, team: app.team, sport: app.sport,
       buildMode: app.buildMode, build: app.build, animations: app.animations, muted: app.muted,
-      shop: app.shop, customization: app.customization, saved: app.saved, slot: app.slot,
+      shop: app.shop, customization: app.customization, saved: app.saved, slot: app.slot, pass: app.pass,
     };
   }
   let accountSyncT = null;
@@ -191,6 +209,8 @@
     app.shop = normalizeShop(profile.shop);
     // Cuentas antiguas sin ranuras: se conservan las de este dispositivo.
     if (profile.saved) { app.saved = Sim.normalizeSavedPlayers(profile.saved); app.slot = validSlot(profile.slot); }
+    if (profile.pass) app.pass = Pass.normalize(profile.pass);
+    dropUnowned();
     if (app.buildMode === 'custom' && !app.shop.owned.includes('builds:my-build')) app.buildMode = 'preset';
     app.customization = Sim.normalizeCustomization(profile.customization);
     R.setMuted(app.muted);
@@ -302,6 +322,7 @@
         : '<button class="btn small" data-act="account-register">Crear cuenta</button><button class="btn small ghost" data-act="account-login">Iniciar sesión</button>';
     }
     renderHub();
+    renderPass();
     $('#muteBtn').textContent = app.muted ? '🔇 Sonido' : '🔊 Sonido';
     R.booMode = !!(app.shop && app.shop.booMode);
     const hn = $('#homeName'), hs = $('#homeStats');
@@ -473,6 +494,76 @@
   function rotControlsHTML() {
     return '<div class="rot-controls"><button type="button" class="mini" data-rot-step="-1" aria-label="Girar a la izquierda">⟲</button><button type="button" class="mini" data-rot-auto aria-label="Giro automático">⟳ auto</button><button type="button" class="mini" data-rot-step="1" aria-label="Girar a la derecha">⟳</button></div><small class="rot-hint">Arrastra para girar al personaje</small>';
   }
+  // ======================================================================= HOOP PASS
+  const today = () => Pass.dayKey(new Date());
+  function dropUnowned() {
+    for (const key of Sim.PASS_KEYS) if (app.customization[key] && !app.pass.owned.includes(key + ':' + app.customization[key])) app.customization[key] = '';
+  }
+  const rewardText = (r) => (r.coins ? '+' + r.coins + ' monedas' : r.xp ? '+' + r.xp + ' XP' : r.item.name);
+  const rewardArt = (r) => '<canvas class="pass-ico" width="120" height="120" data-reward="' + (r.coins ? 'coins' : r.xp ? 'xp' : r.chest ? 'chest' : r.item.key) + '"></canvas>';
+  function updatePassBadge() {
+    const dot = $('#passDot'); if (dot) dot.classList.toggle('hidden', !(Pass.canClaimDaily(app.pass, today()) || Pass.claimable(app.pass).length));
+  }
+  function renderPass() {
+    updatePassBadge();
+    const body = $('#passBody'); if (!body) return;
+    const pass = app.pass, day = today(), lvl = Pass.level(pass), open = Pass.seasonOpen(day), pending = Pass.claimable(pass);
+    const into = lvl >= Pass.LEVELS ? Pass.LEVEL_XP : pass.xp % Pass.LEVEL_XP;
+    const bar = (v, max) => '<div class="pass-bar"><i style="width:' + Math.min(100, v / max * 100) + '%"></i></div>';
+    const head = '<div class="hub-panel pass-head"><span>TEMPORADA 1 · ' + Pass.SEASON.name.toUpperCase() + '</span><h2>HOOP PASS</h2><p>' + (open ? '⏳ Quedan ' + Pass.daysLeft(day) + ' días' : 'Temporada terminada') + '</p>' +
+      '<div class="pass-level"><b>Nivel ' + lvl + '</b><span>' + (lvl >= Pass.LEVELS ? '¡Completado!' : into + ' / ' + Pass.LEVEL_XP + ' XP') + '</span></div>' + bar(into, Pass.LEVEL_XP) + '</div>';
+    const ready = Pass.canClaimDaily(pass, day), pos = (ready ? pass.streak : pass.streak - 1) % 7;
+    const days = Pass.CALENDAR.map((r, i) => '<div class="day' + (i < pos || (!ready && i === pos) ? ' done' : '') + (ready && i === pos ? ' today' : '') + '"><small>DÍA ' + (i + 1) + '</small>' + rewardArt(r) + '<b>' + (r.chest ? 'Cofre' : r.coins ? r.coins : r.xp + ' XP') + '</b></div>').join('');
+    const daily = '<div class="hub-panel"><h3>Recompensa diaria</h3><div class="days">' + days + '</div><button type="button" class="btn primary" data-pass="daily"' + (ready ? '' : ' disabled') + '>' + (ready ? '🎁 Reclamar' : '✓ Vuelve mañana') + '</button><p class="hint">Si fallas un día no pierdes el progreso. El cofre del día 7 trae un objeto que solo sale ahí.</p></div>';
+    const missions = '<div class="hub-panel"><h3>Misiones de hoy</h3>' + Pass.missionState(pass, day).map((m) => '<div class="mission' + (m.value >= m.goal ? ' done' : '') + '"><div><b>' + m.text + '</b><span>' + (m.value >= m.goal ? '✓ Completada' : m.value + '/' + m.goal + ' · +' + Pass.MISSION_XP + ' XP') + '</span></div>' + bar(m.value, m.goal) + '</div>').join('') + '<p class="hint">Primera victoria del día: XP doble en ese partido. El entrenamiento no da XP.</p></div>';
+    const track = Pass.TRACK.map((r, i) => {
+      const n = i + 1, reward = typeof r === 'string' ? { item: Pass.BY_KEY[r] } : r, claimed = pass.claimed.includes(n), can = pending.includes(n);
+      return '<div class="tier' + (claimed ? ' done' : can ? ' can' : ' locked') + (reward.item ? ' rare' : '') + '"><small>NIVEL ' + n + '</small>' + rewardArt(reward) + '<b>' + rewardText(reward) + '</b>' +
+        (can ? '<button type="button" class="btn small primary" data-pass="level" data-n="' + n + '">Reclamar</button>' : '<span>' + (claimed ? '✓' : '🔒') + '</span>') + '</div>';
+    }).join('');
+    const tiers = '<div class="hub-panel"><h3>Premios del pase</h3>' + (pending.length > 1 ? '<button type="button" class="btn primary" data-pass="all">Reclamar todo (' + pending.length + ')</button>' : '') + '<div class="tiers">' + track + '</div></div>';
+    const mine = Object.entries(Pass.SLOTS).map(([slot, label]) => {
+      const list = Pass.ITEMS.filter((it) => it.slot === slot && pass.owned.includes(it.key));
+      return list.length ? '<h4>' + label + '</h4><div class="mine">' + list.map((it) => '<button type="button" class="mine-item' + (app.customization[slot] === it.id ? ' on' : '') + '" data-pass="equip" data-key="' + it.key + '">' + rewardArt({ item: it }) + '<b>' + it.name + '</b><span>' + (app.customization[slot] === it.id ? '✓ Puesto' : 'Usar') + '</span></button>').join('') + '</div>' : '';
+    }).join('');
+    const own = '<div class="hub-panel"><h3>Mis exclusivos <small>(' + pass.owned.length + '/' + Pass.ITEMS.length + ')</small></h3><canvas id="passPv" width="320" height="340"></canvas>' + (mine || '<p class="hint">Aún no tienes ninguno. Reclama tu recompensa diaria y juega para subir de nivel.</p>') + '</div>';
+    const scroll = ($('#passBody .tiers') || {}).scrollLeft;
+    body.innerHTML = head + daily + missions + tiers + own;
+    for (const cv of body.querySelectorAll('.pass-ico')) {
+      const key = cv.dataset.reward;
+      Cosmetics.icon(cv, key === 'coins' ? { coins: 1 } : key === 'xp' ? { xp: 1 } : key === 'chest' ? { chest: 1 } : Pass.BY_KEY[key]);
+    }
+    const tr = body.querySelector('.tiers'); tr.scrollLeft = scroll != null ? scroll : Math.max(0, ((pending[0] || lvl + 1) - 1) * 118 - 40);
+  }
+  function takeReward(r) {
+    if (!r) return;
+    if (r.coins) app.shop.coins += r.coins;
+    toast('🎁 ' + rewardText(r) + (r.item ? ' — ¡ya puedes usarlo!' : ''));
+    R.sfx('win');
+  }
+  function passAction(el) {
+    const a = el.dataset.pass;
+    if (a === 'daily') takeReward(Pass.claimDaily(app.pass, today()));
+    else if (a === 'level') takeReward(Pass.claimLevel(app.pass, +el.dataset.n));
+    else if (a === 'all') { const list = Pass.claimable(app.pass); for (const n of list) { const r = Pass.claimLevel(app.pass, n); if (r.coins) app.shop.coins += r.coins; } toast('🎁 ' + list.length + ' premios reclamados.'); R.sfx('win'); }
+    else if (a === 'equip') { const it = Pass.BY_KEY[el.dataset.key]; app.customization[it.slot] = app.customization[it.slot] === it.id ? '' : it.id; }
+    saveProfile(); renderMenu();
+  }
+  document.addEventListener('click', (e) => { const el = e.target.closest && e.target.closest('[data-pass]'); if (el && !el.disabled) passAction(el); });
+  function drawPassPreview(t) {
+    const cv = $('#passPv'); if (!cv || !cv.offsetParent) return;
+    const look = app.customization;
+    R.drawPreview(cv, app.char, app.team, t, app.animations, look, { angle: 0.4 });
+    const ctx = cv.getContext('2d');
+    if (look.pet) Cosmetics.pet(ctx, look.pet, 265, 305, t, -1, 1.7);
+    if (look.ball || look.trail) {
+      const pts = Array.from({ length: 10 }, (_, i) => { const u = t * 2 - (9 - i) * 0.12; return { x: 55 + Math.sin(u) * 25, y: 150 + Math.cos(u * 1.3) * 60 }; }), head = pts[9];
+      if (look.trail) Cosmetics.trail(ctx, look.trail, pts, 1.2);
+      ctx.save(); ctx.translate(head.x, head.y); if (!Cosmetics.ball(ctx, look.ball, 18, t)) { ctx.fillStyle = '#f58220'; ctx.beginPath(); ctx.arc(0, 0, 18, 0, Math.PI * 2); ctx.fill(); } ctx.restore();
+    }
+    if (look.title || look.frame) Cosmetics.nameTag(ctx, app.name || 'Jugador', 160, 36, look, 1.3);
+  }
+
   // ======================================================================= JUGADORES GUARDADOS
   function validSlot(i) { return Number.isInteger(i) && app.saved[i] ? i : null; }
   const currentPlayer = () => Sim.normalizePlayer({ name: app.name, char: app.char, team: app.team, buildMode: app.buildMode, build: app.build, animations: app.animations, customization: app.customization });
@@ -941,7 +1032,7 @@
   // ----------------------------------------------------------- partida online
   function startOnlineMatch(m) {
     hidePanel();
-    app.mode = 'online'; app.match = m; app.sport = m.sport === 'football' ? 'football' : 'basketball'; app.you = m.you;
+    app.matchStats = Pass.emptyStats(); app.mode = 'online'; app.match = m; app.sport = m.sport === 'football' ? 'football' : 'basketball'; app.you = m.you;
     updateGameControls(); updateTouch(); app.snap = null; app.disp = null; app.ended = false; app.paused = false;
     app.local = null; app.lastIn = ''; app.lastCd = null;
     R.resetFx(); resetInputs();
@@ -1132,7 +1223,7 @@
     const g = engine.createGame({ duration: o.training ? 60 : 60, training: !!o.training, players: info, countdown, intro: !o.training });
     const ai = info.map((player, index) => index === 0 ? null : engine.newAI(o.training ? 0 : (o.diff || 2)));
     app.local = { g, ai, engine, sport, acc: 0, info, kind: o.kind, diff: o.diff, training: !!o.training, endShown: false, opts: Object.assign({}, o, { size, sport }), matchKey: 'local:' + Date.now() };
-    app.mode = 'local'; app.match = null; app.you = 0; app.paused = false; app.ended = false; app.lastCd = null;
+    app.matchStats = Pass.emptyStats(); app.mode = 'local'; app.match = null; app.you = 0; app.paused = false; app.ended = false; app.lastCd = null;
     updateGameControls(); updateTouch();
     R.resetFx(); resetInputs();
     showScreen('game');
@@ -1172,7 +1263,7 @@
     return '<div class="panel end-card ' + (win ? 'is-win' : 'is-lose') + '">' +
       '<div class="end-banner"><span class="end-kicker">' + (football ? 'FÚTBOL' : 'BALONCESTO') + ' · FINAL</span><h2>' + (win ? '¡VICTORIA!' : 'DERROTA') + '</h2></div>' +
       '<div class="end-score"><div class="end-team me"><span>' + esc(n0) + '</span><b>' + s0 + '</b></div><div class="end-vs">' + Icons.svg(ico) + '</div><div class="end-team"><span>' + esc(n1) + '</span><b>' + s1 + '</b></div></div>' +
-      (reward ? '<div class="end-reward">' + Icons.svg('coin') + '<b>+' + reward + '</b> monedas</div>' : '') +
+      (reward ? '<div class="end-reward">' + Icons.svg('coin') + '<b>+' + reward + '</b> monedas' + (app.lastXp ? ' · <b>+' + app.lastXp + '</b> XP' : '') + '</div>' : '') +
       '<div class="end-actions"><button class="btn primary" data-act="local-rematch">Revancha</button><button class="btn" data-act="exit-local">Salir al menú</button></div></div>';
   }
 
@@ -1635,7 +1726,7 @@
     if (menu) menu.scrollTop = 0;
   }
   function setMenuPage(page) {
-    const allowed = ['play', 'player', 'options'];
+    const allowed = ['play', 'player', 'pass', 'options'];
     if (!allowed.includes(page)) return;
     document.querySelectorAll('[data-menu-section]').forEach((section) => {
       section.classList.toggle('hidden', section.dataset.menuSection !== page);
@@ -1646,6 +1737,7 @@
       button.setAttribute('aria-current', active ? 'page' : 'false');
     });
     if (page === 'play') setMenuSubpage('home');
+    if (page === 'pass') renderPass();
     const menu = $('#menu');
     if (menu) menu.scrollTop = 0;
   }
@@ -1691,6 +1783,7 @@
         }
       }
     } else if (app.screen === 'menu') {
+      drawPassPreview(t);
       const hcv = $('#homeCv');
       if (hcv && hcv.offsetParent) { const look = previewLook(); R.drawPreview(hcv, look.char, app.team, t, app.animations, look.cust, { angle: 0.55 + Math.sin(t * 0.7) * 0.4 }); }
       const cv = $('#prevCv');

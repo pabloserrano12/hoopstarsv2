@@ -1005,6 +1005,7 @@
       ctx.fillStyle = '#fff'; ctx.shadowColor = '#fff6d0'; ctx.shadowBlur = 14; ctx.beginPath(); ctx.arc(x, 5, 5, 0, TAU); ctx.fill(); ctx.shadowBlur = 0;
     }
     ctx.fillStyle = 'rgba(8,14,40,.75)'; ctx.fillRect(0, 0, W, 10);
+    if (typeof window !== 'undefined' && window.Cosmetics && (info || []).some((p) => p && p.customization && p.customization.court === 'aurora')) window.Cosmetics.aurora(ctx, t, W, 178, FLOOR - 120);
     const xmas = typeof window !== 'undefined' && window.Xmas && window.Xmas.active() ? window.Xmas : null;
     for (let i = 0; i < 24 && !xmas; i++) {
       const px = 20 + i * 40, sag = Math.sin(i / 23 * Math.PI) * 14, sw = Math.sin(t * 2 + i) * 2;
@@ -1465,6 +1466,7 @@
     } else if (opt.expression === 'smug') {
       ctx.strokeStyle = '#552b23'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(5, -77); ctx.quadraticCurveTo(10, -73, 15, -78); ctx.stroke();
     }
+    if (customization.hat && window.Cosmetics) window.Cosmetics.hat(ctx, customization.hat, t);
 
     ctx.restore();
     // La pelota solo la toca la mano: guardamos dónde está la mano (en coordenadas de mundo) para dibujarla ahí.
@@ -1580,10 +1582,15 @@
     if (!opt.noTag) {
       ctx.save();
       ctx.font = '700 13px Arial'; ctx.textAlign = 'center';
-      const ty = Math.max(24, p.y - PH - 36);
-      ctx.fillStyle = 'rgba(0,0,0,.55)'; const tw = ctx.measureText(info.name).width + 12;
-      rr(ctx, p.x - tw / 2, ty - 12, tw, 17, 8); ctx.fill();
-      ctx.fillStyle = '#fff'; ctx.fillText(info.name, p.x, ty + 1);
+      let ty = Math.max(24, p.y - PH - 36);
+      if (window.Cosmetics && (customization.frame || customization.title)) {
+        ty = Math.max(36, ty); window.Cosmetics.nameTag(ctx, info.name, p.x, ty, customization);
+        if (customization.title) ty -= 13;
+      } else {
+        ctx.fillStyle = 'rgba(0,0,0,.55)'; const tw = ctx.measureText(info.name).width + 12;
+        rr(ctx, p.x - tw / 2, ty - 12, tw, 17, 8); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.fillText(info.name, p.x, ty + 1);
+      }
       if (opt.you) {
         ctx.fillStyle = '#ffd34d'; ctx.beginPath(); ctx.moveTo(p.x, ty - 14); ctx.lineTo(p.x - 6, ty - 24); ctx.lineTo(p.x + 6, ty - 24); ctx.closePath(); ctx.fill();
       }
@@ -1600,7 +1607,17 @@
     out.h = null;
     return Object.assign({}, b, { x: h.x, y: h.y });
   }
-  R.drawBall = function (ctx, b, t) {
+  let trailOwner = -1, trailPts = [];
+  // Balón y estela exclusivos: mandan los de quien la lleva o la ha lanzado.
+  function passBall(ctx, b, t, info) {
+    if (b.h >= 0) trailOwner = b.h;
+    const look = info && info[trailOwner] && info[trailOwner].customization;
+    if (!look || !window.Cosmetics) { trailPts = []; R.drawBall(ctx, b, t); return; }
+    if (look.trail && !(b.h >= 0)) { trailPts.push({ x: b.x, y: b.y }); if (trailPts.length > 14) trailPts.shift(); } else trailPts.shift();
+    if (trailPts.length > 1) window.Cosmetics.trail(ctx, look.trail, trailPts, 1);
+    R.drawBall(ctx, b, t, look.ball);
+  }
+  R.drawBall = function (ctx, b, t, skin) {
     const sh = Math.max(0.35, 1 - (FLOOR - b.y) / 420);
     const celebration = R.fx.celebration;
     const moment = celebration && celebration.t < 0.9 ? celebration.moment : null;
@@ -1636,6 +1653,7 @@
      ctx.globalAlpha = 1;
     } else if (R.fx.butterTrail.length) R.fx.butterTrail = [];
     ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.x * 0.07 + (b.y < FLOOR - 30 ? t * 3 : 0));
+    if (skin && !moment && !b.sp && window.Cosmetics && window.Cosmetics.ball(ctx, skin, 11, t)) { ctx.restore(); return; }
     if (moment === 'bucket') {
      ctx.fillStyle = celebration.accent; ctx.fillRect(-10, -10, 20, 20);
      ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.strokeRect(-10, -10, 20, 20);
@@ -2530,10 +2548,18 @@
     for (const i of order) {
       const c = f.celebration;
       if (c && c.defender === i && c.t < 0.72 && (c.moment === 'magic' || c.moment === 'eject')) continue;
-      R.drawPlayer(ctx, s.p[i], v.info[i], v.t, { you: v.you === i, ball: s.b, out: handOut });
+      const C = window.Cosmetics, moved = C && C.celebrationBefore(ctx, i, s.p[i].x, s.p[i].y, 1);
+      R.drawPlayer(ctx, s.p[i], v.info[i], v.t, { you: v.you === i, ball: s.b, out: handOut, noTag: !!moved });
+      if (C) C.celebrationAfter(ctx, i, s.p[i].x, s.p[i].y, 1, moved);
       drawShotMeter(ctx, s.p[i]);
     }
-    R.drawBall(ctx, heldAtHand(s.b, handOut), v.t);
+    if (window.Cosmetics) s.p.forEach((p, i) => {
+      const look = v.info[i] && v.info[i].customization;
+      if (!look || !look.pet) return;
+      const side = i < s.p.length / 2 ? 0 : 1, mate = s.p.length === 4 ? i % 2 : 0;
+      window.Cosmetics.pet(ctx, look.pet, side ? W - 46 - mate * 52 : 46 + mate * 52, H - 20, v.t + i, side ? -1 : 1, 1.15);
+    });
+    passBall(ctx, heldAtHand(s.b, handOut), v.t, v.info);
     R.drawHoopFront(ctx, 0, f.netT[0]); R.drawHoopFront(ctx, 1, f.netT[1]);
     if (window.Xmas && window.Xmas.active()) window.Xmas.snow(ctx, v.t, W, H, 70, 0.7);
     R.drawFx(ctx);

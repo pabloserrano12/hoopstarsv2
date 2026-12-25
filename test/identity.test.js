@@ -38,3 +38,21 @@ test('christmas decoration runs from December 1st to January 31st', () => {
   const Xmas = require('../public/xmas.js');
   for (const [y, m, d, on] of [[2026, 10, 30, false], [2026, 11, 1, true], [2026, 11, 31, true], [2027, 0, 31, true], [2027, 1, 1, false]]) assert.strictEqual(Xmas.inSeason(new Date(y, m, d, 12)), on);
 });
+test('hoop pass: xp, levels, daily rewards and exclusive items', () => {
+  const Pass = require('../public/pass.js');
+  const p = Pass.normalize();
+  assert.strictEqual(Pass.TRACK.length, Pass.LEVELS);
+  assert.ok(Pass.TRACK.filter((r) => typeof r === 'string').every((k) => Pass.BY_KEY[k] && !Pass.CHEST.includes(k)));
+  const r = Pass.applyMatch(p, { win: true, sport: 'basketball', stats: { baskets: 4, threes: 2 } }, '2026-12-26');
+  assert.ok(r.firstWin && r.xp >= 360);
+  assert.ok(!Pass.applyMatch(p, { win: true, stats: {} }, '2026-12-26').firstWin);
+  p.xp = 800;
+  assert.deepStrictEqual(Pass.claimable(p), [1, 2]);
+  assert.strictEqual(Pass.claimLevel(p, 2).item.key, 'ball:snow');
+  assert.strictEqual(Pass.claimLevel(p, 2), null);
+  for (let d = 1; d <= 6; d++) assert.ok(Pass.claimDaily(p, '2027-01-0' + d));
+  assert.strictEqual(Pass.claimDaily(p, '2027-01-06'), null);
+  assert.ok(Pass.CHEST.includes(Pass.claimDaily(p, '2027-01-20').item.key), 'the streak survives missed days');
+  const xp = p.xp; Pass.applyMatch(p, { win: true, stats: {} }, '2027-02-01'); assert.strictEqual(p.xp, xp);
+  assert.deepStrictEqual(Pass.normalize(JSON.parse(JSON.stringify(p))), p);
+});

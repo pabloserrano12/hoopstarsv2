@@ -423,6 +423,8 @@
   const keeperPrev = {}, trail = [];
   let goalFx = { t: 0, key: '' };
   const hex = (c, d) => (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? c : d);
+  const passTrail = [];
+  let lastOwner = -1;
   function drawScene(ctx, view, dt) {
     const s = view.s, info = view.info || [], tNow = view.t || s.t || 0;
     const RR = typeof window !== 'undefined' ? window.R : null;
@@ -585,8 +587,14 @@
       if (e.kind === 'player') screenPos[e.i] = o;
       if (e.kind === 'ball') {
         const r = 7.5 * o.sc;
+        const C = typeof window !== 'undefined' ? window.Cosmetics : null;
+        if (ball.owner >= 0) lastOwner = ball.owner;
+        const look = (info[lastOwner] && info[lastOwner].customization) || {};
+        if (C && look.trail && !(ball.owner >= 0) && speed > 60) { passTrail.push({ x: o.x, y: o.y - r - bz * o.sc }); if (passTrail.length > 14) passTrail.shift(); } else passTrail.shift();
+        if (C && passTrail.length > 1) C.trail(ctx, look.trail, passTrail, o.sc * 0.8);
         ctx.fillStyle = 'rgba(0,0,0,.32)'; ctx.beginPath(); ctx.ellipse(o.x, o.y + 1, r * 1.2, r * 0.45, 0, 0, Math.PI * 2); ctx.fill();
         const by = o.y - r - bz * o.sc;
+        if (C && look.ball) { ctx.save(); ctx.translate(o.x, by); const drawn = C.ball(ctx, look.ball, r * 1.1, tNow); ctx.restore(); if (drawn) continue; }
         ctx.fillStyle = '#fff'; ctx.strokeStyle = '#1c2633'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(o.x, by, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
         ctx.fillStyle = '#1d2938'; ctx.beginPath();
         for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + i * Math.PI * 2 / 5 + tNow * 4, x = o.x + Math.cos(a) * r * 0.5, y = by + Math.sin(a) * r * 0.5; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
@@ -617,8 +625,12 @@
       if (e.kind === 'player') {
         const nm = String(pinfo.name || ('J' + (e.i + 1))).replace(/\s*\(CPU\)/, '').slice(0, 12), ty = o.y - 112 * k;
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '800 ' + Math.max(9, Math.round(11 * o.sc)) + 'px Arial';
-        ctx.fillStyle = 'rgba(5,8,22,.7)'; const tw = ctx.measureText(nm).width + 10; ctx.beginPath(); ctx.roundRect(o.x - tw / 2, ty - 8, tw, 15, 7); ctx.fill();
-        ctx.fillStyle = '#fff'; ctx.fillText(nm, o.x, ty);
+        const look = pinfo.customization || {};
+        if (typeof window !== 'undefined' && window.Cosmetics && (look.frame || look.title)) { ctx.textBaseline = 'alphabetic'; window.Cosmetics.nameTag(ctx, nm, o.x, ty + 3, look, 0.85); ctx.textBaseline = 'middle'; }
+        else {
+          ctx.fillStyle = 'rgba(5,8,22,.7)'; const tw = ctx.measureText(nm).width + 10; ctx.beginPath(); ctx.roundRect(o.x - tw / 2, ty - 8, tw, 15, 7); ctx.fill();
+          ctx.fillStyle = '#fff'; ctx.fillText(nm, o.x, ty);
+        }
         if (isYou) { ctx.fillStyle = '#ffd34d'; ctx.beginPath(); ctx.moveTo(o.x - 6, ty - 14); ctx.lineTo(o.x + 6, ty - 14); ctx.lineTo(o.x, ty - 7); ctx.closePath(); ctx.fill(); }
         if (hasBall || e.p.m > 0) {
           const bw = 38 * o.sc * 0.8; ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(o.x - bw / 2, o.y + 6 * o.sc, bw, 4);
