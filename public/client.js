@@ -674,6 +674,14 @@
   }
   function standsDraft() { return app.standsDraft || app.customization.stands; }
   function editStands() { if (!app.standsDraft) app.standsDraft = JSON.parse(JSON.stringify(app.customization.stands)); return app.standsDraft; }
+  // Quitar un cartel se aplica al momento, sin necesidad de «Guardar grada».
+  function removeBanner(i) {
+    const draft = editStands(), saved = app.customization.stands;
+    draft.banners.splice(i, 1);
+    if (i < saved.banners.length) saved.banners.splice(i, 1);
+    if (JSON.stringify(Sim.normalizeStands(draft)) === JSON.stringify(Sim.normalizeStands(saved))) app.standsDraft = null;
+    saveProfile(); renderHub(); toast('Cartel quitado.');
+  }
   function setStand(key, val) { editStands()[key] = val; renderHub(); }
   function bindHub() {
     const root = $('#hubBody'), tabs = $('#hubTabs');
@@ -698,7 +706,7 @@
       if (e.target.closest('[data-stands-save]')) { app.customization.stands = Sim.normalizeStands(app.standsDraft); app.standsDraft = null; saveProfile(); renderHub(); toast('Grada guardada.'); return; }
       if (e.target.closest('[data-stands-discard]')) { app.standsDraft = null; renderHub(); return; }
       if (e.target.closest('[data-bn-add]')) { const d = editStands(); if (d.banners.length < 5) d.banners.push({ text: '', shape: 'rect', size: 'm', color: SWATCHES[2] }); renderHub(); return; }
-      const bd = e.target.closest('[data-bn-del]'); if (bd) { editStands().banners.splice(+bd.dataset.bnDel, 1); renderHub(); return; }
+      const bd = e.target.closest('[data-bn-del]'); if (bd) { removeBanner(+bd.dataset.bnDel); return; }
       const bn = e.target.closest('[data-bn]'); if (bn) { const b = editStands().banners[+bn.dataset.bn]; if (b) b[bn.dataset.bnKey] = bn.dataset.val; renderHub(); return; }
       const sc = e.target.closest('[data-stand-color]');
       if (sc) { const key = sc.dataset.standColor, v = sc.dataset.val; setStand(key, key === 'flag' && v === '' ? null : v); return; }
