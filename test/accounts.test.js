@@ -63,6 +63,19 @@ async function scenario(remote) {
   assert.deepStrictEqual(rank.wins, [['pablo', 5]]);
   assert.deepStrictEqual(rank.threes, [['pablo', 5]]);
   assert.strictEqual(rank.champion, false);
+  assert.deepStrictEqual(rank.points, [['pablo', 15], ['ana', 5]]);
+  assert.deepStrictEqual(rank.mine.points, { pos: 1, value: 15, gap: 0, above: '' });
+
+  // Premio de la semana pasada: se cobra una sola vez.
+  assert.strictEqual(rank.prize, null);
+  assert.strictEqual((await call('account/ranking-prize', {}, token)).http, 409);
+
+  // Historial: da igual quién pregunta o en qué orden.
+  assert.deepStrictEqual(await accounts.history('u:pablo', 'g:abc'), [0, 0]);
+  await accounts.addHistory('u:pablo', 'g:abc', 0); await accounts.addHistory('g:abc', 'u:pablo', 1);
+  assert.deepStrictEqual(await accounts.addHistory('u:pablo', 'g:abc', 1), [2, 1]);
+  assert.deepStrictEqual(await accounts.history('g:abc', 'u:pablo'), [1, 2]);
+  assert.strictEqual(await accounts.history('u:pablo', ''), null);
 
   if (!remote) { // sobrevive a un reinicio
     const again = createAccounts({ dataDir: dir });
@@ -74,12 +87,10 @@ async function scenario(remote) {
 test('cuentas y ranking con archivo local', () => scenario(false));
 test('cuentas y ranking con Upstash', () => scenario(true));
 
-test('logros y carrera', () => {
+test('logros', () => {
   const p = Goals.normalize(null, { wins: 9 });
   const fresh = Goals.applyMatch(p, { win: true, sport: 'basketball', stats: {} });
   assert.deepStrictEqual(fresh.map((a) => a.id), ['first', 'wins10', 'clean1']);
-  assert.strictEqual(Goals.beat(p, 1), null);
-  assert.strictEqual(Goals.beat(p, 0), Goals.CAREER[0]);
-  for (const x of [...Goals.ACHIEVEMENTS, ...Goals.CAREER]) if (x.title) assert.ok(Pass.BY_KEY['title:' + x.title], x.title);
-  assert.ok(Pass.BY_KEY['title:weekly']);
+  for (const x of Goals.ACHIEVEMENTS) if (x.title) assert.ok(Pass.BY_KEY['title:' + x.title], x.title);
+  for (const id of ['weekly', 'career', 'galactic']) assert.ok(Pass.BY_KEY['title:' + id], id);
 });

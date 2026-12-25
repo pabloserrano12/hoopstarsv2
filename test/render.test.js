@@ -9,23 +9,26 @@ global.window = {};
 require('../public/render.js');
 const R = global.window.R;
 
-test('fit scan stages every player together before scanning each player upward', () => {
-  const twoPlayers = Sim.createGame({ players: [{}, {}], countdown: Sim.FIT_ENTRY_SECONDS + 2 * Sim.FIT_PLAYER_SECONDS, intro: true });
-  let state = R.getFitCheckState(Sim.snapshot(twoPlayers), 2);
-  assert.equal(state.entering, true);
-  assert.equal(state.entryProgress, 0);
+test('la presentación hace entrar a todos por la puerta y luego sube la cámara por cada jugador', () => {
+  for (const count of [2, 4]) {
+    const g = Sim.createGame({ players: Array.from({ length: count }, () => ({})), countdown: Sim.introSeconds(count), intro: true });
+    let state = R.getIntroState(Sim.snapshot(g), count);
+    assert.equal(state.entering, true); assert.equal(state.entryProgress, 0);
+    Sim.step(g, Sim.INTRO_ENTRY_SECONDS + 0.1);
+    state = R.getIntroState(Sim.snapshot(g), count);
+    assert.equal(state.entering, false); assert.equal(state.playerIndex, 0); assert.ok(state.pan > 0 && state.pan < 0.1);
+    Sim.step(g, (count - 1) * Sim.INTRO_PLAYER_SECONDS);
+    assert.equal(R.getIntroState(Sim.snapshot(g), count).playerIndex, count - 1);
+  }
+});
 
-  Sim.step(twoPlayers, Sim.FIT_ENTRY_SECONDS + 0.1);
-  state = R.getFitCheckState(Sim.snapshot(twoPlayers), 2);
-  assert.equal(state.entering, false);
-  assert.equal(state.playerIndex, 0);
-  assert.ok(state.scanProgress > 0 && state.scanProgress < 0.1);
-
-  const fourPlayers = Sim.createGame({ players: [{}, {}, {}, {}], countdown: Sim.FIT_ENTRY_SECONDS + 4 * Sim.FIT_PLAYER_SECONDS, intro: true });
-  Sim.step(fourPlayers, Sim.FIT_ENTRY_SECONDS + 2 * Sim.FIT_PLAYER_SECONDS + 0.5);
-  state = R.getFitCheckState(Sim.snapshot(fourPlayers), 4);
-  assert.equal(state.playerIndex, 2);
-  assert.equal(state.entering, false);
+test('un mate congela el juego un instante y sacude solo su aro', () => {
+  R.resetFx();
+  R.onEvent({ e: 'score', p: 1, scorer: 3, dunk: 1, fxIndex: 0 }, { color: () => '#fff' });
+  assert.ok(R.fx.stop > 0 && R.fx.stop < 0.2); R.updateFx(0.03);
+  assert.notEqual(R.fx.rim[1].a, 0); assert.equal(R.fx.rim[0].a, 0);
+  for (let i = 0; i < 180; i++) R.updateFx(1 / 60);
+  assert.ok(Math.abs(R.fx.rim[1].a) < 0.002, 'el aro se queda quieto');
 });
 
 test('every animation pack references a supported full-screen effect', () => {

@@ -1,8 +1,8 @@
-/* Logros y modo carrera: solo lógica (sin DOM), para poder probarla en Node. */
+/* Logros: solo lógica (sin DOM), para poder probarla en Node. */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory();
-  else root.Goals = factory();
-})(this, function () {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./career.js'));
+  else root.Goals = factory(root.Career);
+})(this, function (Career) {
   const STATS = ['wins', 'threes', 'dunks', 'blocks', 'goals', 'clean', 'hard', 'online'];
   const a = (id, name, text, stat, goal, coins, title) => ({ id, name, text, stat, goal, coins, title: title || null });
   const ACHIEVEMENTS = [
@@ -19,27 +19,12 @@
     a('hard10', 'Sin miedo', 'Gana 10 partidos en difícil', 'hard', 10, 600),
     a('online10', 'Competidor', 'Gana 10 partidos online', 'online', 10, 600),
   ];
-  // boost multiplica los atributos del rival: los jefes corren, saltan y tiran mejor de lo que permite un jugador normal.
-  const r = (name, team, char, diff, boost, coins, extra) => Object.assign({ name, team, char, diff, boost, coins }, extra);
-  const CAREER = [
-    r('Novato Nico', 1, 0, 1, 0.92, 80),
-    r('Lola Bote', 2, 1, 1, 1, 100),
-    r('El Vecino', 3, 2, 2, 0.95, 120),
-    r('Triples Tomás', 4, 3, 2, 1, 150),
-    r('LA TORRE', 5, 2, 3, 1.03, 600, { boss: true }),
-    r('Rayo Vera', 6, 1, 3, 1.02, 250),
-    r('Don Tapón', 7, 2, 3, 1.06, 300),
-    r('La Pantera', 2, 3, 4, 1.05, 350),
-    r('Capitán Hielo', 4, 0, 4, 1.09, 400),
-    r('EL REY', 0, 3, 5, 1.12, 2000, { boss: true, title: 'career' }),
-  ];
-
   const int = (v) => Math.max(0, Math.floor(Number(v) || 0));
   function normalize(v, seed) {
     const fresh = !v || typeof v !== 'object';
     v = fresh ? {} : v;
     const stats = v.stats && typeof v.stats === 'object' ? v.stats : {};
-    const out = { stats: {}, done: [], career: Math.min(CAREER.length, int(v.career)) };
+    const out = { stats: {}, done: [], career: Career.normalize(v.career) };
     for (const k of STATS) out.stats[k] = int(stats[k]);
     if (fresh && seed) out.stats.wins = int(seed.wins);
     if (Array.isArray(v.done)) out.done = v.done.filter((id, i, l) => ACHIEVEMENTS.some((x) => x.id === id) && l.indexOf(id) === i);
@@ -59,12 +44,5 @@
     for (const x of fresh) progress.done.push(x.id);
     return fresh;
   }
-  // Solo avanza al ganar el rival que toca. Devuelve el rival superado o null.
-  function beat(progress, stage) {
-    if (stage !== progress.career || !CAREER[stage]) return null;
-    progress.career++;
-    return CAREER[stage];
-  }
-
-  return { ACHIEVEMENTS, CAREER, normalize, applyMatch, beat };
+  return { ACHIEVEMENTS, normalize, applyMatch };
 });

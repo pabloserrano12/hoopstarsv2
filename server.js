@@ -58,8 +58,8 @@ class Conn {
     this.id = nextConn++;
     this.name = 'Jugador'; this.char = 0; this.team = 0; this.animations = Sim.normalizeAnimations();
     this.customBuild = false; this.build = Sim.normalizeBuild(); this.customization = Sim.normalizeCustomization();
-    this.user = ''; this.authSeq = 0;
-    this.party = null; this.match = null; this.slot = -1; this.spec = null; this.queued = false;
+    this.user = ''; this.authSeq = 0; this.gid = ''; this.emoteAt = 0;
+    this.party = null; this.match = null; this.slot = -1; this.spec = null; this.queued = null;
     this.msgCount = 0; this.msgWin = Date.now();
     conns.set(this.id, this);
     socket.on('data', (d) => this.onData(d));
@@ -126,6 +126,7 @@ server.on('upgrade', (req, socket) => {
   socket.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ' + accept + '\r\n\r\n');
   const c = new Conn(socket);
   c.send({ t: 'welcome', id: c.id, online: conns.size });
+  lobbyDirty = true;
 });
 
 // keepalive (Render corta conexiones inactivas)
@@ -150,15 +151,32 @@ function profile(c, m) {
 }
 
 // ----------------------------------------------------------------- manejo
-const queues = new Map();
-const queueKey = (sport, size) => (sport === 'football' ? 'football' : 'basketball') + ':' + size;
+// Cola de partida rápida por tamaño. `any`: al jugador le vale cualquier deporte.
+const queues = new Map([[2, []], [4, []]]);
+// Quién hay conectado y si alguien busca rival: se avisa a los que están en el menú, como mucho cada segundo.
+let lobbyDirty = false;
+setInterval(() => {
+  if (!lobbyDirty) return;
+  lobbyDirty = false;
+  const waiting = queues.get(2), first = waiting[0];
+  const msg = JSON.stringify({ t: 'lobby', online: conns.size, looking: waiting.length, name: first ? first.name : '', sport: first ? first.queued.sport : '' });
+  for (const c of conns.values()) if (!c.match && !c.spec && !c.party) c.send(msg);
+}, 1000).unref();
+// Identidad para el historial: la cuenta o, sin ella, el código secreto del dispositivo.
+const identity = (c) => (c.user ? 'u:' + c.user : c.gid ? 'g:' + c.gid : '');
+// Deporte y modo de un partido: 'crazy' usa el modo loco elegido (o uno al azar).
+function rulesOf(set) {
+  const mode = set.sport === 'crazy' ? Sim.resolveMode(set.crazy) || Sim.resolveMode('random') : '';
+  const sport = mode ? Sim.MODES[mode].sport || 'basketball' : set.sport;
+  return { sport: sport === 'football' ? 'football' : 'basketball', mode, venue: Sim.resolveVenue(set.venue) };
+}
 const parties = new Map();
 const matches = new Map();
 let nextMatch = 1;
 
 function handle(c, m) {
   switch (m.t) {
-    case 'hello': profile(c, m); if (c.party) broadcastParty(c.party); break;
+    case 'hello': c.gid = /^[a-z0-9]{16,40}$/i.test(m.gid) ? m.gid : ''; profile(c, m); if (c.party) broadcastParty(c.party); break;
     case 'profile': profile(c, m); if (c.party) broadcastParty(c.party); break;
     case 'ping': break;
     case 'auth': { // vincula la conexión a una cuenta (para el ranking)
@@ -178,14 +196,12 @@ function handle(c, m) {
       if (c.match || c.party || c.spec) return c.send({ t: 'error', msg: 'Sal primero de la partida o party actual.' });
       const size = m.size === 4 ? 4 : 2;
       const sport = m.sport === 'football' ? 'football' : 'basketball';
-      const key = queueKey(sport, size);
       leaveQueue(c);
-      if (!queues.has(key)) queues.set(key, []);
-      const queue = queues.get(key);
-      queue.push(c);
-      c.queued = true;
+      c.queued = { sport, any: m.any === true };
+      queues.get(size).push(c);
+      lobbyDirty = true;
       c.send({ t: 'queue', state: 'waiting', size, sport });
-      tryPair(size, sport);
+      tryPair(size);
       break;
     }
     case 'unqueue': leaveQueue(c); c.send({ t: 'queue', state: 'idle' }); break;
@@ -215,7 +231,9 @@ function handle(c, m) {
       if (DURS.includes(m.dur | 0)) p.settings.dur = m.dur | 0;
       if (m.fmt === 'elim' || m.fmt === 'liga') p.settings.fmt = m.fmt;
       if (m.mode === 1 || m.mode === 2) p.settings.mode = m.mode;
-      if (m.sport === 'football' || m.sport === 'basketball' || m.sport === 'mixed') p.settings.sport = m.sport;
+      if (['football', 'basketball', 'mixed', 'crazy'].includes(m.sport)) p.settings.sport = m.sport;
+      if (m.crazy === 'random' || Sim.resolveMode(m.crazy)) p.settings.crazy = m.crazy;
+      if (m.venue === 'random' || Object.prototype.hasOwnProperty.call(Sim.VENUES, m.venue)) p.settings.venue = m.venue;
       if (p.settings.sport === 'mixed') p.settings.fmt = 'elim';
       broadcastParty(p);
       break;
@@ -226,7 +244,7 @@ function handle(c, m) {
       const available = [...p.members.values()].filter((member) => !member.match && !member.spec && member.alive);
       if (available.length < 4) return c.send({ t: 'error', msg: 'Hacen falta 4 jugadores disponibles para el 2v2.' });
       const players = shuffle(available).slice(0, 4);
-      startMatch(players, null, { kind: 'friendly', label: 'Partido amistoso 2v2', dur: durOf(p.settings.dur), party: p, sport: p.settings.sport });
+      startMatch(players, null, Object.assign({ kind: 'friendly', label: 'Partido amistoso 2v2', dur: durOf(p.settings.dur), party: p }, rulesOf(p.settings)));
       break;
     }
     case 'party_challenge': {
@@ -235,7 +253,7 @@ function handle(c, m) {
       const to = p.members.get(m.to | 0);
       if (!to || to === c || to.match || to.spec) return c.send({ t: 'error', msg: 'Ese jugador no está disponible.' });
       p.chal = { from: c.id, to: to.id, exp: Date.now() + 20000 };
-      to.send({ t: 'challenge', from: c.id, name: c.name, dur: durOf(p.settings.dur), sport: p.settings.sport });
+      to.send({ t: 'challenge', from: c.id, name: c.name, dur: durOf(p.settings.dur), sport: p.settings.sport, crazy: p.settings.crazy });
       c.send({ t: 'toast', msg: 'Reto enviado a ' + to.name + '.' });
       break;
     }
@@ -247,7 +265,7 @@ function handle(c, m) {
       if (!from) return;
       if (!m.ok) return from.send({ t: 'toast', msg: c.name + ' ha rechazado el reto.' });
       if (from.match || c.match || from.spec || c.spec) return;
-      startMatch(from, c, { kind: 'friendly', label: 'Partido amistoso', dur: durOf(p.settings.dur), party: p, sport: p.settings.sport });
+      startMatch(from, c, Object.assign({ kind: 'friendly', label: 'Partido amistoso', dur: durOf(p.settings.dur), party: p }, rulesOf(p.settings)));
       break;
     }
     case 'party_tourney': {
@@ -277,7 +295,7 @@ function handle(c, m) {
       if (!p || !mt || mt.party !== p || mt.ended || c.match) return;
       stopSpectating(c);
       mt.specs.add(c); c.spec = mt;
-      c.send({ t: 'match_start', mid: mt.id, you: -1, players: mt.info, dur: mt.dur, kind: mt.kind, label: mt.label, sport: mt.sport, spectator: true });
+      c.send({ t: 'match_start', mid: mt.id, you: -1, players: mt.info, dur: mt.dur, kind: mt.kind, label: mt.label, sport: mt.sport, mode: mt.mode, venue: mt.venue, spectator: true });
       break;
     }
     case 'unspectate': stopSpectating(c); if (c.party) sendParty(c.party, c); break;
@@ -296,6 +314,21 @@ function handle(c, m) {
       break;
     }
     case 'leave_match': leaveMatch(c); break;
+    case 'skip': { // saltar la presentación: hace falta que lo pidan todos
+      const mt = c.match;
+      if (!mt || mt.ended || mt.g.phase !== 'countdown') return;
+      mt.skips.add(c.id);
+      if (mt.skips.size >= mt.conns.length) mt.engine.skipIntro(mt.g);
+      else toMatch(mt, { t: 'skip', n: mt.skips.size, of: mt.conns.length });
+      break;
+    }
+    case 'emote': {
+      const mt = c.match, now = Date.now();
+      if (!mt || !Number.isInteger(m.i) || m.i < 0 || m.i > 5 || now - c.emoteAt < 1200) return;
+      c.emoteAt = now;
+      toMatch(mt, { t: 'emote', p: c.slot, i: m.i });
+      break;
+    }
     default: break;
   }
 }
@@ -306,20 +339,38 @@ function leaveQueue(c) {
     const i = queue.indexOf(c);
     if (i >= 0) queue.splice(i, 1);
   }
-  c.queued = false;
+  if (c.queued) lobbyDirty = true;
+  c.queued = null;
 }
 
-function tryPair(size, sport) {
-  const queue = queues.get(queueKey(sport, size));
-  if (!queue) return;
-  while (queue.length >= size) {
-    const players = shuffle(queue.splice(0, size));
-    for (const c of players) c.queued = false;
-    startMatch(players, null, { kind: 'quick', label: size === 4 ? 'Partida rápida 2v2' : 'Partida rápida', dur: durOf(60), sport });
+function tryPair(size) {
+  const queue = queues.get(size);
+  // Manda quien más lleva esperando; se le junta con los primeros compatibles con su deporte.
+  for (let i = 0; i < queue.length; i++) {
+    let sport = queue[i].queued.any ? '' : queue[i].queued.sport;
+    const group = [queue[i]];
+    for (const c of queue.slice(i + 1)) {
+      if (group.length === size) break;
+      if (!c.queued.any && sport && c.queued.sport !== sport) continue;
+      if (!c.queued.any) sport = c.queued.sport;
+      group.push(c);
+    }
+    if (group.length < size) continue;
+    sport = sport || group[0].queued.sport;
+    for (const c of group) leaveQueue(c);
+    startMatch(shuffle(group), null, { kind: 'quick', label: size === 4 ? 'Partida rápida 2v2' : 'Partida rápida', dur: durOf(60), sport, venue: Sim.resolveVenue('random') });
+    return tryPair(size);
   }
 }
 
 // -------------------------------------------------------------- partidos
+function toMatch(m, msg) {
+  const str = JSON.stringify(msg);
+  for (const c of m.conns) if (c && c.alive && c.match === m) c.send(str);
+  for (const c of m.specs) c.send(str);
+}
+
+// 
 function matchTeamName(match, side) {
   return match.info.filter((player) => player.side === side).map((player) => player.name).join(' / ');
 }
@@ -346,17 +397,21 @@ function startMatch(a, b, o) {
   const engine = sport === 'football' ? Football : Sim;
   const m = {
     id: nextMatch++, sport, engine, kind: o.kind, label: o.label, dur: o.dur, party: o.party || null, onEnd: o.onEnd || null,
-    conns, users: conns.map((c) => c.user), threes: conns.map(() => 0), specs: new Set(), ended: false, endSent: false, rematch: new Set(), teamSize,
+    mode: o.mode || '', venue: sport === 'football' ? 'arena' : o.venue || 'arena', skips: new Set(), ids: conns.map(identity),
+    conns, users: conns.map((c) => c.user), stats: Sim.newTally(conns.length), specs: new Set(), ended: false, endSent: false, rematch: new Set(), teamSize,
     info,
   };
   m.g = engine.createGame({
-    duration: o.dur, countdown: sport === 'football' ? 3 : Sim.FIT_ENTRY_SECONDS + conns.length * Sim.FIT_PLAYER_SECONDS,
-    intro: sport !== 'football', players: m.info,
+    duration: o.dur, mode: m.mode, players: m.info, intro: true,
+    // El fútbol añade su cuenta atrás de 3 s a la presentación.
+    countdown: Sim.introSeconds(conns.length) + (sport === 'football' ? 3 : 0), introSeconds: Sim.introSeconds(conns.length),
   });
   matches.set(m.id, m);
   conns.forEach((c, i) => { c.match = m; c.slot = i; });
   conns.forEach(stopSpectating);
-  for (const c of conns) c.send({ t: 'match_start', mid: m.id, you: c.slot, players: m.info, dur: m.dur, kind: m.kind, label: m.label, sport: m.sport, spectator: false });
+  for (const c of conns) c.send({ t: 'match_start', mid: m.id, you: c.slot, players: m.info, dur: m.dur, kind: m.kind, label: m.label, sport: m.sport, mode: m.mode, venue: m.venue, spectator: false });
+  if (conns.length === 2) accounts.history(m.ids[0], m.ids[1]).then((h) => { if (h && !m.endSent) toMatch(m, { t: 'h2h', mid: m.id, a: h[0], b: h[1] }); }).catch((e) => console.error('Historial:', e.message));
+  lobbyDirty = true;
   if (m.party) { broadcastParty(m.party); }
   return m;
 }
@@ -367,10 +422,16 @@ function endMatch(m, winSlot, forfeit) {
   const sc = m.g.scores.slice();
   // Ranking semanal: solo partidos online terminados (sin abandonos) entre cuentas distintas.
   if (!forfeit) {
-    const played = m.info.map((p, i) => ({ user: m.users[i], side: p.side, threes: m.threes[i] }));
+    const played = m.info.map((p, i) => ({ user: m.users[i], side: p.side, threes: m.stats.p[i].three, dunks: m.stats.p[i].dunk, blocks: m.stats.p[i].block }));
     accounts.recordMatch(played, winSlot).catch((e) => console.error('Ranking:', e.message));
   }
-  const msg = { t: 'match_end', mid: m.id, winner: winSlot, sc, forfeit: !!forfeit, kind: m.kind, label: m.label, sport: m.sport, players: m.info };
+  const msg = { t: 'match_end', mid: m.id, winner: winSlot, sc, forfeit: !!forfeit, kind: m.kind, label: m.label, sport: m.sport, mode: m.mode, players: m.info, stats: m.stats.p };
+  m.endSent = true;
+  // El historial llega aparte, cuando el almacén responde.
+  if (m.conns.length === 2) {
+    const both = m.conns.concat([...m.specs]);
+    accounts.addHistory(m.ids[0], m.ids[1], winSlot).then((h) => { if (h) for (const c of both) c.send({ t: 'h2h', mid: m.id, a: h[0], b: h[1], end: 1 }); }).catch((e) => console.error('Historial:', e.message));
+  }
   for (const c of m.conns) if (c && c.alive && c.match === m) c.send(msg);
   for (const c of m.specs) { c.send(msg); c.spec = null; }
   m.specs.clear();
@@ -407,6 +468,7 @@ function stopSpectating(c) {
 }
 
 function disconnect(c) {
+  lobbyDirty = true;
   leaveQueue(c);
   leaveMatch(c);
   leaveParty(c);
@@ -433,7 +495,7 @@ setInterval(() => {
 function broadcastSnaps() {
   for (const m of matches.values()) {
     if (m.ended) continue;
-    for (const e of m.g.ev) if (e.e === 'score' && e.three && m.threes[e.scorer] != null) m.threes[e.scorer]++;
+    for (const e of m.g.ev) Sim.tally(m.stats, e, m.info);
     const s = m.engine.snapshot(m.g);
     s.t2 = 's';
     const str = JSON.stringify({ t: 'snap', mid: m.id, s });
@@ -453,7 +515,7 @@ function genCode() {
 }
 
 function createParty(c) {
-  const p = { code: genCode(), host: c.id, members: new Map(), settings: { dur: 60, fmt: 'elim', mode: 1, sport: 'basketball' }, t: null, chal: null, timers: [] };
+  const p = { code: genCode(), host: c.id, members: new Map(), settings: { dur: 60, fmt: 'elim', mode: 1, sport: 'basketball', crazy: 'random', venue: 'arena' }, t: null, chal: null, timers: [] };
   p.members.set(c.id, c); c.party = p;
   parties.set(p.code, p);
   broadcastParty(p);
@@ -551,7 +613,7 @@ function startTourney(p) {
   const mode = p.settings.mode === 2 ? 2 : 1;
   const entries = [];
   const teams = {};
-  const selectedSport = ['football', 'basketball', 'mixed'].includes(p.settings.sport) ? p.settings.sport : 'basketball';
+  const selectedSport = ['football', 'basketball', 'mixed', 'crazy'].includes(p.settings.sport) ? p.settings.sport : 'basketball';
   const t = { fmt: selectedSport === 'mixed' ? 'elim' : p.settings.fmt, mode, sport: selectedSport, teams, status: 'running', names: {}, rounds: [], round: -1, champion: null, dur: durOf(p.settings.dur), table: null, nextAt: 0, totalRounds: 0, roundSports: [] };
   if (mode === 2) {
     for (let i = 0; i + 1 < members.length; i += 2) {
@@ -573,8 +635,9 @@ function startTourney(p) {
   t.totalRounds = t.fmt === 'elim' ? Math.ceil(Math.log2(Math.max(2, entries.length))) : t.rounds.length;
   p.settings.fmt = t.fmt;
   p.t = t;
-  const sportLabel = t.sport === 'mixed' ? 'mixto (rondas alternas y final de baloncesto)' : (t.sport === 'football' ? 'fútbol' : 'baloncesto');
-  sys(p, '¡Empieza el torneo ' + sportLabel + ' ' + (mode === 2 ? '2v2' : '1v1') + '! (' + (t.fmt === 'elim' ? 'eliminatoria' : 'liga') + ')');
+  t.rules = { sport: selectedSport, crazy: p.settings.crazy, venue: p.settings.venue };
+  const sportLabel = t.sport === 'crazy' ? 'de modos locos' : t.sport === 'mixed' ? 'mixto (rondas alternas y final de baloncesto)' : (t.sport === 'football' ? 'fútbol' : 'baloncesto');
+  sys(p, '¡Empieza el torneo ' + (t.sport === 'crazy' || t.sport === 'mixed' ? '' : 'de ') + sportLabel + ' ' + (mode === 2 ? '2v2' : '1v1') + '! (' + (t.fmt === 'elim' ? 'eliminatoria' : 'liga') + ')');
   runRound(p, 0);
 }
 
@@ -607,9 +670,10 @@ function runRound(p, idx) {
   if (!t || t.status !== 'running') return;
   t.round = idx; t.nextAt = 0;
   const slots = t.rounds[idx];
-  const roundSport = t.sport === 'mixed' ? Football.tournamentRoundSport(idx, t.totalRounds) : t.sport;
+  // En los torneos locos, todos los partidos de una ronda comparten modo.
+  const rules = rulesOf(t.sport === 'mixed' ? { sport: Football.tournamentRoundSport(idx, t.totalRounds), venue: t.rules.venue } : t.rules), roundSport = rules.sport;
   t.roundSports[idx] = roundSport;
-  const sportLabel = roundSport === 'football' ? '⚽ fútbol' : '🏀 baloncesto';
+  const sportLabel = rules.mode ? Sim.MODES[rules.mode].icon + ' ' + Sim.MODES[rules.mode].name : roundSport === 'football' ? '⚽ fútbol' : '🏀 baloncesto';
   sys(p, (t.fmt === 'elim' ? 'Ronda ' : 'Jornada ') + (idx + 1) + ' · ' + sportLabel + ' (' + slots.filter((s) => s.b != null).length + ' partidos)');
   for (const slot of slots) {
     if (slot.b == null) { slot.w = slot.a; continue; }
@@ -622,8 +686,8 @@ function runRound(p, idx) {
       continue;
     }
     const m = startMatch([...sideA, ...sideB], null, {
-      kind: 'tourney', party: p, dur: t.dur, sport: roundSport,
-      label: (t.fmt === 'elim' ? 'Ronda ' : 'Jornada ') + (idx + 1) + ' · ' + (roundSport === 'football' ? 'Fútbol' : 'Baloncesto'),
+      kind: 'tourney', party: p, dur: t.dur, sport: roundSport, mode: rules.mode, venue: rules.venue,
+      label: (t.fmt === 'elim' ? 'Ronda ' : 'Jornada ') + (idx + 1) + ' · ' + (rules.mode ? Sim.MODES[rules.mode].name : roundSport === 'football' ? 'Fútbol' : 'Baloncesto'),
       onEnd: (winSlot, sc) => { recordResult(p, t, slot, winSlot, sc); roundCheck(p, idx); },
     });
     slot.mid = m.id;

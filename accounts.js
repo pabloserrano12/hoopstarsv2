@@ -115,23 +115,43 @@ function createAccounts({ dataDir }) {
   const profileOf = async (user) => (await store.get('profile:' + user.username)) || {};
   const info = (user) => ({ username: user.username, createdAt: user.createdAt });
 
+  // Tablas de la semana: puntos (3 por ganar, 1 por jugar), victorias, triples, mates y tapones.
+  const BOARDS = ['points', 'wins', 'threes', 'dunks', 'blocks'], PRIZES = [1000, 500, 250];
+  const boardCache = new Map(); // evita leer las mismas tablas en cada visita
+  async function board(week, name, ttl) {
+    const key = 'rank:' + week + ':' + name, hit = boardCache.get(key);
+    if (hit && hit.exp > Date.now()) return hit.rows;
+    const rows = Object.entries(await store.hgetall(key)).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    if (boardCache.size > 40) boardCache.clear();
+    boardCache.set(key, { rows, exp: Date.now() + ttl });
+    return rows;
+  }
+  // Puesto con empates: dos jugadores con la misma marca comparten posición.
+  const placeOf = (rows, name) => { const me = rows.find((r) => r[0] === name); return me ? rows.findIndex((r) => r[1] === me[1]) + 1 : 0; };
+  async function lastPrize(user) {
+    const week = weekOf(new Date(), -1).id, pos = user ? placeOf(await board(week, 'points', 600000), user.username) : 0;
+    const coins = PRIZES[pos - 1] || 0;
+    return coins && !(await store.get('prize:' + week + ':' + user.username)) ? { pos, coins, week } : null;
+  }
   async function ranking(user) {
-    const now = weekOf(), prev = weekOf(new Date(), -1);
-    const [wins, threes, lastWins, lastThrees] = await Promise.all(
-      [now.id + ':wins', now.id + ':threes', prev.id + ':wins', prev.id + ':threes'].map((k) => store.hgetall('rank:' + k)));
-    const top = (h) => Object.entries(h).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-    const leaders = (h) => { const list = top(h); return list.filter((e) => e[1] === list[0][1]).map((e) => e[0]); };
-    const champs = [leaders(lastWins), leaders(lastThrees)];
-    return {
-      week: now.id, daysLeft: now.daysLeft,
-      wins: top(wins).slice(0, 10), threes: top(threes).slice(0, 10),
-      mine: user ? { wins: wins[user.username] || 0, threes: threes[user.username] || 0 } : null,
-      last: { wins: champs[0].slice(0, 3), threes: champs[1].slice(0, 3) },
-      champion: !!user && champs.some((list) => list.includes(user.username)),
-    };
+    const now = weekOf(), prev = weekOf(new Date(), -1).id;
+    const [cur, last] = await Promise.all([Promise.all(BOARDS.map((b) => board(now.id, b, 15000))), Promise.all(BOARDS.map((b) => board(prev, b, 600000)))]);
+    const leaders = (rows) => rows.filter((e) => e[1] === rows[0][1]).map((e) => e[0]);
+    const champs = Object.fromEntries(BOARDS.map((b, i) => [b, leaders(last[i])]));
+    const mine = {};
+    if (user) BOARDS.forEach((b, i) => {
+      const pos = placeOf(cur[i], user.username), value = pos ? cur[i].find((r) => r[0] === user.username)[1] : 0;
+      const above = cur[i].filter((r) => r[1] > value).pop();
+      mine[b] = { pos, value, gap: above ? above[1] - value : 0, above: above ? above[0] : '' };
+    });
+    return Object.assign({
+      week: now.id, daysLeft: now.daysLeft, prizes: PRIZES, players: cur[0].length, mine: user ? mine : null,
+      last: Object.fromEntries(BOARDS.map((b) => [b, champs[b].slice(0, 3)])), podium: last[0].slice(0, 3),
+      champion: !!user && BOARDS.some((b) => champs[b].includes(user.username)), prize: await lastPrize(user),
+    }, Object.fromEntries(BOARDS.map((b, i) => [b, cur[i].slice(0, 10)])));
   }
 
-  // Partido online terminado. players: [{user, side, threes}]. Solo cuenta entre cuentas distintas.
+  // Partido online terminado. players: [{user, side, threes, dunks, blocks}]. Solo cuenta entre cuentas distintas.
   async function recordMatch(players, winner) {
     const week = weekOf().id, day = madridDay();
     const seen = new Set();
@@ -142,9 +162,24 @@ function createAccounts({ dataDir }) {
       if (!rivals.length) continue;
       const times = await store.hincr('pair:' + day, p.user + '>' + rivals.join('+'), 1, 2 * DAY);
       if (times > PAIR_CAP) continue;
-      if (p.side === winner) await store.hincr('rank:' + week + ':wins', p.user, 1, RANK_TTL);
-      if (p.threes > 0) await store.hincr('rank:' + week + ':threes', p.user, p.threes, RANK_TTL);
+      const win = p.side === winner, gains = { points: win ? 3 : 1, wins: win ? 1 : 0, threes: p.threes, dunks: p.dunks, blocks: p.blocks };
+      for (const b of BOARDS) if (gains[b] > 0) await store.hincr('rank:' + week + ':' + b, p.user, gains[b], RANK_TTL);
     }
+    for (const b of BOARDS) boardCache.delete('rank:' + week + ':' + b);
+  }
+
+  // Historial entre dos jugadores (cuenta o dispositivo). Se guarda un año desde el último partido.
+  const pairOf = (a, b) => ({ key: 'h2h:' + sha([a, b].sort().join('|')), flip: a > b });
+  async function history(a, b) {
+    if (!a || !b || a === b) return null;
+    const { key, flip } = pairOf(a, b), h = await store.hgetall(key), wins = [h.x || 0, h.y || 0];
+    return flip ? wins.reverse() : wins;
+  }
+  async function addHistory(a, b, winner) { // winner: 0 gana a, 1 gana b
+    if (!a || !b || a === b) return null;
+    const { key, flip } = pairOf(a, b);
+    await store.hincr(key, (winner === 0) !== flip ? 'x' : 'y', 1, 365 * DAY);
+    return history(a, b);
   }
 
   const routes = {
@@ -173,6 +208,12 @@ function createAccounts({ dataDir }) {
       await store.set('profile:' + user.username, body.profile);
       return { ok: true };
     },
+    'POST ranking-prize': async ({ user }) => {
+      const prize = await lastPrize(user);
+      need(prize, 409, 'No tienes ningún premio pendiente.');
+      need(await store.set('prize:' + prize.week + ':' + user.username, 1, { nx: true, ttl: RANK_TTL }), 409, 'Ese premio ya está cobrado.');
+      return prize;
+    },
     'GET me': async ({ user }) => info(user),
     'POST logout': async ({ token: t }) => { await store.del('sess:' + sha(t)); return { ok: true }; },
     'POST logout-all': async ({ user }) => { user.sv++; await saveUser(user); return { token: await session(user) }; },
@@ -186,7 +227,7 @@ function createAccounts({ dataDir }) {
       return { token: await session(user) };
     },
   };
-  const PRIVATE = new Set(['GET profile', 'PUT profile', 'GET me', 'POST logout', 'POST logout-all', 'POST password']);
+  const PRIVATE = new Set(['GET profile', 'PUT profile', 'GET me', 'POST logout', 'POST logout-all', 'POST password', 'POST ranking-prize']);
 
   function readJson(req) {
     return new Promise((resolve, reject) => {
@@ -227,7 +268,7 @@ function createAccounts({ dataDir }) {
   }
 
   if (process.env.RENDER && !store.remote) console.warn('AVISO: sin UPSTASH_REDIS_REST_URL/TOKEN las cuentas se pierden en cada despliegue.');
-  return { handle, userOfToken, recordMatch, ranking };
+  return { handle, userOfToken, recordMatch, ranking, history, addHistory };
 }
 
 module.exports = { createAccounts, weekOf };

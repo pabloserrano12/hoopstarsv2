@@ -24,6 +24,10 @@ jobs:
           node --check public/xmas.js
           node --check public/pass.js
           node --check public/goals.js
+          node --check public/career.js
+          node --check public/replay.js
+          node --check public/courts.js
+          node --check public/card.js
           node --check accounts.js
           node --check public/cosmetics.js
       - name: Run football simulation tests

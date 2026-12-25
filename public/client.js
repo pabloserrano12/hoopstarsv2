@@ -38,10 +38,6 @@
       }, 110);
       select.value = incoming.value;
       select.dispatchEvent(new Event('change', { bubbles: true }));
-      if (select.id === 'localMode') {
-        const hint = document.getElementById('localModeHint');
-        if (hint) hint.textContent = incoming.value === 'tourney' ? 'Compite en un cuadro de torneo contra la CPU.' : 'Partido individual contra la CPU.';
-      }
       return;
     }
     const subpageButton = target.closest('[data-menu-subpage]');
@@ -91,6 +87,7 @@
     shopCategory: 'uniforms', shopCallKind: 'two',
     rewardGuard: null,
     saved: Sim.normalizeSavedPlayers(), slot: null, pass: Pass.normalize(), matchStats: Pass.emptyStats(), lastXp: 0, progress: Goals.normalize(), server: null, me: null,
+    demo: null, replay: null, lobby: null, looking: false, h2h: null, endInfo: null, rankTab: 'points', gid: '',
   };
 
   function normalizeShop(value) {
@@ -124,13 +121,16 @@
       const sideOf = (i) => (info[i].side != null ? info[i].side : i);
       if (sideOf(event.scorer) !== sideOf(me)) s.dunked = (s.dunked || 0) + 1;
     }
-    if (event.e === 'score' && event.scorer === me) { if (event.goal) s.goals++; else { s.baskets++; if (event.three) s.threes++; if (event.dunk) s.dunks++; } }
+    if (event.e === 'steal' && event.p === me) s.steals++;
+    if (event.e === 'score' && event.scorer === me) { s.points += event.pts || 0; if (event.goal) s.goals++; else { s.baskets++; if (event.three) s.threes++; if (event.dunk) s.dunks++; } }
     if ((event.e === 'block' && event.p === me) || (event.e === 'dunk_block' && event.blocker === me)) s.blocks++;
   }
   function recordShopEvent(event) {
     if (!event) return;
     recordPassEvent(event);
-    let changed = false;
+    // Solo cuentan tus jugadas, no las del rival.
+    let changed = false; const mine = app.mode === 'online' ? app.you : 0;
+    if ((event.e === 'score' ? event.scorer : event.e === 'dunk_block' ? event.blocker : event.p) !== mine) return;
     if (event.e === 'score' && event.three) { app.shop.stats.threes++; changed = true; }
     if (event.e === 'score' && event.dunk) { app.shop.stats.dunks++; changed = true; }
     if (event.e === 'block' || event.e === 'dunk_block') { app.shop.stats.blocks++; changed = true; }
@@ -146,7 +146,8 @@
     const fresh = Goals.applyMatch(app.progress, { win: won, sport: (L ? L.sport : app.sport), stats: app.matchStats, hard: !!(L && L.diff >= 3), online: app.mode === 'online' });
     for (const a of fresh) giveGoalReward(a);
     if (fresh.length) setTimeout(() => toast('🏅 Logro: ' + fresh.map((a) => a.name).join(' · ')), 2600);
-    const gained = Pass.applyMatch(app.pass, { win: won, sport: app.sport === 'football' || (app.local && app.mode === 'local' && app.local.sport === 'football') ? 'football' : 'basketball', stats: app.matchStats }, today());
+    const gained = Pass.applyMatch(app.pass, { win: won, sport: app.sport === 'football' || (app.local && app.mode === 'local' && app.local.sport === 'football') ? 'football' : 'basketball', stats: app.matchStats, crazy: !!(L ? L.opts.mode : app.match && app.match.mode), career: !!L && L.kind === 'career', online: app.mode === 'online' }, today());
+    if (gained.bonus) { app.shop.coins += gained.bonus.coins; setTimeout(() => toast('🎯 ¡Las 3 misiones de hoy completadas! +' + gained.bonus.coins + ' monedas y +' + gained.bonus.xp + ' XP'), 3400); }
     app.matchStats = Pass.emptyStats(); app.lastXp = gained.xp;
     if (gained.done.length || gained.firstWin) toast((gained.firstWin ? '¡Primera victoria del día: XP doble! ' : '') + (gained.done.length ? '✅ Misión: ' + gained.done.join(' · ') : ''));
     saveProfile();
@@ -174,6 +175,8 @@
     } catch (e) { /* ignore */ }
     if (!app.name) app.name = 'Jugador' + (100 + Math.floor(Math.random() * 900));
     R.setMuted(app.muted);
+    // Código secreto de este dispositivo: permite llevar el historial entre amigos sin cuenta.
+    try { app.gid = localStorage.getItem('hoopstars.gid') || ''; if (!app.gid) { app.gid = [...crypto.getRandomValues(new Uint8Array(16))].map((n) => n.toString(16).padStart(2, '0')).join(''); localStorage.setItem('hoopstars.gid', app.gid); } } catch (e) { /* sin almacenamiento no hay historial */ }
   }
   function saveProfile() {
     const customBuild = app.buildMode === 'custom';
@@ -372,43 +375,89 @@
   function renderGoals() {
     const box = $('#goalsBody');
     if (!box) return;
-    const p = app.progress, stage = p.career, rival = Goals.CAREER[stage];
-    const ladder = Goals.CAREER.map((r, i) => '<li class="' + (i < stage ? 'done' : i === stage ? 'now' : 'locked') + (r.boss ? ' boss' : '') + '"><span>' + (i < stage ? '✔' : r.boss ? '★' : i + 1) + '</span><b>' + esc(r.name) + '</b><small>🪙 ' + r.coins + (r.title ? ' + título' : '') + '</small></li>').join('');
-    const career = '<div class="hub-panel"><h3>Modo carrera <small>(' + stage + '/' + Goals.CAREER.length + ')</small></h3>' +
-      (rival ? '<button class="btn primary" type="button" data-act="career-play">' + (rival.boss ? 'Jefe: ' : 'Jugar contra ') + esc(rival.name) + ' →</button>'
-        : '<p class="champ">🏆 ¡Has completado la carrera!</p><button class="btn" type="button" data-act="career-final">Volver a retar a EL REY</button>') +
-      '<ol class="ladder">' + ladder + '</ol></div>';
-    const list = (rows, unit) => rows.length ? '<ol class="rank">' + rows.map(([u, n]) => '<li' + (app.account && u === app.account.username ? ' class="me"' : '') + '><b>' + esc(u) + '</b><span>' + n + ' ' + unit + '</span></li>').join('') + '</ol>' : '<p class="acc-note">Nadie todavía. ¡Sé el primero!</p>';
-    const R2 = app.ranking;
-    const rank = '<div class="hub-panel"><h3>Ranking semanal</h3>' + (R2 ? '<p class="acc-note">⏳ Se reinicia en ' + R2.daysLeft + (R2.daysLeft === 1 ? ' día' : ' días') + ' (lunes). El nº1 se lleva el título exclusivo «Nº1 de la semana».</p>' +
-      '<h4>Victorias</h4>' + list(R2.wins, 'V') + '<h4>Triples</h4>' + list(R2.threes, '🏀') +
-      (R2.last.wins.length ? '<p class="acc-note">Campeón de la semana pasada: ' + esc(R2.last.wins.join(', ')) + '</p>' : '') +
-      '<p class="acc-note">' + (app.account ? 'Cuentan los partidos online terminados contra otras cuentas (máx. 5 al día contra el mismo rival).' : 'Inicia sesión para aparecer en el ranking.') + '</p>'
-      : '<p class="acc-note">No se puede cargar ahora mismo.</p>') + '<button class="btn small ghost" type="button" data-act="ranking-refresh">Actualizar</button></div>';
+    const p = app.progress;
+    const rank = rankingHTML();
     const goals = '<div class="hub-panel"><h3>Logros <small>(' + p.done.length + '/' + Goals.ACHIEVEMENTS.length + ')</small></h3>' + Goals.ACHIEVEMENTS.map((a) => {
       const done = p.done.includes(a.id), value = Math.min(a.goal, p.stats[a.stat]);
       return '<div class="mission' + (done ? ' done' : '') + '"><div><b>' + (done ? '🏅 ' : '') + esc(a.name) + '</b><span>' + value + '/' + a.goal + '</span></div><p class="acc-note">' + esc(a.text) + ' · 🪙 ' + a.coins + (a.title ? ' + título «' + esc(Pass.BY_KEY['title:' + a.title].name) + '»' : '') + '</p><div class="pass-bar"><i style="width:' + Math.round(value / a.goal * 100) + '%"></i></div></div>';
     }).join('') + '</div>';
-    box.innerHTML = career + rank + goals;
+    box.innerHTML = rank + goals;
   }
-  function playCareer(stage) {
-    const r = Goals.CAREER[stage];
+  // ----------------------------------------------------------- ranking semanal
+  const BOARDS = { points: ['Puntos', 'pts'], wins: ['Victorias', 'V'], threes: ['Triples', 'triples'], dunks: ['Mates', 'mates'], blocks: ['Tapones', 'tapones'] };
+  function rankingHTML() {
+    const r = app.ranking, again = '<button class="btn small ghost" type="button" data-act="ranking-refresh">Actualizar</button></div>';
+    if (!r || !r.points) return '<div class="hub-panel"><h3>Ranking semanal</h3><p class="acc-note">No se puede cargar ahora mismo.</p>' + again;
+    const tab = BOARDS[app.rankTab] ? app.rankTab : 'points', rows = r[tab], unit = BOARDS[tab][1], me = app.account && app.account.username, mine = r.mine && r.mine[tab];
+    const podium = [1, 0, 2].map((i) => { const x = rows[i]; return '<div class="rk-step rk-' + (i + 1) + '">' + (x ? '<b' + (x[0] === me ? ' class="me"' : '') + '>' + esc(x[0]) + '</b><small>' + x[1] + ' ' + unit + '</small>' : '<b class="dim">—</b><small>libre</small>') + '<i>' + ['🥇', '🥈', '🥉'][i] + '</i></div>'; }).join('');
+    let my = '';
+    if (!me) my = '<p class="rk-mine">Inicia sesión para competir por los premios. <button class="btn small" data-act="account-login">Entrar</button></p>';
+    else if (mine && mine.pos) my = '<p class="rk-mine">Vas <b>' + mine.pos + 'º</b> con <b>' + mine.value + '</b> ' + unit + (mine.gap ? '. Te faltan <b>' + mine.gap + '</b> para alcanzar a ' + esc(mine.above) + '.' : '. ¡Nadie por encima!') + '</p>';
+    else my = '<p class="rk-mine">Aún no puntúas esta semana. Gana un partido online contra otra cuenta y entras.</p>';
+    return '<div class="hub-panel rank-panel"><h3>Ranking semanal <small>⏳ ' + r.daysLeft + (r.daysLeft === 1 ? ' día' : ' días') + '</small></h3>' +
+      (r.prize ? '<button class="btn primary rk-prize" type="button" data-act="rank-prize">🎁 Quedaste ' + r.prize.pos + 'º la semana pasada: cobra ' + r.prize.coins + ' monedas</button>' : '') +
+      '<div class="rk-tabs">' + Object.entries(BOARDS).map(([k, v]) => '<button type="button" class="' + (k === tab ? 'on' : '') + '" data-act="rank-tab" data-tab="' + k + '">' + v[0] + '</button>').join('') + '</div>' +
+      '<div class="rk-podium">' + podium + '</div>' +
+      (rows.length > 3 ? '<ol class="rank" start="4">' + rows.slice(3).map(([u, n]) => '<li' + (u === me ? ' class="me"' : '') + '><b>' + esc(u) + '</b><span>' + n + ' ' + unit + '</span></li>').join('') + '</ol>' : '') + my +
+      '<p class="acc-note">Premios por puntos: 🥇 ' + r.prizes[0] + ' · 🥈 ' + r.prizes[1] + ' · 🥉 ' + r.prizes[2] + ' monedas. Ganar da 3 puntos y jugar, 1. Cuentan los partidos online entre cuentas (máx. 5 al día contra el mismo rival).</p>' +
+      (r.podium.length ? '<p class="acc-note">Semana pasada: ' + r.podium.map((x, i) => ['🥇', '🥈', '🥉'][i] + ' ' + esc(x[0])).join(' · ') + '</p>' : '') + again;
+  }
+  async function claimPrize() {
+    const prize = await api('account/ranking-prize', {}).catch((e) => { toast(e.message); return null; });
+    if (prize) { app.shop.coins += prize.coins; saveProfile(); renderMenu(); R.sfx('win'); toast('🎁 +' + prize.coins + ' monedas por quedar ' + prize.pos + 'º. ¡Enhorabuena!'); }
+    refreshRanking();
+  }
+
+  // ------------------------------------------------------------------ carrera
+  const careerRecord = (i) => { const r = app.progress.career.record[i]; return r ? { a: r[0], b: r[1] } : null; };
+  const rivalInfo = (r) => ({ name: r.name, char: r.char, team: r.team, size: r.size, tagline: r.tagline, customization: Sim.normalizeCustomization(r.look), animations: Sim.normalizeAnimations() });
+  function renderCareer() {
+    const box = $('#careerBody'); if (!box) return;
+    const c = app.progress.career, dv = Career.division(c), d = Career.day(c), table = Career.table(c), pos = table.findIndex((x) => x.id === 0) + 1;
+    const path = Career.DIVISIONS.map((x, i) => '<li class="' + (i === c.div ? 'now' : i <= c.best ? 'done' : 'locked') + '"><span>' + x.icon + '</span><b>' + x.name + '</b><small>' + (c.titles[x.id] ? '🏆 × ' + c.titles[x.id] : i <= c.best ? 'Alcanzada' : 'Bloqueada') + '</small></li>').join('');
+    const head = '<div class="cr-head"><div><span>TEMPORADA ' + c.season + '</span><h2>' + dv.icon + ' ' + dv.name + '</h2></div><div class="cr-nums"><div><b>' + (d ? pos + 'º' : '—') + '</b><small>PUESTO</small></div><div><b>' + c.fans.toLocaleString('es-ES') + '</b><small>FANS</small></div><div><b>' + c.points + '</b><small>PUNTOS DE ENTRENO</small></div></div></div><ol class="cr-path">' + path + '</ol>';
+    let next;
+    if (c.done) {
+      const last = c.div === Career.DIVISIONS.length - 1;
+      next = '<div class="hub-panel cr-next cr-over"><div><span class="cr-kicker">FIN DE TEMPORADA</span><h3>' + (c.done.pos === 1 ? '🏆 ¡Campeón de la ' + dv.name + '!' : 'Has acabado ' + c.done.pos + 'º') + '</h3><p>' + (c.done.up ? 'Asciendes a la siguiente división. Allí los rivales son mucho mejores.' : last && c.done.pos === 1 ? 'Eres leyenda. ¿Puedes repetir? Tus rivales vuelven más fuertes.' : 'Suben los dos primeros. Entrena y vuelve a intentarlo.') + '</p>' +
+        '<button class="btn primary" data-act="career-season">Empezar la temporada ' + (c.season + 1) + ' →</button></div></div>';
+    } else {
+      const r = dv.rivals[d], rec = c.record[Career.rivalIndex(c, d)], sponsor = Career.SPONSORS.find((x) => x.id === c.sponsor);
+      next = '<div class="hub-panel cr-next"><canvas id="careerCv" width="260" height="330"></canvas><div><span class="cr-kicker">JORNADA ' + (d + 1) + ' DE ' + Career.DAYS + ' · ' + Sim.VENUES[r.venue].toUpperCase() + '</span><h3>' + esc(r.name) + '</h3><b class="cr-tag">' + r.tagline + '</b><p>' + r.bio + '</p><blockquote>«' + r.says[0] + '»</blockquote>' +
+        '<ul class="cr-facts"><li>Nivel <b>' + '★'.repeat(r.diff) + '☆'.repeat(5 - r.diff) + '</b></li><li>Historial <b>' + (rec ? rec[0] + ' – ' + rec[1] : 'primera vez') + '</b></li><li>Premio <b>🪙 ' + r.coins + '</b></li><li>Objetivo <b>' + Career.objective(c).text + '</b> (+1 punto)</li></ul>' +
+        (sponsor ? '<p class="cr-sponsor">' + sponsor.icon + ' Patrocina <b>' + sponsor.name + '</b>: ' + sponsor.text + '.</p><button class="btn primary big" data-act="career-play">JUGAR LA JORNADA →</button>'
+          : '<p class="cr-sponsor"><b>Antes de empezar, elige patrocinador para la temporada:</b></p><div class="cr-sponsors">' + Career.SPONSORS.map((x) => '<button class="btn" data-act="career-sponsor" data-id="' + x.id + '"><b>' + x.icon + ' ' + x.name + '</b><small>' + x.text + '</small></button>').join('') + '</div>') + '</div></div>';
+    }
+    const rows = table.map((x, i) => '<tr class="' + (x.id === 0 ? 'me' : '') + (i < 2 ? ' up' : '') + '"><td>' + (i + 1) + '</td><td>' + (x.id ? esc(x.name) : esc(app.name || 'Tú')) + '</td><td>' + x.pj + '</td><td>' + x.g + '</td><td>' + x.p + '</td><td>' + (x.dif > 0 ? '+' : '') + x.dif + '</td><td><b>' + x.pts + '</b></td></tr>').join('');
+    const league = '<div class="hub-panel"><h3>Clasificación</h3><table class="tbl cr-table"><tr><th>#</th><th>Jugador</th><th>PJ</th><th>G</th><th>P</th><th>DIF</th><th>PTS</th></tr>' + rows + '</table><p class="acc-note">' + (c.div < Career.DIVISIONS.length - 1 ? 'Los dos primeros ascienden. ' : '') + 'El campeón gana 🪙 ' + dv.prize + '.</p></div>';
+    const gym = '<div class="hub-panel"><h3>Entrenamiento <small>' + c.points + (c.points === 1 ? ' punto' : ' puntos') + '</small></h3>' + Object.entries(Career.SKILLS).map(([k, s]) => {
+      const lv = c.skills[k], cost = Career.trainCost(lv), max = lv >= Career.SKILL_MAX;
+      return '<div class="cr-skill"><span>' + s.icon + '</span><div><b>' + s.name + ' ' + lv + '</b><small>' + s.text + '</small><div class="pass-bar"><i style="width:' + lv * 10 + '%"></i></div></div><button class="btn small" data-act="career-train" data-skill="' + k + '"' + (max || c.points < cost ? ' disabled' : '') + '>' + (max ? 'MÁX' : '+1 · ' + cost + ' pt') + '</button></div>';
+    }).join('') + '<p class="acc-note">Solo mejora a tu jugador en la carrera. Ganas puntos con cada jornada.</p></div>';
+    const news = '<div class="hub-panel"><h3>Noticias</h3>' + (c.news.length ? '<ul class="cr-news">' + c.news.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '<p class="acc-note">Nadie habla de ti todavía. Eso cambia hoy.</p>') + '</div>';
+    box.innerHTML = head + next + '<div class="cr-grid">' + league + gym + news + '</div>';
+  }
+  function drawCareerRival(cv2, t) {
+    const c = app.progress.career, r = Career.division(c).rivals[Career.day(c)]; if (!r) return;
+    const p = rivalInfo(r); R.drawPreview(cv2, p.char, p.team, t, p.animations, p.customization, { angle: 0.5 + Math.sin(t * 0.7) * 0.4 });
+  }
+  function playCareer() {
+    const c = app.progress.career, d = Career.day(c), r = Career.division(c).rivals[d];
     if (!r) return;
     const team = r.team === app.team ? (r.team + 1) % TEAMS.length : r.team;
-    startLocal({ kind: 'career', stage, sport: 'basketball', size: 1, diff: r.diff, boost: r.boost, opp: Object.assign({}, randOpp(app.team), { name: r.name, team, char: r.char % CHARS.length }) });
+    startLocal({ kind: 'career', rival: Career.rivalIndex(c, d), says: r.says, sport: 'basketball', size: 1, diff: r.diff, style: r.style, boost: Career.boostOf(c, d), venue: r.venue, opp: Object.assign(rivalInfo(r), { team }) });
   }
-  function onCareerEnd(win, reward) {
-    const L = app.local, g = L.g, stage = L.opts.stage;
-    const beaten = win ? Goals.beat(app.progress, stage) : null;
-    if (beaten) { giveGoalReward({ coins: beaten.coins, title: beaten.title }); saveProfile(); }
-    const next = Goals.CAREER[app.progress.career];
-    showPanel('<div class="panel"><h2 class="' + (win ? 'win' : 'lose') + '">' + (win ? '¡Victoria!' : 'Derrota') + '</h2><div class="score">' + g.scores[0] + ' – ' + g.scores[1] + '</div>' +
-      '<p>' + esc(L.info[0].name) + ' vs ' + esc(L.info[1].name) + '</p><p class="match-reward">+🪙 ' + (reward + (beaten ? beaten.coins : 0)) + ' monedas</p>' +
-      (beaten && beaten.title ? '<p class="champ">🏆 ¡Carrera completada! Título «' + esc(Pass.BY_KEY['title:' + beaten.title].name) + '» desbloqueado.</p>' : '') +
-      (win && beaten && next ? '<button class="btn primary" data-act="career-play">Siguiente: ' + esc(next.name) + ' →</button>' : '') +
-      (!win ? '<button class="btn primary" data-act="local-rematch">Reintentar</button>' : '') +
-      '<button class="btn" data-act="exit-local">Salir al menú</button></div>');
-    renderGoals();
+  function careerEnd(o) {
+    const L = app.local, st = o.stats[0], out = Career.play(app.progress.career, { win: o.win, sc: o.sc, name: app.name, stats: st });
+    if (!out) return;
+    const before = app.pass.owned.includes('title:' + out.end?.title);
+    giveGoalReward({ coins: out.coins, title: out.end ? out.end.title : '' });
+    o.quote = [out.rival.name, L.opts.says[o.win ? 2 : 1]];
+    o.reward += out.coins;
+    o.extra = '<ul class="cr-gain"><li>🏋️ +' + out.points + ' entreno</li><li>📣 +' + out.fans + ' fans</li>' + (out.sponsor ? '<li>🤝 +' + out.sponsor + ' patrocinador</li>' : '') + '<li class="' + (out.objectiveDone ? 'ok' : 'no') + '">' + (out.objectiveDone ? '✔ ' : '✘ ') + out.objective + '</li></ul>' +
+      (out.end ? '<p class="cr-end">' + (out.end.champion ? '🏆 ¡CAMPEÓN DE LA ' + out.end.division.name.toUpperCase() + '!' : 'Temporada terminada: ' + out.end.pos + 'º puesto') + (out.end.up ? ' · ¡ASCIENDES!' : '') + (out.end.title && !before ? '<br>Título «' + esc(Pass.BY_KEY['title:' + out.end.title].name) + '» desbloqueado' : '') + '</p>' : '');
+    o.actions = '<button class="btn primary" data-act="career-open">Seguir la carrera →</button>';
+    saveProfile(); renderMenu();
   }
   const myInfo = () => ({ name: app.name || 'Jugador', char: app.char, team: app.team, customBuild: app.buildMode === 'custom', build: app.build, animations: app.animations, customization: app.customization });
 
@@ -417,7 +466,8 @@
     app.screen = name;
     for (const id of ['menu', 'party', 'game']) $('#' + id).classList.toggle('hidden', id !== name);
     updateTouch();
-    if (name === 'game') fit();
+    if (name !== 'game') { app.replay = null; R.quiet = 0; }
+    fit();
   }
   let toastT = null;
   function toast(msg) {
@@ -431,13 +481,22 @@
   function hidePanel() {
     $('#overlay').classList.add('hidden'); $('#overlay').innerHTML = '';
     $('#modal').classList.add('hidden'); $('#modal').innerHTML = '';
+    $('#overlay').classList.remove('replaying');
   }
 
+  // El lienzo ocupa toda la ventana. `quality` baja si el dispositivo no llega a 45 fotogramas por segundo.
+  let quality = 1, slowT = 0, slowN = 0;
   function fit() {
-    const sw = window.innerWidth, sh = window.innerHeight;
-    let w = sw, h = sw * 9 / 16;
-    if (h > sh) { h = sh; w = sh * 16 / 9; }
-    cv.style.width = Math.floor(w) + 'px'; cv.style.height = Math.floor(h) + 'px';
+    const target = app.screen === 'game' ? cv : $('#bgCv'), w = window.innerWidth, h = window.innerHeight;
+    const px = Math.min(window.devicePixelRatio || 1, Math.sqrt((app.screen === 'game' ? 2400000 : 1100000) / (w * h))) * quality;
+    target.width = Math.round(w * px); target.height = Math.round(h * px);
+    R.setView(w, h, px);
+  }
+  function watchSpeed(dt) {
+    slowT += dt; slowN++;
+    if (slowT < 2.5) return;
+    if (slowN / slowT < 45 && quality > 0.5 && !document.hidden) { quality = Math.max(0.5, quality - 0.2); fit(); }
+    slowT = 0; slowN = 0;
   }
   window.addEventListener('resize', fit);
 
@@ -1103,7 +1162,7 @@
       let opened = false;
       ws.onopen = () => {
         opened = true; app.ws = ws; connP = null;
-        send({ t: 'hello', name: app.name, char: app.char, team: app.team, customBuild: app.buildMode === 'custom', build: app.build, animations: app.animations, customization: app.customization });
+        send({ t: 'hello', gid: app.gid, name: app.name, char: app.char, team: app.team, customBuild: app.buildMode === 'custom', build: app.build, animations: app.animations, customization: app.customization });
         sendAuth();
         setStatus('Conectado');
         clearInterval(pingT); pingT = setInterval(() => send({ t: 'ping' }), 20000);
@@ -1132,13 +1191,17 @@
   function onMsg(m) {
     switch (m.t) {
       case 'welcome': app.myId = m.id; break;
+      case 'lobby': onLobby(m); break;
+      case 'skip': app.skipText = m.n + ' de ' + m.of + ' quieren saltar'; break;
+      case 'emote': if (app.mode === 'online' && R.EMOTES[m.i]) R.emote(m.p, R.EMOTES[m.i]); break;
+      case 'h2h': onHistory(m); break;
       case 'error':
         toast(m.msg);
         if (m.code === 'nojoin') { hidePanel(); }
         break;
       case 'toast': toast(m.msg); break;
       case 'queue':
-        if (m.state === 'waiting') showPanel('<div class="panel"><h2>Buscando rival…</h2><p>Esperando jugadores para ' + (m.size === 4 ? 'una partida 2v2' : 'un partido 1v1') + ' de ' + (m.sport === 'football' ? 'fútbol' : 'baloncesto') + ' online.</p><p>⏳</p><button class="btn danger" data-act="queue-cancel">Cancelar</button></div>');
+        if (m.state === 'waiting') showSearch();
         break;
       case 'match_start': startOnlineMatch(m); break;
       case 'snap': onSnap(m); break;
@@ -1150,7 +1213,7 @@
       case 'party_left': app.party = null; hidePanel(); showScreen('menu'); break;
       case 'chat': addChat(m.name, m.text); break;
       case 'challenge':
-        showPanel('<div class="panel"><h2>¡Reto!</h2><p><b>' + esc(m.name) + '</b> te reta a un 1v1 de ' + (m.sport === 'football' ? 'fútbol' : 'baloncesto') + ' de ' + m.dur + ' s.</p>' +
+        showPanel('<div class="panel"><h2>¡Reto!</h2><p><b>' + esc(m.name) + '</b> te reta a un 1v1 de ' + (m.sport === 'crazy' ? 'modo loco: ' + (Sim.MODES[m.crazy] ? Sim.MODES[m.crazy].name.toLowerCase() : 'sorpresa') : m.sport === 'football' ? 'fútbol' : 'baloncesto') + ', ' + m.dur + ' s.</p>' +
           '<button class="btn primary" data-act="chal-yes" data-id="' + m.from + '">Aceptar</button><button class="btn" data-act="chal-no" data-id="' + m.from + '">Rechazar</button></div>');
         break;
       case 'rematch_req': { const el = $('#rmInfo'); if (el) el.textContent = 'Tu rival quiere la revancha.'; else toast('Tu rival quiere la revancha.'); break; }
@@ -1161,7 +1224,8 @@
 
   // ----------------------------------------------------------- partida online
   function startOnlineMatch(m) {
-    hidePanel();
+    hidePanel(); stopSearch(); app.looking = false;
+    beginMatch(m.players.length);
     app.matchStats = Pass.emptyStats(); app.mode = 'online'; app.match = m; app.sport = m.sport === 'football' ? 'football' : 'basketball'; app.you = m.you;
     updateGameControls(); updateTouch(); app.snap = null; app.disp = null; app.ended = false; app.paused = false;
     app.local = null; app.lastIn = ''; app.lastCd = null;
@@ -1255,11 +1319,8 @@
     if (app.mode !== 'online' || !app.match || m.mid !== app.match.mid) return;
     const s = m.s;
     const fc = fxCtx();
-    for (const e of s.ev) {
-      recordShopEvent(e);
-      if (app.sport === 'football') { if (e.e === 'score') R.sfx('score'); else if (e.e === 'tackle' || e.e === 'steal') R.sfx('block'); else if (e.e === 'shot' || e.e === 'pass') R.sfx('shot'); else if (e.e === 'skill') { R.sfx('super'); if (e.cine) R.say(R.powerPhrase(e.kind), { prio: 3, pitch: 1.12 }); } }
-      else R.onEvent(e, fc);
-    }
+    for (const e of s.ev) { recordShopEvent(e); playEvent(e, app.sport, fc); }
+    if (s.ph !== 'countdown') Replay.record(app.rec, 1 / 30, s.ev, () => s);
     app.snap = s;
     if (!app.disp) app.disp = JSON.parse(JSON.stringify(s));
   }
@@ -1267,8 +1328,8 @@
   function updateDisp(dt) {
     const s = app.snap, d = app.disp;
     if (!s || !d) return;
-    d.t = s.t; d.ph = s.ph; d.pt = s.pt; d.ot = s.ot; d.sc = s.sc; d.w = s.w; d.tr = s.tr; d.tp = s.tp; d.intro = s.intro; d.sp = s.sp; d.cn = s.cn; d.bt = s.bt; d.cp = s.cp; d.tm = s.tm; d.overtime = s.overtime; d.flash = s.flash; d.sport = s.sport; d.ev = s.ev;
-    if (s.keepers) d.keepers = s.keepers.map((keeper) => Object.assign({}, keeper));
+    for (const key in d) if (!(key in s)) delete d[key];
+    for (const key in s) if (key !== 'p' && key !== 'b') d[key] = s[key];
     const k = 1 - Math.exp(-dt * 26);
     for (let i = 0; i < s.p.length; i++) {
       const tp = s.p[i], dp = d.p[i];
@@ -1285,34 +1346,106 @@
     else { db.x += (tb.x - db.x) * kb; db.y += (tb.y - db.y) * kb; }
   }
 
+  // ---------------------------------------------------------- final de partido
+  const cleanName = (n) => String(n || '').replace(/\s*\(CPU\)/, '');
+  // Filas de estadísticas: [nombre, valor de un jugador, cómo se escribe].
+  const STAT_ROWS = {
+    basketball: [['Puntos', (s) => s.pts], ['Triples', (s) => s.three], ['Mates', (s) => s.dunk], ['Tapones', (s) => s.block], ['Robos', (s) => s.steal], ['Rebotes', (s) => s.reb], ['% de tiro', (s) => (s.att ? Math.round(Math.min(1, s.made / s.att) * 100) : 0)]],
+    football: [['Goles', (s) => s.goal], ['Tiros', (s) => s.shot], ['Pases', (s) => s.pass], ['Robos', (s) => s.steal], ['Paradas', (s) => s.save]],
+  };
+  const sideOfInfo = (info, i) => (info[i].side == null ? (info.length === 4 ? i >> 1 : i) : info[i].side);
+  function teamStats(info, stats, side) { const sum = {}; stats.forEach((s, i) => { if (sideOfInfo(info, i) === side) for (const k in s) sum[k] = (sum[k] || 0) + s[k]; }); return sum; }
+  function statsHTML(o) {
+    const rows = STAT_ROWS[o.football ? 'football' : 'basketball'], n = o.info.map((p) => esc(cleanName(p.name)));
+    const value = (s) => (o.football ? s.goal * 5 + s.steal + s.pass * 0.5 + s.save : s.pts + (s.block + s.steal) * 2 + s.reb + s.dunk);
+    const mvp = o.stats.reduce((b, s, i) => (value(s) > value(o.stats[b]) ? i : b), 0);
+    let h = '<div class="end-stats"><p class="mvp">⭐ Mejor jugador: <b>' + n[mvp] + '</b></p>';
+    if (o.info.length === 2) h += rows.map(([label, f]) => { const a = f(o.stats[0]), b = f(o.stats[1]), max = Math.max(1, a, b); return '<div class="st-row"><b class="' + (a > b ? 'hi' : '') + '">' + a + '</b><i class="l"><u style="width:' + a / max * 100 + '%"></u></i><span>' + label + '</span><i class="r"><u style="width:' + b / max * 100 + '%"></u></i><b class="' + (b > a ? 'hi' : '') + '">' + b + '</b></div>'; }).join('');
+    else h += '<table class="tbl"><tr><th></th>' + rows.map(([label]) => '<th>' + label.replace('% de tiro', '%').slice(0, 4) + '</th>').join('') + '</tr>' + o.stats.map((s, i) => '<tr class="' + (i === o.you ? 'me' : '') + '"><td>' + n[i] + '</td>' + rows.map(([, f]) => '<td>' + f(s) + '</td>').join('') + '</tr>').join('') + '</table>';
+    return h + '</div>';
+  }
+  function historyHTML(info, h) {
+    if (!h) return '';
+    const lead = h.a === h.b ? 'Empatados' : esc(cleanName(info[h.a > h.b ? 0 : 1].name)) + ' va por delante';
+    return '🤝 Historial: <b>' + esc(cleanName(info[0].name)) + ' ' + h.a + ' – ' + h.b + ' ' + esc(cleanName(info[1].name)) + '</b> · ' + lead;
+  }
+  function onHistory(m) {
+    if (!app.match || m.mid !== app.match.mid) return;
+    app.h2h = { a: m.a, b: m.b };
+    const el = $('#endH2h'); if (m.end && el) el.innerHTML = historyHTML(app.match.players, app.h2h);
+  }
+  // Tarjeta de resultado: resultado, estadísticas y botones, con las repeticiones de fondo.
+  function showEnd(o) {
+    app.endInfo = o; $('#emoteWheel').classList.add('hidden'); R.onSubtitle('');
+    const title = o.title || (o.win ? '¡VICTORIA!' : 'DERROTA'), mode = Sim.MODES[o.mode];
+    showPanel('<div class="panel end-card ' + (o.win ? 'is-win' : 'is-lose') + '">' +
+      '<div class="end-banner"><span class="end-kicker">' + (mode ? mode.icon + ' ' + mode.name.toUpperCase() : o.football ? 'FÚTBOL' : 'BALONCESTO') + ' · FINAL</span><h2>' + title + '</h2></div>' +
+      '<div class="end-score"><div class="end-team' + (o.you >= 0 && sideOfInfo(o.info, o.you) === 0 ? ' me' : '') + '"><span>' + esc(teamName(o.info, 0)) + '</span><b>' + o.sc[0] + '</b></div><div class="end-vs">' + Icons.svg(o.football ? 'soccer' : 'ball') + '</div><div class="end-team' + (o.you >= 0 && sideOfInfo(o.info, o.you) === 1 ? ' me' : '') + '"><span>' + esc(teamName(o.info, 1)) + '</span><b>' + o.sc[1] + '</b></div></div>' +
+      (o.note ? '<p class="end-note">' + o.note + '</p>' : '') + (o.quote ? '<blockquote class="end-quote">«' + o.quote[1] + '» <small>— ' + esc(o.quote[0]) + '</small></blockquote>' : '') +
+      (o.reward ? '<div class="end-reward">' + Icons.svg('coin') + '<b>+' + o.reward + '</b> monedas' + (app.lastXp ? ' · <b>+' + app.lastXp + '</b> XP' : '') + '</div>' : '') + (o.extra || '') +
+      '<p id="endH2h" class="end-h2h">' + historyHTML(o.info, o.h2h) + '</p>' + (o.stats && o.stats.length ? statsHTML(o) : '') +
+      '<p id="rmInfo" class="end-note"></p><div class="end-actions">' + o.actions + (o.stats && o.stats.length ? '<button class="btn ghost" data-act="share-card">📸 Compartir</button>' : '') + '</div></div>');
+    app.replay = Replay.player(Replay.finish(app.rec));
+    if (app.replay) { R.resetFx(); $('#overlay').classList.add('replaying'); }
+  }
+  async function shareCard(el) {
+    const o = app.endInfo; if (!o) return;
+    el.disabled = true;
+    const a = teamStats(o.info, o.stats, 0), b = teamStats(o.info, o.stats, 1), rows = STAT_ROWS[o.football ? 'football' : 'basketball'].slice(1, 5).map(([label, f]) => [label, f(a) || 0, f(b) || 0]);
+    const mode = Sim.MODES[o.mode];
+    try {
+      const msg = await Card.share({ win: o.win, title: o.title || (o.win ? '¡VICTORIA!' : 'DERROTA'), sc: o.sc, players: o.info, names: [cleanName(teamName(o.info, 0)), cleanName(teamName(o.info, 1))], football: o.football, stats: rows,
+        tag: (mode ? mode.name : o.football ? 'Fútbol' : 'Baloncesto') + (o.football ? '' : ' · ' + Sim.VENUES[o.venue || 'arena']) });
+      if (msg) toast(msg);
+    } catch (e) { console.error(e); toast('No se pudo crear la imagen.'); }
+    el.disabled = false;
+  }
+  function drawReplay(dt, t) {
+    const f = Replay.play(app.replay, dt), online = app.mode === 'online', info = online ? app.match.players : app.local.info, sport = online ? app.sport : app.local.sport;
+    R.quiet = 2;
+    if (f.cut) { R.resetFx(); R.fx.flash = 1; R.fx.flashCol = '#fff'; }
+    const fc = fxCtx(); for (const e of f.ev) playEvent(e, sport, fc);
+    R.fx.stop = 0;
+    const v = { s: f.s, info, you: -1, sport, venue: online ? app.match.venue : app.local.venue, replay: { p: f.p }, t };
+    if (sport === 'football') FootballSim.drawScene(ctx, v, dt * 0.45); else R.drawScene(ctx, v, dt * 0.45);
+  }
+
   function onMatchEnd(m) {
     if (app.mode !== 'online' || !app.match || m.mid !== app.match.mid) return;
     app.ended = true;
-    const spec = app.you < 0;
-    const p = m.players;
-    const win = !spec && m.winner === (p[app.you] ? p[app.you].side : app.you);
-    let title, cls = '';
-    if (spec) title = '<h2>' + esc(teamName(p, m.winner)) + ' gana</h2>';
-    else if (win) { title = '<h2 class="win">¡Victoria!</h2>'; cls = 'win'; R.sfx('win'); }
-    else { title = '<h2 class="lose">Derrota</h2>'; R.sfx('lose'); }
-    if (!spec) {
-      const reward = rewardMatch(win, 'online:' + m.mid);
-      if (reward) title += '<p class="match-reward">+🪙 ' + reward + ' monedas</p>';
-    }
-    let html = '<div class="panel">' + title + '<div class="score">' + m.sc[0] + ' – ' + m.sc[1] + '</div>' +
-      '<p>' + esc(teamName(p, 0)) + ' vs ' + esc(teamName(p, 1)) + '</p>' + (m.forfeit ? '<p>Partido decidido por abandono.</p>' : '');
-    if (m.kind === 'quick' && !spec && p.length === 2) {
-      html += '<p id="rmInfo"></p><button id="rmBtn" class="btn primary" data-act="rematch">Revancha</button><button class="btn" data-act="leave-match">Salir</button>';
-    } else if (m.kind === 'quick' && !spec) {
-      html += '<button class="btn primary" data-act="leave-match">Salir al menú</button>';
-    } else {
-      html += '<button class="btn primary" data-act="back-party">Volver a la party</button>';
-    }
-    html += '</div>';
-    showPanel(html);
-    void cls;
+    const spec = app.you < 0, p = m.players, win = !spec && m.winner === (p[app.you] ? p[app.you].side : app.you);
+    if (!spec) R.sfx(win ? 'win' : 'lose');
+    const reward = spec ? 0 : rewardMatch(win, 'online:' + m.mid);
+    showEnd({
+      win: win || spec, title: spec ? 'GANA ' + esc(cleanName(teamName(p, m.winner))) : '', sc: m.sc, info: p, stats: m.stats, football: m.sport === 'football', mode: m.mode, venue: app.match.venue, reward, you: app.you, h2h: app.h2h,
+      note: m.forfeit ? 'Partido decidido por abandono.' : '',
+      actions: m.kind !== 'quick' || spec ? '<button class="btn primary" data-act="back-party">Volver a la party</button>'
+        : p.length === 2 ? '<button id="rmBtn" class="btn primary" data-act="rematch">Revancha</button><button class="btn" data-act="leave-match">Salir</button>' : '<button class="btn primary" data-act="leave-match">Salir al menú</button>',
+    });
   }
 
+  // ------------------------------------------------------------ durante el partido
+  function beginMatch(count) {
+    app.tally = Sim.newTally(count); app.rec = Replay.recorder(); app.replay = null; app.endInfo = null; app.h2h = null;
+    app.skipEnd = false; app.skipText = ''; app.introSeen = false; app.beatT = 0; app.hintT = 0; app.emoteAt = 0;
+    R.quiet = 0; $('#gameControls').classList.remove('faded'); $('#emoteWheel').classList.add('hidden');
+  }
+  function playEvent(e, sport, fc) {
+    if (sport !== 'football') { R.onEvent(e, fc); return; }
+    if (e.e === 'score') { R.sfx('score'); R.sfx('roar', 1.2); } else if (e.e === 'tackle' || e.e === 'steal') R.sfx('block'); else if (e.e === 'shot' || e.e === 'pass') R.sfx('shot'); else if (e.e === 'goal_save') R.sfx('smack');
+    else if (e.e === 'skill') { R.sfx('super'); if (e.cine) R.say(R.powerPhrase(e.kind), { prio: 3, pitch: 1.12 }); }
+  }
+  // Latidos en los últimos 10 segundos: el doble de rápido en los 5 finales.
+  function heartbeat(s, dt) {
+    const left = s.sport === 'football' || s.tm !== undefined ? s.tm : s.t, on = Number.isFinite(left) && !s.tr && !s.ot && !s.overtime && left > 0 && left <= 10 && (s.ph === 'play' || s.ph === 'live') && !app.paused;
+    if (!on) { app.beatT = 0; return; }
+    app.beatT -= dt;
+    if (app.beatT <= 0) { app.beatT = left <= 5 ? 0.5 : 1; R.sfx('heart'); }
+  }
+  function controlsHint(s, dt) {
+    if (s.ph === 'countdown' || app.hintT < 0) return;
+    app.hintT += dt; if (app.hintT > 8) { app.hintT = -1; $('#gameControls').classList.add('faded'); }
+  }
   // --------------------------------------------------------------- partida local
   function randOpp(avoidTeam) {
     const names = ['Max', 'Luna', 'Rayo', 'Kira', 'Dani', 'Zeta', 'Toni', 'Nova', 'Biel', 'Ari', 'Leo', 'Mia', 'Hugo', 'Sol'];
@@ -1332,7 +1465,8 @@
   });
   function startLocal(o) {
     hidePanel();
-    const sport = o.sport === 'football' || (!o.sport && app.sport === 'football') ? 'football' : 'basketball';
+    const mode = Sim.resolveMode(o.mode), wanted = mode ? Sim.MODES[mode].sport || 'basketball' : o.sport === 'mixed' ? (Math.random() < 0.5 ? 'football' : 'basketball') : o.sport || app.sport;
+    const sport = wanted === 'football' ? 'football' : 'basketball', venue = sport === 'football' ? 'arena' : Sim.resolveVenue(o.venue);
     const engine = sport === 'football' ? FootballSim : Sim;
     const size = o.size === 2 || (o.players && o.players.length === 4) ? 2 : 1;
     let info = o.players ? o.players.map((player) => Object.assign({}, player)) : [myInfo(), o.opp || randOpp(app.team)];
@@ -1349,11 +1483,13 @@
       info[2] = Object.assign({}, info[2], { side: 1 }); info[3] = Object.assign({}, info[3], { side: 1 });
     }
     info = Sim.separateTeams(info);
-    const countdown = sport === 'football' || o.training ? 3 : Sim.FIT_ENTRY_SECONDS + info.length * Sim.FIT_PLAYER_SECONDS;
-    const g = engine.createGame({ duration: o.training ? 60 : 60, training: !!o.training, players: info, countdown, intro: !o.training });
-    if (o.boost && sport === 'basketball') g.players[1].stats = Object.fromEntries(Object.entries(g.players[1].stats).map(([k, v]) => [k, v * o.boost]));
-    const ai = info.map((player, index) => index === 0 ? null : engine.newAI(o.training ? 0 : (o.diff || 2)));
-    app.local = { g, ai, engine, sport, acc: 0, info, kind: o.kind, diff: o.diff, training: !!o.training, endShown: false, opts: Object.assign({}, o, { size, sport }), matchKey: 'local:' + Date.now() };
+    const intro = o.training ? 0 : Sim.introSeconds(info.length), countdown = o.training ? 3 : intro + (sport === 'football' ? 3 : 0);
+    const g = engine.createGame({ duration: 60, training: !!o.training, mode, players: info, countdown, intro: !o.training, introSeconds: intro });
+    if (o.boost && sport === 'basketball') g.players[1].stats = Object.fromEntries(Object.entries(g.players[1].stats).map(([k, v]) => [k, typeof v === 'number' ? v * o.boost : v]));
+    if (o.kind === 'career') g.players[0].stats = Object.assign({}, g.players[0].stats, Career.skillStats(app.progress.career, g.players[0].stats));
+    const ai = info.map((player, index) => index === 0 ? null : engine.newAI(o.training ? 0 : (o.diff || 2), o.style));
+    beginMatch(info.length);
+    app.local = { g, ai, engine, sport, mode, venue, acc: 0, info, kind: o.kind, diff: o.diff, training: !!o.training, endShown: false, opts: Object.assign({}, o, { size, sport }), matchKey: 'local:' + Date.now() };
     app.matchStats = Pass.emptyStats(); app.mode = 'local'; app.match = null; app.you = 0; app.paused = false; app.ended = false; app.lastCd = null;
     updateGameControls(); updateTouch();
     R.resetFx(); resetInputs();
@@ -1363,40 +1499,32 @@
 
   function stepLocal(dt) {
     const L = app.local;
-    if (!L || app.paused) return;
+    if (!L || app.paused || L.endShown) return;
     L.acc = Math.min(0.1, L.acc + dt);
     const fc = fxCtx();
-    while (L.acc >= DT) {
+    while (L.acc >= DT && !(R.fx.stop > 0)) {
       for (let i = 1; i < L.ai.length; i++) L.engine.aiStep(L.g, i, L.ai[i], DT);
       L.engine.step(L.g, DT);
       L.acc -= DT;
-      for (const e of L.g.ev) {
-        recordShopEvent(e);
-        if (L.sport === 'football') { if (e.e === 'score') R.sfx('score'); else if (e.e === 'tackle' || e.e === 'steal') R.sfx('block'); else if (e.e === 'shot' || e.e === 'pass') R.sfx('shot'); else if (e.e === 'skill') { R.sfx('super'); if (e.cine) R.say(R.powerPhrase(e.kind), { prio: 3, pitch: 1.12 }); } }
-        else R.onEvent(e, fc);
+      const ev = L.g.ev; L.g.ev = [];
+      for (const e of ev) {
+        recordShopEvent(e); playEvent(e, L.sport, fc); Sim.tally(app.tally, e, L.info);
+        if (e.e === 'score' && !L.training) aiReact(e.scorer);
       }
-      L.g.ev = [];
+      if (L.g.phase !== 'countdown' && !L.training) Replay.record(app.rec, DT, ev, () => L.engine.snapshot(L.g));
     }
-    if (L.g.phase === 'over' && L.g.overT > (L.g.cine ? L.g.cine.d + 0.8 : 1.8) && !L.endShown) { L.endShown = true; onLocalEnd(); }
+    if (L.g.phase === 'over' && (app.skipEnd || L.g.overT > (L.g.cine ? L.g.cine.d + 0.8 : 1.8))) { L.endShown = true; onLocalEnd(); }
   }
 
   function onLocalEnd() {
-    const L = app.local, g = L.g;
-    const win = g.winner === 0;
+    const L = app.local, g = L.g, win = g.winner === 0;
     R.sfx(win ? 'win' : 'lose');
     const reward = L.training ? 0 : rewardMatch(win, 'local:' + (L.matchKey || L.g.t));
-    if (L.kind === 'tourney') { ltAfterMatch(win, g.scores.slice()); return; }
-    if (L.kind === 'career') { onCareerEnd(win, reward); return; }
-    showPanel(endCardHTML(win, g.scores[0], g.scores[1], teamName(L.info, 0), teamName(L.info, 1), reward, L.sport === 'football'));
-  }
-  // Tarjeta de resultado de partido (estilo retransmisión): banda de resultado, marcador por equipos y premio.
-  function endCardHTML(win, s0, s1, n0, n1, reward, football) {
-    const ico = football ? 'soccer' : 'ball';
-    return '<div class="panel end-card ' + (win ? 'is-win' : 'is-lose') + '">' +
-      '<div class="end-banner"><span class="end-kicker">' + (football ? 'FÚTBOL' : 'BALONCESTO') + ' · FINAL</span><h2>' + (win ? '¡VICTORIA!' : 'DERROTA') + '</h2></div>' +
-      '<div class="end-score"><div class="end-team me"><span>' + esc(n0) + '</span><b>' + s0 + '</b></div><div class="end-vs">' + Icons.svg(ico) + '</div><div class="end-team"><span>' + esc(n1) + '</span><b>' + s1 + '</b></div></div>' +
-      (reward ? '<div class="end-reward">' + Icons.svg('coin') + '<b>+' + reward + '</b> monedas' + (app.lastXp ? ' · <b>+' + app.lastXp + '</b> XP' : '') + '</div>' : '') +
-      '<div class="end-actions"><button class="btn primary" data-act="local-rematch">Revancha</button><button class="btn" data-act="exit-local">Salir al menú</button></div></div>';
+    const o = { win, sc: g.scores.slice(), info: L.info, stats: app.tally.p, football: L.sport === 'football', mode: L.mode, venue: L.venue, reward, you: 0,
+      actions: '<button class="btn primary" data-act="local-rematch">Revancha</button><button class="btn" data-act="exit-local">Salir al menú</button>' };
+    if (L.kind === 'tourney') { app.ltResult = { win, sc: g.scores.slice() }; o.actions = '<button class="btn primary" data-act="lt-continue">Ver el cuadro →</button>'; }
+    if (L.kind === 'career') careerEnd(o);
+    showEnd(o);
   }
 
   // ------------------------------------------------------- torneo local (vs CPU)
@@ -1405,7 +1533,7 @@
     const sportControl = $('#localSport') || $('#ltSport');
     const diffControl = $('#localDiff') || $('#diffSel');
     const sizeControl = $('#localSize') || $('#cpuMode');
-    const sport = sportControl && ['football', 'basketball', 'mixed'].includes(sportControl.value) ? sportControl.value : 'basketball';
+    const sport = sportControl && ['football', 'basketball', 'mixed', 'crazy'].includes(sportControl.value) ? sportControl.value : 'basketball';
     const diff = +(diffControl ? diffControl.value : 2);
     const size = +(sizeControl ? sizeControl.value : 1) === 2 ? 2 : 1;
     const pool = ['Max', 'Luna', 'Rayo', 'Kira', 'Dani', 'Zeta', 'Toni', 'Nova', 'Biel', 'Ari', 'Leo', 'Mia'];
@@ -1430,14 +1558,14 @@
     const names = {}; entrants.forEach((entry, i) => { names[i] = entry.name; });
     const totalRounds = Math.ceil(Math.log2(Math.max(2, entrants.length)));
     const roundSports = [sport === 'mixed' ? FootballSim.tournamentRoundSport(0, totalRounds) : sport];
-    app.lt = { entrants, diff, size, sport, totalRounds, tr: { fmt: 'elim', sport, totalRounds, roundSports, status: 'running', round: 0, champion: null, names, rounds: [pairUp(order)], nextIn: 0 } };
+    app.lt = { entrants, diff, size, sport, mode: sport === 'crazy' ? $('#localCrazy').value : '', venue: $('#localVenue').value, totalRounds, tr: { fmt: 'elim', sport, totalRounds, roundSports, status: 'running', round: 0, champion: null, names, rounds: [pairUp(order)], nextIn: 0 } };
     ltShow();
   }
   function ltMySlot() { const tr = app.lt.tr; return tr.rounds[tr.round].find((s) => s.a === 0 || s.b === 0); }
   function ltShow(msg) {
     const lt = app.lt, tr = lt.tr;
     const alive = tr.status === 'running';
-    let h = '<div class="panel tournament-panel" style="min-width:min(760px,94vw)"><h2>' + (lt.sport === 'mixed' ? 'Torneo mixto 🔀' : 'Torneo de ' + (lt.sport === 'football' ? 'fútbol ⚽' : 'baloncesto 🏀')) + '</h2>' +
+    let h = '<div class="panel tournament-panel" style="min-width:min(760px,94vw)"><h2>' + (lt.sport === 'crazy' ? 'Torneo loco 🤪' : lt.sport === 'mixed' ? 'Torneo mixto 🔀' : 'Torneo de ' + (lt.sport === 'football' ? 'fútbol ⚽' : 'baloncesto 🏀')) + '</h2>' +
       (tr.status === 'done' ? tournamentPodiumHTML(tr) : '') +
       (msg ? '<p>' + msg + '</p>' : '') + bracketHTML(tr);
     if (alive) h += '<button class="btn primary" data-act="lt-play">Jugar mi partido</button><button class="btn" data-act="lt-exit">Abandonar torneo</button>';
@@ -1519,7 +1647,7 @@
       ...lt.entrants[oppId].players.map((player) => Object.assign({}, player, { side: 1 })),
     ];
     const sport = lt.sport === 'mixed' ? FootballSim.tournamentRoundSport(lt.tr.round, lt.totalRounds) : lt.sport;
-    startLocal({ kind: 'tourney', size: lt.size, diff: lt.diff, players, sport });
+    startLocal({ kind: 'tourney', size: lt.size, diff: lt.diff, players, sport, mode: lt.mode, venue: lt.venue });
   }
 
   // ----------------------------------------------------------------- bracket
@@ -1531,7 +1659,7 @@
     return '<div class="bm' + (s.live ? ' live' : '') + '">' + rowA + rowB + '</div>';
   }
   function bracketHTML(tr) {
-    let h = tr.sport ? '<p class="tourney-sport">' + (tr.sport === 'mixed' ? '🔀 TORNEO MIXTO · FINAL DE BALONCESTO' : tr.sport === 'football' ? '⚽ TORNEO DE FÚTBOL' : '🏀 TORNEO DE BALONCESTO') + '</p>' : '';
+    let h = tr.sport ? '<p class="tourney-sport">' + (tr.sport === 'crazy' ? '🤪 TORNEO DE MODOS LOCOS' : tr.sport === 'mixed' ? '🔀 TORNEO MIXTO · FINAL DE BALONCESTO' : tr.sport === 'football' ? '⚽ TORNEO DE FÚTBOL' : '🏀 TORNEO DE BALONCESTO') + '</p>' : '';
     if (tr.champion != null) h += '<div class="champ">🏆 ' + nameOf(tr, tr.champion) + '</div>';
     if (tr.fmt === 'elim') {
       h += '<div class="bracket">';
@@ -1581,6 +1709,12 @@
     if (document.activeElement !== fmt) fmt.value = p.settings.fmt;
     if (document.activeElement !== mode) mode.value = String(p.settings.mode || 1);
     if (document.activeElement !== sport) sport.value = p.settings.sport || 'basketball';
+    const crazy = $('#pCrazy'), venue = $('#pVenue');
+    if (document.activeElement !== crazy) crazy.value = p.settings.crazy;
+    if (document.activeElement !== venue) venue.value = p.settings.venue;
+    $('#pCrazyRow').classList.toggle('hidden', p.settings.sport !== 'crazy'); $('#pVenueRow').classList.toggle('hidden', p.settings.sport === 'football');
+    $('#pCrazyHint').textContent = p.settings.sport === 'crazy' ? (Sim.MODES[p.settings.crazy] ? Sim.MODES[p.settings.crazy].text : 'Un modo distinto y al azar en cada partido.') : '';
+    crazy.disabled = venue.disabled = !isHost || running;
     dur.disabled = mode.disabled = sport.disabled = !isHost || running;
     fmt.disabled = !isHost || running || p.settings.sport === 'mixed';
     $('#pStart').classList.toggle('hidden', !isHost || running);
@@ -1612,6 +1746,8 @@
   $('#pDur').addEventListener('change', (e) => send({ t: 'party_set', dur: +e.target.value }));
   $('#pFmt').addEventListener('change', (e) => send({ t: 'party_set', fmt: e.target.value }));
   $('#pMode').addEventListener('change', (e) => send({ t: 'party_set', mode: +e.target.value }));
+  $('#pCrazy').addEventListener('change', (e) => send({ t: 'party_set', crazy: e.target.value }));
+  $('#pVenue').addEventListener('change', (e) => send({ t: 'party_set', venue: e.target.value }));
   $('#pSport').addEventListener('change', (e) => send({ t: 'party_set', sport: e.target.value }));
   // ---- ajustes reales (se guardan aparte del perfil)
   const settings = { volume: 80, narrator: true, cb: 'none', subs: true, shake: true, flash: true, fps: false, narRate: 1 };
@@ -1665,6 +1801,8 @@
     if (inField(e) && e.target.closest && e.target.closest('#game')) return;
     if (e.code === 'Escape') { e.preventDefault(); if (!e.repeat) togglePause(); return; }
     if (e.code === 'KeyR' && app.mode === 'local' && app.local && app.local.training && !e.repeat) { startLocal(app.local.opts); return; }
+    if (!e.repeat && /^(Digit|Numpad)[1-6]$/.test(e.code)) { e.preventDefault(); doEmote(+e.code.slice(-1) - 1); return; }
+    if (e.code === 'Space' || e.code === 'Enter') { if (e.target.closest && e.target.closest('#overlay')) return; e.preventDefault(); if (!e.repeat) skipNow(); return; }
     const code = e.code || ({ ArrowLeft: 'ArrowLeft', ArrowRight: 'ArrowRight', ArrowUp: 'ArrowUp', ArrowDown: 'ArrowDown' }[e.key]);
     const a = KEYMAP[code] || KEYMAP[e.key];
     if (!a) return;
@@ -1695,6 +1833,7 @@
     $('#basketballControls').classList.toggle('hidden', football);
   }
   function updateTouch() { const football = activeSport() === 'football'; $('#touch').classList.toggle('hidden', !(isTouch && app.screen === 'game')); $('#touch').classList.toggle('football', football); }
+  cv.addEventListener('pointerdown', () => skipNow());
   $$('#touch button').forEach((b) => {
     const k = b.dataset.k;
     const down = (e) => {
@@ -1712,6 +1851,87 @@
     b.addEventListener('contextmenu', (e) => e.preventDefault());
   });
 
+  // ---- saltar la presentación o la celebración final
+  const SKIP = isTouch ? 'Toca para saltar' : 'ESPACIO para saltar';
+  function skipNow() {
+    if (app.screen !== 'game' || app.paused || app.ended || app.replay) return;
+    if (app.mode === 'local' && app.local) {
+      const L = app.local, g = L.g;
+      if (g.phase === 'countdown' && !L.training) L.engine.skipIntro(g);
+      else if (g.phase === 'over' && g.overT > 1.2) app.skipEnd = true;
+    } else if (app.mode === 'online' && app.you >= 0 && app.snap && app.snap.intro && !app.skipText) { app.skipText = 'Esperando a que salte el rival…'; send({ t: 'skip' }); }
+  }
+  // ---- emotes
+  function doEmote(i) {
+    const now = performance.now();
+    if (!R.EMOTES[i] || app.screen !== 'game' || app.replay || app.paused || app.you < 0 || now - (app.emoteAt || -9999) < 1300) return;
+    app.emoteAt = now;
+    if (app.mode === 'online') { send({ t: 'emote', i }); return; }
+    R.emote(app.you, R.EMOTES[i]);
+    const L = app.local; // la CPU a veces contesta
+    if (L && !L.training && Math.random() < 0.5) setTimeout(() => { if (app.local === L && !L.endShown) R.emote(L.info.length === 4 ? 2 : 1, R.EMOTES[Math.floor(Math.random() * R.EMOTES.length)]); }, 700 + Math.random() * 700);
+  }
+  function aiReact(scorer) {
+    const L = app.local, rival = L.info.length === 4 ? 2 : 1, theirs = sideOfInfo(L.info, scorer) === 1;
+    if (Math.random() < (theirs ? 0.25 : 0.14)) R.emote(rival, theirs ? ['🔥', '💪', '😂'][Math.floor(Math.random() * 3)] : ['😭', '👏', '🫡'][Math.floor(Math.random() * 3)]);
+  }
+  function toggleFullscreen() {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else document.documentElement.requestFullscreen().catch(() => toast('Tu navegador no deja poner pantalla completa.'));
+  }
+  // ---- partida rápida contra quien esté conectado (o la CPU si no aparece nadie)
+  let searchT = null;
+  const onlineText = () => { const n = app.lobby ? app.lobby.online : 0; return n > 1 ? '🟢 ' + n + ' jugadores conectados' : n === 1 ? '🟢 Ahora mismo solo estás tú' : '⚪ Conectando…'; };
+  function quickMatch() {
+    connect().then(() => { send({ t: 'queue', size: 2, sport: app.sport, any: true }); app.looking = true; clearTimeout(searchT); searchT = setTimeout(() => { toast('No hay nadie libre: juegas contra la CPU.'); searchToCpu(); }, 20000); })
+      .catch(() => { toast('Sin conexión: juegas contra la CPU.'); searchToCpu(); });
+  }
+  function stopSearch() { clearTimeout(searchT); searchT = null; app.looking = false; $('#lobbyCall').classList.add('hidden'); }
+  function showSearch() { showPanel('<div class="panel search-panel"><div class="radar"><i></i><i></i><b>🏀</b></div><h2>Buscando rival…</h2><p>' + 'Juegas contra la primera persona que esté libre.</p><p id="searchOnline" class="acc-note">' + onlineText() + '</p><div class="end-actions"><button class="btn primary" data-act="search-cpu">Jugar contra la CPU</button><button class="btn" data-act="queue-cancel">Cancelar</button></div></div>'); }
+  function searchToCpu() { stopSearch(); send({ t: 'unqueue' }); startLocal({ kind: 'quick', diff: 2, size: 1, sport: pickedSport(), venue: 'random' }); }
+  function onLobby(m) {
+    app.lobby = m;
+    for (const id of ['onlineNow', 'searchOnline']) { const el = $('#' + id); if (el) el.textContent = onlineText(); }
+    const call = $('#lobbyCall'), show = m.looking > 0 && !app.looking && app.screen === 'menu';
+    call.classList.toggle('hidden', !show);
+    if (show) call.querySelector('span').textContent = '🔔 ' + (m.name || 'Alguien') + ' busca rival ahora mismo';
+  }
+  // ---- selectores de modo loco y pista
+  function buildPickers() {
+    const modes = '<option value="random">🎲 Sorpresa</option>' + Object.entries(Sim.MODES).map(([id, m]) => '<option value="' + id + '">' + m.icon + ' ' + m.name + '</option>').join('');
+    const venues = Object.entries(Sim.VENUES).map(([id, name]) => '<option value="' + id + '">' + name + '</option>').join('') + '<option value="random">🎲 Al azar</option>';
+    $('#localCrazy').innerHTML = $('#pCrazy').innerHTML = modes; $('#localVenue').innerHTML = $('#pVenue').innerHTML = venues;
+    const sync = () => {
+      const sport = $('#localSport').value, crazy = $('#localCrazy').value;
+      $('#localCrazyRow').classList.toggle('hidden', sport !== 'crazy'); $('#localVenueRow').classList.toggle('hidden', sport === 'football');
+      $('#localModeHint').textContent = sport === 'crazy' ? (Sim.MODES[crazy] ? Sim.MODES[crazy].text : 'Un modo loco distinto y al azar cada vez.') : $('#localMode').value === 'tourney' ? 'Compite en un cuadro de torneo contra la CPU.' : sport === 'mixed' ? 'Cada partido puede ser de fútbol o de baloncesto.' : 'Partido individual contra la CPU.';
+    };
+    for (const id of ['localSport', 'localCrazy', 'localMode']) $('#' + id).addEventListener('change', sync);
+    sync();
+    $('#emoteWheel').innerHTML = R.EMOTES.map((e, i) => '<button data-act="emote" data-i="' + i + '" aria-label="Emote ' + (i + 1) + '">' + e + '<small>' + (i + 1) + '</small></button>').join('');
+    if (!document.documentElement.requestFullscreen) $('#fullBtn').classList.add('hidden');
+  }
+  // ---- portada viva: un partido de verdad entre CPUs, con tu jugador
+  const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function drawDemo(dt, t) {
+    const canvas = $('#bgCv'), on = (app.menuPage || 'play') === 'play' && (app.menuSub || 'home') === 'home';
+    document.body.classList.toggle('live-home', on);
+    if (!on) return;
+    const me = myInfo(), look = JSON.stringify(me);
+    let D = app.demo;
+    if (!D || D.look !== look || D.age > 75) {
+      const info = Sim.separateTeams([me, randOpp(app.team)]);
+      D = app.demo = { look, age: 0, acc: 0, info, venue: Sim.resolveVenue('random'), ai: [Sim.newAI(3, { dunk: 0.5 }), Sim.newAI(2, { dunk: 0.4 })], g: Sim.createGame({ duration: 9999, players: info, countdown: 0.05 }) };
+      R.resetFx();
+    }
+    D.age += dt; D.acc = Math.min(0.1, D.acc + dt); R.quiet = 2;
+    const fc = fxCtx();
+    while (D.acc >= DT && !(calm && D.age > 3)) { D.acc -= DT; D.ai.forEach((a, i) => Sim.aiStep(D.g, i, a, DT)); Sim.step(D.g, DT); const ev = D.g.ev; D.g.ev = []; for (const e of ev) R.onEvent(e, fc); }
+    R.fx.stop = 0;
+    const s = Sim.snapshot(D.g); s.cn = null; s.sp = null; s.ot = 0;
+    R.drawScene(canvas.getContext('2d'), { s, info: D.info, you: 0, venue: D.venue, demo: true, t }, dt);
+    R.quiet = 0;
+  }
   // -------------------------------------------------------------------- pausa
   function controlsHTML(backAct) {
     if (activeSport() === 'football') return '<div class="panel"><h2>Controles de fútbol</h2><table class="keys">' +
@@ -1722,7 +1942,7 @@
       '<tr><td><kbd>C</kbd></td><td>Chutar a portería</td></tr>' +
       '<tr><td><kbd>V</kbd></td><td>Pasar al compañero</td></tr>' +
       '<tr><td><kbd>Z</kbd> · <kbd>K</kbd></td><td>SUPER con la barra llena: gol garantizado</td></tr>' +
-      '<tr><td><kbd>Esc</kbd></td><td>Pausa</td></tr></table><button class="btn primary" data-act="' + backAct + '">Volver</button></div>';
+      '<tr><td><kbd>1</kbd> – <kbd>6</kbd></td><td>Emotes</td></tr><tr><td><kbd>Esc</kbd></td><td>Pausa</td></tr></table><button class="btn primary" data-act="' + backAct + '">Volver</button></div>';
     return '<div class="panel"><h2>Controles</h2><table class="keys">' +
       '<tr><td><kbd>←</kbd> <kbd>→</kbd> · <kbd>A</kbd> <kbd>D</kbd></td><td>Moverte</td></tr>' +
       '<tr><td><kbd>↑</kbd> · <kbd>W</kbd></td><td>Mantén para cargar el tiro y suelta para fijar la precisión. Sin balón: saltar para bloquear.</td></tr>' +
@@ -1730,8 +1950,9 @@
       '<tr><td><kbd>X</kbd> · <kbd>L</kbd></td><td>Robar el balón</td></tr>' +
       '<tr><td><kbd>Z</kbd> · <kbd>K</kbd></td><td>Supertirada (con la barra SUPER llena)</td></tr>' +
       '<tr><td>2× <kbd>←</kbd> / <kbd>→</kbd></td><td>Correr (dash)</td></tr>' +
+      '<tr><td><kbd>1</kbd> – <kbd>6</kbd></td><td>Emotes: ' + R.EMOTES.join(' ') + '</td></tr>' +
       '<tr><td><kbd>Esc</kbd></td><td>Menú de pausa</td></tr></table>' +
-      '<p style="text-align:left">Canasta de 2 puntos dentro de la línea discontinua y de 3 detrás. Gana quien más puntos tenga al acabar el tiempo; si hay empate, prórroga a muerte súbita. ' +
+      '<p style="text-align:left">Canasta de 2 puntos dentro de la línea discontinua y de 3 detrás. Gana quien más puntos tenga al acabar el tiempo; si hay empate, canasta de oro: el primero que meta gana. ' +
       'Para bloquear, salta justo cuando el rival salta a tirar. En móvil usa los botones de pantalla (doble toque en ◀ ▶ para correr).</p>' +
       '<button class="btn primary" data-act="' + backAct + '">Volver</button></div>';
   }
@@ -1782,8 +2003,20 @@
       case 'account-logout-all': logoutEverywhere(); break;
       case 'account-password': openPasswordChange(); break;
       case 'account-open': setMenuPage('options'); break;
-      case 'career-play': playCareer(app.progress.career); break;
-      case 'career-final': playCareer(Goals.CAREER.length - 1); break;
+      case 'career-play': playCareer(); break;
+      case 'career-train': if (Career.train(app.progress.career, el.dataset.skill)) { R.sfx('score'); saveProfile(); renderCareer(); } break;
+      case 'career-sponsor': app.progress.career.sponsor = el.dataset.id; saveProfile(); renderCareer(); break;
+      case 'career-season': Career.nextSeason(app.progress.career); saveProfile(); renderCareer(); break;
+      case 'career-open': exitToMenu(); setMenuPage('career'); break;
+      case 'rank-tab': app.rankTab = el.dataset.tab; renderGoals(); break;
+      case 'rank-prize': claimPrize(); break;
+      case 'emotes': $('#emoteWheel').classList.toggle('hidden'); break;
+      case 'emote': doEmote(+el.dataset.i); $('#emoteWheel').classList.add('hidden'); break;
+      case 'fullscreen': toggleFullscreen(); break;
+      case 'share-card': shareCard(el); break;
+      case 'quick-match': quickMatch(); break;
+      case 'search-cpu': searchToCpu(); break;
+      case 'lt-continue': { const r = app.ltResult; ltAfterMatch(r.win, r.sc); break; }
       case 'ranking-refresh': refreshRanking(); break;
       case 'mute': app.muted = !app.muted; R.setMuted(app.muted); saveProfile(); renderMenu(); if (app.screen === 'game' && !$('#overlay').classList.contains('hidden')) openPause(); break;
       case 'controls': showPanel(controlsHTML('close-modal')); break;
@@ -1793,8 +2026,7 @@
       case 'pause': togglePause(); break;
       case 'resume': hidePanel(); app.paused = false; resetInputs(); break;
 
-      case 'quick-online': connect().then(() => send({ t: 'queue', size: $('#onlineMode') && +$('#onlineMode').value === 2 ? 4 : 2, sport: app.sport })).catch(() => toast('No se pudo conectar con el servidor.')); break;
-      case 'queue-cancel': send({ t: 'unqueue' }); hidePanel(); break;
+      case 'queue-cancel': stopSearch(); send({ t: 'unqueue' }); hidePanel(); break;
       case 'party-create': connect().then(() => send({ t: 'party_create' })).catch(() => toast('No se pudo conectar con el servidor.')); break;
       case 'party-join': {
         const code = $('#codeIn').value.trim().toUpperCase();
@@ -1826,18 +2058,9 @@
 
       case 'local-start': {
         const sport = $('#localSport').value;
-        const mode = $('#localMode').value;
-        const diff = +$('#localDiff').value;
-        const size = +$('#localSize').value;
-        if (mode === 'tourney') {
-          ltStart();
-        } else if (sport === 'mixed') {
-          toast('El modo mixto está disponible en Torneo vs CPU. Cambia el modo para jugarlo.');
-        } else {
-          app.sport = sport;
-          saveProfile();
-          startLocal({ kind: 'quick', diff, size, sport });
-        }
+        if ($('#localMode').value === 'tourney') { ltStart(); break; }
+        if (sport === 'football' || sport === 'basketball') { app.sport = sport; saveProfile(); }
+        startLocal({ kind: 'quick', diff: +$('#localDiff').value, size: +$('#localSize').value, sport, mode: sport === 'crazy' ? $('#localCrazy').value : '', venue: $('#localVenue').value });
         break;
       }
       case 'quick-cpu': startLocal({ kind: 'quick', diff: $('#diffSel') ? +$('#diffSel').value : 2, size: $('#cpuMode') ? +$('#cpuMode').value : 1, sport: pickedSport() }); break;
@@ -1856,7 +2079,8 @@
     const heading = $('[data-menu-section="play"] > .page-heading');
     if (hub) hub.classList.toggle('hidden', !isHome);
     const hc = $('#homeCard'); if (hc) hc.classList.toggle('hidden', !isHome);
-    if (heading) heading.classList.toggle('hidden', !isHome);
+    app.menuSub = page;
+    void heading;
     document.querySelectorAll('[data-menu-subsection]').forEach((section) => {
       section.classList.toggle('hidden', section.dataset.menuSubsection !== page);
     });
@@ -1864,7 +2088,7 @@
     if (menu) menu.scrollTop = 0;
   }
   function setMenuPage(page) {
-    const allowed = ['play', 'player', 'pass', 'goals', 'options'];
+    const allowed = ['play', 'career', 'player', 'pass', 'goals', 'options'];
     if (!allowed.includes(page)) return;
     document.querySelectorAll('[data-menu-section]').forEach((section) => {
       section.classList.toggle('hidden', section.dataset.menuSection !== page);
@@ -1875,6 +2099,8 @@
       button.setAttribute('aria-current', active ? 'page' : 'false');
     });
     if (page === 'play') setMenuSubpage('home');
+    app.menuPage = page;
+    if (page === 'career') renderCareer();
     if (page === 'pass') renderPass();
     if (page === 'goals') { renderGoals(); refreshRanking(); }
     if (page === 'options') renderAccount();
@@ -1890,10 +2116,10 @@
   function getView(t) {
     if (app.mode === 'local' && app.local) {
       const L = app.local;
-      return { s: L.engine.snapshot(L.g), info: L.info, you: 0, sport: L.sport, t, cdSub: L.training ? 'Entrenamiento' : (L.kind === 'tourney' ? 'Torneo' : '¡Suerte!') };
+      return { s: L.engine.snapshot(L.g), info: L.info, you: 0, sport: L.sport, venue: L.venue, h2h: L.kind === 'career' ? careerRecord(L.opts.rival) : null, skipHint: SKIP, t, cdSub: L.training ? 'Entrenamiento' : (L.kind === 'tourney' ? 'Torneo' : '¡Suerte!') };
     }
     if (app.mode === 'online' && app.disp && app.match) {
-      return { s: app.disp, info: app.match.players, you: app.you, sport: app.sport, t, cdSub: app.you < 0 ? 'Espectador' : app.match.label };
+      return { s: app.disp, info: app.match.players, you: app.you, sport: app.sport, venue: app.match.venue, h2h: app.h2h, skipHint: app.you < 0 ? ' ' : app.skipText || SKIP, t, cdSub: app.you < 0 ? 'Espectador' : app.match.label };
     }
     return null;
   }
@@ -1901,14 +2127,20 @@
   function frame(ts) {
     const dt = Math.min(0.05, (ts - last) / 1000); last = ts;
     const t = ts / 1000;
-    if (app.screen === 'game') {
+    if (app.screen === 'game') watchSpeed(dt);
+    if (app.screen === 'game' && app.replay) drawReplay(dt, t);
+    else if (app.screen === 'game') {
+      if (R.fx.stop > 0) R.fx.stop -= dt; // golpe: todo se congela un instante
       if (app.mode === 'local') stepLocal(dt);
-      else if (app.mode === 'online') updateDisp(dt);
+      else if (app.mode === 'online' && !(R.fx.stop > 0)) updateDisp(dt);
       const v = getView(t);
       if (v) {
         $('#touch').classList.toggle('intro-active', !!v.s.intro);
         if (v.sport === 'football') FootballSim.drawScene(ctx, v, dt); else R.drawScene(ctx, v, dt);
-        const s = v.s;
+        const s = v.s, W = R.view.VW, H = R.view.VH;
+        heartbeat(s, dt); controlsHint(s, dt); R.viewIn(ctx);
+        if (s.intro && !app.introSeen) { app.introSeen = true; R.sfx('door'); R.sfx('roar', 0.8); }
+        if (!s.intro && app.introSeen === true) { app.introSeen = 1; if (app.local && app.local.opts.says) R.emote(1, app.local.opts.says[0]); }
         if (s.ph === 'countdown' && s.tp && !s.intro) {
           const n = Math.ceil(s.pt);
           if (n !== app.lastCd) { app.lastCd = n; if (n > 0) R.sfx('beep'); }
@@ -1923,6 +2155,8 @@
         }
       }
     } else if (app.screen === 'menu') {
+      drawDemo(dt, t);
+      const ccv = $('#careerCv'); if (ccv && ccv.offsetParent) drawCareerRival(ccv, t);
       drawPassPreview(t);
       const hcv = $('#homeCv');
       if (hcv && hcv.offsetParent) { const look = previewLook(); R.drawPreview(hcv, look.char, app.team, t, app.animations, look.cust, { angle: 0.55 + Math.sin(t * 0.7) * 0.4 }); }
@@ -1966,10 +2200,13 @@
   restoreAccount();
   fit();
   updateTouch();
+  buildPickers();
   startLoop();
 
   // enlace de invitación ?party=CODE
   const q = new URLSearchParams(location.search).get('party');
+  // Conectar desde el principio permite avisarte cuando alguien busca partido.
+  if (!q) connect().catch(() => { /* se puede jugar sin conexión */ });
   if (q) {
     const code = q.trim().toUpperCase().slice(0, 4);
     $('#codeIn').value = code;
@@ -1981,6 +2218,7 @@
   if (new URLSearchParams(location.search).has('e2e')) {
     window.__HOOPSTARS_E2E__ = {
       game: () => app.local && app.local.g, startLocal: (extra) => startLocal(Object.assign({ sport: 'basketball', training: true, diff: 0, size: 1, kind: 'quick' }, extra)),
+      app, R, setMenuPage, connect,
       state: () => ({ screen: app.screen, mode: app.mode, phase: app.local && app.local.g.phase, x: app.local && app.local.g.players[0].x }),
     };
   }

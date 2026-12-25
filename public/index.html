@@ -6,10 +6,11 @@
 <meta name="theme-color" content="#0e1230">
 <title>HoopStars V2</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=cuentas-1">
+<link rel="stylesheet" href="style.css?v=mejoras-1">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,800;1,800&family=Barlow:wght@500;700&display=swap">
 </head>
 <body>
+<canvas id="bgCv" aria-hidden="true"></canvas>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <filter id="cb-protanopia"><feColorMatrix type="matrix" values="1 0 0 0 0  0.7 0.3 0 0 0  0.7 0 0.3 0 0  0 0 0 1 0"/></filter>
 <filter id="cb-deuteranopia"><feColorMatrix type="matrix" values="0.3 0.7 0 0 0  0 1 0 0 0  0 0.7 0.3 0 0  0 0 0 1 0"/></filter>
@@ -29,6 +30,7 @@
 
     <nav class="menu-nav" aria-label="Secciones principales">
       <button class="menu-nav-btn active" type="button" data-menu-page="play">Jugar</button>
+      <button class="menu-nav-btn" type="button" data-menu-page="career">⭐ Carrera</button>
       <button class="menu-nav-btn" type="button" data-menu-page="player">Mi jugador</button>
       <button class="menu-nav-btn" type="button" data-menu-page="pass">🏆 Pase<i class="pass-dot hidden" id="passDot"></i></button>
       <button class="menu-nav-btn" type="button" data-menu-page="goals">🔥 Retos</button>
@@ -37,36 +39,31 @@
 
     <main class="menu-pages">
       <section class="menu-page" data-menu-section="play">
-        <div class="page-heading"><span>HOOPSTARS ARENA</span><h2>¿Cómo quieres jugar?</h2><p>Elige primero el tipo de partida.</p></div>
-        <div class="mode-hub">
-          <button class="mode-tile" type="button" data-menu-subpage="local">
-            <span class="mode-tile-icon">🏀</span><strong>LOCAL</strong><small>Juega contra la CPU en tu dispositivo.</small><span class="mode-tile-cta">VER MODOS →</span>
-          </button>
-          <button class="mode-tile" type="button" data-menu-subpage="online">
-            <span class="mode-tile-icon">🌐</span><strong>ONLINE</strong><small>Juega con amigos mediante una party.</small><span class="mode-tile-cta">VER MODOS →</span>
-          </button>
-        </div>
-        <div class="home-card" id="homeCard">
-          <canvas id="homeCv" width="300" height="340"></canvas>
-          <div class="home-info">
-            <span class="home-kicker">TU JUGADOR</span>
-            <h3 id="homeName">JUGADOR</h3>
-            <div class="home-stats" id="homeStats"></div>
-            <div class="home-actions">
-              <button class="btn primary" type="button" data-act="quick-cpu">Partida rápida</button>
-              <button class="btn" type="button" data-act="training">Entrenamiento</button>
-              <button class="btn ghost" type="button" data-menu-page="player">Personalizar</button>
-            </div>
+        <div class="hero" id="homeCard">
+          <span class="hero-kicker" id="onlineNow">⚪ Conectando…</span>
+          <h2 class="hero-name" id="homeName">JUGADOR</h2>
+          <button class="hero-play" type="button" data-act="quick-match">JUGAR<small>Rival online al instante</small></button>
+          <div class="hero-row">
+            <button class="btn" type="button" data-act="quick-cpu">Contra la CPU</button>
+            <button class="btn" type="button" data-act="training">Entrenar</button>
           </div>
+          <div class="mode-hub">
+            <button class="mode-tile" type="button" data-menu-page="career"><span class="mode-tile-icon">⭐</span><strong>CARRERA</strong><small>Del barrio a la galaxia</small></button>
+            <button class="mode-tile" type="button" data-menu-subpage="local"><span class="mode-tile-icon">🏀</span><strong>LOCAL</strong><small>Modos locos y torneos</small></button>
+            <button class="mode-tile" type="button" data-menu-subpage="online"><span class="mode-tile-icon">🎉</span><strong>PARTY</strong><small>Juega con tus amigos</small></button>
+          </div>
+          <div class="home-stats" id="homeStats"></div>
         </div>
         <section class="menu-subpage hidden" data-menu-subsection="local">
           <button class="back-link" type="button" data-menu-subpage="home">← Volver a Jugar</button>
           <div class="page-heading"><span>PARTIDAS LOCALES</span><h2>Configura tu partido</h2><p>Elige las reglas y empieza a jugar contra la CPU.</p></div>
           <div class="local-settings-list">
-            <div class="local-setting-row"><span class="local-setting-label">DEPORTE</span><div class="local-picker" data-local-picker="sport"><button class="local-arrow" type="button" data-local-cycle="localSport" data-direction="-1" aria-label="Anterior">◀</button><span class="local-picker-value" id="localSportValue" aria-live="polite">🏀 Baloncesto</span><button class="local-arrow" type="button" data-local-cycle="localSport" data-direction="1" aria-label="Siguiente">▶</button><select class="local-picker-source" id="localSport" tabindex="-1" aria-hidden="true"><option value="basketball">🏀 Baloncesto</option><option value="football">⚽ Fútbol</option><option value="mixed">🔀 Mixto</option></select></div></div>
+            <div class="local-setting-row"><span class="local-setting-label">DEPORTE</span><div class="local-picker" data-local-picker="sport"><button class="local-arrow" type="button" data-local-cycle="localSport" data-direction="-1" aria-label="Anterior">◀</button><span class="local-picker-value" id="localSportValue" aria-live="polite">🏀 Baloncesto</span><button class="local-arrow" type="button" data-local-cycle="localSport" data-direction="1" aria-label="Siguiente">▶</button><select class="local-picker-source" id="localSport" tabindex="-1" aria-hidden="true"><option value="basketball">🏀 Baloncesto</option><option value="football">⚽ Fútbol</option><option value="mixed">🔀 Mixto</option><option value="crazy">🤪 Modos locos</option></select></div></div>
+            <div class="local-setting-row hidden" id="localCrazyRow"><span class="local-setting-label">MODO LOCO</span><div class="local-picker"><button class="local-arrow" type="button" data-local-cycle="localCrazy" data-direction="-1" aria-label="Anterior">◀</button><span class="local-picker-value" id="localCrazyValue" aria-live="polite">🎲 Sorpresa</span><button class="local-arrow" type="button" data-local-cycle="localCrazy" data-direction="1" aria-label="Siguiente">▶</button><select class="local-picker-source" id="localCrazy" tabindex="-1" aria-hidden="true"></select></div></div>
             <div class="local-setting-row"><span class="local-setting-label">MODO</span><div class="local-picker" data-local-picker="mode"><button class="local-arrow" type="button" data-local-cycle="localMode" data-direction="-1" aria-label="Anterior">◀</button><span class="local-picker-value" id="localModeValue" aria-live="polite">Partida vs CPU</span><button class="local-arrow" type="button" data-local-cycle="localMode" data-direction="1" aria-label="Siguiente">▶</button><select class="local-picker-source" id="localMode" tabindex="-1" aria-hidden="true"><option value="quick">Partida vs CPU</option><option value="tourney">Torneo vs CPU</option></select></div></div>
             <div class="local-setting-row"><span class="local-setting-label">DIFICULTAD CPU</span><div class="local-picker" data-local-picker="diff"><button class="local-arrow" type="button" data-local-cycle="localDiff" data-direction="-1" aria-label="Anterior">◀</button><span class="local-picker-value" id="localDiffValue" aria-live="polite">Normal</span><button class="local-arrow" type="button" data-local-cycle="localDiff" data-direction="1" aria-label="Siguiente">▶</button><select class="local-picker-source" id="localDiff" tabindex="-1" aria-hidden="true"><option value="1">Fácil</option><option value="2" selected>Normal</option><option value="3">Difícil</option></select></div></div>
             <div class="local-setting-row"><span class="local-setting-label">FORMATO</span><div class="local-picker" data-local-picker="size"><button class="local-arrow" type="button" data-local-cycle="localSize" data-direction="-1" aria-label="Anterior">◀</button><span class="local-picker-value" id="localSizeValue" aria-live="polite">1v1</span><button class="local-arrow" type="button" data-local-cycle="localSize" data-direction="1" aria-label="Siguiente">▶</button><select class="local-picker-source" id="localSize" tabindex="-1" aria-hidden="true"><option value="1">1v1</option><option value="2">2v2</option></select></div></div>
+            <div class="local-setting-row" id="localVenueRow"><span class="local-setting-label">PISTA</span><div class="local-picker"><button class="local-arrow" type="button" data-local-cycle="localVenue" data-direction="-1" aria-label="Anterior">◀</button><span class="local-picker-value" id="localVenueValue" aria-live="polite">Pabellón</span><button class="local-arrow" type="button" data-local-cycle="localVenue" data-direction="1" aria-label="Siguiente">▶</button><select class="local-picker-source" id="localVenue" tabindex="-1" aria-hidden="true"></select></div></div>
           </div>
           <button class="btn primary local-start-btn" type="button" data-act="local-start">JUGAR AHORA →</button>
           <button class="btn ghost local-start-btn" type="button" data-act="training">ENTRENAMIENTO (sin rival)</button>
@@ -74,7 +71,7 @@
         </section>
         <section class="menu-subpage hidden" data-menu-subsection="online">
           <button class="back-link" type="button" data-menu-subpage="home">← Volver a Jugar</button>
-          <div class="page-heading"><span>JUEGA CON AMIGOS</span><h2>Online</h2><p>Crea una party o entra con un código de invitación.</p></div>
+          <div class="page-heading"><span>JUEGA CON AMIGOS</span><h2>Party</h2><p>Crea una party o entra con un código de invitación.</p></div>
           <div class="online-actions">
             <article class="mode-option"><div><b>Crear party</b><small>Abre una sala e invita a tus amigos.</small></div><button class="btn primary" data-act="party-create">Crear party</button></article>
             <article class="mode-option"><div><b>Unirse a party</b><small>Introduce el código de cuatro letras de tu amigo.</small></div><div class="joinrow"><input id="codeIn" maxlength="4" placeholder="CÓDIGO" autocomplete="off"><button class="btn" data-act="party-join">Unirse</button></div></article>
@@ -82,6 +79,8 @@
           <div class="status" id="netStatus"></div>
         </section>
       </section>
+
+      <section class="menu-page hidden" data-menu-section="career"><div id="careerBody"></div></section>
 
       <section class="menu-page hidden" data-menu-section="player">
         <div class="hub">
@@ -105,7 +104,7 @@
 
       <section class="menu-page hidden" data-menu-section="pass"><div id="passBody"></div></section>
 
-      <section class="menu-page hidden" data-menu-section="goals"><div class="page-heading"><span>PARA VOLVER</span><h2>Retos</h2><p>Carrera, ranking de la semana y logros.</p></div><div id="goalsBody"></div></section>
+      <section class="menu-page hidden" data-menu-section="goals"><div class="page-heading"><span>PARA VOLVER</span><h2>Retos</h2><p>Ranking de la semana y logros.</p></div><div id="goalsBody"></div></section>
 
       <section class="menu-page hidden" data-menu-section="options">
         <div class="page-heading"><span>PREFERENCIAS</span><h2>Ajustes</h2><p>Configura HoopStars a tu gusto.</p></div>
@@ -140,10 +139,13 @@
         <button id="pParty2v2" class="btn" data-act="party-2v2">Partida amistosa 2v2 (4 jugadores)</button>
       </div>
       <div class="card">
-        <h3>Ajustes del torneo</h3>
+        <h3>Ajustes de los partidos</h3>
         <label class="setrow">Deporte
-          <select id="pSport"><option value="basketball">🏀 Baloncesto</option><option value="football">⚽ Fútbol</option><option value="mixed">🔀 Mixto · final baloncesto</option></select>
+          <select id="pSport"><option value="basketball">🏀 Baloncesto</option><option value="football">⚽ Fútbol</option><option value="mixed">🔀 Mixto · final baloncesto</option><option value="crazy">🤪 Modos locos</option></select>
         </label>
+        <label class="setrow hidden" id="pCrazyRow">Modo loco<select id="pCrazy"></select></label>
+        <p class="hint" id="pCrazyHint"></p>
+        <label class="setrow" id="pVenueRow">Pista<select id="pVenue"></select></label>
         <label class="setrow">Duración de cada partido
           <select id="pDur"><option value="30">30 s</option><option value="60">60 s</option><option value="90">90 s</option><option value="120">120 s</option></select>
         </label>
@@ -185,7 +187,10 @@
     <div id="overlay" class="hidden"></div>
     <div id="hud-top">
       <button id="pauseBtn" class="mini" data-act="pause" aria-label="Menú">☰</button>
+      <button class="mini" data-act="emotes" aria-label="Emotes">😀</button>
+      <button class="mini" id="fullBtn" data-act="fullscreen" aria-label="Pantalla completa">⛶</button>
     </div>
+    <div id="emoteWheel" class="hidden"></div>
     <div id="touch" class="hidden">
       <div class="tl">
         <button data-k="l">◀</button><button data-k="r">▶</button>
@@ -223,21 +228,26 @@
       <span><kbd>Z</kbd> Supertirada</span>
       <span><kbd>2× ← / →</kbd> Correr</span>
     </div>
-    <span class="game-controls-note"><kbd>Esc</kbd> Pausa</span>
+    <span class="game-controls-note"><kbd>1</kbd>–<kbd>6</kbd> Emotes · <kbd>Esc</kbd> Pausa</span>
   </div>
 </section>
 
+<div id="lobbyCall" class="hidden"><span></span><button class="btn small primary" data-act="quick-match">Jugar</button></div>
 <div id="modal" class="hidden"></div>
 <div id="toast" class="hidden"></div>
 
-<script src="sim.js?v=2"></script>
-<script src="football.js"></script>
-<script src="pass.js?v=2"></script>
-<script src="goals.js"></script>
+<script src="sim.js?v=3"></script>
+<script src="football.js?v=2"></script>
+<script src="pass.js?v=3"></script>
+<script src="career.js?v=1"></script>
+<script src="goals.js?v=2"></script>
+<script src="replay.js?v=1"></script>
 <script src="cosmetics.js"></script>
-<script src="render.js"></script>
+<script src="courts.js?v=1"></script>
+<script src="render.js?v=2"></script>
 <script src="xmas.js"></script>
 <script src="icons.js?v=1"></script>
-<script src="client.js?v=cuentas-2"></script>
+<script src="card.js?v=1"></script>
+<script src="client.js?v=mejoras-1"></script>
 </body>
 </html>

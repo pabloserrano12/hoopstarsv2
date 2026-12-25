@@ -17,7 +17,7 @@
     item('title', 'triple', 'Rey del triple'), item('title', 'legend', 'Leyenda T1'),
     // Premios de logros, modo carrera y ranking semanal.
     item('title', 'unstoppable', 'Imparable'), item('title', 'sniper', 'Francotirador'), item('title', 'hammer', 'El Martillo'), item('title', 'wall', 'La Muralla'),
-    item('title', 'fortress', 'Cerrojo'), item('title', 'career', 'Campeón'), item('title', 'weekly', 'Nº1 de la semana'),
+    item('title', 'fortress', 'Cerrojo'), item('title', 'career', 'Campeón'), item('title', 'weekly', 'Nº1 de la semana'), item('title', 'galactic', 'Galáctico'),
     item('frame', 'ice', 'Marco de hielo'), item('frame', 'gold', 'Marco dorado'),
     item('court', 'aurora', 'Pista aurora boreal'),
     // Solo salen en el cofre del día 7.
@@ -32,30 +32,40 @@
     coins(200), 'ball:lava', coins(250), 'hat:halo', 'trail:fire', coins(250), 'celebration:angel', coins(300), 'ball:galaxy', 'pet:reindeer',
     coins(300), 'frame:gold', 'trail:rainbow', 'hat:crown', 'celebration:cash', coins(500), 'ball:gold', 'title:legend', 'pet:dragon', 'court:aurora'];
   const CALENDAR = [{ coins: 100 }, { xp: 150 }, { coins: 150 }, { xp: 200 }, { coins: 250 }, { xp: 300 }, { chest: true }];
-  const MISSIONS = [
-    { id: 'play', stat: 'matches', goal: 3, text: 'Juega 3 partidos' },
-    { id: 'win', stat: 'wins', goal: 2, text: 'Gana 2 partidos' },
-    { id: 'baskets', stat: 'baskets', goal: 12, text: 'Mete 12 canastas' },
-    { id: 'threes', stat: 'threes', goal: 5, text: 'Mete 5 triples' },
-    { id: 'dunks', stat: 'dunks', goal: 3, text: 'Haz 3 mates' },
-    { id: 'blocks', stat: 'blocks', goal: 3, text: 'Pon 3 tapones' },
-    { id: 'football', stat: 'football', goal: 1, text: 'Juega un partido de fútbol' },
-    { id: 'goals', stat: 'goals', goal: 3, text: 'Marca 3 goles' },
+  // Tres grupos: cada día sale una misión de cada uno (fácil, media y difícil).
+  const m = (id, stat, goal, text) => ({ id, stat, goal, text });
+  const TIERS = [
+    [m('play', 'matches', 2, 'Juega 2 partidos'), m('baskets', 'baskets', 12, 'Mete 12 canastas'), m('football', 'football', 1, 'Juega un partido de fútbol'), m('points30', 'points', 30, 'Suma 30 puntos'),
+      m('threes3', 'threes', 3, 'Mete 3 triples'), m('steals3', 'steals', 3, 'Roba 3 balones'), m('crazy1', 'crazy', 1, 'Juega un modo loco'), m('win1', 'wins', 1, 'Gana un partido')],
+    [m('threes', 'threes', 6, 'Mete 6 triples'), m('blocks', 'blocks', 3, 'Pon 3 tapones'), m('goals', 'goals', 4, 'Marca 4 goles'), m('win', 'wins', 2, 'Gana 2 partidos'),
+      m('dunks', 'dunks', 2, 'Haz 2 mates'), m('steals6', 'steals', 6, 'Roba 6 balones'), m('career1', 'career', 1, 'Juega una jornada de carrera'), m('online1', 'online', 1, 'Juega un partido online')],
+    [m('win4', 'wins', 4, 'Gana 4 partidos'), m('points90', 'points', 90, 'Suma 90 puntos'), m('dunks5', 'dunks', 5, 'Haz 5 mates'), m('blocks6', 'blocks', 6, 'Pon 6 tapones'),
+      m('threes12', 'threes', 12, 'Mete 12 triples'), m('crazy3', 'crazy', 3, 'Juega 3 modos locos'), m('goals8', 'goals', 8, 'Marca 8 goles'), m('play6', 'matches', 6, 'Juega 6 partidos')],
   ];
-  const MISSION_XP = 150;
-  const STATS = ['baskets', 'threes', 'dunks', 'blocks', 'goals'];
+  const MISSIONS = TIERS.flat();
+  const MISSION_XP = 150, BONUS = { coins: 150, xp: 200 };
+  const STATS = ['baskets', 'threes', 'dunks', 'blocks', 'goals', 'points', 'steals'];
   const emptyStats = () => Object.fromEntries(STATS.map((k) => [k, 0]));
 
   const dayKey = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   const seasonOpen = (today) => today <= SEASON.end;
   const daysLeft = (today) => Math.max(0, Math.round((Date.parse(SEASON.end) - Date.parse(today)) / 86400000) + 1);
 
-  // Tres misiones distintas por día, iguales para todo el mundo.
+  // Baraja cada grupo y reparte una por día: no se repite ninguna hasta que han salido las ocho.
+  const mix = (n) => { n = Math.imul(n ^ (n >>> 15), 2246822519) >>> 0; n = Math.imul(n ^ (n >>> 13), 3266489917) >>> 0; return (n ^ (n >>> 16)) >>> 0; };
+  function deck(tier, cycle) {
+    const list = TIERS[tier].slice();
+    for (let i = list.length - 1; i > 0; i--) { const j = mix(cycle * 97 + tier * 31 + i) % (i + 1); [list[i], list[j]] = [list[j], list[i]]; }
+    return list;
+  }
+  // Iguales para todo el mundo.
   function missionsFor(today) {
-    let seed = 2166136261;
-    for (const c of today) seed = Math.imul(seed ^ c.charCodeAt(0), 16777619) >>> 0;
-    const pool = MISSIONS.slice(), out = [];
-    while (out.length < 3) { seed = Math.imul(seed ^ (seed >>> 13), 1274126177) >>> 0; out.push(pool.splice(seed % pool.length, 1)[0]); }
+    const n = Math.floor(Date.parse(today) / 86400000) || 0, size = TIERS[0].length, out = [];
+    for (let tier = 0; tier < TIERS.length; tier++) {
+      const cycle = Math.floor(n / size), cards = deck(tier, cycle), before = deck(tier, cycle - 1);
+      if (cards[0] === before[size - 1]) cards.push(cards.shift());
+      out.push(cards[((n % size) + size) % size]);
+    }
     return out;
   }
 
@@ -71,7 +81,7 @@
       season: SEASON.id, xp: sameSeason ? int(v.xp) : 0, owned,
       claimed: sameSeason && Array.isArray(v.claimed) ? v.claimed.filter((n, i, a) => Number.isInteger(n) && n >= 1 && n <= LEVELS && a.indexOf(n) === i) : [],
       streak: int(v.streak), lastClaim: String(v.lastClaim || ''), firstWin: String(v.firstWin || ''),
-      missions: { date: String(m.date || ''), progress },
+      missions: Object.assign({ date: String(m.date || ''), progress }, m.bonus === true ? { bonus: true } : {}),
     };
   }
 
@@ -113,15 +123,18 @@
     let xp = 100 + (match.win ? 50 : 0) + Math.min(150, s.baskets * 5 + s.threes * 5 + s.dunks * 10 + s.blocks * 10 + s.goals * 10);
     const firstWin = !!match.win && pass.firstWin !== today;
     if (firstWin) { pass.firstWin = today; xp *= 2; }
-    const gains = Object.assign({ matches: 1, wins: match.win ? 1 : 0, football: match.sport === 'football' ? 1 : 0 }, s);
+    const gains = Object.assign({ matches: 1, wins: match.win ? 1 : 0, football: match.sport === 'football' ? 1 : 0, crazy: match.crazy ? 1 : 0, career: match.career ? 1 : 0, online: match.online ? 1 : 0 }, s);
     const done = [];
     for (const m of missionState(pass, today)) {
       if (m.value >= m.goal || !gains[m.stat]) continue;
       pass.missions.progress[m.id] = m.value + gains[m.stat];
       if (pass.missions.progress[m.id] >= m.goal) done.push(m.text);
     }
-    return { xp: addXp(pass, xp + done.length * MISSION_XP, today), firstWin, done };
+    // Premio extra, una vez al día, por completar las tres.
+    const bonus = !pass.missions.bonus && missionState(pass, today).every((m) => m.value >= m.goal) ? BONUS : null;
+    if (bonus) pass.missions.bonus = true;
+    return { xp: addXp(pass, xp + done.length * MISSION_XP + (bonus ? bonus.xp : 0), today), firstWin, done, bonus };
   }
 
-  return { SEASON, LEVELS, LEVEL_XP, SLOTS, ITEMS, BY_KEY, CHEST, TRACK, CALENDAR, MISSION_XP, emptyStats, dayKey, seasonOpen, daysLeft, missionsFor, normalize, level, claimable, claimLevel, canClaimDaily, claimDaily, missionState, applyMatch };
+  return { SEASON, LEVELS, LEVEL_XP, SLOTS, ITEMS, BY_KEY, CHEST, TRACK, CALENDAR, MISSIONS, MISSION_XP, BONUS, emptyStats, dayKey, seasonOpen, daysLeft, missionsFor, normalize, level, claimable, claimLevel, canClaimDaily, claimDaily, missionState, applyMatch };
 });

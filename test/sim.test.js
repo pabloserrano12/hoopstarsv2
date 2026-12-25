@@ -127,18 +127,20 @@ test('shop catalog starts with basic items and covers every customization catego
   assert.equal(Sim.normalizeCustomization({ hairStyle: 'invalid', face: 'invalid', crowd: 'invalid' }).crowd, 'colors');
 });
 
-test('pre-game fit-check countdown includes a shared entrance and five seconds per player', () => {
+test('la presentación dura una entrada común más un plano por jugador, y se puede saltar', () => {
   const players = [{}, {}, {}, {}];
-  const countdown = Sim.FIT_ENTRY_SECONDS + players.length * Sim.FIT_PLAYER_SECONDS;
+  const countdown = Sim.introSeconds(players.length);
   const game = Sim.createGame({ players, countdown, intro: true });
   assert.equal(Sim.snapshot(game).intro, 1);
-  assert.equal(game.phaseT, 21);
-  Sim.step(game, 20.9);
+  Sim.step(game, countdown - 0.1);
   assert.equal(game.phase, 'countdown');
   assert.equal(game.intro, true);
   Sim.step(game, 0.11);
   assert.equal(game.phase, 'play');
   assert.equal(game.intro, false);
+  const skipped = Sim.createGame({ players, countdown, intro: true });
+  Sim.skipIntro(skipped); Sim.step(skipped, 0.7);
+  assert.equal(skipped.phase, 'play');
 });
 
 test('scoring presentation holds the action still until its replay ends', () => {
