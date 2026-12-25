@@ -142,6 +142,7 @@
     const fresh = Goals.applyMatch(app.progress, { win: won, sport: (L ? L.sport : app.sport), stats: app.matchStats, hard: !!(L && L.diff >= 3), online: app.mode === 'online' });
     for (const a of fresh) giveGoalReward(a);
     if (fresh.length) setTimeout(() => toast('🏅 Logro: ' + fresh.map((a) => a.name).join(' · ')), 2600);
+    rollSeason();
     const gained = Pass.applyMatch(app.pass, { win: won, sport: app.sport === 'football' || (app.local && app.mode === 'local' && app.local.sport === 'football') ? 'football' : 'basketball', stats: app.matchStats, crazy: !!(L ? L.opts.mode : app.match && app.match.mode), career: !!L && L.kind === 'career', online: app.mode === 'online' }, today());
     if (gained.bonus) { app.shop.coins += gained.bonus.coins; setTimeout(() => toast('🎯 ¡Las 3 misiones de hoy completadas! +' + gained.bonus.coins + ' monedas y +' + gained.bonus.xp + ' XP'), 3400); }
     app.matchStats = Pass.emptyStats(); app.lastXp = gained.xp;
@@ -611,69 +612,18 @@
   function dropUnowned() {
     for (const key of Sim.PASS_KEYS) if (app.customization[key] && !isOwned(key, app.customization[key])) app.customization[key] = '';
   }
-  const rewardText = (r) => (r.coins ? '+' + r.coins + ' monedas' : r.xp ? '+' + r.xp + ' XP' : r.item.name);
-  const rewardArt = (r) => '<canvas class="pass-ico" width="120" height="120" data-reward="' + (r.coins ? 'coins' : r.xp ? 'xp' : r.chest ? 'chest' : r.item.key) + '"></canvas>';
+  // Si ha entrado una temporada nueva, se guarda lo que quedó sin recoger y se avisa.
+  function rollSeason() {
+    const r = Pass.roll(app.pass, today()); if (!r) return;
+    app.shop.coins += r.coins;
+    if (r.level || r.items.length) { app.passNews = r; setTimeout(() => toast('🏆 Nueva temporada del Hoop Pass: ' + Pass.BY_ID[r.to].name), 1200); }
+    saveProfile();
+  }
   function updatePassBadge() {
+    rollSeason();
     const dot = $('#passDot'); if (dot) dot.classList.toggle('hidden', isNew() || !(Pass.canClaimDaily(app.pass, today()) || Pass.claimable(app.pass).length));
   }
-  function renderPass() {
-    updatePassBadge();
-    const body = $('#passBody'); if (!body || !window.Scenes) return;
-    const pass = app.pass, day = today(), lvl = Pass.level(pass), open = Pass.seasonOpen(day), pending = Pass.claimable(pass);
-    const into = lvl >= Pass.LEVELS ? Pass.LEVEL_XP : pass.xp % Pass.LEVEL_XP;
-    const bar = (v, max) => '<div class="pass-bar"><i style="width:' + Math.min(100, v / max * 100) + '%"></i></div>';
-    const head = Scenes.banner('pass', '#1b2c70', 'Hoop Pass', '<p>Temporada 1: ' + Pass.SEASON.name + '. ' + (open ? 'Quedan ' + Pass.daysLeft(day) + ' días' : 'Terminada') + '</p><div class="pass-level"><b>Nivel ' + lvl + '</b><span>' + (lvl >= Pass.LEVELS ? '¡Completado!' : into + ' / ' + Pass.LEVEL_XP + ' XP') + '</span></div>' + bar(into, Pass.LEVEL_XP));
-    const ready = Pass.canClaimDaily(pass, day), pos = (ready ? pass.streak : pass.streak - 1) % 7;
-    const days = Pass.CALENDAR.map((r, i) => '<div class="day' + (i < pos || (!ready && i === pos) ? ' done' : '') + (ready && i === pos ? ' today' : '') + (r.chest ? ' chest' : '') + '"><small>DÍA ' + (i + 1) + '</small>' + rewardArt(r) + '<b>' + (r.chest ? 'Cofre' : r.coins ? r.coins : r.xp + ' XP') + '</b></div>').join('');
-    const daily = '<div class="hub-panel"><h3>Recompensa diaria</h3><div class="days">' + days + '</div><button type="button" class="btn primary" data-pass="daily"' + (ready ? '' : ' disabled') + '>' + (ready ? '🎁 Reclamar' : '✓ Vuelve mañana') + '</button><p class="hint">Si fallas un día no pierdes el progreso. El cofre del día 7 trae un objeto que solo sale ahí.</p></div>';
-    const missions = '<div class="hub-panel"><h3>Misiones de hoy</h3>' + Pass.missionState(pass, day).map((m) => '<div class="mission' + (m.value >= m.goal ? ' done' : '') + '">' + Scenes.badge(m.stat) + '<div><b>' + m.text + '</b><span>' + (m.value >= m.goal ? '✓ Completada' : m.value + '/' + m.goal + ' · +' + Pass.MISSION_XP + ' XP') + '</span></div>' + bar(m.value, m.goal) + '</div>').join('') + '<p class="hint">Primera victoria del día: XP doble en ese partido. El entrenamiento no da XP.</p></div>';
-    const track = Pass.TRACK.map((r, i) => {
-      const n = i + 1, reward = typeof r === 'string' ? { item: Pass.BY_KEY[r] } : r, claimed = pass.claimed.includes(n), can = pending.includes(n);
-      return '<div class="tier' + (claimed ? ' done' : can ? ' can' : ' locked') + (reward.item ? ' rare' : '') + '"><small>NIVEL ' + n + '</small>' + rewardArt(reward) + '<b>' + rewardText(reward) + '</b>' +
-        (can ? '<button type="button" class="btn small primary" data-pass="level" data-n="' + n + '">Reclamar</button>' : '<span>' + (claimed ? '✓' : '🔒') + '</span>') + '</div>';
-    }).join('');
-    const tiers = '<div class="hub-panel"><h3>Premios del pase</h3>' + (pending.length > 1 ? '<button type="button" class="btn primary" data-pass="all">Reclamar todo (' + pending.length + ')</button>' : '') + '<div class="tiers">' + track + '</div></div>';
-    const mine = Object.entries(Pass.SLOTS).map(([slot, label]) => {
-      const list = Pass.ITEMS.filter((it) => it.slot === slot && pass.owned.includes(it.key));
-      return list.length ? '<h4>' + label + '</h4><div class="mine">' + list.map((it) => '<button type="button" class="mine-item' + (app.customization[slot] === it.id ? ' on' : '') + '" data-pass="equip" data-key="' + it.key + '">' + rewardArt({ item: it }) + '<b>' + it.name + '</b><span>' + (app.customization[slot] === it.id ? '✓ Puesto' : 'Usar') + '</span></button>').join('') + '</div>' : '';
-    }).join('');
-    const own = '<div class="hub-panel"><h3>Mis exclusivos <small>(' + pass.owned.length + '/' + Pass.ITEMS.length + ')</small></h3><canvas id="passPv" width="320" height="340"></canvas>' + (mine || '<p class="hint">Aún no tienes ninguno. Reclama tu recompensa diaria y juega para subir de nivel.</p>') + '</div>';
-    const scroll = ($('#passBody .tiers') || {}).scrollLeft;
-    body.innerHTML = head + daily + missions + tiers + own;
-    for (const cv of body.querySelectorAll('.pass-ico')) {
-      const key = cv.dataset.reward;
-      Cosmetics.icon(cv, key === 'coins' ? { coins: 1 } : key === 'xp' ? { xp: 1 } : key === 'chest' ? { chest: 1 } : Pass.BY_KEY[key]);
-    }
-    const tr = body.querySelector('.tiers'); tr.scrollLeft = scroll != null ? scroll : Math.max(0, ((pending[0] || lvl + 1) - 1) * 118 - 40);
-  }
-  function takeReward(r) {
-    if (!r) return;
-    if (r.coins) app.shop.coins += r.coins;
-    toast('🎁 ' + rewardText(r) + (r.item ? ' — ¡ya puedes usarlo!' : ''));
-    R.sfx('win');
-  }
-  function passAction(el) {
-    const a = el.dataset.pass;
-    if (a === 'daily') takeReward(Pass.claimDaily(app.pass, today()));
-    else if (a === 'level') takeReward(Pass.claimLevel(app.pass, +el.dataset.n));
-    else if (a === 'all') { const list = Pass.claimable(app.pass); for (const n of list) { const r = Pass.claimLevel(app.pass, n); if (r.coins) app.shop.coins += r.coins; } toast('🎁 ' + list.length + ' premios reclamados.'); R.sfx('win'); }
-    else if (a === 'equip') { const it = Pass.BY_KEY[el.dataset.key]; app.customization[it.slot] = app.customization[it.slot] === it.id ? '' : it.id; }
-    saveProfile(); renderMenu();
-  }
-  document.addEventListener('click', (e) => { const el = e.target.closest && e.target.closest('[data-pass]'); if (el && !el.disabled) passAction(el); });
-  function drawPassPreview(t) {
-    const cv = $('#passPv'); if (!cv || !cv.offsetParent) return;
-    const look = app.customization;
-    R.drawPreview(cv, app.char, app.team, t, app.animations, look, { angle: 0.4 });
-    const ctx = cv.getContext('2d');
-    if (look.pet) Cosmetics.pet(ctx, look.pet, 265, 305, t, -1, 1.7);
-    if (look.ball || look.trail) {
-      const pts = Array.from({ length: 10 }, (_, i) => { const u = t * 2 - (9 - i) * 0.12; return { x: 55 + Math.sin(u) * 25, y: 150 + Math.cos(u * 1.3) * 60 }; }), head = pts[9];
-      if (look.trail) Cosmetics.trail(ctx, look.trail, pts, 1.2);
-      ctx.save(); ctx.translate(head.x, head.y); if (!Cosmetics.ball(ctx, look.ball, 18, t)) { ctx.fillStyle = '#f58220'; ctx.beginPath(); ctx.arc(0, 0, 18, 0, Math.PI * 2); ctx.fill(); } ctx.restore();
-    }
-    if (look.title || look.frame) Cosmetics.nameTag(ctx, app.name || 'Jugador', 160, 36, look, 1.3);
-  }
+  const renderPass = () => { updatePassBadge(); if (Game.pass) Game.pass.render(); }; // pass-ui.js
 
   // ======================================================================= JUGADORES GUARDADOS
   function validSlot(i) { return Number.isInteger(i) && app.saved[i] ? i : null; }
@@ -1884,7 +1834,7 @@
     app.menuPage = page;
     if (page === 'play') setMenuSubpage('home');
     if (page === 'career') renderCareer();
-    if (page === 'pass') renderPass();
+    if (page === 'pass') { if (Game.pass) Game.pass.open(); renderPass(); }
     if (page === 'goals') { renderGoals(); refreshRanking(); }
     if (page === 'options') renderAccount();
     if (Game.pages[page]) Game.pages[page].render();
@@ -1946,7 +1896,7 @@
     } else if (app.screen === 'menu') {
       drawDemo(dt, t);
       const ccv = $('#careerCv'); if (ccv && ccv.offsetParent) drawCareerRival(ccv, t);
-      drawPassPreview(t);
+      if (Game.pass) Game.pass.draw(t);
       const pg = Game.pages[app.menuPage]; if (pg && pg.draw) pg.draw(t, dt);
       const hcv = $('#homeCv');
       if (hcv && hcv.offsetParent) { const look = Game.shop.previewLook(); R.drawPreview(hcv, look.char, app.team, t, app.animations, look.cust, { angle: 0.55 + Math.sin(t * 0.7) * 0.4 }); }

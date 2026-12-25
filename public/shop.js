@@ -90,7 +90,7 @@
     for (const x of base) add(cat, { id: x.id, name: x.name, price: cat === 'skin' ? 0 : x.price, accent: x.accent, desc: x.desc || '', value: x.value, callKind: x.callKind, callIndex: x.callIndex, need: cat === 'builds' ? ['wins', 60, 'Gana 60 partidos'] : null, both: cat === 'builds' });
     if (cat === 'title') for (const x of TITLES) add(cat, Object.assign({ accent: '#ffd34d' }, x));
     for (const x of NEW[cat] || []) add(cat, { id: x[0], name: x[1], price: x[2], accent: x[3], need: null });
-    if (PASS_CATS.includes(cat)) for (const x of Pass.ITEMS) if (x.slot === cat) add(cat, { id: x.id, name: x.name, price: 0, accent: '#ff9d2e', only: Pass.TRACK.includes(x.key) ? 'Hoop Pass' : Pass.CHEST.includes(x.key) ? 'Cofre del día 7' : 'Premio especial', need: null });
+    if (PASS_CATS.includes(cat)) for (const x of Pass.ITEMS) if (x.slot === cat) add(cat, { id: x.id, name: x.name, price: 0, accent: '#ff9d2e', only: Pass.seasonOf(x.key) ? 'Hoop Pass' : Pass.CHEST.includes(x.key) ? 'Cofre del día 7' : 'Premio especial', need: null });
   }
   const find = (cat, id) => BY_KEY[cat + ':' + id] || null;
   const items = (cat) => LISTS[cat] || [];

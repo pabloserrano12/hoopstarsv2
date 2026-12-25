@@ -41,8 +41,7 @@ test('christmas decoration runs from December 1st to January 31st', () => {
 test('hoop pass: xp, levels, daily rewards and exclusive items', () => {
   const Pass = require('../public/pass.js');
   const p = Pass.normalize();
-  assert.strictEqual(Pass.TRACK.length, Pass.LEVELS);
-  assert.ok(Pass.TRACK.filter((r) => typeof r === 'string').every((k) => Pass.BY_KEY[k] && !Pass.CHEST.includes(k)));
+  for (const s of Pass.SEASONS) { assert.strictEqual(s.track.length, Pass.LEVELS); assert.ok(s.track.filter((r) => typeof r === 'string').every((k) => Pass.BY_KEY[k] && !Pass.CHEST.includes(k)), s.id); }
   const r = Pass.applyMatch(p, { win: true, sport: 'basketball', stats: { baskets: 4, threes: 2 } }, '2026-12-26');
   assert.ok(r.firstWin && r.xp >= 360);
   assert.ok(!Pass.applyMatch(p, { win: true, stats: {} }, '2026-12-26').firstWin);

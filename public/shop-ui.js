@@ -91,7 +91,7 @@
   const grid = (list, cls, label) => '<div class="sh-grid ' + (cls || '') + '">' + list.map((it) => card(it, label)).join('') + '</div>';
   const group = (name, list, cls, note) => (list.length ? '<h4 class="sh-h">' + name + '<small>' + (note || list.length) + '</small></h4>' + grid(list, cls) : '');
   function catalog(id) {
-    const all = Shop.items(id), k = Shop.CATS[id], cls = 'g-' + id, mine = all.filter(has), sale = all.filter((it) => !has(it) && Shop.sellable(it) && !it.need).sort((a, b) => a.price - b.price), goals = all.filter((it) => !has(it) && it.need), far = all.filter((it) => !has(it) && it.only);
+    const all = Shop.items(id), k = Shop.CATS[id], cls = 'g-' + id, mine = all.filter(has), sale = all.filter((it) => !has(it) && Shop.sellable(it) && !it.need).sort((a, b) => a.price - b.price), goals = all.filter((it) => !has(it) && it.need), now = Pass.seasonAt(day()), far = all.filter((it) => !has(it) && it.only && (it.only !== 'Hoop Pass' || Pass.seasonOf(it.key) === now)); // solo los de la temporada en marcha
     const none = k.off && look()[k.slot] ? '<button type="button" class="btn small ghost sh-off" data-off="' + k.slot + '">Quitar ' + k.one.toLowerCase() + '</button>' : '';
     if (['characters', 'specials', 'haircolor', 'skin', 'crowd', 'effects'].includes(id)) return grid(all.slice().sort((a, b) => (id === 'characters' ? 0 : a.price - b.price)), cls);
     return none + group('Lo tuyo', mine, cls) + (!mine.length ? '<p class="sh-empty">Todavía no tienes nada aquí. Pulsa cualquiera para probarlo gratis.</p>' : '') +
@@ -194,14 +194,18 @@
     x.restore();
   }
   let celAt = 0;
-  function draw(t) {
-    if (!hub.offsetParent) return;
-    const cv = $('#prevCv'), L = previewLook(), c = L.cust, on = trying(), x = cv.getContext('2d'), cel = on.find((it) => it.cat === 'celebration');
+  // Pinta al jugador en un lienzo de 360×500 con esos objetos puestos; las celebraciones se repiten solas.
+  function show(cv, on, t) {
+    const L = lookWith(on), c = L.cust, x = cv.getContext('2d'), cel = on.find((it) => it.cat === 'celebration');
     let move = null; if (cel) { const u = (t % 2.4) / 1.6; if (u < 1) move = { id: cel.id, u }; celAt = t; }
     const kk = 0.9 * 3.48, base = cv.height - 36;
     if (move) { x.clearRect(0, 0, cv.width, cv.height); x.save(); x.translate(180, base); x.save(); const known = window.Gear.CEL_MOVE[move.id]; if (known) known(x, move.u, kk * 0.8); else if (move.id === 'croquette') { x.translate(Math.sin(move.u * 6.283) * 60, -70); x.rotate(move.u * 18.85); x.translate(0, 140); } else if (move.id === 'angel') { x.translate(130, -50); x.rotate(-Math.PI / 2); } x.scale(kk, kk); x.translate(0, -Sim.FLOOR); R.drawPlayer(x, { x: 0, y: Sim.FLOOR, vx: 0, vy: 0, f: 1, b: 0, sh: 0, st: 0, du: 0, fk: 0, dh: 0, sl: 0, sn: 0, sa: 1, m: 0 }, { char: L.char, team: app.team, name: '', animations: app.animations, customization: c }, t, { noTag: true }); x.restore(); window.Gear.celAfter(x, move, 0, 0, 2); x.restore(); }
     else R.drawPreview(cv, L.char, app.team, t, app.animations, c, Object.assign({}, pv, { k: 0.9, court: c.court }));
-    extras(cv, c, t);
+    extras(cv, c, t); return L;
+  }
+  function draw(t) {
+    if (!hub.offsetParent) return;
+    const L = show($('#prevCv'), trying(), t), c = L.cust;
     const st = $('#standsPv'); if (st) R.drawStandsPreview(st, { team: app.team, name: app.name, customization: c }, t);
     const fx = $('#fxPv'); if (fx) R.drawEffectPreview(fx, L.pack, c.fxColor, t);
   }
@@ -265,7 +269,7 @@
   // En una party la misma tienda se abre en una ventana; al cerrarla vuelve a su sitio.
   function open() { Game.showPanel('<div class="panel sh-modal"><div class="sh-top"><h2>Tienda</h2><button type="button" class="btn small primary" data-act="party-shop-close">Volver a la party</button></div></div>'); $('.sh-modal').appendChild(hub); tryOn = null; render(); }
   function home() { if (hub.parentNode !== place) place.appendChild(hub); }
-  Game.shop = { render, draw, open, home, previewLook, go, shown: () => { tryOn = null; render(); } };
+  Game.shop = { thumb: paint, dress: (cv, key, t) => show(cv, [Shop.BY_KEY[key]], t), render, draw, open, home, previewLook, go, shown: () => { tryOn = null; render(); } };
   Game.acts['home-title'] = () => { Game.setMenuPage('player'); go('name', 'title'); };
   render();
 })();

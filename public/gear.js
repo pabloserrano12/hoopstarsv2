@@ -218,9 +218,11 @@
 
   // ------------------------------------------------ nombre: título, color y marco
   const INKS = { gold: '#ffd34d', sky: '#7fd4ff', mint: '#7ff0c0', rose: '#ff9bcf', orange: '#ffb066', violet: '#c9a6ff', red: '#ff8080' };
+  // Colores con degradado y remates de marco; season-art.js añade los suyos.
+  const STOPS = { fire: ['#ffe14d', '#ff8a1a', '#ff4d2e'], frost: ['#ffffff', '#8fe3ff', '#ffffff'] }, CORNERS = {};
   function inkFill(x, id, a, w, t) {
     if (INKS[id]) return INKS[id];
-    const stops = id === 'fire' ? ['#ffe14d', '#ff8a1a', '#ff4d2e'] : id === 'frost' ? ['#ffffff', '#8fe3ff', '#ffffff'] : id === 'rainbow' ? [0, 1, 2, 3, 4].map((i) => hue(i * 72 + t * 60, 70)) : null;
+    const stops = id !== 'rainbow' ? STOPS[id] : [0, 1, 2, 3, 4].map((i) => hue(i * 72 + t * 60, 70));
     if (!stops) return null;
     const g = x.createLinearGradient(a - w / 2, 0, a + w / 2, 0); stops.forEach((c, i) => g.addColorStop(i / (stops.length - 1), c)); return g;
   }
@@ -232,7 +234,8 @@
     x.strokeStyle = f[1]; x.lineWidth = 3.4 * k; x.strokeRect(L, top, w, h); x.shadowBlur = 0; x.strokeStyle = f[0]; x.lineWidth = 1.2 * k; x.strokeRect(L, top, w, h);
     for (const d of [-1, 1]) {
       const e = d < 0 ? L : R;
-      if (id === 'ice' || id === 'gold') poly(x, [[e, top - 2 * k], [e + d * 6 * k, m], [e, top + h + 2 * k]], f[1]);
+      if (CORNERS[id]) CORNERS[id](x, e, m, d, h, k);
+      else if (id === 'ice' || id === 'gold') poly(x, [[e, top - 2 * k], [e + d * 6 * k, m], [e, top + h + 2 * k]], f[1]);
       else if (id === 'leaf') for (const v of [0, 0.5, 1]) oval(x, e + d * 3 * k, top + h * v, 5 * k, 2.4 * k, v === 0.5 ? '#6fdc62' : '#35a852', d * (v - 0.5) * 1.6);
       else if (id === 'pixel') for (const v of [0, 1]) { box(x, e - 3 * k, top + h * v - 3 * k, 6 * k, 6 * k, f[1]); box(x, e - 1.5 * k, top + h * v - 1.5 * k, 3 * k, 3 * k, f[0]); }
       else if (id === 'wood') for (const v of [0.2, 0.8]) dot(x, e, top + h * v, 1.8 * k, '#4a2a10');
@@ -261,5 +264,5 @@
   C.hat = (x, id, t) => { const f = HATS[id]; if (!f) return old.hat(x, id, t); x.save(); f(x, t); x.restore(); };
   C.pet = (x, id, a, b, t, f, k) => { const d = PETS[id]; if (!d) return old.pet(x, id, a, b, t, f, k); x.save(); x.translate(a, b); x.scale((f || 1) * (k || 1), k || 1); oval(x, 0, 0, 15, 4, 'rgba(0,0,0,.28)'); x.translate(0, -Math.abs(Math.sin(t * 4)) * (id === 'slime' || id === 'cactus' || id === 'ghost' ? 0 : 5)); d(x, t); x.restore(); };
   C.court = court;
-  window.Gear = { cloth, shorts, shoe, shoeExtra, sock, arm, back, hair, face, celBefore, celAfter, CEL_DRAW, CEL_MOVE, inkFill };
+  window.Gear = { cloth, shorts, shoe, shoeExtra, sock, arm, back, hair, face, celBefore, celAfter, CEL_DRAW, CEL_MOVE, FRAMES, STOPS, CORNERS, inkFill };
 })();

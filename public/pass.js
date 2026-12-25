@@ -4,9 +4,16 @@
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.Pass = factory();
 })(this, function () {
-  const SEASON = { id: 's1', name: 'Invierno', end: '2027-01-31' };
+  // Las temporadas entran solas el día que toca. Para añadir otra: una entrada más aquí, con sus 30 premios,
+  // sus dibujos en season-art.js y su mundo en worlds.js. No puede haber huecos entre fechas.
+  const SEASONS = [
+    { id: 's1', n: 1, world: 'winter', name: 'Invierno', start: '2026-12-01', end: '2027-01-31', text: 'Sube la montaña hasta la aurora', zones: ['El valle', 'El bosque helado', 'La cima'] },
+    { id: 's2', n: 2, world: 'neon', name: 'Ciudad de neón', start: '2027-02-01', end: '2027-03-31', text: 'De noche, la ciudad es tu pista', zones: ['El callejón', 'La avenida', 'Las azoteas'] },
+    { id: 's3', n: 3, world: 'jungle', name: 'Selva perdida', start: '2027-04-01', end: '2027-05-31', text: 'Encuentra el templo escondido', zones: ['La espesura', 'La cascada', 'El templo'] },
+    { id: 's4', n: 4, world: 'ocean', name: 'Fondo del mar', start: '2027-06-01', end: '2027-07-31', text: 'Baja hasta donde no llega la luz', zones: ['La orilla', 'El arrecife', 'El abismo'] },
+  ];
   const LEVELS = 30, LEVEL_XP = 400;
-  const SLOTS = { ball: 'Balones', trail: 'Estelas', celebration: 'Celebraciones', pet: 'Mascotas', hat: 'Accesorios', title: 'Títulos', frame: 'Marcos', court: 'Pistas' };
+  const SLOTS = { ball: 'Balones', trail: 'Estelas', celebration: 'Celebraciones', pet: 'Mascotas', hat: 'Accesorios', title: 'Títulos', frame: 'Marcos', ink: 'Colores del nombre', court: 'Pistas' };
   const item = (slot, id, name) => ({ slot, id, name, key: slot + ':' + id });
   const ITEMS = [
     item('ball', 'snow', 'Bola de nieve'), item('ball', 'lava', 'Balón de lava'), item('ball', 'galaxy', 'Balón galaxia'), item('ball', 'gold', 'Balón de oro'),
@@ -26,14 +33,47 @@
     // Uno por cada jefe final.
     item('trail', 'springs', 'Estela de muelles'), item('ball', 'ice', 'Balón de hielo'), item('pet', 'octopus', 'Pulpito'), item('hat', 'robot', 'Casco robot'), item('hat', 'tophat', 'Chistera'),
     item('trail', 'shadow', 'Estela de sombra'), item('pet', 'golem', 'Mini golem'), item('pet', 'bee', 'Abejita'), item('ball', 'planet', 'Balón planeta'), item('hat', 'laurel', 'Corona suprema'), item('title', 'hunter', 'Cazajefes'),
+    // Temporada 2: Ciudad de neón.
+    item('ball', 'neon', 'Balón de neón'), item('ball', 'vinyl', 'Vinilo'), item('ball', 'arcade', 'Balón arcade'), item('ball', 'plasma', 'Bola de plasma'),
+    item('trail', 'laser', 'Estela láser'), item('trail', 'equalizer', 'Ecualizador'), item('trail', 'glitch', 'Estela glitch'),
+    item('celebration', 'spotlight', 'Bajo los focos'), item('celebration', 'hologram', 'Holograma'),
+    item('pet', 'drone', 'Dron'), item('pet', 'raccoon', 'Mapache DJ'), item('pet', 'cyberdog', 'Ciberperro'),
+    item('hat', 'visor', 'Visor láser'), item('hat', 'mohawk', 'Cresta de neón'), item('hat', 'led', 'Casco LED'),
+    item('title', 'nightking', 'Rey de la noche'), item('title', 'legendtwo', 'Leyenda T2'), item('frame', 'laser', 'Marco láser'), item('ink', 'neon', 'Letrero de neón'), item('court', 'skyline', 'Pista en la azotea'),
+    // Temporada 3: Selva perdida.
+    item('ball', 'coconut', 'Coco'), item('ball', 'jaguar', 'Balón jaguar'), item('ball', 'amber', 'Balón de ámbar'), item('ball', 'idol', 'Ídolo de oro'),
+    item('trail', 'leaves', 'Hojas al viento'), item('trail', 'paws', 'Huellas de jaguar'), item('trail', 'butterflies', 'Mariposas'),
+    item('celebration', 'vine', 'De liana en liana'), item('celebration', 'roar', 'El rugido'),
+    item('pet', 'toucan', 'Tucán'), item('pet', 'monkey', 'Monito'), item('pet', 'jaguar', 'Cachorro de jaguar'),
+    item('hat', 'explorer', 'Salacot'), item('hat', 'bananas', 'Racimo de plátanos'), item('hat', 'totem', 'Máscara del templo'),
+    item('title', 'jungleking', 'Rey de la selva'), item('title', 'legendthree', 'Leyenda T3'), item('frame', 'temple', 'Marco del templo'), item('ink', 'jungle', 'Verde selva'), item('court', 'jungle', 'Pista de la selva'),
+    // Temporada 4: Fondo del mar.
+    item('ball', 'beach', 'Balón de playa'), item('ball', 'shell', 'Concha'), item('ball', 'puffer', 'Pez globo'), item('ball', 'pearl', 'La gran perla'),
+    item('trail', 'splash', 'Salpicaduras'), item('trail', 'starfish', 'Estrellas de mar'), item('trail', 'fishes', 'Banco de peces'),
+    item('celebration', 'surf', 'Coger la ola'), item('celebration', 'geyser', 'Géiser'),
+    item('pet', 'crab', 'Cangrejo'), item('pet', 'turtle', 'Tortuga'), item('pet', 'shark', 'Tiburoncito'),
+    item('hat', 'snorkel', 'Gafas de buceo'), item('hat', 'sharkcap', 'Gorro de tiburón'), item('hat', 'neptune', 'Corona de Neptuno'),
+    item('title', 'sealord', 'Señor de los mares'), item('title', 'legendfour', 'Leyenda T4'), item('frame', 'coral', 'Marco de coral'), item('ink', 'ocean', 'Azul océano'), item('court', 'abyss', 'Pista del abismo'),
   ];
   const BY_KEY = Object.fromEntries(ITEMS.map((i) => [i.key, i]));
   const CHEST = ['ball:eight', 'hat:antlers', 'title:early', 'trail:hearts', 'pet:snowman'];
   const coins = (n) => ({ coins: n });
   // Nivel 1..30. Los intermedios dan monedas; el resto, algo exclusivo.
-  const TRACK = [coins(100), 'ball:snow', coins(150), 'hat:elf', 'trail:frost', 'frame:ice', 'celebration:croquette', coins(200), 'title:triple', 'pet:penguin',
+  SEASONS[0].track = [coins(100), 'ball:snow', coins(150), 'hat:elf', 'trail:frost', 'frame:ice', 'celebration:croquette', coins(200), 'title:triple', 'pet:penguin',
     coins(200), 'ball:lava', coins(250), 'hat:halo', 'trail:fire', coins(250), 'celebration:angel', coins(300), 'ball:galaxy', 'pet:reindeer',
     coins(300), 'frame:gold', 'trail:rainbow', 'hat:crown', 'celebration:cash', coins(500), 'ball:gold', 'title:legend', 'pet:dragon', 'court:aurora'];
+  // El reparto es el mismo en las siguientes: algo pequeño al principio, lo mejor al final de cada tramo de diez niveles.
+  const path = (b, t, c, p, h, o) => [coins(100), 'ball:' + b[0], coins(150), 'hat:' + h[0], 'trail:' + t[0], coins(200), 'celebration:' + c[0], 'title:' + o[0], coins(200), 'pet:' + p[0],
+    'ball:' + b[1], coins(250), 'ink:' + o[2], 'trail:' + t[1], coins(250), 'hat:' + h[1], coins(300), 'frame:' + o[3], 'ball:' + b[2], 'pet:' + p[1],
+    coins(300), 'trail:' + t[2], coins(350), 'hat:' + h[2], 'celebration:' + c[1], coins(500), 'ball:' + b[3], 'title:' + o[1], 'pet:' + p[2], 'court:' + o[4]];
+  SEASONS[1].track = path(['neon', 'vinyl', 'arcade', 'plasma'], ['laser', 'equalizer', 'glitch'], ['spotlight', 'hologram'], ['drone', 'raccoon', 'cyberdog'], ['visor', 'mohawk', 'led'], ['nightking', 'legendtwo', 'neon', 'laser', 'skyline']);
+  SEASONS[2].track = path(['coconut', 'jaguar', 'amber', 'idol'], ['leaves', 'paws', 'butterflies'], ['vine', 'roar'], ['toucan', 'monkey', 'jaguar'], ['explorer', 'bananas', 'totem'], ['jungleking', 'legendthree', 'jungle', 'temple', 'jungle']);
+  SEASONS[3].track = path(['beach', 'shell', 'puffer', 'pearl'], ['splash', 'starfish', 'fishes'], ['surf', 'geyser'], ['crab', 'turtle', 'shark'], ['snorkel', 'sharkcap', 'neptune'], ['sealord', 'legendfour', 'ocean', 'coral', 'abyss']);
+  const BY_ID = Object.fromEntries(SEASONS.map((s) => [s.id, s]));
+  // Temporada en la que sale cada objeto (los de jefes, logros y cofre no tienen).
+  const seasonOf = (key) => SEASONS.find((s) => s.track.includes(key)) || null;
+  // La que toca un día: antes de la primera, la primera; después de la última, la última (ya cerrada).
+  const seasonAt = (today) => SEASONS.filter((s) => s.start <= today).pop() || SEASONS[0];
   const CALENDAR = [{ coins: 100 }, { xp: 150 }, { coins: 150 }, { xp: 200 }, { coins: 250 }, { xp: 300 }, { chest: true }];
   // Tres grupos: cada día sale una misión de cada uno (fácil, media y difícil).
   const m = (id, stat, goal, text) => ({ id, stat, goal, text });
@@ -51,8 +91,10 @@
   const emptyStats = () => Object.fromEntries(STATS.map((k) => [k, 0]));
 
   const dayKey = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-  const seasonOpen = (today) => today <= SEASON.end;
-  const daysLeft = (today) => Math.max(0, Math.round((Date.parse(SEASON.end) - Date.parse(today)) / 86400000) + 1);
+  const days = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
+  const seasonOpen = (today) => today <= seasonAt(today).end;
+  const daysLeft = (today) => Math.max(0, days(today, seasonAt(today).end) + 1);
+  const daysTo = (today, s) => Math.max(0, days(today, s.start));
 
   // Baraja cada grupo y reparte una por día: no se repite ninguna hasta que han salido las ocho.
   const mix = (n) => { n = Math.imul(n ^ (n >>> 15), 2246822519) >>> 0; n = Math.imul(n ^ (n >>> 13), 3266489917) >>> 0; return (n ^ (n >>> 16)) >>> 0; };
@@ -79,10 +121,12 @@
     const progress = {};
     for (const def of MISSIONS) if (m.progress && m.progress[def.id]) progress[def.id] = int(m.progress[def.id]);
     const owned = Array.isArray(v.owned) ? v.owned.filter((k, i, a) => BY_KEY[k] && a.indexOf(k) === i) : [];
-    const sameSeason = v.season === SEASON.id;
+    // Lo que se hizo en cada temporada. Cambiar de una a otra es cosa de `roll`, no de leer el perfil.
+    const run = (r) => ({ xp: int(r && r.xp), claimed: r && Array.isArray(r.claimed) ? r.claimed.filter((n, i, a) => Number.isInteger(n) && n >= 1 && n <= LEVELS && a.indexOf(n) === i) : [] });
+    const season = BY_ID[v.season] ? v.season : SEASONS[0].id, now = run(BY_ID[v.season] ? v : null), past = {};
+    for (const s of SEASONS) if (s.id !== season && v.past && v.past[s.id]) past[s.id] = run(v.past[s.id]);
     return {
-      season: SEASON.id, xp: sameSeason ? int(v.xp) : 0, owned,
-      claimed: sameSeason && Array.isArray(v.claimed) ? v.claimed.filter((n, i, a) => Number.isInteger(n) && n >= 1 && n <= LEVELS && a.indexOf(n) === i) : [],
+      season, xp: now.xp, owned, claimed: now.claimed, past,
       streak: int(v.streak), lastClaim: String(v.lastClaim || ''), firstWin: String(v.firstWin || ''),
       missions: Object.assign({ date: String(m.date || ''), progress }, m.bonus === true ? { bonus: true } : {}),
     };
@@ -90,15 +134,27 @@
 
   const level = (pass) => Math.min(LEVELS, Math.floor(pass.xp / LEVEL_XP));
   const claimable = (pass) => { const out = []; for (let n = 1; n <= level(pass); n++) if (!pass.claimed.includes(n)) out.push(n); return out; };
-  function addXp(pass, xp, today) { if (seasonOpen(today)) pass.xp += xp; return seasonOpen(today) ? xp : 0; }
+  function addXp(pass, xp, today) { const on = seasonOpen(today) && pass.season === seasonAt(today).id; if (on) pass.xp += xp; return on ? xp : 0; }
   function give(pass, key) { if (!pass.owned.includes(key)) pass.owned.push(key); }
 
   function claimLevel(pass, n) {
     if (!claimable(pass).includes(n)) return null;
     pass.claimed.push(n);
-    const reward = TRACK[n - 1];
+    const reward = BY_ID[pass.season].track[n - 1];
     if (typeof reward === 'string') { give(pass, reward); return { item: BY_KEY[reward] }; }
     return { coins: reward.coins };
+  }
+
+  // Pasa a la temporada de hoy. Lo ganado y sin recoger no se pierde: los objetos se guardan y las monedas se devuelven para sumarlas.
+  function roll(pass, today) {
+    const next = seasonAt(today); if (pass.season === next.id) return null;
+    const out = { from: pass.season, to: next.id, level: level(pass), coins: 0, items: [] };
+    for (const n of claimable(pass)) { const r = claimLevel(pass, n); if (r.item) out.items.push(r.item); else out.coins += r.coins; }
+    pass.past[pass.season] = { xp: pass.xp, claimed: pass.claimed };
+    // Si el reloj del aparato iba mal y vuelve atrás, se recupera lo que había.
+    const back = pass.past[next.id] || { xp: 0, claimed: [] }; delete pass.past[next.id];
+    pass.season = next.id; pass.xp = back.xp; pass.claimed = back.claimed;
+    return out;
   }
 
   const canClaimDaily = (pass, today) => today > pass.lastClaim;
@@ -139,5 +195,5 @@
     return { xp: addXp(pass, xp + done.length * MISSION_XP + (bonus ? bonus.xp : 0), today), firstWin, done, bonus };
   }
 
-  return { SEASON, LEVELS, LEVEL_XP, SLOTS, ITEMS, BY_KEY, CHEST, TRACK, CALENDAR, MISSIONS, MISSION_XP, BONUS, emptyStats, dayKey, seasonOpen, daysLeft, missionsFor, normalize, level, claimable, claimLevel, canClaimDaily, claimDaily, missionState, applyMatch };
+  return { SEASONS, BY_ID, seasonOf, seasonAt, daysTo, roll, LEVELS, LEVEL_XP, SLOTS, ITEMS, BY_KEY, CHEST, CALENDAR, MISSIONS, MISSION_XP, BONUS, emptyStats, dayKey, seasonOpen, daysLeft, missionsFor, normalize, level, claimable, claimLevel, canClaimDaily, claimDaily, missionState, applyMatch };
 });
