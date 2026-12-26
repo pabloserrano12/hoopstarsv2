@@ -684,7 +684,7 @@
   // ------------------------------------------- panel de visitas (código ESTADISTICAS)
   const DEVICES = { movil: 'Móvil', tablet: 'Tablet', ordenador: 'Ordenador' };
   const KIND_NAMES = { online: 'JUGAR online', party: 'Party con amigos', career: 'Carrera', league: 'Liga de Copias', boss: 'Jefes finales', club: 'Mi Club', court: 'Pistas creadas', tourney: 'Torneo local', cpu: 'Contra la CPU', training: 'Entrenamiento' };
-  const STAT_TABS = { resumen: 'Resumen', juegan: 'Qué juegan', gente: 'Jugadores', visitas: 'Visitas' };
+  const STAT_TABS = { resumen: 'Resumen', juegan: 'Qué juegan', gente: 'Jugadores', visitas: 'Visitas', ideas: 'Ideas' };
   function placeName(p) {
     if (!p || p === '?') return 'Sin datos';
     if (p.length === 2) { try { return String.fromCodePoint(...[...p].map((c) => 127397 + c.charCodeAt(0))) + ' ' + new Intl.DisplayNames('es', { type: 'region' }).of(p); } catch (e) { return p; } }
@@ -741,11 +741,12 @@
       html = '<div class="sv-nums">' + num(p.count, 'personas con ficha') + num(p.back, 'han vuelto') + num(p.count ? pct(p.back, p.count) + '%' : '—', 'vuelve') + '</div>' +
         '<h3>Quién juega más</h3><div class="sv-scroll"><table class="tbl sv-log"><tr><th>#</th><th>Quién</th><th>Rato total</th><th>Visitas</th><th>Partidos</th><th>Última vez</th><th>Desde</th></tr>' + (p.top.map((v, i) => '<tr><td>' + (i + 1) + '</td><td>' + who(v) + '</td><td>' + spent(v.s) + '</td><td>' + v.v + '</td><td>' + v.m + '</td><td>' + when(v.last) + '</td><td>' + esc(placeName(v.p)) + '</td></tr>').join('') || '<tr><td colspan="7">Todavía no hay datos</td></tr>') + '</table></div>' +
         '<div class="sv-two"><div><h3>De dónde son</h3>' + statList(statGroup(T, 'p:'), placeName) + '</div><div><h3>Cómo llegan</h3>' + statList(statGroup(T, 'r:'), sourceName) + '<h3>Con qué juegan</h3>' + statList(statGroup(T, 'd:'), (k) => DEVICES[k] || k) + '</div></div>';
-    } else {
+    } else if (tab === 'ideas') html = Plus.report(d, { num, who, when, list: statList });
+    else {
       const row = (v, on) => '<tr><td' + (on ? ' class="on">● Ahora' : '>' + when(v.at)) + '</td><td>' + who(v) + (v.f ? ' <mark>nuevo</mark>' : '') + '</td><td>' + esc(placeName(v.p)) + '</td><td>' + (DEVICES[v.d] || '') + '</td><td>' + spent(v.s) + '</td><td>' + v.m + '</td></tr>';
       html = '<div class="sv-scroll"><table class="tbl sv-log"><tr><th>Cuándo</th><th>Quién</th><th>Desde</th><th>Aparato</th><th>Rato</th><th>Partidos</th></tr>' + d.online.map((v) => row(v, true)).concat(d.log.map((v) => row(v, false))).join('') + '</table></div>';
     }
-    showPanel('<div class="panel stats-panel real-emoji"><h2>Visitas a tu juego</h2><div class="sv-tabs">' + Object.entries(STAT_TABS).map(([k, n]) => '<button type="button" class="' + (k === tab ? 'on' : '') + '" data-act="stats-tab" data-tab="' + k + '">' + n + '</button>').join('') + '</div>' + html +
+    showPanel('<div class="panel stats-panel real-emoji"><h2>Visitas a tu juego</h2><div class="sv-tabs">' + Object.entries(STAT_TABS).map(([k, n]) => '<button type="button" class="' + (k === tab ? 'on' : '') + '" data-act="stats-tab" data-tab="' + k + '">' + n + (k === 'ideas' && d.ideas && d.ideas.total ? ' (' + d.ideas.total + ')' : '') + '</button>').join('') + '</div>' + html +
       '<div class="end-actions"><button class="btn" data-act="stats-refresh">Actualizar</button><button class="btn primary" data-act="close-modal">Cerrar</button></div></div>');
   }
   function toggleUnlockCode() {
@@ -1926,7 +1927,7 @@
   });
   document.addEventListener('pointerup', endDrag); document.addEventListener('pointercancel', endDrag);
   // Puente para las pantallas que viven en su propio archivo (liga, jefes, club, creador...).
-  const Game = window.Game = { onLeave: [() => { Courts.floorText = ''; }], app, $, esc, toast, api, R, showPanel, hidePanel, pv, powerArt, slots: { html: savedSlotsHTML, bar: slotBarHTML, draw: drawSavedSlots, store: storeSlot, action: slotAction }, startLocal, exitToMenu, setMenuPage, saveProfile, renderMenu, myInfo, firstMatch, giveGoalReward, randOpp, acts: {}, pages: {} };
+  const Game = window.Game = { onLeave: [() => { Courts.floorText = ''; }], app, $, esc, toast, api, send, R, showPanel, hidePanel, pv, powerArt, slots: { html: savedSlotsHTML, bar: slotBarHTML, draw: drawSavedSlots, store: storeSlot, action: slotAction }, startLocal, exitToMenu, setMenuPage, saveProfile, renderMenu, myInfo, firstMatch, giveGoalReward, randOpp, acts: {}, pages: {} };
   // ------------------------------------------------------------------- inicio
   loadProfile();
   renderMenu();

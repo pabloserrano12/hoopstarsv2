@@ -108,6 +108,8 @@ function createVisits({ store, dayOf, allow, grace = GRACE }) {
     if (!c.visit || now - (c.aloneAt || 0) < 5000) return;
     c.aloneAt = now; add('alone').catch(oops);
   }
+  // Alguien intentó abrir el Hoop Pass Plus: una vez por visita.
+  function plus(c) { if (c.visit && !c.visit.plus) { c.visit.plus = true; add('plus').catch(oops); } }
   const flush = () => Promise.all([...open.values()].map((v) => finish(v).catch(oops)));
 
   const sumOf = (list) => list.reduce((out, d) => { for (const k in d) out[k] = (out[k] || 0) + d[k]; return out; }, {});
@@ -122,7 +124,7 @@ function createVisits({ store, dayOf, allow, grace = GRACE }) {
       online: [...open.values()].filter((v) => v.conns > 0).map((v) => row(v, now)).sort((a, b) => b.at - a.at).slice(0, 50),
     };
   }
-  return { enter, leave, played, alone, add, flush, report };
+  return { enter, leave, played, alone, plus, add, flush, report };
 }
 
 module.exports = { createVisits, placeOf, deviceOf, sourceOf };

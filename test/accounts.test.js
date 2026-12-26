@@ -23,6 +23,7 @@ function command([op, key, ...args]) {
   if (op === 'LTRIM') { redis.set(key, (redis.get(key) || []).slice(args[0], Number(args[1]) + 1)); return 'OK'; }
   if (op === 'LRANGE') return (redis.get(key) || []).slice(args[0], Number(args[1]) + 1);
   if (op === 'HSET') { const h = redis.get(key) || {}; h[args[0]] = args[1]; redis.set(key, h); return 1; }
+  if (op === 'HDEL') { delete (redis.get(key) || {})[args[0]]; return 1; }
   if (op === 'HGET') return (redis.get(key) || {})[args[0]] ?? null;
   if (op === 'HVALS') return Object.values(redis.get(key) || {});
   if (op === 'HGETALL') return Object.entries(redis.get(key) || {}).flat().map(String);
@@ -107,6 +108,18 @@ async function scenario(remote) {
   assert.deepStrictEqual(after.log.map((v) => v.f), [0, 1]);
   assert.strictEqual(after.total['p:ES'], 1);
   assert.ok(!JSON.stringify(after).includes('1.2.3.4') && !JSON.stringify(after).includes('a'.repeat(32)), 'ni IP ni código secreto');
+
+  // Ideas para el Hoop Pass Plus: una por persona, se puede cambiar y solo las ve el dueño.
+  const idea = (body, dev, tok) => fetch('http://127.0.0.1:' + server.address().port + '/api/account/plus-idea', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, dev ? { 'X-Device': dev } : {}, tok ? { Authorization: 'Bearer ' + tok } : {}), body: JSON.stringify(body) }).then((r) => r.status);
+  const dev = 'b'.repeat(32);
+  assert.strictEqual(await idea({ ways: ['coins'] }), 401); assert.strictEqual(await idea({ ways: ['nada'], text: ' a ' }, dev), 400);
+  assert.strictEqual(await idea({ ways: ['coins'], text: 'uno', name: 'Leo' }, dev), 200);
+  assert.strictEqual(await idea({ ways: ['pay', 'code', 'code'], text: 'dos\n' + 'x'.repeat(900), name: 'Leo' }, dev), 200);
+  let ideas = (await call('account/stats', null, token)).ideas;
+  assert.deepStrictEqual([ideas.total, ideas.votes, ideas.list[0].n, ideas.list[0].t.length], [1, { code: 1, pay: 1 }, 'Leo', 300]);
+  assert.strictEqual(await idea({ ways: ['play'] }, dev, other), 200); ideas = (await call('account/stats', null, token)).ideas;
+  assert.deepStrictEqual([ideas.total, ideas.list[0].u, ideas.votes], [1, 'cotilla', { play: 1 }], 'al iniciar sesión no se duplica');
+  assert.ok(!JSON.stringify(ideas).includes(dev));
 
   if (!remote) { // sobrevive a un reinicio
     const again = createAccounts({ dataDir: dir });

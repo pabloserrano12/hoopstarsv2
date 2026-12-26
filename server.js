@@ -183,6 +183,7 @@ function handle(c, m) {
     case 'hello': c.gid = /^[a-z0-9]{16,40}$/i.test(m.gid) ? m.gid : ''; profile(c, m); accounts.visits.enter(c, Object.assign({ zone: m.zone, from: m.from }, c.info)); if (c.party) broadcastParty(c.party); break;
     case 'played': accounts.visits.played(c, m); break;
     case 'alone': accounts.visits.alone(c); break;
+    case 'plus': accounts.visits.plus(c); break;
     case 'profile': profile(c, m); if (c.visit) c.visit.name = c.name; if (c.party) broadcastParty(c.party); break;
     case 'ping': break;
     case 'auth': { // vincula la conexión a una cuenta (para el ranking)

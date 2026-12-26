@@ -7,6 +7,7 @@ const path = require('path');
 const { createVisits } = require('./visits.js');
 const { createLeague, createIdentity } = require('./clones.js');
 const { createTracks } = require('./tracks.js');
+const { createIdeas } = require('./ideas.js');
 
 const env = (name) => String(process.env[name] || '').trim().replace(/^["']|["']$/g, '');
 const DAY = 86400, SESSION_TTL = 180 * DAY, RANK_TTL = 30 * DAY, PAIR_CAP = 5;
@@ -240,7 +241,8 @@ function createAccounts({ dataDir, leagueMinMatch }) {
       let owner = fixed || await store.get('stats:owner'), claimed = false;
       if (!owner) { claimed = await store.set('stats:owner', user.username, { nx: true }); owner = claimed ? user.username : await store.get('stats:owner'); }
       need(owner === user.username, 403, 'Este panel es solo para el dueño del juego.');
-      return Object.assign({ claimed, owner }, await visits.report());
+      const [seen, plus] = await Promise.all([visits.report(), ideas.report()]);
+      return Object.assign({ claimed, owner, ideas: plus }, seen);
     },
     'GET me': async ({ user }) => info(user),
     'POST logout': async ({ token: t }) => { await store.del('sess:' + sha(t)); return { ok: true }; },
@@ -258,6 +260,8 @@ function createAccounts({ dataDir, leagueMinMatch }) {
   Object.assign(routes, createLeague({ store, allow, need, weekOf, minMatch: leagueMinMatch }));
   const tracks = createTracks({ store, allow, need, identify: createIdentity(need) });
   Object.assign(routes, tracks.routes);
+  const ideas = createIdeas({ store, allow, need, identify: createIdentity(need) });
+  Object.assign(routes, ideas.routes);
   const PRIVATE = new Set(['GET profile', 'PUT profile', 'GET me', 'POST logout', 'POST logout-all', 'POST password', 'POST ranking-prize', 'GET stats']);
 
   function readJson(req) {

@@ -92,7 +92,7 @@
     const total = Pass.ITEMS.filter((it) => { const q = Pass.seasonOf(it.key); return !q || q.n <= now.n; }).length;
     const own = '<div class="hub-panel"><h3>Mis exclusivos <small>(' + pass.owned.length + '/' + total + ')</small></h3>' + (mine || '<p class="hint">Aún no tienes ninguno. Reclama tu recompensa diaria y juega para subir de nivel.</p>') + '</div>';
     const before = body.querySelector('.jr-scroll'), x0 = before ? before.scrollLeft : 0;
-    body.innerHTML = note + today1 + world + teaser(day) + daily + missions + own;
+    body.innerHTML = note + today1 + world + (window.Plus ? Plus.html() : '') + teaser(day) + daily + missions + own;
     body.querySelectorAll('.pass-ico').forEach(paintIcon);
     const sc = body.querySelector('.jr-scroll'), me = body.querySelector('.jr-me');
     if (me) { const n = Math.min(Pass.LEVELS, r.lvl), p = n >= Pass.LEVELS ? [X(n) + 96, Y(n) + 30] : on(n, 0.34 + 0.32 * (r.xp % Pass.LEVEL_XP) / Pass.LEVEL_XP); me.style.left = p[0] + 'px'; me.style.top = p[1] + 'px'; }
@@ -111,6 +111,7 @@
     const sc = jr.querySelector('.jr-scroll'), top = jr.getBoundingClientRect(), u = sc.scrollLeft / Math.max(1, sc.scrollWidth - sc.clientWidth), moved = Math.abs(u - lastU) > 0.0004;
     if (!force && !moved && (t - last < 0.04 || (calm && lastU >= 0))) return;
     const next = $('#passBody .jr-next canvas'); if (next && (force || t - last >= 0.04)) shade(next, calm ? 1.3 : t);
+    const plus = $('#passBody .px-card canvas'); if (plus && (force || t - last >= 0.04) && plus.getBoundingClientRect().top < innerHeight) Plus.paint(plus, t);
     if (!force && (top.bottom < 0 || top.top > innerHeight)) return;
     const s = Pass.seasonAt(today()), time = calm ? 1.3 : t; last = t; lastU = u;
     sky(jr.querySelector('.jr-sky'), s.world, u, time);
