@@ -109,6 +109,15 @@ async function scenario(remote) {
   assert.strictEqual(after.total['p:ES'], 1);
   assert.ok(!JSON.stringify(after).includes('1.2.3.4') && !JSON.stringify(after).includes('a'.repeat(32)), 'ni IP ni código secreto');
 
+  // El dueño y las pruebas no cuentan, aunque su nombre o su cuenta lleguen después de entrar.
+  const same = async (why) => { const s = await call('account/stats', null, token); assert.deepStrictEqual([s.total, s.days, s.log, s.players, s.online], [after.total, after.days, after.log, after.players, []], why); };
+  const mine = { gid: 'c'.repeat(32), name: ' Claude ' }, late = { gid: 'd'.repeat(32), name: 'Jugador1', user: '' };
+  accounts.visits.enter(mine, from); accounts.visits.played(mine, { k: 'online' }); accounts.visits.alone(mine); accounts.visits.plus(mine);
+  await new Promise((r) => setTimeout(r, 100)); await same('con una prueba dentro');
+  accounts.visits.leave(mine); await accounts.visits.flush(); await same('al irse');
+  accounts.visits.enter(late, from); accounts.visits.played(late, { k: 'online' }); late.user = 'pserranov'; accounts.visits.rename(late);
+  accounts.visits.leave(late); await accounts.visits.flush(); await same('la cuenta llega tarde');
+
   // Ideas para el Hoop Pass Plus: una por persona, se puede cambiar y solo las ve el dueño.
   const idea = (body, dev, tok) => fetch('http://127.0.0.1:' + server.address().port + '/api/account/plus-idea', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, dev ? { 'X-Device': dev } : {}, tok ? { Authorization: 'Bearer ' + tok } : {}), body: JSON.stringify(body) }).then((r) => r.status);
   const dev = 'b'.repeat(32);

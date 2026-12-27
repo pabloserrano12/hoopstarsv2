@@ -229,7 +229,7 @@ function handle(c, m) {
     case 'played': accounts.visits.played(c, m); break;
     case 'alone': accounts.visits.alone(c); break;
     case 'plus': accounts.visits.plus(c); break;
-    case 'profile': profile(c, m); if (c.visit) c.visit.name = c.name; if (c.party) broadcastParty(c.party); break;
+    case 'profile': profile(c, m); accounts.visits.rename(c); if (c.party) broadcastParty(c.party); break;
     case 'ping': c.send({ t: 'pong' }); break;
     case 'resume': {
       const old = conns.get(m.id | 0);
@@ -239,7 +239,7 @@ function handle(c, m) {
     case 'auth': { // vincula la conexión a una cuenta (para el ranking)
       const seq = ++c.authSeq;
       c.user = '';
-      accounts.userOfToken(m.token).then((u) => { if (u && seq === c.authSeq) { c.user = u.username; if (c.visit) c.visit.user = c.user; sendFriends(c); if (c.party) broadcastParty(c.party); } }).catch(() => {});
+      accounts.userOfToken(m.token).then((u) => { if (u && seq === c.authSeq) { c.user = u.username; accounts.visits.rename(c); sendFriends(c); if (c.party) broadcastParty(c.party); } }).catch(() => {});
       break;
     }
     case 'in': {

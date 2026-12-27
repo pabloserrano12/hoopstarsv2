@@ -1,5 +1,6 @@
 'use strict';
 // Buzón de ideas del Hoop Pass Plus: cómo le gustaría a la gente conseguirlo. Cada persona tiene una idea y puede cambiarla.
+const { isTester } = require('./visits.js');
 const KEY = 'ideas:plus', MAX_ALL = 3000, TEXT_MAX = 300;
 const WAYS = ['play', 'online', 'coins', 'code', 'friends', 'pay'];
 
@@ -19,7 +20,7 @@ function createIdeas({ store, allow, need, identify }) {
     },
   };
   async function report() {
-    const all = (await store.hvals(KEY)).sort((a, b) => b.at - a.at), votes = {};
+    const all = (await store.hvals(KEY)).filter((i) => !isTester(i.n, i.u)).sort((a, b) => b.at - a.at), votes = {};
     for (const i of all) for (const w of i.w) votes[w] = (votes[w] || 0) + 1;
     return { total: all.length, votes, list: all.slice(0, 200) };
   }

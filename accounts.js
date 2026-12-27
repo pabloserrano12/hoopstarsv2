@@ -4,7 +4,7 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
-const { createVisits } = require('./visits.js');
+const { createVisits, isTester } = require('./visits.js');
 const { createLeague, createIdentity } = require('./clones.js');
 const { createTracks } = require('./tracks.js');
 const { createIdeas } = require('./ideas.js');
@@ -213,7 +213,7 @@ function createAccounts({ dataDir, leagueMinMatch }) {
       const user = { username, password: hashPassword(password), createdAt: Date.now(), sv: 1 };
       need(await store.set('user:' + username, user, { nx: true }), 409, 'Ese nombre de usuario ya existe.');
       await store.set('profile:' + username, body.profile || {});
-      visits.add('accounts').catch(() => {});
+      if (!isTester(username)) visits.add('accounts').catch(() => {});
       return Object.assign({ status: 201, token: await session(user), profile: body.profile || {} }, info(user));
     },
     'POST login': async ({ body, ip }) => {
