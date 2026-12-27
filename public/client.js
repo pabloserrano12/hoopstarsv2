@@ -789,7 +789,7 @@
   $('#codeIn').addEventListener('input', (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, ''); });
 
   // -------------------------------------------------------------------- red
-  let connP = null, pingT = null;
+  let connP = null, pingT = null, backT = 0, tries = 0, heard = 0;
   // Cómo ha llegado: invitación, otra web (solo su nombre) o directo.
   const cameFrom = (() => { try { return /[?&]party=/.test(location.search) ? 'invitacion' : document.referrer && new URL(document.referrer).host !== location.host ? new URL(document.referrer).hostname : ''; } catch (e) { return ''; } })();
   function send(o) { if (app.ws && app.ws.readyState === 1) app.ws.send(JSON.stringify(o)); }
@@ -801,28 +801,61 @@
     connP = new Promise((res, rej) => {
       setStatus('Conectando…');
       const ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host);
-      let opened = false;
+      let opened = false; const slow = setTimeout(() => { if (!opened) ws.close(); }, 12000);
       ws.onopen = () => {
-        opened = true; app.ws = ws; connP = null;
-        send({ t: 'hello', zone: Intl.DateTimeFormat().resolvedOptions().timeZone, from: cameFrom, gid: app.gid, name: app.name, char: app.char, team: app.team, customBuild: app.buildMode === 'custom', build: app.build, animations: app.animations, customization: app.customization });
-        sendAuth();
-        setStatus('Conectado');
-        clearInterval(pingT); pingT = setInterval(() => send({ t: 'ping' }), 20000);
+        clearTimeout(slow); opened = true; app.ws = ws; connP = null; tries = 0; heard = performance.now();
+        if (app.back && app.seat) send({ t: 'resume', id: app.seat.id, key: app.seat.key }); else hello();
+        clearInterval(pingT); pingT = setInterval(alive, 2000);
         res();
       };
-      ws.onmessage = (e) => { try { onMsg(JSON.parse(e.data)); } catch (err) { console.error(err); } };
+      ws.onmessage = (e) => { if (app.ws !== ws) return; heard = performance.now(); try { onMsg(JSON.parse(e.data)); } catch (err) { console.error(err); } };
       ws.onclose = () => {
-        connP = null; clearInterval(pingT);
-        if (app.ws === ws) { app.ws = null; onDisconnected(); }
-        if (!opened) { setStatus('No se pudo conectar con el servidor.'); rej(new Error('ws')); }
+        clearTimeout(slow); if (!opened) { connP = null; setStatus('No se pudo conectar con el servidor.'); rej(new Error('ws')); } else dropped(ws);
       };
       ws.onerror = () => { /* onclose se encarga */ };
     });
     return connP;
   }
+  function hello() {
+        send({ t: 'hello', zone: Intl.DateTimeFormat().resolvedOptions().timeZone, from: cameFrom, gid: app.gid, name: app.name, char: app.char, team: app.team, customBuild: app.buildMode === 'custom', build: app.build, animations: app.animations, customization: app.customization });
+        sendAuth();
+        setStatus('Conectado');
+  }
+  // ¿Sigue ahí el servidor? En un partido llegan 30 mensajes por segundo: unos segundos de silencio son un corte.
+  let pinged = 0;
+  function alive() {
+    const now = performance.now(), playing = app.mode === 'online' && !app.ended;
+    if (now - pinged > 15000) { pinged = now; send({ t: 'ping' }); }
+    if (app.ws && now - heard > (playing ? 6000 : 40000)) dropped(app.ws);
+  }
+  const check = () => { if (!app.ws) { if (!connP) retry(true); return; } const ws = app.ws, at = performance.now(); send({ t: 'ping' }); setTimeout(() => { if (app.ws === ws && heard < at) dropped(ws); }, 4000); };
+  window.addEventListener('online', check);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+  // Se ha cortado: se intenta volver al mismo sitio (grupo y partido) antes de darlo por perdido.
+  function dropped(ws) {
+    if (app.ws !== ws) return;
+    app.ws = null; clearInterval(pingT); setStatus('Desconectado'); stopSearch(); app.looking = false;
+    if ((app.party || app.mode === 'online') && !app.back) { app.back = true; app.backUntil = Date.now() + 40000; backNote(true); }
+    retry();
+  }
+  function retry(now) {
+    clearTimeout(backT);
+    backT = setTimeout(() => {
+      if (app.ws || connP) return;
+      connect().catch(() => { if (app.back && Date.now() > app.backUntil) { app.back = false; onDisconnected(); } retry(); });
+    }, now ? 50 : Math.min(15000, 300 * Math.pow(2, tries++)) * (0.7 + Math.random() * 0.6));
+  }
+  function backNote(on) { let el = $('#backNote'); if (!el) { el = document.createElement('div'); el.id = 'backNote'; el.setAttribute('role', 'status'); el.textContent = 'Se ha cortado la conexión. Volviendo…'; document.body.appendChild(el); } el.classList.toggle('hidden', !on); }
+  function onResume(m) {
+    app.back = false; backNote(false);
+    if (!m.ok) { app.seat = app.fresh; app.myId = app.fresh.id; hello(); onDisconnected(); return; }
+    app.myId = m.id; setStatus('Conectado'); send({ t: 'away', on: !!app.away }); toast('Conexión recuperada.');
+    if (!m.party) app.party = null;
+    if (app.mode === 'online' && !m.match && !app.ended) { exitToMenu(); toast('El partido terminó mientras volvías.'); }
+  }
 
   function onDisconnected() {
-    setStatus('Desconectado');
+    backNote(false);
     if (app.mode === 'online' || app.party) {
       toast('Se perdió la conexión con el servidor.');
       const online = app.mode === 'online'; app.party = null; app.match = null; if (online) { app.mode = null; hidePanel(); showScreen('menu'); }
@@ -832,7 +865,9 @@
 
   function onMsg(m) {
     switch (m.t) {
-      case 'welcome': app.myId = m.id; break;
+      case 'welcome': app.fresh = { id: m.id, key: m.key }; if (!app.back) { app.seat = app.fresh; app.myId = m.id; } break;
+      case 'resume': onResume(m); break;
+      case 'pong': break;
       case 'lobby': onLobby(m); break;
       case 'skip': app.skipText = m.n + ' de ' + m.of + ' quieren saltar'; break;
       case 'emote': if (app.mode === 'online' && R.EMOTES[m.i]) R.emote(m.p, R.EMOTES[m.i]); break;
@@ -849,10 +884,12 @@
       case 'snap': onSnap(m); break;
       case 'match_end': onMatchEnd(m); break;
       case 'party':
-        { const fresh = !app.party || app.party.code !== m.code; app.party = m; app.myId = m.you; if (fresh) $('#chatLog').textContent = '';
+        { const fresh = !app.party || app.party.code !== m.code, had = new Map(app.party ? app.party.members.map((x) => [x.id, x]) : []);
+          m.members = m.members.map((x) => (x.customization ? x : Object.assign({}, had.get(x.id), x))); app.party = m; // el aspecto solo llega cuando cambia
+           app.myId = m.you; if (fresh) $('#chatLog').textContent = '';
           if (app.screen !== 'game') { if (fresh && m.members.length > 1) { hidePanel(); setMenuPage('play'); } renderParty(); } }
         break;
-      case 'party_left': app.party = null; if (m.msg) toast(m.msg); if (window.Lobby) Lobby.render(); break;
+      case 'party_left': app.party = null; if (app.mode === 'online' && app.you < 0) exitToMenu(); if (m.msg) toast(m.msg); if (window.Lobby) Lobby.render(); break;
       case 'chat': addChat(m.name, m.text); if (m.name && window.Lobby) Lobby.say(m.id, m.text); break;
       case 'challenge':
         showPanel('<div class="panel"><h2>¡Reto!</h2><p><b>' + esc(m.name) + '</b> te reta a un 1v1 ' + (m.sport === 'court' ? 'en la pista «' + esc(m.track) + '»' : 'de ' + (m.sport === 'crazy' ? 'modo loco: ' + (Sim.MODES[m.crazy] ? Sim.MODES[m.crazy].name.toLowerCase() : 'sorpresa') : m.sport === 'football' ? 'fútbol' : 'baloncesto')) + ', ' + m.dur + ' s.</p>' +
@@ -867,7 +904,7 @@
   // ----------------------------------------------------------- partida online
   function startOnlineMatch(m) {
     hidePanel(); stopSearch(); app.looking = false;
-    beginMatch(m.players.length, m.you < 0 ? null : { k: m.kind === 'quick' ? 'online' : 'party', g: m.sport, x: m.mode });
+    beginMatch(m.players.length, m.you < 0 || m.again ? null : { k: m.kind === 'quick' ? 'online' : 'party', g: m.sport, x: m.mode });
     if (m.sport !== 'football' && !m.mode && m.players.length === 2 && m.you >= 0) app.tracker = League.tracker(m.you);
     app.matchStats = Pass.emptyStats(); app.mode = 'online'; app.match = m; app.sport = m.sport === 'football' ? 'football' : 'basketball'; app.you = m.you;
     updateGameControls(); updateTouch(); app.snap = null; app.disp = null; app.ended = false; app.paused = false;
@@ -1908,7 +1945,7 @@
   // enlace de invitación ?party=CODE
   const q = new URLSearchParams(location.search).get('party');
   // Conectar desde el principio permite avisarte cuando alguien busca partido.
-  if (!q) connect().catch(() => { /* se puede jugar sin conexión */ });
+  if (!q) connect().catch(() => retry()); // se puede jugar sin conexión
   if (q) {
     app.invited = true;
     const code = q.trim().toUpperCase().slice(0, 4);

@@ -30,11 +30,13 @@
   // Con dos personas no hay dos contra dos: se queda en uno contra uno.
   const teamMode = () => (TEAM[team].need > group().members.length ? 'duel' : team);
   const watching = () => { const p = group(), me = p && p.members.find((m) => m.id === p.you); return p && p.live.length && me && !me.busy ? p.live[0] : null; };
+  const cup = () => { const p = group(); return p && p.tourney && p.tourney.status === 'running'; };
   function play() {
     const p = group();
     if (p) {
       const live = watching();
       if (live) send({ t: 'spectate', mid: live.mid });
+      else if (cup()) toast(p.tourney.nextIn ? 'La siguiente ronda empieza en ' + p.tourney.nextIn + ' s.' : 'El torneo está en marcha.');
       else if (!boss()) toast('Empieza el anfitrión: ' + (p.members.find((m) => m.id === p.host) || {}).name + '.');
       else send({ t: 'party_go', kind: teamMode() });
       return true;
@@ -71,7 +73,7 @@
   const oldTitle = Game.acts['home-title']; Game.acts['home-title'] = (el) => { Game.hidePanel(); oldTitle(el); };
   function memberCard(m) {
     const free = !m.busy && !(app.party.tourney && app.party.tourney.status === 'running'), pal = friends.some((f) => f.here && f.name === m.name);
-    Game.showPanel('<div class="panel lb-card"><h2>' + esc(m.name) + '</h2><p>' + esc((m.customization && Shop.titleName(m.customization.title)) || 'Sin título') + (m.id === app.party.host ? ' · Anfitrión' : '') + (m.busy ? ' · Jugando' : '') + '</p><div class="lb-menu">' +
+    Game.showPanel('<div class="panel lb-card"><h2>' + esc(m.name) + '</h2><p>' + esc((m.customization && Shop.titleName(m.customization.title)) || 'Sin título') + (m.id === app.party.host ? ' · Anfitrión' : '') + (m.busy === 2 ? ' · Sin conexión' : m.busy ? ' · Jugando' : '') + '</p><div class="lb-menu">' +
       (free ? '<button class="btn primary" data-act="lobby-duel" data-id="' + m.id + '">Retar a un 1 contra 1</button>' : '') + (m.acc && app.account && !pal ? '<button class="btn" data-act="friend-ask" data-id="' + m.id + '">Añadir a amigos</button>' : '') +
       (boss() ? '<button class="btn danger" data-act="lobby-kick" data-id="' + m.id + '">Sacar del grupo</button>' : '') + '<button class="btn ghost" data-act="close-modal">Cerrar</button></div></div>');
   }
@@ -115,7 +117,7 @@
     // Botón de modo y JUGAR: solo o en grupo.
     const live = watching(), now = p ? TEAM[teamMode()] : SOLO[mode], set = p && p.settings.sport;
     put('lbMode', now.name); put('playWord', live ? 'VER PARTIDO' : p && !boss() ? 'ESPERA' : 'JUGAR');
-    put('playSub', live ? live.a + ' contra ' + live.b : p ? (boss() ? p.members.length + ' en el grupo' : 'Empieza el anfitrión') : fresh ? 'Tu primer partido, contra un rival fácil' : now.sub());
+    put('playSub', live ? live.a + ' contra ' + live.b : cup() ? 'Siguiente ronda en unos segundos' : p ? (boss() ? p.members.length + ' en el grupo' : 'Empieza el anfitrión') : fresh ? 'Tu primer partido, contra un rival fácil' : now.sub());
     $('.hero-play').classList.toggle('long', !!live);
     if (p) for (const b of document.querySelectorAll('#sportPick button')) { const on = b.dataset.sport === set; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
     const pill = $('#lbGroup'); pill.innerHTML = app.party ? '<b>' + app.party.code + '</b><span>' + few(app.party.members.length, 'persona') + '</span>' : '<b>＋</b><span>Invitar amigos</span>'; if (window.Icons) Icons.sweep(pill);
@@ -154,7 +156,7 @@
     else { x.fillStyle = m.id === (app.party ? app.party.you : 'me') ? '#1b6fe0' : 'rgba(6,14,52,.78)'; x.beginPath(); x.roundRect(q.x - w / 2, y - size * 0.8, w, size * 1.6, size * 0.8); x.fill();
     x.fillStyle = '#fff'; x.fillText(name, q.x + (host ? size * 0.55 : 0), y + 0.5); if (host && window.Icons) Icons.draw(x, '👑', q.x - w / 2 + size * 0.95, y, size, '#ffd34d'); }
     x.textAlign = 'center'; x.textBaseline = 'middle';
-    if (m.busy) { x.font = '700 ' + Math.max(10, size - 2) + 'px Barlow, Arial, sans-serif'; x.fillStyle = '#ffd34d'; x.fillText('jugando', q.x, q.y - q.h * 0.45); }
+    if (m.busy) { x.font = '700 ' + Math.max(10, size - 2) + 'px Barlow, Arial, sans-serif'; x.fillStyle = '#ffd34d'; x.fillText(m.busy === 2 ? 'sin conexión' : 'jugando', q.x, q.y - q.h * 0.45); }
     const s = says.get(m.id); if (!s) return; if (d - s.at > 5) { says.delete(m.id); return; }
     x.font = '700 14px Barlow, Arial, sans-serif'; const b = Math.min(230, x.measureText(s.text).width + 22), by = Math.max(18, y - size - 18), bx = Math.max(b / 2 + 4, Math.min(cv.clientWidth - b / 2 - 4, q.x)); x.fillStyle = '#fff'; x.beginPath(); x.roundRect(bx - b / 2, by - 14, b, 28, 12); x.fill(); x.beginPath(); x.moveTo(q.x - 6, by + 13); x.lineTo(q.x + 6, by + 13); x.lineTo(q.x, by + 21); x.fill(); x.fillStyle = '#0a2a5c'; x.fillText(s.text, bx, by + 0.5, 210);
   }

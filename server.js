@@ -31,10 +31,12 @@ const server = http.createServer((req, res) => {
   if (accounts.handle(req, res, url)) return;
   let file = path.normalize(path.join(PUBLIC, url === '/' ? 'index.html' : url));
   if (!file.startsWith(PUBLIC)) { res.writeHead(403); res.end('403'); return; }
-  fs.readFile(file, (err, data) => {
-    if (err) { res.writeHead(404); res.end('404'); return; }
-    res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
-    res.end(data);
+  // Si el navegador ya tiene la última versión, no se vuelve a mandar.
+  fs.stat(file, (err, st) => {
+    if (err || !st.isFile()) { res.writeHead(404); res.end('404'); return; }
+    const etag = 'W/"' + st.size.toString(36) + '-' + Math.round(st.mtimeMs).toString(36) + '"', head = { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache', ETag: etag };
+    if (req.headers['if-none-match'] === etag) { res.writeHead(304, head); res.end(); return; }
+    fs.readFile(file, (bad, data) => { if (bad) { res.writeHead(404); res.end('404'); return; } res.writeHead(200, head); res.end(data); });
   });
 });
 
@@ -53,6 +55,9 @@ function frame(str, op) {
 
 let nextConn = 1;
 const conns = new Map();
+// Corte de red: se guarda el sitio un rato por si vuelve. Si estaba jugando, el rival espera menos.
+const HOLD = +process.env.HOLD_MS || 45000, HOLD_MATCH = Math.min(HOLD, 12000), SILENCE = 70000;
+const SLOW = 256 * 1024, STUCK = 4 * 1024 * 1024; // datos sin enviar: a partir de aquí se saltan fotogramas o se corta
 
 class Conn {
   constructor(socket) {
@@ -63,20 +68,47 @@ class Conn {
     this.user = ''; this.authSeq = 0; this.gid = ''; this.emoteAt = 0;
     this.away = false; this.asks = new Set(); this.askAt = 0;
     this.party = null; this.match = null; this.slot = -1; this.spec = null; this.queued = null;
-    this.msgCount = 0; this.msgWin = Date.now();
-    conns.set(this.id, this);
-    socket.on('data', (d) => this.onData(d));
-    socket.on('close', () => this.onClose());
-    socket.on('error', () => this.onClose());
+    this.msgCount = 0; this.msgWin = Date.now(); this.chatN = 0; this.chatAt = 0;
+    this.key = crypto.randomBytes(12).toString('hex'); this.lost = false; this.timers = []; this.looksSeen = ''; this.look = null;
+    conns.set(this.id, this); this.listen(socket);
+  }
+  listen(socket) {
+    this.socket = socket; this.buf = Buffer.alloc(0); this.frag = []; this.fragLen = 0; this.heard = Date.now();
+    const mine = (f) => (d) => { if (this.socket === socket) f(d); };
+    socket.on('data', mine((d) => this.onData(d))); socket.on('close', mine(() => this.onLost())); socket.on('error', mine(() => this.onLost()));
     socket.setNoDelay(true);
   }
+  // Se ha cortado sin despedirse: se le espera si tenía grupo o partido.
+  onLost() {
+    if (!this.alive || this.lost) return;
+    if (!this.party && !this.match) { this.onClose(); return; }
+    this.lost = true; leaveQueue(this); try { this.socket.destroy(); } catch (e) { /* */ }
+    if (this.match && !this.match.ended && this.slot >= 0) this.match.engine.setInput(this.match.g.players[this.slot].inp, {});
+    this.timers = [setTimeout(() => { if (this.lost && this.match) leaveMatch(this); }, HOLD_MATCH), setTimeout(() => { if (this.lost) this.onClose(); }, HOLD)];
+    if (this.party) broadcastParty(this.party);
+  }
+  // Vuelve con otra conexión: sigue siendo la misma persona, en el mismo sitio.
+  adopt(other) {
+    const socket = other.socket, old = this.socket, rest = other.buf;
+    this.timers.forEach(clearTimeout); this.timers = []; other.alive = false; conns.delete(other.id);
+    this.lost = false; this.looksSeen = ''; this.listen(socket); if (old !== socket) try { old.destroy(); } catch (e) { /* */ }
+    const now = this.match || this.spec; accounts.visits.leave(other);
+    this.send({ t: 'resume', ok: 1, id: this.id, party: this.party ? 1 : 0, match: now && !now.ended ? now.id : 0 });
+    if (this.party) broadcastParty(this.party);
+    if (now && !now.ended) this.send(startMsg(now, this.match ? this.slot : -1, true));
+    lobbyDirty = true; if (rest.length) this.onData(rest);
+  }
   send(obj) {
-    if (!this.alive) return;
+    if (!this.alive || this.lost) return;
+    if (this.socket.writableLength > STUCK) { this.onLost(); return; }
     try { this.socket.write(frame(typeof obj === 'string' ? obj : JSON.stringify(obj))); } catch (e) { /* ignore */ }
   }
+  // Fotogramas: si su red va atascada, se le salta alguno en vez de acumularlos.
+  sendSnap(str) { if (this.socket.writableLength < SLOW) this.send(str); }
   onData(chunk) {
+    this.heard = Date.now(); const socket = this.socket;
     this.buf = Buffer.concat([this.buf, chunk]);
-    for (;;) {
+    while (this.alive && this.socket === socket) {
       const buf = this.buf;
       if (buf.length < 2) return;
       const fin = !!(buf[0] & 0x80), op = buf[0] & 0x0f, masked = !!(buf[1] & 0x80);
@@ -94,8 +126,8 @@ class Conn {
       if (op === 0x9) { try { this.socket.write(frame(payload.toString(), 0xA)); } catch (e) { /* */ } continue; }
       if (op === 0xA) continue;
       if (op === 0x1 || op === 0x2 || op === 0x0) {
-        if (op !== 0x0) this.frag = [];
-        this.frag.push(payload);
+        if (op !== 0x0) { this.frag = []; this.fragLen = 0; }
+        this.frag.push(payload); if ((this.fragLen += len) > 65536) { this.close(); return; }
         if (fin) { const text = Buffer.concat(this.frag).toString('utf8'); this.frag = []; this.onText(text); }
       }
     }
@@ -116,36 +148,38 @@ class Conn {
   }
   onClose() {
     if (!this.alive) return;
-    this.alive = false;
+    this.alive = false; this.timers.forEach(clearTimeout);
     conns.delete(this.id);
     disconnect(this);
   }
 }
 
-server.on('upgrade', (req, socket) => {
+server.on('upgrade', (req, socket, head) => {
   const key = req.headers['sec-websocket-key'];
   if (!key || String(req.headers.upgrade).toLowerCase() !== 'websocket') { socket.destroy(); return; }
   const accept = crypto.createHash('sha1').update(key + GUID).digest('base64');
   socket.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ' + accept + '\r\n\r\n');
   const c = new Conn(socket);
   c.info = { ip: String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || socket.remoteAddress || '', country: req.headers['cf-ipcountry'], agent: req.headers['user-agent'] };
-  c.send({ t: 'welcome', id: c.id, online: conns.size });
+  c.send({ t: 'welcome', id: c.id, key: c.key, online: conns.size });
   lobbyDirty = true;
+  if (head && head.length) c.onData(head);
 });
 
 // keepalive (Render corta conexiones inactivas)
 setInterval(() => {
-  for (const c of conns.values()) { try { c.socket.write(frame('', 0x9)); } catch (e) { /* */ } }
+  // Quien lleva mucho sin dar señales se ha ido aunque su red no lo haya dicho.
+  for (const c of [...conns.values()]) { if (c.lost) continue; if (Date.now() - c.heard > SILENCE) { c.onLost(); continue; } try { c.socket.write(frame('', 0x9)); } catch (e) { /* */ } }
 }, 25000);
 
 // ------------------------------------------------------------- utilidades
-const clean = (s, n) => String(s == null ? '' : s).replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, n);
+const clean = (s, n) => (typeof s === 'string' ? s : typeof s === 'number' ? String(s) : '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, n);
 const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const DURS = [30, 60, 90, 120];
 const durOf = (d) => DUR_OVERRIDE || d;
 
 function profile(c, m) {
-  c.name = clean(m.name, 14) || 'Jugador';
+  c.look = null; c.name = clean(m.name, 14) || 'Jugador';
   c.char = ((m.char | 0) % Sim.CHARS.length + Sim.CHARS.length) % Sim.CHARS.length;
   c.team = ((m.team | 0) % Sim.TEAMS.length + Sim.TEAMS.length) % Sim.TEAMS.length;
   c.animations = Sim.normalizeAnimations(m.animations);
@@ -176,7 +210,7 @@ function rulesOf(set) {
   return { sport: sport === 'football' ? 'football' : 'basketball', mode, venue: Sim.resolveVenue(set.venue) };
 }
 const parties = new Map();
-const isFree = (c) => !c.match && !c.spec && !c.away && c.alive;
+const isFree = (c) => !c.match && !c.spec && !c.away && c.alive && !c.lost;
 const online = (user) => [...conns.values()].filter((o) => o.user === user && o.alive);
 function sendFriends(c) {
   if (!c.user) return c.send({ t: 'friends', list: [] });
@@ -196,7 +230,12 @@ function handle(c, m) {
     case 'alone': accounts.visits.alone(c); break;
     case 'plus': accounts.visits.plus(c); break;
     case 'profile': profile(c, m); if (c.visit) c.visit.name = c.name; if (c.party) broadcastParty(c.party); break;
-    case 'ping': break;
+    case 'ping': c.send({ t: 'pong' }); break;
+    case 'resume': {
+      const old = conns.get(m.id | 0);
+      if (old && old !== c && old.alive && !c.party && !c.match && typeof m.key === 'string' && old.key === m.key) old.adopt(c); else c.send({ t: 'resume', ok: 0 });
+      break;
+    }
     case 'auth': { // vincula la conexión a una cuenta (para el ranking)
       const seq = ++c.authSeq;
       c.user = '';
@@ -206,7 +245,7 @@ function handle(c, m) {
     case 'in': {
       const mt = c.match;
       if (mt && !mt.ended && c.slot >= 0) {
-        mt.engine.setInput(mt.g.players[c.slot].inp, { l: m.l, r: m.r, u: m.u, d: m.d, x: m.x, z: m.z, c: m.c, pass: m.pass, keeperUp: m.keeperUp, keeperDown: m.keeperDown, dash: m.dash | 0 });
+        mt.engine.setInput(mt.g.players[c.slot].inp, { l: m.l, r: m.r, u: m.u, d: m.d, x: m.x, z: m.z, c: m.c, pass: m.pass, keeperUp: m.keeperUp, keeperDown: m.keeperDown, dash: Math.sign(m.dash | 0) });
       }
       break;
     }
@@ -234,10 +273,10 @@ function handle(c, m) {
       if (c.match || c.spec) return c.send({ t: 'error', msg: 'Termina la partida actual primero.' });
       const code = clean(m.code, 8).toUpperCase();
       const p = parties.get(code);
+      if (p && c.party === p) return sendParty(p, c);
       if (!p) return c.send({ t: 'error', msg: 'No existe ningún grupo con ese código.', code: 'nojoin' });
       if (p.members.size >= 32) return c.send({ t: 'error', msg: 'El grupo está lleno (máximo 32).', code: 'nojoin' });
       if (p.t && p.t.status === 'running') return c.send({ t: 'error', msg: 'Hay un torneo en curso en ese grupo.', code: 'nojoin' });
-      if (c.party === p) return sendParty(p, c);
       leaveQueue(c); leaveParty(c);
       // Quien estaba solo buscando rival deja de buscar: ya tiene con quién jugar.
       for (const mem of p.members.values()) if (mem.queued) { leaveQueue(mem); mem.send({ t: 'queue', state: 'idle' }); }
@@ -300,15 +339,17 @@ function handle(c, m) {
       c.askAt = Date.now();
       accounts.friends(c.user).then((mine) => {
         if (!mine.includes(user)) return;
-        const there = online(user).filter((o) => !o.match);
+        const there = online(user).filter((o) => !o.match && !o.lost);
         if (!there.length) return c.send({ t: 'error', msg: 'Ahora mismo no puede: está jugando o se ha ido.' });
+        if (!c.alive || c.lost || c.match || c.spec) return;
         if (!c.party) createParty(c);
         for (const o of there) o.send({ t: 'invite', code: c.party.code, name: c.name });
         c.send({ t: 'toast', msg: 'Invitación enviada.' });
       }).catch((e) => console.error('Amigos:', e.message));
       break;
     }
-    case 'party_leave': leaveParty(c); c.send({ t: 'party_left' }); break;
+    // Si está jugando, primero abandona: el rival gana y nadie se queda colgado.
+    case 'party_leave': leaveMatch(c); leaveParty(c); c.send({ t: 'party_left' }); break;
     case 'party_set': {
       const p = c.party;
       if (!p || p.host !== c.id || (p.t && p.t.status === 'running')) return;
@@ -343,20 +384,21 @@ function handle(c, m) {
       const p = c.party;
       if (!p || (p.t && p.t.status === 'running') || c.match) return;
       const to = p.members.get(m.to | 0);
-      if (!to || to === c || to.match || to.spec || to.away) return c.send({ t: 'error', msg: 'Ese jugador no está disponible.' });
-      p.chal = { from: c.id, to: to.id, exp: Date.now() + 20000 };
+      if (!to || to === c || !isFree(to)) return c.send({ t: 'error', msg: 'Ese jugador no está disponible.' });
+      p.chals.set(to.id, { from: c.id, exp: Date.now() + 20000 });
       to.send({ t: 'challenge', from: c.id, name: c.name, dur: durOf(p.settings.dur), sport: p.settings.sport, crazy: p.settings.crazy, track: p.settings.sport === 'court' && p.settings.track ? p.settings.track.name : '' });
       c.send({ t: 'toast', msg: 'Reto enviado a ' + to.name + '.' });
       break;
     }
     case 'challenge_reply': {
       const p = c.party;
-      if (!p || !p.chal || p.chal.to !== c.id || p.chal.from !== (m.from | 0)) return;
-      const from = p.members.get(p.chal.from);
-      p.chal = null;
-      if (!from) return;
+      const chal = p && p.chals.get(c.id);
+      if (!chal || chal.from !== (m.from | 0)) return;
+      const from = p.members.get(chal.from);
+      p.chals.delete(c.id);
+      if (!from) return c.send({ t: 'error', msg: 'Quien te retaba ya no está.' });
       if (!m.ok) return from.send({ t: 'toast', msg: c.name + ' ha rechazado el reto.' });
-      if (from.match || c.match || from.spec || c.spec) return;
+      if (Date.now() > chal.exp || !isFree(from) || !isFree(c) || (p.t && p.t.status === 'running')) return c.send({ t: 'error', msg: 'Ese reto ya no vale. Pídele otro.' });
       startMatch(from, c, Object.assign({ kind: 'friendly', label: 'Partido amistoso', dur: durOf(p.settings.dur), party: p }, rulesOf(p.settings)));
       break;
     }
@@ -364,13 +406,13 @@ function handle(c, m) {
       const p = c.party;
       if (!p || p.host !== c.id || (p.t && p.t.status === 'running')) return;
       if (p.members.size < (p.settings.mode === 2 ? 4 : 2)) return c.send({ t: 'error', msg: p.settings.mode === 2 ? 'Hacen falta al menos 4 jugadores para el torneo 2v2.' : 'Hacen falta al menos 2 jugadores.' });
-      for (const mem of p.members.values()) if (mem.match || mem.spec || mem.away) return c.send({ t: 'error', msg: 'Alguien está en una partida. Espera a que termine.' });
+      for (const mem of p.members.values()) if (!isFree(mem)) return c.send({ t: 'error', msg: mem.name + (mem.lost ? ' ha perdido la conexión. Espera un momento.' : ' está en una partida. Espera a que termine.') });
       startTourney(p);
       break;
     }
     case 'party_tourney_stop': {
       const p = c.party;
-      if (!p || p.host !== c.id || !p.t) return;
+      if (!p || p.host !== c.id || !p.t || p.t.status !== 'running') return;
       stopTourney(p);
       break;
     }
@@ -378,6 +420,8 @@ function handle(c, m) {
       const p = c.party;
       const text = clean(m.text, 140);
       if (!p || !text) return;
+      if (Date.now() - c.chatAt > 5000) { c.chatAt = Date.now(); c.chatN = 0; }
+      if (++c.chatN > 8) return c.send({ t: 'toast', msg: 'Vas muy rápido escribiendo. Espera un poco.' });
       for (const mem of p.members.values()) mem.send({ t: 'chat', id: c.id, name: c.name, text });
       break;
     }
@@ -385,9 +429,9 @@ function handle(c, m) {
       const p = c.party;
       const mt = matches.get(m.mid | 0);
       if (!p || !mt || mt.party !== p || mt.ended || c.match) return;
-      stopSpectating(c);
+      stopSpectating(c); leaveQueue(c);
       mt.specs.add(c); c.spec = mt;
-      c.send({ t: 'match_start', mid: mt.id, you: -1, players: mt.info, dur: mt.dur, kind: mt.kind, label: mt.label, sport: mt.sport, mode: mt.mode, venue: mt.venue, spectator: true });
+      c.send(startMsg(mt, -1));
       break;
     }
     case 'unspectate': stopSpectating(c); if (c.party) sendParty(c.party, c); break;
@@ -462,7 +506,8 @@ function toMatch(m, msg) {
   for (const c of m.specs) c.send(str);
 }
 
-// 
+const startMsg = (m, slot, again) => ({ t: 'match_start', mid: m.id, you: slot, players: m.info, dur: m.dur, kind: m.kind, label: m.label, sport: m.sport, mode: m.mode, venue: m.venue, spectator: slot < 0, again: again ? 1 : 0 });
+
 function matchTeamName(match, side) {
   return match.info.filter((player) => player.side === side).map((player) => player.name).join(' / ');
 }
@@ -491,7 +536,7 @@ function startMatch(a, b, o) {
     id: nextMatch++, sport, engine, kind: o.kind, label: o.label, dur: o.dur, party: o.party || null, onEnd: o.onEnd || null,
     mode: o.mode || '', venue: sport === 'football' ? 'arena' : o.venue || 'arena', skips: new Set(), ids: conns.map(identity),
     conns, users: conns.map((c) => c.user), stats: Sim.newTally(conns.length), specs: new Set(), ended: false, endSent: false, rematch: new Set(), teamSize,
-    info,
+    info, at: Date.now(),
   };
   m.g = engine.createGame({
     duration: o.dur, mode: m.mode, players: m.info, intro: true, ...(o.track ? { rules: Maker.rules(o.track), world: World.create(Maker.spec(o.track).world) } : {}),
@@ -499,9 +544,9 @@ function startMatch(a, b, o) {
     countdown: Sim.introSeconds(conns.length) + (sport === 'football' ? 3 : 0), introSeconds: Sim.introSeconds(conns.length),
   });
   matches.set(m.id, m);
-  conns.forEach((c, i) => { c.match = m; c.slot = i; });
+  conns.forEach((c, i) => { c.match = m; c.slot = i; c.away = false; });
   conns.forEach(stopSpectating);
-  for (const c of conns) c.send({ t: 'match_start', mid: m.id, you: c.slot, players: m.info, dur: m.dur, kind: m.kind, label: m.label, sport: m.sport, mode: m.mode, venue: m.venue, spectator: false });
+  for (const c of conns) c.send(startMsg(m, c.slot));
   if (conns.length === 2) accounts.history(m.ids[0], m.ids[1]).then((h) => { if (h && !m.endSent) toMatch(m, { t: 'h2h', mid: m.id, a: h[0], b: h[1] }); }).catch((e) => console.error('Historial:', e.message));
   lobbyDirty = true;
   if (m.party) { broadcastParty(m.party); }
@@ -568,17 +613,26 @@ function disconnect(c) {
 }
 
 // ------------------------------------------------------------- bucle 60Hz
-const DT = Sim.DT;
+const DT = Sim.DT, MATCH_EXTRA = 240;
+// Un partido roto se cierra él solo, sin afectar a los demás.
+function close(m, why) {
+  console.error('Partido cerrado:', m.sport, m.mode, why); const [a, b] = m.g.scores;
+  try { endMatch(m, a === b ? (Math.random() < 0.5 ? 0 : 1) : a > b ? 0 : 1, true); } catch (e) { console.error(e); m.ended = true; matches.delete(m.id); for (const c of m.conns) if (c.match === m) { c.match = null; c.slot = -1; } }
+}
 let last = process.hrtime.bigint(), acc = 0, tick = 0;
 setInterval(() => {
   const now = process.hrtime.bigint();
   acc += Number(now - last) / 1e9; last = now;
   if (acc > 0.25) acc = 0.25;
+  for (const m of matches.values()) {
+    // Ningún partido dura para siempre: si algo se queda atascado, gana quien vaya por delante.
+    if (!m.ended && Date.now() - m.at > (m.dur + MATCH_EXTRA) * 1000) close(m, 'demasiado largo');
+  }
   while (acc >= DT) {
     acc -= DT; tick++;
     for (const m of matches.values()) {
       if (m.ended) continue;
-      m.engine.step(m.g, DT);
+      try { m.engine.step(m.g, DT); } catch (e) { close(m, e.stack); continue; }
       if (m.g.phase === 'over' && m.g.overT > (m.g.cine ? m.g.cine.d + 0.8 : 2.5)) endMatch(m, m.g.winner, false);
     }
     if (tick % 2 === 0) broadcastSnaps();
@@ -588,12 +642,13 @@ setInterval(() => {
 function broadcastSnaps() {
   for (const m of matches.values()) {
     if (m.ended) continue;
-    for (const e of m.g.ev) Sim.tally(m.stats, e, m.info);
-    const s = m.engine.snapshot(m.g);
-    s.t2 = 's';
-    const str = JSON.stringify({ t: 'snap', mid: m.id, s });
-    for (const c of m.conns) if (c && c.alive && c.match === m) c.send(str);
-    for (const c of m.specs) c.send(str);
+    let str;
+    try {
+      for (const e of m.g.ev) Sim.tally(m.stats, e, m.info);
+      const s = m.engine.snapshot(m.g); s.t2 = 's'; str = JSON.stringify({ t: 'snap', mid: m.id, s });
+    } catch (e) { close(m, e.stack); continue; }
+    for (const c of m.conns) if (c && c.alive && c.match === m) c.sendSnap(str);
+    for (const c of m.specs) c.sendSnap(str);
   }
 }
 
@@ -608,7 +663,7 @@ function genCode() {
 }
 
 function createParty(c) {
-  const p = { code: genCode(), host: c.id, members: new Map(), settings: { dur: 60, fmt: 'elim', mode: 1, sport: 'basketball', crazy: 'random', venue: 'arena' }, t: null, chal: null, timers: [] };
+  const p = { code: genCode(), host: c.id, members: new Map(), settings: { dur: 60, fmt: 'elim', mode: 1, sport: 'basketball', crazy: 'random', venue: 'arena' }, t: null, chals: new Map(), timers: [], looks: 0, dirty: null, tick: '' };
   p.members.set(c.id, c); c.party = p;
   parties.set(p.code, p);
   broadcastParty(p);
@@ -622,16 +677,17 @@ function leaveParty(c) {
   const p = c.party;
   if (!p) return;
   stopSpectating(c);
-  p.members.delete(c.id);
-  c.party = null;
+  p.members.delete(c.id); p.chals.delete(c.id);
+  c.party = null; c.looksSeen = '';
   if (p.members.size === 0) {
     for (const t of p.timers) clearTimeout(t);
-    for (const m of [...matches.values()]) if (m.party === p) { m.onEnd = null; m.ended = true; matches.delete(m.id); }
+    clearTimeout(p.dirty);
+    for (const m of [...matches.values()]) if (m.party === p) { m.onEnd = null; m.party = null; for (const x of m.conns) if (x.match === m) { x.match = null; x.slot = -1; } m.ended = true; matches.delete(m.id); }
     parties.delete(p.code);
     return;
   }
   if (p.host === c.id) {
-    p.host = p.members.keys().next().value;
+    p.host = ([...p.members.values()].find((x) => !x.lost) || p.members.values().next().value).id;
     sys(p, p.members.get(p.host).name + ' es ahora el anfitrión.');
   }
   sys(p, c.name + ' ha salido.');
@@ -662,19 +718,32 @@ function partyState(p) {
   }
   return {
     t: 'party', code: p.code, host: p.host, settings: p.settings,
-    members: [...p.members.values()].map((x) => ({ id: x.id, name: x.name, char: x.char, team: x.team, animations: x.animations, customization: x.customization, busy: x.match || x.away ? 1 : 0, acc: x.user ? 1 : 0 })),
+    members: [...p.members.values()].map((x) => ({ id: x.id, name: x.name, busy: x.lost ? 2 : x.match || x.away ? 1 : 0, acc: x.user ? 1 : 0 })),
     tourney: tr, live,
   };
 }
 
-function sendParty(p, c) { const s = partyState(p); s.you = c.id; c.send(s); }
-function broadcastParty(p) { for (const c of p.members.values()) sendParty(p, c); }
+// El aspecto de cada uno pesa mucho y casi nunca cambia: a cada persona solo se le manda el que aún no tiene.
+function sendTo(p, list) {
+  const s = partyState(p), looks = {}; let sum = '';
+  for (const x of p.members.values()) { if (!x.look) x.look = { v: ++lookV, char: x.char, team: x.team, customization: x.customization }; const { v, ...look } = x.look; looks[x.id] = look; sum += x.id + ':' + v + ' '; }
+  const slim = JSON.stringify(s), full = JSON.stringify(Object.assign({}, s, { members: s.members.map((m) => Object.assign({}, m, looks[m.id])) }));
+  for (const c of list) { const same = c.looksSeen === p.code + sum; if (!c.lost) c.looksSeen = p.code + sum; c.send((same ? slim : full).slice(0, -1) + ',"you":' + c.id + '}'); }
+  return slim;
+}
+let lookV = 0;
+const sendParty = (p, c) => sendTo(p, [c]);
+// Varios cambios seguidos se mandan juntos: con 32 personas entrando o 16 partidos empezando a la vez se nota mucho.
+function broadcastParty(p) {
+  if (p.dirty || !p.members.size) return;
+  p.dirty = setTimeout(() => { p.dirty = null; try { p.tick = sendTo(p, [...p.members.values()]); } catch (e) { console.error('Grupo:', e); } }, p.members.size > 8 ? 150 : 25);
+}
 
 setInterval(() => {
   for (const p of parties.values()) {
     let any = false;
     for (const m of matches.values()) if (m.party === p && !m.ended) { any = true; break; }
-    if (any || (p.t && p.t.nextAt)) broadcastParty(p);
+    if ((any || (p.t && p.t.nextAt)) && JSON.stringify(partyState(p)) !== p.tick) broadcastParty(p);
   }
 }, 1500);
 
@@ -740,8 +809,7 @@ function stopTourney(p) {
   for (const m of [...matches.values()]) {
     if (m.party === p && !m.ended) { m.onEnd = null; endMatch(m, m.g.scores[0] >= m.g.scores[1] ? 0 : 1, true); }
   }
-  if (p.t) p.t.status = 'cancelled';
-  p.t.nextAt = 0;
+  p.t.status = 'cancelled'; p.t.nextAt = 0;
   sys(p, 'El anfitrión ha cancelado el torneo.');
   broadcastParty(p);
 }
@@ -772,8 +840,8 @@ function runRound(p, idx) {
     if (slot.b == null) { slot.w = slot.a; continue; }
     const sideA = tournamentPlayers(p, t, slot.a), sideB = tournamentPlayers(p, t, slot.b);
     const teamSize = t.mode === 2 ? 2 : 1;
-    const readyA = sideA.length === teamSize && sideA.every((player) => player.alive);
-    const readyB = sideB.length === teamSize && sideB.every((player) => player.alive);
+    for (const c of [...sideA, ...sideB]) { stopSpectating(c); leaveQueue(c); }
+    const ready = (side) => side.length === teamSize && side.every((player) => player.alive && !player.match), readyA = ready(sideA), readyB = ready(sideB);
     if (!readyA || !readyB) {
       recordResult(p, t, slot, readyA ? 0 : readyB ? 1 : (Math.random() < 0.5 ? 0 : 1), [0, 0]);
       continue;
@@ -807,7 +875,7 @@ function roundCheck(p, idx) {
   }
   t.nextAt = Date.now() + 7000;
   broadcastParty(p);
-  p.timers.push(setTimeout(() => runRound(p, idx + 1), 7000));
+  p.timers.push(setTimeout(() => { try { runRound(p, idx + 1); } catch (e) { console.error('Ronda:', e); stopTourney(p); } }, 7000));
 }
 
 function finishTourney(p, champId) {
@@ -819,6 +887,10 @@ function finishTourney(p, champId) {
 
 // ---------------------------------------------------------------- inicio
 if (require.main === module) {
+  server.on('error', (e) => { console.error(e); process.exit(1); });
+  // Red de seguridad: un fallo suelto se apunta, pero no echa a todos los que están jugando.
+  process.on('uncaughtException', (e) => console.error('Fallo inesperado:', e));
+  process.on('unhandledRejection', (e) => console.error('Fallo inesperado:', e));
   server.listen(PORT, '0.0.0.0', () => console.log('HoopStars V2 listening on port ' + PORT));
   // Render avisa antes de apagar: se guardan las visitas en curso.
   process.once('SIGTERM', () => { accounts.visits.flush().finally(() => process.exit(0)); });

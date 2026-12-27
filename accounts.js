@@ -209,7 +209,7 @@ function createAccounts({ dataDir, leagueMinMatch }) {
       const username = normalizeUsername(body.username), password = String(body.password || '');
       need(/^[a-z0-9_-]{3,24}$/.test(username), 400, 'El nombre debe tener 3-24 caracteres: letras, números, _ o -.');
       checkPassword(password);
-      need(allow('reg:' + ip, 10, 3600), 429, 'Demasiadas cuentas nuevas. Prueba más tarde.');
+      need(allow('reg:' + ip, 40, 3600), 429, 'Demasiadas cuentas nuevas. Prueba más tarde.');
       const user = { username, password: hashPassword(password), createdAt: Date.now(), sv: 1 };
       need(await store.set('user:' + username, user, { nx: true }), 409, 'Ese nombre de usuario ya existe.');
       await store.set('profile:' + username, body.profile || {});

@@ -110,3 +110,6 @@ body.live-home #lobbyCall { top: 106px; bottom: auto; }
 @media (max-width: 720px) { .md-tile { min-height: 132px; padding: 12px 8px; } .md-tile i { font-size: 44px; } .md-tile b { font-size: 23px; } .md-tile small { font-size: 13px; } }
 .menu-page:has(#homeCard:not(.hidden)) { animation: none; } /* la portada es fija: un efecto con transform la dejaría sin alto un instante */
 @media (max-width: 720px) { .md-list .md-tile:nth-child(3):last-child { grid-column: 1 / -1; } }
+/* El cuadro de un torneo grande se desliza por dentro, sin ensanchar la página. */
+.pgrid > *, .fr-grid > * { min-width: 0; } #pTourney { overflow-x: auto; }
+@media (max-width: 860px) { #groupBox { grid-template-columns: minmax(0, 1fr); } }

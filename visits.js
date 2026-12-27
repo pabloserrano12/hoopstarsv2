@@ -60,7 +60,7 @@ function createVisits({ store, dayOf, allow, grace = GRACE }) {
     let v = open.get(id);
     if (v) clearTimeout(v.timer);
     else {
-      if (!allow('visit:' + info.ip, 60, 3600)) return;
+      if (!allow('visit:' + info.ip, 200, 3600)) return;
       v = { at: Date.now(), conns: 0, matches: 0, user: '', name: '', device: deviceOf(info.agent), place: placeOf(info.country, info.zone), source: sourceOf(info.from), fresh: false };
       open.set(id, v);
       v.saved = count(id, v).catch(oops);

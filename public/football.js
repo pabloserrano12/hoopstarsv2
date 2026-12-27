@@ -212,6 +212,14 @@
       if (game.phase !== 'play') { game.ev = game.ev.slice(-20); return; }
     }
 
+    if (game.overtime) {
+      // Tope de prórroga, como en baloncesto: si nadie marca en 45 s, gana quien tenga el balón (o al azar).
+      game.otT = (game.otT || 0) + dt;
+      if (game.otT > 45 && !game.sup && !game.ball.path) {
+        const has = game.players[game.ball.owner]; game.winner = has ? has.side : Math.random() < 0.5 ? 0 : 1;
+        game.scores[game.winner]++; game.phase = 'over'; game.overT = 0; game.ev = game.ev.slice(-20); return;
+      }
+    }
     const ball = game.ball;
     for (const p of game.players) {
       const inp = p.inp || {};
