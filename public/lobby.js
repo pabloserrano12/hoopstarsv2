@@ -126,11 +126,17 @@
 
   // ------------------------------------------------ la sala
   const cv = $('#lbStage'), cx = cv.getContext('2d'), sky = { key: '', at: 0 }, people = new Map(), says = new Map(), HOME = 0.34;
-  let spots = [], taken = [], held = null, budget = 0, cursor = 0;
-  function paintSky(t) {
-    const c = $('#lbSky'), w = c.clientWidth, h = c.clientHeight, key = w + 'x' + h; if (w < 60 || h < 60 || (sky.key === key && (calm || t - sky.at < 0.066))) return; sky.key = key; sky.at = t;
-    const k = Math.min(1, 900 / Math.max(w, h)), W = Math.round(w * k), H = Math.round(h * k); if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
-    const x = c.getContext('2d'), z = H / 400; x.setTransform(z, 0, 0, z, 0, 0); Worlds.paint(x, W / z, 400, season().world, Pass.level(app.pass) / Pass.LEVELS, calm ? 1 : t);
+  let feet = 0, spots = [], taken = [], held = null, budget = 0, cursor = 0;
+  // Fondo en tres capas: el paisaje de la temporada (se mueve), la pista (se dibuja una vez y se guarda) y las bombillas.
+  const court = document.createElement('canvas');
+  function paintSky(t, back) {
+    const c = $('#lbSky'), w = c.clientWidth, h = c.clientHeight, s = season().world; if (w < 60 || h < 60) return;
+    const floor = cv.offsetTop + feet, horizon = Math.round(Math.min(floor - cv.clientHeight * 0.25, cv.offsetTop + back - 16)), key = [w, h, floor, horizon, s, football()].join('|');
+    if (sky.key === key && (calm || t - sky.at < (people.size > 9 ? 0.12 : 0.05))) return; const k = Math.min(Math.max(1.25, window.devicePixelRatio || 1), Math.sqrt(3e6 / (w * h))), W = Math.round(w * k), H = Math.round(h * k);
+    if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } const x = c.getContext('2d'), fresh = sky.court !== key + k, o = { w, h, floor, horizon, world: s, football: football(), tall: cv.clientHeight, crowded: floor - horizon > cv.clientHeight * 0.3, bulbs: cv.offsetTop - 2 };
+    if (fresh) { court.width = W; court.height = H; const v = court.getContext('2d'); v.setTransform(k, 0, 0, k, 0, 0); Venue.paint(v, o); sky.court = key + k; }
+    sky.key = key; sky.at = t; const land = horizon * 1.06, z = land / 400; x.setTransform(k * z, 0, 0, k * z, 0, 0); Worlds.paint(x, w / z, 400, s, Pass.level(app.pass) / Pass.LEVELS, calm ? 1 : t);
+    x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(court, 0, 0); x.setTransform(k, 0, 0, k, 0, 0); Venue.lights(x, o, calm ? 1 : t);
   }
   const state = (id) => { let s = people.get(id); if (!s) people.set(id, s = { yaw: HOME, spin: 0, idle: 9, at: -9, came: app.party ? performance.now() / 1000 : -9, key: '', cv: null }); return s; };
   // Yo siempre primero; el anfitrión, a mi lado.
@@ -153,7 +159,7 @@
     x.font = '700 14px Barlow, Arial, sans-serif'; const b = Math.min(230, x.measureText(s.text).width + 22), by = Math.max(18, y - size - 18), bx = Math.max(b / 2 + 4, Math.min(cv.clientWidth - b / 2 - 4, q.x)); x.fillStyle = '#fff'; x.beginPath(); x.roundRect(bx - b / 2, by - 14, b, 28, 12); x.fill(); x.beginPath(); x.moveTo(q.x - 6, by + 13); x.lineTo(q.x + 6, by + 13); x.lineTo(q.x, by + 21); x.fill(); x.fillStyle = '#0a2a5c'; x.fillText(s.text, bx, by + 0.5, 210);
   }
   function ghost(x, q, t) { // hueco para otra persona
-    const w = q.h * 0.36, h = q.h * 0.8, y = q.y - h; x.save(); x.globalAlpha = 0.8 + (calm ? 0 : Math.sin(t * 2.4) * 0.12); x.fillStyle = 'rgba(6,14,52,.34)'; x.strokeStyle = 'rgba(255,255,255,.85)'; x.lineWidth = 2.5; x.setLineDash([9, 7]); x.beginPath(); x.roundRect(q.x - w / 2, y, w, h, 18); x.fill(); x.stroke(); x.setLineDash([]);
+    const w = q.h * 0.36, h = q.h * 0.8, y = q.y - h; x.save(); x.globalAlpha = 0.8 + (calm ? 0 : Math.sin(t * 2.4) * 0.12); x.fillStyle = 'rgba(6,14,52,.56)'; x.strokeStyle = 'rgba(255,255,255,.85)'; x.lineWidth = 2.5; x.setLineDash([9, 7]); x.beginPath(); x.roundRect(q.x - w / 2, y, w, h, 18); x.fill(); x.stroke(); x.setLineDash([]);
     x.lineWidth = 5; x.lineCap = 'round'; const r = Math.min(13, w * 0.2), m = y + h * 0.46; x.strokeStyle = '#fff'; x.beginPath(); x.moveTo(q.x - r, m); x.lineTo(q.x + r, m); x.moveTo(q.x, m - r); x.lineTo(q.x, m + r); x.stroke();
     if (w > 46) { x.fillStyle = '#fff'; x.font = '700 14px Barlow, Arial, sans-serif'; x.textAlign = 'center'; x.fillText('Invitar', q.x, m + r + 20, w - 8); } x.restore();
   }
@@ -165,23 +171,24 @@
     s.key = key; s.at = t; const x = s.cv.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, w, h); x.setTransform(dpr, 0, 0, dpr, 0, 0); R.drawFigure(x, w / dpr / 2, q.h * 1.32, q.h, s.yaw, m, calm ? 1 : t + (m.id % 7), { joy, flip: q.flip, football: football() }); return s.cv;
   }
   function draw(t, dt) {
-    if (document.hidden) return; paintSky(t);
-    const W = cv.clientWidth, H = cv.clientHeight, dpr = Math.min(2, window.devicePixelRatio || 1); if (W < 60 || H < 60) return;
+    if (document.hidden) return;
+    const W = cv.clientWidth, H = cv.clientHeight, n0 = app.party ? app.party.members.length : 1, dpr = Math.min(3, Math.max(n0 > 12 ? 1.25 : 1.5, window.devicePixelRatio || 1), Math.sqrt(3.2e6 / Math.max(1, W * H))); if (W < 60 || H < 60) return;
     if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
     const list = crowd(), n = list.length, x = cx, now = performance.now() / 1000; let free = [];
-    const place = Lineup.place(n > 1 && n < 5 ? n + 1 : n, W, H);
+    const place = Lineup.place(n > 1 && n < 5 ? n + 1 : n, W, H); feet = Math.round(place[0].y); paintSky(t, place[place.length - 1].y);
     if (n === 1) { const q = place[0], far = Math.min(W * 0.39, q.h * 0.74); free = [-1, 1].map((g) => ({ x: q.x + g * far, y: q.y - q.h * 0.05, h: Math.min(q.h * 0.62, W * 0.42), room: 90 })); } else if (n < 5) free = [place[n]];
     x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, W, H);
     const me = place[0], glow = GLOW[season().world], pad = me.h * (n > 1 ? 0.3 : 0.42); // plataforma
-    x.save(); x.translate(me.x, me.y + me.h * 0.005); x.scale(1, 0.22); x.fillStyle = 'rgba(6,14,52,.4)'; x.beginPath(); x.arc(0, 10, pad * 1.06, 0, TAU); x.fill(); const g = x.createRadialGradient(0, 0, pad * 0.1, 0, 0, pad); g.addColorStop(0, '#ffffff'); g.addColorStop(0.25, glow); g.addColorStop(1, '#1b6fe0'); x.globalAlpha = 0.85; x.fillStyle = g; x.beginPath(); x.arc(0, 0, pad, 0, TAU); x.fill(); x.globalAlpha = 1; x.strokeStyle = '#fff'; x.lineWidth = 3; x.stroke(); x.restore();
+    x.save(); x.translate(me.x, me.y + me.h * 0.005); x.scale(1, 0.22); x.fillStyle = 'rgba(6,14,52,.4)'; x.beginPath(); x.arc(0, 34, pad * 1.08, 0, TAU); x.fill(); x.fillStyle = '#0f3d8c'; x.beginPath(); x.arc(0, me.h * 0.07, pad, 0, Math.PI); x.lineTo(-pad, 0); x.arc(0, 0, pad, Math.PI, TAU); x.fill(); const g = x.createRadialGradient(0, 0, pad * 0.1, 0, 0, pad); g.addColorStop(0, '#ffffff'); g.addColorStop(0.25, glow); g.addColorStop(1, '#1b6fe0'); x.globalAlpha = 0.85; x.fillStyle = g; x.beginPath(); x.arc(0, 0, pad, 0, TAU); x.fill(); x.globalAlpha = 1; x.strokeStyle = '#fff'; x.lineWidth = 3; x.stroke(); x.restore();
     for (const q of free) ghost(x, q, t);
-    budget = 4; cursor = (cursor + 3) % Math.max(1, n); spots = free.map((q) => ({ q })).concat([]);
+    budget = 3; cursor = (cursor + 3) % Math.max(1, n); spots = free.map((q) => ({ q })).concat([]);
     for (const q of place) q.flip = q.x > me.x + 4; // los de la derecha miran hacia dentro
     for (const m of list) { const s = state(m.id); if (!(held && held.s === s)) { s.yaw += s.spin * dt; s.spin *= Math.exp(-dt * 2.6); if (Math.abs(s.spin) < 0.05) s.spin = 0; s.idle += dt; if (!s.spin && s.idle > 5) { const goal = HOME + Math.round((s.yaw - HOME) / TAU) * TAU; s.yaw += (goal - s.yaw) * (1 - Math.exp(-dt * 2)); } } }
     for (let i = 1; i < n; i++) { const j = 1 + (i + cursor) % (n - 1 || 1); sprite(list[j], state(list[j].id), place[j], now, dpr); }
     for (let i = n - 1; i >= 0; i--) {
       const m = list[i], q = place[i], s = state(m.id); if (!i) R.drawFigure(x, q.x, q.y, q.h, s.yaw, m, calm ? 1 : t, { football: football() });
-      else if (s.cv) { x.globalAlpha = m.busy ? 0.5 : 1; x.drawImage(s.cv, q.x - q.h * 0.49, q.y - q.h * 1.32, q.h * 0.98, q.h * 1.42); x.globalAlpha = 1; }
+      else if (s.cv) { x.globalAlpha = m.busy ? 0.5 : 1; x.drawImage(s.cv, Math.round(q.x * dpr - s.cv.width / 2) / dpr, Math.round((q.y - q.h * 1.32) * dpr) / dpr, s.cv.width / dpr, s.cv.height / dpr); // a píxel entero: nítido
+      x.globalAlpha = 1; }
       spots.push({ q, m, s });
     }
     // Los nombres, encima de todos y empezando por delante: si no cabe uno, se ve al tocar a esa persona.
