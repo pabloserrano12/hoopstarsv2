@@ -67,10 +67,11 @@
     ctx.restore();
   }
 
-  // Celebraciones: duran 1,6 s desde que el jugador anota.
+  // Celebraciones: duran 0,8 s desde que el jugador anota.
   const cel = new Map();
   const celebrate = (i, look) => { if (look && look.celebration) cel.set(i, { id: look.celebration, at: now() }); };
-  const running = (i) => { const c = cel.get(i); if (!c) return null; const u = (now() - c.at) / 1.6; if (u >= 1) { cel.delete(i); return null; } return { id: c.id, u }; };
+  const running = (i) => { const c = cel.get(i); if (!c) return null; const u = (now() - c.at) / 0.8; if (u >= 1) { cel.delete(i); return null; } return { id: c.id, u }; };
+  const endCelebrations = () => { for (const [i, c] of cel) if (now() - c.at > 0.25) cel.delete(i); };
   // Se llama antes de dibujar al jugador, con (x, y) = sus pies; devuelve true si ha transformado el lienzo.
   function celebrationBefore(ctx, i, x, y, k) {
     const c = running(i); if (!c) return false;
@@ -128,5 +129,5 @@
     ctx.restore();
   }
 
-  window.Cosmetics = { ball, trail, hat, pet, celebrate, celebrationBefore, celebrationAfter, aurora, icon };
+  window.Cosmetics = { ball, trail, hat, pet, celebrate, endCelebrations, celebrationBefore, celebrationAfter, aurora, icon };
 })();

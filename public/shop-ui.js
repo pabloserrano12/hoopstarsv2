@@ -265,10 +265,8 @@
     else return;
     Game.saveProfile();
   });
-  // En una party la misma tienda se abre en una ventana; al cerrarla vuelve a su sitio.
-  function open() { Game.showPanel('<div class="panel sh-modal"><div class="sh-top"><h2>Tienda</h2><button type="button" class="btn small primary" data-act="party-shop-close">Volver a la party</button></div></div>'); $('.sh-modal').appendChild(hub); tryOn = null; render(); }
   function home() { if (hub.parentNode !== place) place.appendChild(hub); }
-  Game.shop = { thumb: paint, dress: (cv, key, t) => show(cv, [Shop.BY_KEY[key]], t), render, draw, open, home, previewLook, go, shown: () => { tryOn = null; render(); } };
+  Game.shop = { thumb: paint, dress: (cv, key, t) => show(cv, [Shop.BY_KEY[key]], t), render, draw, home, previewLook, go, shown: () => { tryOn = null; render(); } };
   Game.acts['home-title'] = () => { Game.setMenuPage('player'); go('name', 'title'); };
   render();
 })();

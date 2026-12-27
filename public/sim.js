@@ -1403,7 +1403,7 @@
       w.missed = false;
     } else if (e.e === 'score') {
       g.beat = null;
-      g.phaseT = Math.max(g.phaseT, 1.2);
+      g.phaseT = Math.max(g.phaseT, 0.8);
       const ending = g.buzz || g.ot;
       setCap(g, ending ? 'GAME WINNER!' : (w.k === 'dominance' ? 'ICE COLD' : 'CLUTCH BASKET!'), e.scorer, '');
       g.cw = null;

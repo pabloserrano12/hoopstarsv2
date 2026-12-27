@@ -110,7 +110,7 @@
   function initPage() {
     if (!active()) return;
     document.body.classList.add('xmas');
-    const logo = document.querySelector('.logo');
+    const logo = document.querySelector('.lb-logo');
     if (logo && logo.firstChild && logo.firstChild.nodeType === 3) {
       const text = logo.firstChild.textContent;
       const first = document.createElement('i'); first.className = 'xmas-h'; first.textContent = text.charAt(0);
@@ -120,7 +120,7 @@
       logo.insertAdjacentHTML('afterend', '<div class="xmas-greeting">❄ ¡Felices fiestas! ❄</div>');
     }
     const garlands = [];
-    for (const wrap of document.querySelectorAll('.menu-wrap, .party-wrap')) {
+    for (const wrap of document.querySelectorAll('.menu-wrap')) {
       const cv = document.createElement('canvas'); cv.className = 'xmas-garland'; cv.setAttribute('aria-hidden', 'true'); wrap.prepend(cv); garlands.push(cv);
     }
     const sky = document.createElement('canvas'); sky.className = 'xmas-sky'; sky.setAttribute('aria-hidden', 'true'); document.body.appendChild(sky);

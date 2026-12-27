@@ -222,7 +222,7 @@
   ];
   R.POWER_PHRASES = POWER_PHRASES;
   R.powerPhrase = (kind) => POWER_PHRASES[Math.floor(Math.random() * POWER_PHRASES.length)].replace('{N}', ({ stick: 'PALITO', bird: 'ANDRÉS', 'catapult-bomb': 'JOSE', guillermo: 'GUILLERMO', gonzalo: 'GONZALO', serrano: 'SERRANO', mikel: 'MIKEL', herrer: 'HERRER', alex: 'ALEX', nico: 'NICO', antman: 'GONZALÍN', soccer: 'HUGI' })[kind] || 'HUGI');
-  const HOOP_DUR = { two: 0.6, three: 0.9, dunk: 0.9 };
+  const HOOP_DUR = { two: 0.35, three: 0.5, dunk: 0.5 };
   const HOOP_FALLBACK = { style: 'flash', accent: '#ffd34d' };
   function launchHoopFx(f, e, kind, momentIndex, accent, hoopStyle) {
     const hoop = HOOPS[e.p];
@@ -386,7 +386,7 @@
     f.hoopFx = f.hoopFx.filter((h) => h.t < h.dur);
     if (f.powerIntro) { f.powerIntro.t += dt; if (f.powerIntro.t > f.powerIntro.dur) f.powerIntro = null; }
     if (f.celebration) {
-      f.celebration.t += dt;
+      f.celebration.t += dt * 2; // todo el festejo, al doble de velocidad: dura la mitad
       if (f.celebration.t > 1.55) f.celebration = null;
     }
     if (f.block) {
@@ -406,7 +406,7 @@
     for (const d of f.dust) { d.t += dt; d.x += d.vx * dt; d.y += d.vy * dt; d.vx *= 1 - dt * 4; }
     f.dust = f.dust.filter((d) => d.t < 0.5);
     for (const k of Object.keys(f.emotes)) { f.emotes[k].t += dt; if (f.emotes[k].t > 2.4) delete f.emotes[k]; }
-    if (f.joy) { f.joy.t += dt; if (f.joy.t > 1.5) f.joy = null; }
+    if (f.joy) { f.joy.t += dt; if (f.joy.t > 0.75) f.joy = null; }
     f.hype = Math.max(f.hypeMin || 0, f.hype - dt * 0.45);
     f.shake = Math.max(0, f.shake - dt * 30);
     f.flash = Math.max(0, f.flash - dt * 2.5);
@@ -1259,6 +1259,8 @@
     }
     return 0;
   }
+  // Color de la nuca de los personajes de temporada.
+  const REAR = { yeti: '#ffffff', volt: '#8b93d6', jaguar: '#f4a92c', shark: '#4a7ba6', alien: '#7bd35a', pumpkin: '#ff8a1f' };
   R.drawPlayer = function (ctx, p, info, t, opt) {
     opt = opt || {};
     const chBase = CHARS[info.char % CHARS.length], tm = Sim.resolveTeam(info);
@@ -1271,7 +1273,7 @@
     ctx.save();
     if (p.sf && !p.sn && Math.floor(t * 14) % 2) ctx.globalAlpha = 0.45;
     ctx.fillStyle = 'rgba(0,0,0,.35)';
-    ctx.beginPath(); ctx.ellipse(p.x, FLOOR + 7, 24 * sh, 6 * sh, 0, 0, TAU); ctx.fill();
+    if (!opt.noShadow) { ctx.beginPath(); ctx.ellipse(p.x, FLOOR + 7, 24 * sh, 6 * sh, 0, 0, TAU); ctx.fill(); }
     ctx.translate(p.x, p.y); ctx.scale((p.f < 0 ? -1 : 1) * body, body);
     if (p.ss && p.ss.k === 'antman') ctx.scale(p.ss.scale || 1, p.ss.scale || 1);
     if (p.ss && p.ss.k === 'guillermo' && p.ss.ph === 'turn') {
@@ -1309,7 +1311,7 @@
     ctx.rotate(lean);
 
     const boss = info.boss && window.BossArt, Gear = window.Gear, hero = !boss && chBase.form && window.HeroArt; if (boss) boss.back(ctx, info.boss, t, p);
-    else { if (hero) hero.back(ctx, chBase.form, t); if (Gear && customization.back) Gear.back(ctx, customization.back, t, p); }
+    else { if (hero) hero.back(ctx, chBase.form, t); if (Gear && customization.back && !opt.rear) Gear.back(ctx, customization.back, t, p); }
     // piernas
     let a1, a2;
     if (p.ss && (p.ss.k === 'antman-victim' || p.ss.k === 'nico-victim')) { a1 = -0.82; a2 = 0.82; }
@@ -1526,8 +1528,14 @@
       ctx.fillStyle = jerseyFill; ctx.beginPath(); ctx.moveTo(-3, -73); ctx.lineTo(5, -72); ctx.lineTo(1, -68); ctx.closePath(); ctx.fill();
     }
     ctx.fillStyle = '#fff'; ctx.font = '900 12px Arial'; ctx.textAlign = 'center';
-    ctx.fillText(String(Sim.jerseyNumber(info)), 1, -51);
-    ctx.fillStyle = accent; ctx.beginPath(); ctx.arc(-6, -48, 1.7, 0, TAU); ctx.fill();
+    if (opt.rear) { // de espaldas: dorsal grande y nombre, del derecho aunque el dibujo esté reflejado
+      ctx.save(); if (opt.mirror !== false) ctx.scale(-1, 1); ctx.font = '900 16px Arial'; ctx.fillText(String(Sim.jerseyNumber(info)), 0, -47);
+      const tag = String(info.name || '').toUpperCase().slice(0, 10); if (tag) { ctx.font = '700 4.6px Arial'; ctx.fillText(tag, 0, -62.5, 20); }
+      ctx.restore(); if (Gear && customization.back) Gear.back(ctx, customization.back, t, p);
+    } else {
+      ctx.save(); if (opt.mirror) ctx.scale(-1, 1); ctx.fillText(String(Sim.jerseyNumber(info)), opt.mirror ? -1 : 1, -51); ctx.restore();
+      ctx.fillStyle = accent; ctx.beginPath(); ctx.arc(-6, -48, 1.7, 0, TAU); ctx.fill();
+    }
 
     if (boss) boss.body(ctx, info.boss, t, p);
     // cabeza (proporción más natural: algo más pequeña)
@@ -1571,10 +1579,16 @@
     } else if (customization.hairStyle !== 'shaved') {
       ctx.beginPath(); ctx.arc(1, -86, 11.5, Math.PI * 1.02, Math.PI * 2.05); ctx.fill();
     }
-    if (customization.face === 'bandana') { ctx.fillStyle = accent; ctx.fillRect(-8, -91, 22, 4); }
+    if (opt.rear && !hero) { // la nuca: el pelo tapa toda la cabeza y no se ve la cara
+      const bald = customization.hairStyle === 'shaved';
+      ctx.fillStyle = bald ? ch.skin : ch.hair; ctx.globalAlpha = customization.hairStyle === 'buzz' ? 0.85 : 1; ctx.beginPath(); ctx.moveTo(-10, -87); ctx.bezierCurveTo(-10, -99, 12, -99, 12.4, -87); ctx.quadraticCurveTo(12, -80, 8.5, -77.4); ctx.quadraticCurveTo(1, -75, -6.500, -77.4); ctx.quadraticCurveTo(-10, -80, -10, -87); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1;
+      if (!bald) { ctx.strokeStyle = 'rgba(0,0,0,.2)'; ctx.lineWidth = 1; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(-5 + i * 4, -91); ctx.quadraticCurveTo(-5.500 + i * 4.3, -84, -4 + i * 3.6, -78.6); ctx.stroke(); } }
+      if (customization.face === 'bandana' || !bald) { ctx.fillStyle = accent; ctx.fillRect(-10, -89.500, 22.4, customization.face === 'bandana' ? 4.5 : 3.2); }
+    } else if (customization.face === 'bandana') { ctx.fillStyle = accent; ctx.fillRect(-8, -91, 22, 4); }
     else if (customization.hairStyle !== 'shaved') { ctx.fillStyle = accent; ctx.fillRect(-8, -88, 22, 3); }
     const eyeY = opt.expression === 'shocked' ? -84 : -83;
-    if (opt.expression === 'shocked') {
+    if (opt.rear) { /* de espaldas no hay ojos */ }
+    else if (opt.expression === 'shocked') {
       ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(4, eyeY, 3.3, 4.2, 0, 0, TAU); ctx.fill(); ctx.beginPath(); ctx.ellipse(11, eyeY, 3, 3.9, 0, 0, TAU); ctx.fill();
       ctx.fillStyle = '#2b1a12'; ctx.beginPath(); ctx.arc(4.6, eyeY, 1.4, 0, TAU); ctx.arc(11.5, eyeY, 1.3, 0, TAU); ctx.fill();
     } else {
@@ -1586,8 +1600,8 @@
       if (!opt.expression && customization.face !== 'beard') { ctx.strokeStyle = shade(ch.skin, 0.5); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(6, -76.4); ctx.quadraticCurveTo(9, -75.4, 11.6, -76.6); ctx.stroke(); }
     }
     ctx.strokeStyle = shade(ch.skin, 0.6); ctx.lineWidth = 1; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(11.8, -82); ctx.quadraticCurveTo(13.4, -80.6, 12.2, -79.6); ctx.stroke();
-    if (hero) { /* ídem */ }
+    if (!opt.rear) { ctx.beginPath(); ctx.moveTo(11.8, -82); ctx.quadraticCurveTo(13.4, -80.6, 12.2, -79.6); ctx.stroke(); }
+    if (hero || opt.rear) { /* ídem */ }
     else if (Gear && Gear.face(ctx, customization.face, ch.hair, t)) { /* cara de la tienda */ }
     else if (customization.face === 'shades') {
       ctx.fillStyle = '#172234'; rr(ctx, 5, -88, 15, 7, 2); ctx.fill();
@@ -1609,20 +1623,21 @@
     } else if (opt.expression === 'smug') {
       ctx.strokeStyle = '#552b23'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(5, -77); ctx.quadraticCurveTo(10, -73, 15, -78); ctx.stroke();
     }
-    if (hero) hero.head(ctx, chBase.form, t);
+    if (hero) { hero.head(ctx, chBase.form, t); if (opt.rear) { const nape = REAR[chBase.form]; if (nape) { ctx.fillStyle = nape; if (chBase.form === 'volt') rr(ctx, -11, -97, 27, 21, 5); else { ctx.beginPath(); ctx.ellipse(1.5, -84.5, 13.6, 12.4, 0, 0, TAU); } ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,.14)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(-6, -88); ctx.quadraticCurveTo(1, -84, 9, -88); ctx.moveTo(-5, -81); ctx.quadraticCurveTo(1, -78, 8, -81); ctx.stroke(); } } }
     if (boss) boss.head(ctx, info.boss, t, p); else if (customization.hat && window.Cosmetics) window.Cosmetics.hat(ctx, customization.hat, t);
 
     ctx.restore();
     // La pelota solo la toca la mano: guardamos dónde está la mano (en coordenadas de mundo) para dibujarla ahí.
     if (opt.out && p.b && !(p.ss && p.ss.k === 'soccer')) opt.out[p.idx === undefined ? 'h' : p.idx] = bounce ? { x: p.x + (p.f < 0 ? -1 : 1) * bounce.x * body, y: p.y + bounce.y * body } : { x: p.x + (p.f < 0 ? -1 : 1) * (nh[0] + 3) * body, y: p.y + nh[1] * body - 7 };
-    // brazo cercano
-    jointLimb(ctx, sx + 4, sy + 1, nh[0], nh[1], 8.2, ch.skin, -1.5, 3.5);
-    ctx.fillStyle = ch.skin; ctx.beginPath(); ctx.arc(sx + 4, sy + 1, 5.4, 0, TAU); ctx.fill();
-    if (Gear && customization.arm) Gear.arm(ctx, customization.arm, sx + 4, sy + 1, nh[0], nh[1], false, t);
+    // brazo cercano (de espaldas sale del borde del hombro, para no tapar el nombre)
+    const nx = sx + (opt.rear ? 13 : 4);
+    jointLimb(ctx, nx, sy + 1, nh[0], nh[1], 8.2, ch.skin, -1.5, 3.5);
+    ctx.fillStyle = ch.skin; ctx.beginPath(); ctx.arc(nx, sy + 1, 5.4, 0, TAU); ctx.fill();
+    if (Gear && customization.arm) Gear.arm(ctx, customization.arm, nx, sy + 1, nh[0], nh[1], false, t);
     ctx.fillStyle = ch.skin; ctx.beginPath(); ctx.ellipse(nh[0], nh[1] + 0.5, 3.4, 3.8, 0.15, 0, TAU); ctx.fill();
     {
       // mano natural: muñeca, palma, cuatro dedos largos algo curvados y pulgar aparte (dibujada en el eje del antebrazo)
-      const hdx = nh[0] - (sx + 4), hdy = nh[1] - (sy + 1), ang = Math.atan2(hdy, hdx);
+      const hdx = nh[0] - (nx), hdy = nh[1] - (sy + 1), ang = Math.atan2(hdy, hdx);
       const skin = ch.skin, dark = shade(skin, 0.78);
       ctx.save(); ctx.translate(nh[0], nh[1]); ctx.rotate(ang);
       ctx.fillStyle = '#fff'; ctx.fillRect(-4.2, -3.8, 3.2, 7.6);                        // muñequera
@@ -2642,7 +2657,7 @@
     if (view.demo !== !!v.demo) { view.demo = !!v.demo; layoutView(); }
     view.right = v.replay && v.replay.side ? 420 : 0; // en las repeticiones, la jugada va a la izquierda del panel
     view.pad = v.demo && !view.portrait ? 380 : 0; // en la portada la jugada va a la derecha, fuera de los botones
-    R.updateFx(dt); followPlay(s, v, dt);
+    R.updateFx(dt); if (s.ph === 'play') R.endCelebrations(); followPlay(s, v, dt);
     v.head = mode.head || 1;
     if (s.ph === 'countdown' && s.intro && v.info && v.info.length && !v.demo) { R.drawIntro(ctx, v); return; }
     if (WA && s.wd.boss && s.ph === 'countdown' && s.tp && !v.replay && WA.intro(ctx, s, v.info, v.t)) return;
@@ -2772,7 +2787,7 @@
     const ctx = cv.getContext('2d');
     ctx.clearRect(0, 0, cv.width, cv.height);
     const angle = view && view.angle != null ? view.angle : 0;
-    let c = Math.cos(angle);
+    let c = Math.cos(angle); const rear = c < 0;
     if (Math.abs(c) < 0.42) c = c < 0 ? -0.42 : 0.42;
     ctx.save();
     // plataforma
@@ -2789,7 +2804,7 @@
     ctx.translate(cx, base); ctx.scale(k * c, k);
     ctx.translate(0, -FLOOR);
     const p = { x: 0, y: FLOOR, vx: 0, vy: 0, f: 1, b: 0, sh: 0, st: 0, du: 0, fk: 0, dh: 0, sl: 0, sn: 0, sa: 0, m: 0 };
-    R.drawPlayer(ctx, p, { char: charIdx, team: teamIdx, name: '', animations, customization }, t, { noTag: true, apose: true, football: !!(view && view.football) });
+    R.drawPlayer(ctx, p, { char: charIdx, team: teamIdx, name: (view && view.name) || '', animations, customization }, t, { noTag: true, apose: true, rear, football: !!(view && view.football) });
     if (view && view.football) {
       ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(34, FLOOR + 6, 11, 4, 0, 0, TAU); ctx.fill();
       ctx.fillStyle = '#fff'; ctx.strokeStyle = '#1c2633'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(34, FLOOR - 6, 9, 0, TAU); ctx.fill(); ctx.stroke();
@@ -2797,6 +2812,17 @@
     }
     ctx.restore();
   };
+
+  // Un jugador de pie en (x, y) con `h` píxeles de alto, girado `angle`. Se usa en la sala de la portada.
+  // Con `o.flip` mira hacia la izquierda.
+  R.drawFigure = function (ctx, x, y, h, angle, info, t, o) {
+    o = o || {}; const k = h / 112, g = o.flip ? -1 : 1; let c = Math.cos(angle); const rear = c < 0; if (Math.abs(c) < 0.3) c = rear ? -0.3 : 0.3;
+    ctx.save(); ctx.translate(x, y); ctx.scale(k * c * g, k); ctx.fillStyle = 'rgba(4,10,40,.36)'; ctx.beginPath(); ctx.ellipse(0, -1, 27, 5, 0, 0, TAU); ctx.fill(); ctx.translate(0, -FLOOR);
+    R.drawPlayer(ctx, { x: 0, y: FLOOR, vx: 0, vy: 0, f: 1, b: 0, sh: 0, st: 0, du: 0, fk: 0, dh: 0, sl: 0, sn: 0, sa: 0, m: 0 }, info, t, { noTag: true, noShadow: true, apose: !o.joy, rear, mirror: c * g < 0, football: !!o.football, mood: o.joy ? 'joy' : '' });
+    ctx.restore();
+  };
+  // El balón vuelve a estar en juego: se acaba cualquier festejo.
+  R.endCelebrations = function () { const f = R.fx; if (f.celebration && f.celebration.t > 0.5) f.celebration = null; if (f.joy && f.joy.t > 0.25) f.joy = null; if (window.Cosmetics) window.Cosmetics.endCelebrations(); };
 
   window.R = R;
 })();

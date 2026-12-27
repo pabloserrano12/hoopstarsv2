@@ -303,7 +303,14 @@ function createAccounts({ dataDir, leagueMinMatch }) {
   }
 
   if (process.env.RENDER && !store.remote) console.warn('AVISO: sin UPSTASH_REDIS_REST_URL/TOKEN las cuentas se pierden en cada despliegue.');
-  return { handle, userOfToken, recordMatch, ranking, history, addHistory, visits, track: tracks.load };
+  // Amigos: dos cuentas que se han aceptado. Cada una guarda su lista (hasta 100).
+  const friends = async (user) => { const list = await store.get('friends:' + user); return Array.isArray(list) ? list : []; };
+  let friendJob = Promise.resolve(); // de uno en uno, para que dos cambios a la vez no se pisen
+  function befriend(a, b, on) {
+    const job = async () => { for (const [x, y] of [[a, b], [b, a]]) { const list = (await friends(x)).filter((u) => u !== y); if (on) list.push(y); await store.set('friends:' + x, list.slice(-100)); } };
+    friendJob = friendJob.then(job, job); return friendJob;
+  }
+  return { friends, befriend, handle, userOfToken, recordMatch, ranking, history, addHistory, visits, track: tracks.load };
 }
 
 module.exports = { createAccounts, weekOf };

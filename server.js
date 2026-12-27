@@ -61,6 +61,7 @@ class Conn {
     this.name = 'Jugador'; this.char = 0; this.team = 0; this.animations = Sim.normalizeAnimations();
     this.customBuild = false; this.build = Sim.normalizeBuild(); this.customization = Sim.normalizeCustomization();
     this.user = ''; this.authSeq = 0; this.gid = ''; this.emoteAt = 0;
+    this.away = false; this.asks = new Set(); this.askAt = 0;
     this.party = null; this.match = null; this.slot = -1; this.spec = null; this.queued = null;
     this.msgCount = 0; this.msgWin = Date.now();
     conns.set(this.id, this);
@@ -163,7 +164,7 @@ setInterval(() => {
   lobbyDirty = false;
   const waiting = queues.get(2), first = waiting[0];
   const msg = JSON.stringify({ t: 'lobby', online: conns.size, looking: waiting.length, name: first ? first.name : '', sport: first ? first.queued.sport : '' });
-  for (const c of conns.values()) if (!c.match && !c.spec && !c.party) c.send(msg);
+  for (const c of conns.values()) if (!c.match && !c.spec) c.send(msg);
 }, 1000).unref();
 // Identidad para el historial: la cuenta o, sin ella, el código secreto del dispositivo.
 const identity = (c) => (c.user ? 'u:' + c.user : c.gid ? 'g:' + c.gid : '');
@@ -175,6 +176,16 @@ function rulesOf(set) {
   return { sport: sport === 'football' ? 'football' : 'basketball', mode, venue: Sim.resolveVenue(set.venue) };
 }
 const parties = new Map();
+const isFree = (c) => !c.match && !c.spec && !c.away && c.alive;
+const online = (user) => [...conns.values()].filter((o) => o.user === user && o.alive);
+function sendFriends(c) {
+  if (!c.user) return c.send({ t: 'friends', list: [] });
+  const user = c.user;
+  accounts.friends(user).then((mine) => {
+    if (c.user !== user) return;
+    c.send({ t: 'friends', list: mine.map((u) => { const o = online(u)[0]; return { user: u, name: o ? o.name : u, on: o ? 1 : 0, busy: o && (o.match || o.away) ? 1 : 0, here: o && c.party && o.party === c.party ? 1 : 0 }; }) });
+  }).catch((e) => console.error('Amigos:', e.message));
+}
 const matches = new Map();
 let nextMatch = 1;
 
@@ -189,7 +200,7 @@ function handle(c, m) {
     case 'auth': { // vincula la conexión a una cuenta (para el ranking)
       const seq = ++c.authSeq;
       c.user = '';
-      accounts.userOfToken(m.token).then((u) => { if (u && seq === c.authSeq) { c.user = u.username; if (c.visit) c.visit.user = c.user; } }).catch(() => {});
+      accounts.userOfToken(m.token).then((u) => { if (u && seq === c.authSeq) { c.user = u.username; if (c.visit) c.visit.user = c.user; sendFriends(c); if (c.party) broadcastParty(c.party); } }).catch(() => {});
       break;
     }
     case 'in': {
@@ -200,7 +211,8 @@ function handle(c, m) {
       break;
     }
     case 'queue': {
-      if (c.match || c.party || c.spec) return c.send({ t: 'error', msg: 'Sal primero de la partida o party actual.' });
+      if (c.match || c.spec) return c.send({ t: 'error', msg: 'Termina la partida actual primero.' });
+      if (c.party && c.party.members.size > 1) return c.send({ t: 'error', msg: 'Estás en un grupo: jugad entre vosotros o sal para buscar rival.' });
       const size = m.size === 4 ? 4 : 2;
       const sport = m.sport === 'football' ? 'football' : 'basketball';
       leaveQueue(c);
@@ -222,13 +234,78 @@ function handle(c, m) {
       if (c.match || c.spec) return c.send({ t: 'error', msg: 'Termina la partida actual primero.' });
       const code = clean(m.code, 8).toUpperCase();
       const p = parties.get(code);
-      if (!p) return c.send({ t: 'error', msg: 'No existe ninguna party con ese código.', code: 'nojoin' });
-      if (p.members.size >= 32) return c.send({ t: 'error', msg: 'La party está llena (máximo 32).', code: 'nojoin' });
-      if (p.t && p.t.status === 'running') return c.send({ t: 'error', msg: 'Hay un torneo en curso en esa party.', code: 'nojoin' });
+      if (!p) return c.send({ t: 'error', msg: 'No existe ningún grupo con ese código.', code: 'nojoin' });
+      if (p.members.size >= 32) return c.send({ t: 'error', msg: 'El grupo está lleno (máximo 32).', code: 'nojoin' });
+      if (p.t && p.t.status === 'running') return c.send({ t: 'error', msg: 'Hay un torneo en curso en ese grupo.', code: 'nojoin' });
+      if (c.party === p) return sendParty(p, c);
       leaveQueue(c); leaveParty(c);
-      p.members.set(c.id, c); c.party = p;
+      // Quien estaba solo buscando rival deja de buscar: ya tiene con quién jugar.
+      for (const mem of p.members.values()) if (mem.queued) { leaveQueue(mem); mem.send({ t: 'queue', state: 'idle' }); }
+      p.members.set(c.id, c); c.party = p; c.away = false;
       sys(p, c.name + ' se ha unido.');
       broadcastParty(p);
+      break;
+    }
+    // Está en una partida contra la máquina: sigue en el grupo, pero no se le puede llamar.
+    case 'away': if (c.away !== !!m.on) { c.away = !!m.on; if (c.party) broadcastParty(c.party); } break;
+    // El anfitrión pulsa JUGAR: partido entre los que estén libres o torneo.
+    case 'party_go': {
+      const p = c.party;
+      if (!p || p.host !== c.id || (p.t && p.t.status === 'running')) return;
+      if (m.kind === 'tourney') return handle(c, { t: 'party_tourney' });
+      const need = m.kind === 'doubles' ? 4 : 2, free = [...p.members.values()].filter(isFree);
+      if (free.length < need) return c.send({ t: 'error', msg: 'Hacen falta ' + need + ' jugadores libres.' });
+      startMatch(shuffle(free).slice(0, need), null, Object.assign({ kind: 'friendly', label: 'Partido amistoso' + (need === 4 ? ' 2v2' : ''), dur: durOf(p.settings.dur), party: p }, rulesOf(p.settings)));
+      break;
+    }
+    case 'party_kick': {
+      const p = c.party, who = p && p.members.get(m.id | 0);
+      if (!who || p.host !== c.id || who === c) return;
+      if (who.match) return c.send({ t: 'error', msg: 'Está jugando. Espera a que termine.' });
+      leaveParty(who); who.send({ t: 'party_left', msg: 'El anfitrión te ha sacado del grupo.' });
+      break;
+    }
+    // Amigos: van con la cuenta y tienen que aceptar los dos. Solo un amigo ve si estás conectado o te invita.
+    case 'friends': sendFriends(c); break;
+    case 'friend_ask': {
+      if (!c.user) return c.send({ t: 'error', msg: 'Entra con tu cuenta para tener amigos.' });
+      if (Date.now() - c.askAt < 2000) return c.send({ t: 'error', msg: 'Espera un momento antes de pedir otra vez.' });
+      c.askAt = Date.now();
+      const near = c.party && m.id ? c.party.members.get(m.id | 0) : null, name = clean(m.user, 24).toLowerCase();
+      if (near && !near.user) return c.send({ t: 'error', msg: near.name + ' no tiene cuenta todavía.' });
+      const user = near ? near.user : name, there = user ? online(user) : [];
+      if (user === c.user) return c.send({ t: 'error', msg: '¡Ese eres tú!' });
+      if (!there.length) return c.send({ t: 'error', msg: 'No está conectado ahora mismo. Pídeselo cuando esté jugando.' });
+      accounts.friends(c.user).then((mine) => {
+        if (mine.includes(user)) return c.send({ t: 'toast', msg: 'Ya sois amigos.' });
+        for (const o of there) { if (o.asks.size > 20) o.asks.clear(); o.asks.add(c.user); o.send({ t: 'friend_ask', user: c.user, name: c.name }); }
+        c.send({ t: 'toast', msg: 'Petición enviada. Falta que acepte.' });
+      }).catch((e) => console.error('Amigos:', e.message));
+      break;
+    }
+    case 'friend_yes': {
+      const user = clean(m.user, 24).toLowerCase();
+      if (!c.user || !c.asks.delete(user)) return;
+      accounts.befriend(c.user, user, true).then(() => { for (const o of [...online(c.user), ...online(user)]) { sendFriends(o); o.send({ t: 'toast', msg: '¡Nuevo amigo añadido!' }); } }).catch((e) => console.error('Amigos:', e.message));
+      break;
+    }
+    case 'friend_del': {
+      const user = clean(m.user, 24).toLowerCase();
+      if (c.user && user) accounts.befriend(c.user, user, false).then(() => { for (const o of [...online(c.user), ...online(user)]) sendFriends(o); }).catch((e) => console.error('Amigos:', e.message));
+      break;
+    }
+    case 'friend_invite': {
+      const user = clean(m.user, 24).toLowerCase();
+      if (!c.user || c.match || c.spec || Date.now() - c.askAt < 1500) return;
+      c.askAt = Date.now();
+      accounts.friends(c.user).then((mine) => {
+        if (!mine.includes(user)) return;
+        const there = online(user).filter((o) => !o.match);
+        if (!there.length) return c.send({ t: 'error', msg: 'Ahora mismo no puede: está jugando o se ha ido.' });
+        if (!c.party) createParty(c);
+        for (const o of there) o.send({ t: 'invite', code: c.party.code, name: c.name });
+        c.send({ t: 'toast', msg: 'Invitación enviada.' });
+      }).catch((e) => console.error('Amigos:', e.message));
       break;
     }
     case 'party_leave': leaveParty(c); c.send({ t: 'party_left' }); break;
@@ -256,7 +333,7 @@ function handle(c, m) {
     case 'party_match': {
       const p = c.party;
       if (!p || (p.t && p.t.status === 'running')) return;
-      const available = [...p.members.values()].filter((member) => !member.match && !member.spec && member.alive);
+      const available = [...p.members.values()].filter(isFree);
       if (available.length < 4) return c.send({ t: 'error', msg: 'Hacen falta 4 jugadores disponibles para el 2v2.' });
       const players = shuffle(available).slice(0, 4);
       startMatch(players, null, Object.assign({ kind: 'friendly', label: 'Partido amistoso 2v2', dur: durOf(p.settings.dur), party: p }, rulesOf(p.settings)));
@@ -266,7 +343,7 @@ function handle(c, m) {
       const p = c.party;
       if (!p || (p.t && p.t.status === 'running') || c.match) return;
       const to = p.members.get(m.to | 0);
-      if (!to || to === c || to.match || to.spec) return c.send({ t: 'error', msg: 'Ese jugador no está disponible.' });
+      if (!to || to === c || to.match || to.spec || to.away) return c.send({ t: 'error', msg: 'Ese jugador no está disponible.' });
       p.chal = { from: c.id, to: to.id, exp: Date.now() + 20000 };
       to.send({ t: 'challenge', from: c.id, name: c.name, dur: durOf(p.settings.dur), sport: p.settings.sport, crazy: p.settings.crazy, track: p.settings.sport === 'court' && p.settings.track ? p.settings.track.name : '' });
       c.send({ t: 'toast', msg: 'Reto enviado a ' + to.name + '.' });
@@ -287,7 +364,7 @@ function handle(c, m) {
       const p = c.party;
       if (!p || p.host !== c.id || (p.t && p.t.status === 'running')) return;
       if (p.members.size < (p.settings.mode === 2 ? 4 : 2)) return c.send({ t: 'error', msg: p.settings.mode === 2 ? 'Hacen falta al menos 4 jugadores para el torneo 2v2.' : 'Hacen falta al menos 2 jugadores.' });
-      for (const mem of p.members.values()) if (mem.match || mem.spec) return c.send({ t: 'error', msg: 'Alguien está en una partida. Espera a que termine.' });
+      for (const mem of p.members.values()) if (mem.match || mem.spec || mem.away) return c.send({ t: 'error', msg: 'Alguien está en una partida. Espera a que termine.' });
       startTourney(p);
       break;
     }
@@ -301,7 +378,7 @@ function handle(c, m) {
       const p = c.party;
       const text = clean(m.text, 140);
       if (!p || !text) return;
-      for (const mem of p.members.values()) mem.send({ t: 'chat', name: c.name, text });
+      for (const mem of p.members.values()) mem.send({ t: 'chat', id: c.id, name: c.name, text });
       break;
     }
     case 'spectate': {
@@ -585,7 +662,7 @@ function partyState(p) {
   }
   return {
     t: 'party', code: p.code, host: p.host, settings: p.settings,
-    members: [...p.members.values()].map((x) => ({ id: x.id, name: x.name, char: x.char, team: x.team, animations: x.animations, customization: x.customization, busy: x.match ? 1 : 0 })),
+    members: [...p.members.values()].map((x) => ({ id: x.id, name: x.name, char: x.char, team: x.team, animations: x.animations, customization: x.customization, busy: x.match || x.away ? 1 : 0, acc: x.user ? 1 : 0 })),
     tourney: tr, live,
   };
 }

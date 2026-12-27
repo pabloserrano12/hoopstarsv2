@@ -5,6 +5,7 @@
 })(typeof self !== 'undefined' ? self : this, function (Base) {
   'use strict';
 
+  const GOAL_T = 1.05; // segundos que dura la celebración de un gol (los dibujos van al doble de velocidad)
   const W = 960, H = 540, DT = 1 / 60;
   const TOP = 76, BOTTOM = 484, LEFT = 34, RIGHT = 926;
   const GOAL_TOP = 206, GOAL_BOTTOM = 334, CENTER_Y = 280;
@@ -149,7 +150,7 @@
       return;
     }
     game.phase = 'scored';
-    game.phaseT = 2.1;
+    game.phaseT = GOAL_T;
     game.ball.owner = -1;
     game.ball.vx = game.ball.vy = 0;
   }
@@ -437,7 +438,7 @@
     const s = view.s, info = view.info || [], tNow = view.t || s.t || 0;
     const RR = typeof window !== 'undefined' ? window.R : null;
     const scr = RR ? RR.view : { VW: W, VH: H, portrait: false }, VW = scr.VW, VH = scr.VH;
-    if (RR) { RR.setHype(s); RR.updateFx(dt || 0.016); if (s.ph === 'countdown' && s.intro && info.length) { RR.drawIntro(ctx, { s, info, t: tNow, h2h: view.h2h, venue: view.venue, skipHint: view.skipHint }, 3); return; } RR.viewIn(ctx); }
+    if (RR) { RR.setHype(s); RR.updateFx(dt || 0.016); if (s.ph === 'play' && RR.endCelebrations) RR.endCelebrations(); if (s.ph === 'countdown' && s.intro && info.length) { RR.drawIntro(ctx, { s, info, t: tNow, h2h: view.h2h, venue: view.venue, skipHint: view.skipHint }, 3); return; } RR.viewIn(ctx); }
     const colors = (i) => { const p = info[i] || {}; return RR && RR.teamColors ? RR.teamColors(p) : (teams[(p.team | 0) % teams.length] || teams[0]); };
     const cel = s.ph === 'scored' && s.lg; // cinemática de gol
     const cv = updateCamera(s, dt);
@@ -652,7 +653,7 @@
     drawGoal(-1, true); drawGoal(1, true);
 
     if (cel && s.lg.sup) { // destello amarillo en la portería
-      const gx = s.b && s.b.x > W / 2 ? RIGHT : LEFT, g0 = proj(gx, CENTER_Y), age = clamp((2.1 - (s.pt || 0)) / 0.7, 0, 1);
+      const gx = s.b && s.b.x > W / 2 ? RIGHT : LEFT, g0 = proj(gx, CENTER_Y), age = clamp((GOAL_T - (s.pt || 0)) * 2 / 0.7, 0, 1);
       const r = (40 + age * 260) * K, gr = ctx.createRadialGradient(g0.x, g0.y - 20 * K, 4, g0.x, g0.y - 20 * K, r);
       gr.addColorStop(0, 'rgba(255,255,220,' + (1 - age) + ')'); gr.addColorStop(0.35, 'rgba(255,214,64,' + (0.7 * (1 - age)) + ')'); gr.addColorStop(1, 'rgba(255,214,64,0)');
       ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = gr; ctx.fillRect(0, 0, VW, VH); ctx.restore();
@@ -673,15 +674,15 @@
     }
     // Cinemática de gol: barras, confeti y titular (la partida sigue en el estado 'scored')
     if (cel) {
-      const bar = Math.min(1, (2.1 - (s.pt || 0)) / 0.3) * H * 0.075;
+      const bar = Math.min(1, (GOAL_T - (s.pt || 0)) * 2 / 0.3) * H * 0.075;
       ctx.fillStyle = '#05060f'; ctx.fillRect(0, 0, VW, bar); ctx.fillRect(0, VH - bar, VW, bar);
       for (let i = 0; i < 46; i++) {
-        const sd = Math.sin(i * 91.7) * 43758.5453, rr = sd - Math.floor(sd), age = (2.1 - (s.pt || 0));
+        const sd = Math.sin(i * 91.7) * 43758.5453, rr = sd - Math.floor(sd), age = (GOAL_T - (s.pt || 0)) * 2;
         const px = VW * rr + Math.sin(age * 3 + i) * 20, py = -20 + ((age * 160 + i * 37) % (VH + 40));
         ctx.fillStyle = ['#ffd34d', '#fff', hex(pal0.c1, '#42b8ff'), hex(pal1.c1, '#ff596d')][i % 4]; ctx.fillRect(px, py, 5, 8);
       }
       const nm = String((info[s.lg.i] || {}).name || '').replace(/\s*\(CPU\)/, '');
-      const pop = Math.min(1, (2.1 - (s.pt || 0)) / 0.25), sc2 = 1 + (1 - pop) * 0.8;
+      const pop = Math.min(1, (GOAL_T - (s.pt || 0)) * 2 / 0.25), sc2 = 1 + (1 - pop) * 0.8;
       ctx.save(); ctx.translate(VW / 2, VH * 0.2); ctx.scale(sc2, sc2); ctx.globalAlpha = Math.min(1, pop * 1.5);
       ctx.textAlign = 'center'; ctx.font = 'italic 900 52px Arial Black, Arial'; ctx.lineWidth = 8; ctx.strokeStyle = '#0a0d26'; ctx.fillStyle = '#ffd34d';
       ctx.strokeText('¡GOOOOL!', 0, 0); ctx.fillText('¡GOOOOL!', 0, 0);

@@ -181,3 +181,11 @@ test('garage-selected commentary is used for each scoring and block event', () =
     global.window.speechSynthesis = previous.synthesis;
   }
 });
+
+test('una celebración dura menos de un segundo y se corta en cuanto se vuelve a jugar', () => {
+  const ctx = { color: () => '#fff', animation: () => 'arcade', moment: () => 0, accent: () => '#36c9ff', hoopStyle: () => 'ripple' };
+  const start = () => { R.resetFx(); R.onEvent({ e: 'score', p: 0, scorer: 2, special: 'stick', fxIndex: 0 }, ctx); assert.ok(R.fx.celebration); };
+  start(); let s = 0; while (R.fx.celebration && s < 3) { R.updateFx(1 / 60); s += 1 / 60; } assert.ok(s > 0.7 && s < 0.85, 'dura ' + s);
+  start(); R.updateFx(0.3); R.endCelebrations(); assert.equal(R.fx.celebration, null);
+  assert.ok(Object.values(R.HOOP_DUR).every((d) => d <= 0.5));
+});

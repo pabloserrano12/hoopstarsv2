@@ -472,7 +472,8 @@
       const w = $('#wipe'); w.classList.remove('go'); void w.offsetWidth; w.classList.add('go');
     }
     app.screen = name;
-    for (const id of ['menu', 'party', 'game']) $('#' + id).classList.toggle('hidden', id !== name);
+    const away = name === 'game' && app.mode === 'local'; if (away !== !!app.away) { app.away = away; send({ t: 'away', on: away }); } // el grupo sabe que estás ocupado
+    for (const id of ['menu', 'game']) $('#' + id).classList.toggle('hidden', id !== name);
     updateTouch();
     if (name !== 'game') { app.replay = null; R.quiet = 0; }
     fit();
@@ -684,7 +685,7 @@
   const isOwned = (category, id) => Shop.has({ shop: app.shop, pass: app.pass, progress: app.progress }, Shop.find(category, id));
   // ------------------------------------------- panel de visitas (código ESTADISTICAS)
   const DEVICES = { movil: 'Móvil', tablet: 'Tablet', ordenador: 'Ordenador' };
-  const KIND_NAMES = { online: 'JUGAR online', party: 'Party con amigos', career: 'Carrera', league: 'Liga de Copias', boss: 'Jefes finales', club: 'Mi Club', court: 'Pistas creadas', tourney: 'Torneo local', cpu: 'Contra la CPU', training: 'Entrenamiento' };
+  const KIND_NAMES = { online: 'JUGAR online', party: 'Grupo con amigos', career: 'Carrera', league: 'Liga de Copias', boss: 'Jefes finales', club: 'Mi Club', court: 'Pistas creadas', tourney: 'Torneo local', cpu: 'Contra la CPU', training: 'Entrenamiento' };
   const STAT_TABS = { resumen: 'Resumen', juegan: 'Qué juegan', gente: 'Jugadores', visitas: 'Visitas', ideas: 'Ideas' };
   function placeName(p) {
     if (!p || p === '?') return 'Sin datos';
@@ -822,10 +823,10 @@
 
   function onDisconnected() {
     setStatus('Desconectado');
-    if (app.mode === 'online' || app.party || app.screen === 'party') {
+    if (app.mode === 'online' || app.party) {
       toast('Se perdió la conexión con el servidor.');
-      app.party = null; app.match = null; app.mode = null;
-      hidePanel(); showScreen('menu');
+      const online = app.mode === 'online'; app.party = null; app.match = null; if (online) { app.mode = null; hidePanel(); showScreen('menu'); }
+      if (window.Lobby) Lobby.render();
     }
   }
 
@@ -842,24 +843,24 @@
         break;
       case 'toast': toast(m.msg); break;
       case 'queue':
-        if (m.state === 'waiting') showSearch();
+        if (m.state === 'waiting') showSearch(); else if (app.looking) { stopSearch(); hidePanel(); }
         break;
       case 'match_start': startOnlineMatch(m); break;
       case 'snap': onSnap(m); break;
       case 'match_end': onMatchEnd(m); break;
       case 'party':
-        app.party = m; app.myId = m.you;
-        if (app.screen !== 'game') { if (app.screen !== 'party') { hidePanel(); showScreen('party'); } renderParty(); }
+        { const fresh = !app.party || app.party.code !== m.code; app.party = m; app.myId = m.you; if (fresh) $('#chatLog').textContent = '';
+          if (app.screen !== 'game') { if (fresh && m.members.length > 1) { hidePanel(); setMenuPage('play'); } renderParty(); } }
         break;
-      case 'party_left': app.party = null; hidePanel(); showScreen('menu'); break;
-      case 'chat': addChat(m.name, m.text); break;
+      case 'party_left': app.party = null; if (m.msg) toast(m.msg); if (window.Lobby) Lobby.render(); break;
+      case 'chat': addChat(m.name, m.text); if (m.name && window.Lobby) Lobby.say(m.id, m.text); break;
       case 'challenge':
         showPanel('<div class="panel"><h2>¡Reto!</h2><p><b>' + esc(m.name) + '</b> te reta a un 1v1 ' + (m.sport === 'court' ? 'en la pista «' + esc(m.track) + '»' : 'de ' + (m.sport === 'crazy' ? 'modo loco: ' + (Sim.MODES[m.crazy] ? Sim.MODES[m.crazy].name.toLowerCase() : 'sorpresa') : m.sport === 'football' ? 'fútbol' : 'baloncesto')) + ', ' + m.dur + ' s.</p>' +
           '<button class="btn primary" data-act="chal-yes" data-id="' + m.from + '">Aceptar</button><button class="btn" data-act="chal-no" data-id="' + m.from + '">Rechazar</button></div>');
         break;
       case 'rematch_req': { const el = $('#rmInfo'); if (el) el.textContent = 'Tu rival quiere la revancha.'; else toast('Tu rival quiere la revancha.'); break; }
       case 'opp_left': { const el = $('#rmInfo'); if (el) el.textContent = 'Tu rival ha salido.'; const b = $('#rmBtn'); if (b) b.disabled = true; break; }
-      default: break;
+      default: if (Game.net && Game.net[m.t]) Game.net[m.t](m); break;
     }
   }
 
@@ -1063,7 +1064,7 @@
     showEnd({
       win: win || spec, title: spec ? 'GANA ' + esc(cleanName(teamName(p, m.winner))) : '', sc: m.sc, info: p, stats: m.stats, football: m.sport === 'football', mode: m.mode, venue: app.match.venue, reward, you: app.you, h2h: app.h2h,
       note: m.forfeit ? 'Partido decidido por abandono.' : '',
-      actions: m.kind !== 'quick' || spec ? '<button class="btn primary" data-act="back-party">Volver a la party</button>'
+      actions: m.kind !== 'quick' || spec ? '<button class="btn primary" data-act="back-party">Volver al grupo</button>'
         : p.length === 2 ? '<button id="rmBtn" class="btn primary" data-act="rematch">Revancha</button><button class="btn" data-act="leave-match">Salir</button>' : '<button class="btn primary" data-act="leave-match">Salir al menú</button>',
     });
   }
@@ -1354,17 +1355,7 @@
   function renderParty() {
     const p = app.party; if (!p) return;
     const me = p.you, isHost = p.host === me, tr = p.tourney, running = !!(tr && tr.status === 'running');
-    $('#pCode').textContent = p.code;
-    $('#pCount').textContent = '(' + p.members.length + '/32)';
-    const meBusy = p.members.find((x) => x.id === me);
-    const freeMembers = p.members.filter((member) => !member.busy).length;
-    $('#pMembers').innerHTML = p.members.map((m) => {
-      const canChal = m.id !== me && !running && !m.busy && !(meBusy && meBusy.busy);
-      return '<div class="mcard' + (m.id === me ? ' me' : '') + '"><canvas class="mthumb" width="120" height="150" data-mid="' + m.id + '"></canvas><div class="mname">' + (m.id === p.host ? '👑 ' : '') + esc(m.name) + '</div>' + (m.customization && Shop.titleName(m.customization.title) ? '<div class="mtitle">' + esc(Shop.titleName(m.customization.title)) + '</div>' : '') + '<div class="mtags">' +
-        (m.id === me ? '<span class="tag">(tú)</span>' : '') + (m.busy ? '<span class="tag busy">jugando</span>' : '') + '</div>' +
-        (canChal ? '<button class="btn small" data-act="challenge" data-id="' + m.id + '">Retar</button>' : '') + '</div>';
-    }).join('');
-    app.partyMembers = p.members;
+    if (window.Lobby) Lobby.render();
     const dur = $('#pDur'), fmt = $('#pFmt'), mode = $('#pMode'), sport = $('#pSport');
     if (document.activeElement !== dur) dur.value = String(p.settings.dur);
     if (document.activeElement !== fmt) fmt.value = p.settings.fmt;
@@ -1384,7 +1375,6 @@
     $('#pStart').classList.toggle('hidden', !isHost || running);
     $('#pStart').disabled = p.members.length < (mode.value === '2' ? 4 : 2);
     $('#pStop').classList.toggle('hidden', !(isHost && running));
-    $('#pParty2v2').disabled = running || freeMembers < 4;
     $('#pHostHint').textContent = !isHost ? 'Solo el anfitrión puede cambiar los ajustes e iniciar el torneo.' :
       p.members.length < (mode.value === '2' ? 4 : 2) ? 'Invita a tus amigos con el código o el enlace (2 jugadores para 1v1, 4 para 2v2).' : p.settings.sport === 'mixed' ? 'Torneo mixto: rondas alternas de fútbol y baloncesto; la final siempre es baloncesto.' : '';
     $('#pTourneyCard').classList.toggle('hidden', !tr);
@@ -1623,7 +1613,7 @@
   function onLobby(m) {
     app.lobby = m;
     for (const id of ['onlineNow', 'searchOnline']) { const el = $('#' + id); if (el) el.textContent = onlineText(); }
-    const call = $('#lobbyCall'), show = m.looking > 0 && !app.looking && app.screen === 'menu';
+    const call = $('#lobbyCall'), show = m.looking > 0 && !app.looking && app.screen === 'menu' && !(app.party && app.party.members.length > 1);
     call.classList.toggle('hidden', !show);
     if (show) call.querySelector('span').textContent = '🔔 ' + (m.name || 'Alguien') + ' busca rival ahora mismo';
   }
@@ -1693,9 +1683,9 @@
 
   // ------------------------------------------------------------------ acciones
   function exitToMenu() {
-    Game.onLeave.forEach((f) => f()); hidePanel(); app.mode = null; app.local = null; app.match = null; app.paused = false;
-    showScreen(app.party ? 'party' : 'menu');
-    if (app.party) renderParty();
+    const wasOnline = app.mode === 'online'; Game.onLeave.forEach((f) => f()); hidePanel(); app.mode = null; app.local = null; app.match = null; app.paused = false;
+    showScreen('menu');
+    if (app.party) { if (wasOnline) setMenuPage('play'); renderParty(); }
   }
 
   function act(a, el) {
@@ -1706,8 +1696,8 @@
     switch (a) {
       case 'build-toggle': app.buildMode = app.buildMode === 'custom' ? 'preset' : 'custom'; saveProfile(); renderMenu(); break;
       case 'build-point': adjustBuild(el.dataset.stat, +el.dataset.delta); break;
-      case 'shop': case 'party-shop': Game.shop.open(); break;
-      case 'party-shop-close': hidePanel(); break;
+      case 'shop': setMenuPage('player'); break;
+      case 'page-back': setMenuPage(PARENT[app.menuSub === 'local' && app.menuPage === 'play' ? 'local' : app.menuPage] || 'play'); break;
       case 'shop-code': toggleUnlockCode(); break;
       case 'account-register': openAccount('register'); break;
       case 'account-login': openAccount('login'); break;
@@ -1730,9 +1720,9 @@
       case 'emote': doEmote(+el.dataset.i); $('#emoteWheel').classList.add('hidden'); break;
       case 'fullscreen': toggleFullscreen(); break;
       case 'share-card': shareCard(el); break;
-      case 'quick-match': if (isNew()) firstMatch(); else if (!(window.Lobby && Lobby.play())) quickMatch(); break;
+      case 'quick-match': if (isNew() && !(app.party && app.party.members.length > 1)) firstMatch(); else if (!(window.Lobby && Lobby.play())) quickMatch(); break;
       case 'online-match': quickMatch(); break;
-      case 'sport-pick': { const sel = $('#localSport'); app.sport = el.dataset.sport; if (sel) { sel.value = app.sport; const dv = $('#localSportValue'), op = sel.options[sel.selectedIndex]; if (dv && op) dv.textContent = op.textContent.trim(); } saveProfile(); renderMenu(); break; }
+      case 'sport-pick': { if (window.Lobby && Lobby.pickSport(el.dataset.sport)) break; const sel = $('#localSport'); app.sport = el.dataset.sport; if (sel) { sel.value = app.sport; const dv = $('#localSportValue'), op = sel.options[sel.selectedIndex]; if (dv && op) dv.textContent = op.textContent.trim(); } saveProfile(); renderMenu(); break; }
       case 'search-cpu': searchToCpu(); break;
       case 'lt-continue': { const r = app.ltResult; ltAfterMatch(r.win, r.sc); break; }
       case 'ranking-refresh': refreshRanking(); break;
@@ -1761,7 +1751,6 @@
       }
       case 'tourney-start': send({ t: 'party_tourney' }); break;
       case 'tourney-stop': send({ t: 'party_tourney_stop' }); break;
-      case 'party-2v2': send({ t: 'party_match' }); break;
       case 'challenge': send({ t: 'party_challenge', to: +el.dataset.id }); break;
       case 'chal-yes': send({ t: 'challenge_reply', from: +el.dataset.id, ok: true }); hidePanel(); break;
       case 'chal-no': send({ t: 'challenge_reply', from: +el.dataset.id, ok: false }); hidePanel(); break;
@@ -1793,9 +1782,9 @@
     }
   }
   function setMenuSubpage(page) {
+    if (page === 'online') return setMenuPage('friends');
     const isHome = page === 'home';
     if ((app.menuPage || 'play') !== 'play') setMenuPage('play');
-    navTo(page === 'local' ? 'modes' : 'play');
     const hc = $('#homeCard'); if (hc) hc.classList.toggle('hidden', !isHome);
     app.menuSub = page;
     document.querySelectorAll('[data-menu-subsection]').forEach((section) => {
@@ -1804,9 +1793,8 @@
     const menu = $('#menu');
     if (menu) menu.scrollTop = 0;
   }
-  // El menú tiene cuatro botones: cada pantalla enciende el suyo.
-  const NAV = { career: 'modes', league: 'modes', bosses: 'modes', club: 'modes', courts: 'modes', goals: 'pass' };
-  const navTo = (page) => { for (const b of $$('.menu-nav-btn')) { const on = b.dataset.menuPage === page; b.classList.toggle('active', on); b.setAttribute('aria-current', on ? 'page' : 'false'); } };
+  // Cada apartado es su propia pantalla. «Volver» lleva a la que lo contiene; las demás salen de la portada.
+  const PARENT = { career: 'adventures', bosses: 'adventures', league: 'adventures', club: 'adventures', courts: 'modes', local: 'modes' };
   function setMenuPage(page) {
     if (!document.querySelector('[data-menu-section="' + page + '"]')) return;
     document.querySelectorAll('[data-menu-section]').forEach((section) => {
@@ -1817,7 +1805,6 @@
       button.classList.toggle('active', active);
       button.setAttribute('aria-current', active ? 'page' : 'false');
     });
-    navTo(NAV[page] || page);
     app.menuPage = page;
     if (page === 'play') setMenuSubpage('home');
     if (page === 'career') renderCareer();
@@ -1889,12 +1876,6 @@
       if (hcv && hcv.offsetParent) { const look = Game.shop.previewLook(); R.drawPreview(hcv, look.char, app.team, t, app.animations, look.cust, { angle: 0.55 + Math.sin(t * 0.7) * 0.4 }); }
     }
     if (app.screen !== 'game' && Game.shop) { Game.shop.draw(t); if (window.Scenes) Scenes.draw(t * 1000); }
-    if (app.screen === 'party' && app.partyMembers) {
-      for (const cv of $$('.mthumb')) {
-        const m = app.partyMembers.find((x) => String(x.id) === cv.dataset.mid);
-        if (m) R.drawPreview(cv, m.char || 0, m.team || 0, t, m.animations, m.customization, { angle: 0.5 + Math.sin(t * 0.8) * 0.35 });
-      }
-    }
     if (pv.auto && !pv.drag) pv.angle += 0.012;
     if (R.opts.fps) { fpsN++; if (t - fpsT >= 0.5) { const fb = $('#fpsBadge'); if (fb) { fb.textContent = Math.round(fpsN / (t - fpsT)) + ' FPS'; fb.classList.remove('hidden'); } fpsN = 0; fpsT = t; } }
     requestAnimationFrame(frame);
