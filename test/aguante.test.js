@@ -73,3 +73,18 @@ test('un torneo de 32 llega a la segunda ronda con 16 partidos a la vez', async 
   assert.ok(p.tourney.rounds[0].every((x) => x.w != null)); await wait(200); assert.equal(s.dead, false); assert.equal(s.errors, '');
   for (const c of all) c.close();
 });
+
+test('el contador de conectados cuenta personas: ni pestañas repetidas, ni cortes, ni conexiones sin presentar', async (t) => {
+  const s = await server(t), [a, b] = await group(s.port, 2), last = {}; let all = [];
+  a.wait((m) => { if (m.t === 'lobby') { all.push(m.online); last.n = m.online; } return false; }, 60000).catch(() => {});
+  const count = async (n) => { for (let i = 0; i < 40 && last.n !== n; i++) await wait(100); assert.equal(last.n, n, 'llegaron: ' + all); };
+  await count(2);
+  const mute = await client(s.port), tab = await client(s.port), tab2 = await client(s.port);
+  for (const c of [tab, tab2]) c.send({ t: 'hello', name: 'Ana', gid: 'e'.repeat(32) });
+  await count(3); await wait(1300);
+  a.send({ t: 'party_go', kind: 'duel' }); await b.wait((m) => m.t === 'match_start');
+  tab.close(); tab2.close(); await wait(1300);
+  a.send({ t: 'leave_match' }); await count(2); // al volver del partido llega el número de ahora
+  b.close(); await count(1); // se le guarda el sitio, pero ya no está
+  a.close(); mute.close();
+});

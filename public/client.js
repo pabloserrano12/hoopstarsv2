@@ -834,7 +834,7 @@
   // Se ha cortado: se intenta volver al mismo sitio (grupo y partido) antes de darlo por perdido.
   function dropped(ws) {
     if (app.ws !== ws) return;
-    app.ws = null; clearInterval(pingT); setStatus('Desconectado'); stopSearch(); app.looking = false;
+    app.ws = null; clearInterval(pingT); setStatus('Desconectado'); stopSearch(); app.looking = false; app.lobby = null; showOnline();
     if ((app.party || app.mode === 'online') && !app.back) { app.back = true; app.backUntil = Date.now() + 40000; backNote(true); }
     retry();
   }
@@ -1647,9 +1647,9 @@
   function stopSearch() { clearTimeout(searchT); searchT = null; app.looking = false; $('#lobbyCall').classList.add('hidden'); }
   function showSearch() { showPanel('<div class="panel search-panel"><div class="radar"><i></i><i></i><b>🏀</b></div><h2>Buscando rival…</h2><p>' + 'Juegas contra la primera persona que esté libre.</p><p id="searchOnline" class="acc-note">' + onlineText() + '</p><div class="end-actions"><button class="btn primary" data-act="search-cpu">Jugar contra la CPU</button><button class="btn" data-act="queue-cancel">Cancelar</button></div></div>'); }
   function searchToCpu() { stopSearch(); send({ t: 'unqueue' }); send({ t: 'alone' }); startLocal({ kind: 'quick', diff: 2, size: 1, sport: pickedSport(), venue: 'random' }); }
+  function showOnline() { for (const id of ['onlineNow', 'searchOnline']) { const el = $('#' + id); if (el) el.textContent = onlineText(); } }
   function onLobby(m) {
-    app.lobby = m;
-    for (const id of ['onlineNow', 'searchOnline']) { const el = $('#' + id); if (el) el.textContent = onlineText(); }
+    app.lobby = m; showOnline();
     const call = $('#lobbyCall'), show = m.looking > 0 && !app.looking && app.screen === 'menu' && !(app.party && app.party.members.length > 1);
     call.classList.toggle('hidden', !show);
     if (show) call.querySelector('span').textContent = '🔔 ' + (m.name || 'Alguien') + ' busca rival ahora mismo';

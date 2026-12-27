@@ -69,13 +69,13 @@ class Conn {
     this.away = false; this.asks = new Set(); this.askAt = 0;
     this.party = null; this.match = null; this.slot = -1; this.spec = null; this.queued = null;
     this.msgCount = 0; this.msgWin = Date.now(); this.chatN = 0; this.chatAt = 0;
-    this.key = crypto.randomBytes(12).toString('hex'); this.lost = false; this.timers = []; this.looksSeen = ''; this.look = null;
+    this.key = crypto.randomBytes(12).toString('hex'); this.lost = false; this.timers = []; this.looksSeen = ''; this.look = null; this.said = false; this.lobbySeen = '';
     conns.set(this.id, this); this.listen(socket);
   }
   listen(socket) {
     this.socket = socket; this.buf = Buffer.alloc(0); this.frag = []; this.fragLen = 0; this.heard = Date.now();
     const mine = (f) => (d) => { if (this.socket === socket) f(d); };
-    socket.on('data', mine((d) => this.onData(d))); socket.on('close', mine(() => this.onLost())); socket.on('error', mine(() => this.onLost()));
+    socket.on('data', mine((d) => this.onData(d))); socket.on('close', mine(() => this.onLost())); socket.on('end', () => { if (this.socket === socket) this.onLost(); socket.destroy(); }); socket.on('error', mine(() => this.onLost()));
     socket.setNoDelay(true);
   }
   // Se ha cortado sin despedirse: se le espera si tenía grupo o partido.
@@ -91,12 +91,12 @@ class Conn {
   adopt(other) {
     const socket = other.socket, old = this.socket, rest = other.buf;
     this.timers.forEach(clearTimeout); this.timers = []; other.alive = false; conns.delete(other.id);
-    this.lost = false; this.looksSeen = ''; this.listen(socket); if (old !== socket) try { old.destroy(); } catch (e) { /* */ }
+    this.lost = false; this.looksSeen = ''; this.lobbySeen = ''; this.listen(socket); if (old !== socket) try { old.destroy(); } catch (e) { /* */ }
     const now = this.match || this.spec; accounts.visits.leave(other);
     this.send({ t: 'resume', ok: 1, id: this.id, party: this.party ? 1 : 0, match: now && !now.ended ? now.id : 0 });
     if (this.party) broadcastParty(this.party);
     if (now && !now.ended) this.send(startMsg(now, this.match ? this.slot : -1, true));
-    lobbyDirty = true; if (rest.length) this.onData(rest);
+    if (rest.length) this.onData(rest);
   }
   send(obj) {
     if (!this.alive || this.lost) return;
@@ -161,8 +161,7 @@ server.on('upgrade', (req, socket, head) => {
   socket.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ' + accept + '\r\n\r\n');
   const c = new Conn(socket);
   c.info = { ip: String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || socket.remoteAddress || '', country: req.headers['cf-ipcountry'], agent: req.headers['user-agent'] };
-  c.send({ t: 'welcome', id: c.id, key: c.key, online: conns.size });
-  lobbyDirty = true;
+  c.send({ t: 'welcome', id: c.id, key: c.key });
   if (head && head.length) c.onData(head);
 });
 
@@ -191,14 +190,13 @@ function profile(c, m) {
 // ----------------------------------------------------------------- manejo
 // Cola de partida rápida por tamaño. `any`: al jugador le vale cualquier deporte.
 const queues = new Map([[2, []], [4, []]]);
+// Personas, no conexiones: dos pestañas son la misma, y no cuenta quien se ha quedado sin red ni quien no ha llegado a presentarse.
+const people = () => new Set([...conns.values()].filter((c) => c.said && !c.lost).map((c) => (c.user ? 'u:' + c.user : c.gid || c.id))).size;
 // Quién hay conectado y si alguien busca rival: se avisa a los que están en el menú, como mucho cada segundo.
-let lobbyDirty = false;
 setInterval(() => {
-  if (!lobbyDirty) return;
-  lobbyDirty = false;
   const waiting = queues.get(2), first = waiting[0];
-  const msg = JSON.stringify({ t: 'lobby', online: conns.size, looking: waiting.length, name: first ? first.name : '', sport: first ? first.queued.sport : '' });
-  for (const c of conns.values()) if (!c.match && !c.spec) c.send(msg);
+  const msg = JSON.stringify({ t: 'lobby', online: people(), looking: waiting.length, name: first ? first.name : '', sport: first ? first.queued.sport : '' });
+  for (const c of conns.values()) if (c.said && !c.lost && !c.match && !c.spec && c.lobbySeen !== msg) { c.lobbySeen = msg; c.send(msg); }
 }, 1000).unref();
 // Identidad para el historial: la cuenta o, sin ella, el código secreto del dispositivo.
 const identity = (c) => (c.user ? 'u:' + c.user : c.gid ? 'g:' + c.gid : '');
@@ -225,7 +223,7 @@ let nextMatch = 1;
 
 function handle(c, m) {
   switch (m.t) {
-    case 'hello': c.gid = /^[a-z0-9]{16,40}$/i.test(m.gid) ? m.gid : ''; profile(c, m); accounts.visits.enter(c, Object.assign({ zone: m.zone, from: m.from }, c.info)); if (c.party) broadcastParty(c.party); break;
+    case 'hello': c.said = true; c.gid = /^[a-z0-9]{16,40}$/i.test(m.gid) ? m.gid : ''; profile(c, m); accounts.visits.enter(c, Object.assign({ zone: m.zone, from: m.from }, c.info)); if (c.party) broadcastParty(c.party); break;
     case 'played': accounts.visits.played(c, m); break;
     case 'alone': accounts.visits.alone(c); break;
     case 'plus': accounts.visits.plus(c); break;
@@ -257,7 +255,6 @@ function handle(c, m) {
       leaveQueue(c);
       c.queued = { sport, any: m.any === true };
       queues.get(size).push(c);
-      lobbyDirty = true;
       c.send({ t: 'queue', state: 'waiting', size, sport });
       tryPair(size);
       break;
@@ -475,7 +472,6 @@ function leaveQueue(c) {
     const i = queue.indexOf(c);
     if (i >= 0) queue.splice(i, 1);
   }
-  if (c.queued) lobbyDirty = true;
   c.queued = null;
 }
 
@@ -548,7 +544,6 @@ function startMatch(a, b, o) {
   conns.forEach(stopSpectating);
   for (const c of conns) c.send(startMsg(m, c.slot));
   if (conns.length === 2) accounts.history(m.ids[0], m.ids[1]).then((h) => { if (h && !m.endSent) toMatch(m, { t: 'h2h', mid: m.id, a: h[0], b: h[1] }); }).catch((e) => console.error('Historial:', e.message));
-  lobbyDirty = true;
   if (m.party) { broadcastParty(m.party); }
   return m;
 }
@@ -606,7 +601,6 @@ function stopSpectating(c) {
 
 function disconnect(c) {
   accounts.visits.leave(c);
-  lobbyDirty = true;
   leaveQueue(c);
   leaveMatch(c);
   leaveParty(c);
