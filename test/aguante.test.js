@@ -81,7 +81,8 @@ test('el contador de conectados cuenta personas: ni pestañas repetidas, ni cort
   await count(2);
   const mute = await client(s.port), tab = await client(s.port), tab2 = await client(s.port);
   for (const c of [tab, tab2]) c.send({ t: 'hello', name: 'Ana', gid: 'e'.repeat(32) });
-  await count(3); await wait(1300);
+  await count(3);
+  const guest = await client(s.port); guest.send({ t: 'hello', name: 'Leo' }); await count(4); guest.send({ t: 'bye' }); await count(3); await wait(1300);
   a.send({ t: 'party_go', kind: 'duel' }); await b.wait((m) => m.t === 'match_start');
   tab.close(); tab2.close(); await wait(1300);
   a.send({ t: 'leave_match' }); await count(2); // al volver del partido llega el número de ahora

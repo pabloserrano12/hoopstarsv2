@@ -224,6 +224,7 @@ let nextMatch = 1;
 function handle(c, m) {
   switch (m.t) {
     case 'hello': c.said = true; c.gid = /^[a-z0-9]{16,40}$/i.test(m.gid) ? m.gid : ''; profile(c, m); accounts.visits.enter(c, Object.assign({ zone: m.zone, from: m.from }, c.info)); if (c.party) broadcastParty(c.party); break;
+    case 'bye': c.close(); break; // cierra la página: el aviso de la red puede tardar
     case 'played': accounts.visits.played(c, m); break;
     case 'alone': accounts.visits.alone(c); break;
     case 'plus': accounts.visits.plus(c); break;

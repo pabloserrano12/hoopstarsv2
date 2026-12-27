@@ -830,6 +830,8 @@
   }
   const check = () => { if (!app.ws) { if (!connP) retry(true); return; } const ws = app.ws, at = performance.now(); send({ t: 'ping' }); setTimeout(() => { if (app.ws === ws && heard < at) dropped(ws); }, 4000); };
   window.addEventListener('online', check);
+  window.addEventListener('pagehide', () => send({ t: 'bye' }));
+  window.addEventListener('pageshow', (e) => { if (e.persisted) check(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
   // Se ha cortado: se intenta volver al mismo sitio (grupo y partido) antes de darlo por perdido.
   function dropped(ws) {
