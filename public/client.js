@@ -568,6 +568,7 @@
     const sportLabel = app.sport === 'football' ? 'fútbol' : 'baloncesto';
     const cpuQuickBtn = $('#cpuQuickBtn'), cpuModeEl = $('#cpuMode');
     if (cpuQuickBtn) cpuQuickBtn.textContent = (app.sport === 'football' ? '⚽ ' : '🏀 ') + (cpuModeEl && +cpuModeEl.value === 2 ? 'Partida rápida 2v2 vs CPU' : 'Partida rápida vs CPU') + ' · ' + sportLabel;
+    if (window.Lobby) Lobby.render();
   }
   function powerArt(item) {
     const color = /^#[\da-f]{6}$/i.test(item.accent) ? item.accent : '#9fb2da';
@@ -1641,25 +1642,11 @@
     $('#emoteWheel').innerHTML = R.EMOTES.map((e, i) => '<button data-act="emote" data-i="' + i + '" aria-label="Emote ' + (i + 1) + '">' + e + '<small>' + (i + 1) + '</small></button>').join('');
     if (!document.documentElement.requestFullscreen) $('#fullBtn').classList.add('hidden');
   }
-  // ---- portada viva: un partido de verdad entre CPUs, con tu jugador
-  function drawDemo(dt, t) {
-    const canvas = $('#bgCv'), on = (app.menuPage || 'play') === 'play' && (app.menuSub || 'home') === 'home';
+  // ---- página principal: el jugador en 3D y todo alrededor (lobby.js)
+  function drawHome(dt, t) {
+    const on = (app.menuPage || 'play') === 'play' && (app.menuSub || 'home') === 'home';
     document.body.classList.toggle('live-home', on);
-    if (!on || app.introOpen) return;
-    const me = myInfo(), look = JSON.stringify(me);
-    let D = app.demo;
-    if (!D || D.look !== look || D.age > 75) {
-      const info = Sim.separateTeams([me, randOpp(app.team)]);
-      D = app.demo = { look, age: 0, acc: 0, info, venue: Sim.resolveVenue('random'), ai: [Sim.newAI(3, { dunk: 0.5 }), Sim.newAI(2, { dunk: 0.4 })], g: Sim.createGame({ duration: 9999, players: info, countdown: 0.05 }) };
-      R.resetFx();
-    }
-    D.age += dt; D.acc = Math.min(0.1, D.acc + dt); R.quiet = 2;
-    const fc = fxCtx();
-    while (D.acc >= DT && !(calm && D.age > 3)) { D.acc -= DT; D.ai.forEach((a, i) => Sim.aiStep(D.g, i, a, DT)); Sim.step(D.g, DT); const ev = D.g.ev; D.g.ev = []; for (const e of ev) R.onEvent(e, fc); }
-    R.fx.stop = 0;
-    const s = Sim.snapshot(D.g); s.cn = null; s.sp = null; s.ot = 0;
-    R.drawScene(canvas.getContext('2d'), { s, info: D.info, you: 0, venue: D.venue, demo: true, t }, dt);
-    R.quiet = 0;
+    if (on && !app.introOpen && window.Lobby) Lobby.draw(t, dt);
   }
   // -------------------------------------------------------------------- pausa
   function controlsHTML(backAct) {
@@ -1743,7 +1730,7 @@
       case 'emote': doEmote(+el.dataset.i); $('#emoteWheel').classList.add('hidden'); break;
       case 'fullscreen': toggleFullscreen(); break;
       case 'share-card': shareCard(el); break;
-      case 'quick-match': if (isNew()) firstMatch(); else quickMatch(); break;
+      case 'quick-match': if (isNew()) firstMatch(); else if (!(window.Lobby && Lobby.play())) quickMatch(); break;
       case 'online-match': quickMatch(); break;
       case 'sport-pick': { const sel = $('#localSport'); app.sport = el.dataset.sport; if (sel) { sel.value = app.sport; const dv = $('#localSportValue'), op = sel.options[sel.selectedIndex]; if (dv && op) dv.textContent = op.textContent.trim(); } saveProfile(); renderMenu(); break; }
       case 'search-cpu': searchToCpu(); break;
@@ -1894,7 +1881,7 @@
         }
       }
     } else if (app.screen === 'menu') {
-      drawDemo(dt, t);
+      drawHome(dt, t);
       const ccv = $('#careerCv'); if (ccv && ccv.offsetParent) drawCareerRival(ccv, t);
       if (Game.pass) Game.pass.draw(t);
       const pg = Game.pages[app.menuPage]; if (pg && pg.draw) pg.draw(t, dt);
@@ -1927,7 +1914,7 @@
   });
   document.addEventListener('pointerup', endDrag); document.addEventListener('pointercancel', endDrag);
   // Puente para las pantallas que viven en su propio archivo (liga, jefes, club, creador...).
-  const Game = window.Game = { onLeave: [() => { Courts.floorText = ''; }], app, $, esc, toast, api, send, R, showPanel, hidePanel, pv, powerArt, slots: { html: savedSlotsHTML, bar: slotBarHTML, draw: drawSavedSlots, store: storeSlot, action: slotAction }, startLocal, exitToMenu, setMenuPage, saveProfile, renderMenu, myInfo, firstMatch, giveGoalReward, randOpp, acts: {}, pages: {} };
+  const Game = window.Game = { onLeave: [() => { Courts.floorText = ''; }], app, $, esc, toast, api, send, R, showPanel, hidePanel, pv, powerArt, slots: { html: savedSlotsHTML, bar: slotBarHTML, draw: drawSavedSlots, store: storeSlot, action: slotAction }, startLocal, exitToMenu, setMenuPage, setMenuSubpage, isNew, saveProfile, renderMenu, myInfo, firstMatch, giveGoalReward, randOpp, acts: {}, pages: {} };
   // ------------------------------------------------------------------- inicio
   loadProfile();
   renderMenu();

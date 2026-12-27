@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="home.css?v=2">
 <link rel="stylesheet" href="scenes.css?v=2">
 <link rel="stylesheet" href="pass.css?v=3">
+<link rel="stylesheet" href="lobby.css?v=1">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,800;1,800&family=Barlow:wght@500;700&display=swap">
 </head>
 <body>
@@ -34,7 +35,7 @@
     </header>
 
     <nav class="menu-nav" aria-label="Secciones principales">
-      <button class="menu-nav-btn active" type="button" data-menu-page="play">🏀 Jugar</button>
+      <button class="menu-nav-btn active" type="button" data-menu-page="play">🏠 Inicio</button>
       <button class="menu-nav-btn" type="button" data-menu-page="modes">🎮 Modos</button>
       <button class="menu-nav-btn" type="button" data-menu-page="player">🛍️ Tienda</button>
       <button class="menu-nav-btn" type="button" data-menu-page="pass">🏆 Premios<i class="pass-dot hidden" id="passDot"></i></button>
@@ -42,19 +43,44 @@
 
     <main class="menu-pages">
       <section class="menu-page" data-menu-section="play">
-        <div class="hero" id="homeCard">
-          <span class="hero-kicker" id="onlineNow">⚪ Conectando…</span>
-          <h2 class="hero-name" id="homeName">JUGADOR</h2>
-          <button type="button" class="home-title" id="homeTitle" data-act="home-title"></button>
-          <p class="hero-tag" id="homeTag">Partidos de un minuto. Gana quien meta más.</p>
-          <div class="sport-pick" id="sportPick" role="group" aria-label="Deporte"><button type="button" data-act="sport-pick" data-sport="basketball">🏀 Baloncesto</button><button type="button" data-act="sport-pick" data-sport="football">⚽ Fútbol</button></div>
-          <button class="hero-play" type="button" data-act="quick-match">JUGAR<small id="playSub">Contra otra persona conectada</small></button>
-          <div class="hero-row two">
-            <button class="btn" type="button" data-menu-subpage="online">Con amigos</button>
-            <button class="btn" type="button" data-act="intro-open">¿Cómo se juega?</button>
-          </div>
-          <div class="home-hint hidden" id="homeHint"></div>
+        <div class="lobby" id="homeCard">
+          <canvas id="lbSky" aria-hidden="true"></canvas><div class="lb-shade" aria-hidden="true"></div>
+          <canvas id="lbHero" tabindex="0" role="img" aria-label="Tu jugador en 3D: arrastra para girarlo y tócalo para que haga un gesto"></canvas>
+          <div class="lb-load" id="lbLoad" role="status">Preparando a tu jugador…</div>
+          <header class="lb-top">
+            <div class="lb-me">
+              <button type="button" class="lb-id" data-act="lobby-me" aria-label="Ver tu ficha"><i class="lb-lv" id="lbLevel">0</i><span><h2 id="homeName">JUGADOR</h2><i class="lb-xp"><u></u></i><em id="lbXp"></em></span></button>
+              <button type="button" class="home-title" id="homeTitle" data-act="home-title"></button>
+            </div>
+            <p class="lb-logo" aria-hidden="true">HOOP<span>STARS</span></p>
+            <div class="lb-tools">
+              <button type="button" class="lb-coins" data-menu-page="player" aria-label="Tus monedas: ir a la tienda">🪙 <b id="lbCoins">0</b></button>
+              <div class="account-bar" id="lbAccount"></div>
+            </div>
+          </header>
+          <div class="lb-under"><span class="hero-kicker" id="onlineNow">⚪ Conectando…</span><button class="lb-help" type="button" data-act="intro-open">¿Cómo se juega?</button></div>
           <div class="home-stats" id="homeStats"></div>
+          <div class="home-hint hidden" id="homeHint"></div>
+          <nav class="lb-side left" aria-label="Aventuras">
+            <button type="button" class="lb-tile t-shop" data-menu-page="player"><canvas data-scene="shop-home" aria-hidden="true"></canvas><span><b>Tienda</b><small>Viste a tu jugador</small></span></button>
+            <button type="button" class="lb-tile t-event extra" data-act="lobby-event"><canvas data-scene="free" aria-hidden="true"></canvas><span><b>Evento de hoy</b><small id="lbEvent"></small></span></button>
+            <button type="button" class="lb-tile t-season extra" data-menu-page="pass"><canvas id="lbWorld" aria-hidden="true"></canvas><span><b>Temporada</b><small id="lbDays"></small></span></button>
+            <button type="button" class="lb-tile t-career" data-menu-page="career"><canvas data-scene="career" aria-hidden="true"></canvas><span><b>Modo carrera</b><small>Del barrio a la cima</small></span></button>
+            <button type="button" class="lb-tile t-boss extra" data-menu-page="bosses"><canvas data-scene="bosses" aria-hidden="true"></canvas><span><b>Jefes</b><small>Diez rivales gigantes</small></span></button>
+          </nav>
+          <nav class="lb-side right" aria-label="Con otras personas">
+            <button type="button" class="lb-tile t-friends" data-menu-subpage="online"><canvas data-scene="friends" aria-hidden="true"></canvas><span><b>Amigos y grupo</b><small>Crea una sala o únete</small></span></button>
+            <button type="button" class="lb-tile t-club extra" data-menu-page="club"><canvas data-scene="club" aria-hidden="true"></canvas><span><b>Mi club</b><small>Funda tu equipo</small></span></button>
+            <button type="button" class="lb-tile t-league extra" data-menu-page="league"><canvas data-scene="league" aria-hidden="true"></canvas><span><b>Liga</b><small>Sube de puesto</small></span></button>
+            <button type="button" class="lb-tile t-goals extra" data-menu-page="goals"><canvas data-scene="goals" aria-hidden="true"></canvas><span><b>Retos</b><small id="lbGoals"></small></span></button>
+            <button type="button" class="lb-tile t-courts" data-menu-page="courts"><canvas data-scene="courts" aria-hidden="true"></canvas><span><b>Pistas</b><small>Dibuja la tuya</small></span></button>
+          </nav>
+          <div class="lb-plate"><canvas id="lbTag" aria-hidden="true"></canvas><button type="button" class="lb-look" data-act="lobby-look">👕 Personalizar</button><small class="lb-turn">Arrastra para girar</small></div>
+          <div class="lb-bottom">
+            <div class="lb-passbox"><button type="button" class="lb-pass" data-menu-page="pass"><i class="lb-gifts hidden" id="lbGifts"></i><b>HOOP PASS</b><em id="lbSeason"></em><i class="lb-xp"><u></u></i><small id="lbPassLevel"></small></button><button type="button" class="lb-plus" data-act="plus">🔒 Plus</button></div>
+            <div class="lb-modebox"><div class="sport-pick" id="sportPick" role="group" aria-label="Deporte"><button type="button" data-act="sport-pick" data-sport="basketball">🏀 Baloncesto</button><button type="button" data-act="sport-pick" data-sport="football">⚽ Fútbol</button></div><button type="button" class="lb-mode" data-act="lobby-modes"><small>MODO DE JUEGO</small><b id="lbMode">Partido online</b></button></div>
+            <button class="hero-play" type="button" data-act="quick-match">JUGAR<small id="playSub">Contra otra persona conectada</small></button>
+          </div>
         </div>
         <section class="menu-subpage hidden" data-menu-subsection="local">
           <button class="back-link" type="button" data-menu-page="modes">← Modos</button>
@@ -72,7 +98,7 @@
           <p class="local-mode-hint" id="localModeHint">Partido individual contra la CPU.</p>
         </section>
         <section class="menu-subpage hidden" data-menu-subsection="online">
-          <button class="back-link" type="button" data-menu-subpage="home">← Volver a Jugar</button>
+          <button class="back-link" type="button" data-menu-subpage="home">← Volver al inicio</button>
           <div class="page-heading"><span>JUEGA CON AMIGOS</span><h2>Party</h2><p>Crea una party o entra con un código de invitación.</p></div>
           <div class="online-actions">
             <article class="mode-option"><div><b>Crear party</b><small>Abre una sala e invita a tus amigos.</small></div><button class="btn primary" data-act="party-create">Crear party</button></article>
@@ -291,7 +317,7 @@
 <script src="xmas.js"></script>
 <script src="icons.js?v=4"></script>
 <script src="card.js?v=1"></script>
-<script src="client.js?v=plus-1"></script>
+<script src="client.js?v=lobby-1"></script>
 <script src="scenes.js?v=2"></script>
 <script src="shop-ui.js?v=4"></script>
 <script src="pass-ui.js?v=3"></script>
@@ -305,5 +331,9 @@
 <script src="maker-ui.js?v=2"></script>
 <script src="club-ui.js?v=2"></script>
 <script src="intro.js?v=1"></script>
+<script src="sculpt.js?v=1"></script>
+<script src="figures.js?v=1"></script>
+<script src="hero3d.js?v=1"></script>
+<script src="lobby.js?v=1"></script>
 </body>
 </html>
