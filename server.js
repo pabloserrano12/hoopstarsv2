@@ -635,17 +635,20 @@ setInterval(() => {
       try { m.engine.step(m.g, DT); } catch (e) { close(m, e.stack); continue; }
       if (m.g.phase === 'over' && m.g.overT > (m.g.cine ? m.g.cine.d + 0.8 : 2.5)) endMatch(m, m.g.winner, false);
     }
-    if (tick % 2 === 0) broadcastSnaps();
+    broadcastSnaps();
   }
 }, 8);
 
+// Cada partido manda su fotograma en un instante distinto, para no dar tirones. Con muchos a la vez, 20 por segundo en vez de 30.
 function broadcastSnaps() {
+  const every = matches.size > 5 ? 3 : 2;
   for (const m of matches.values()) {
-    if (m.ended) continue;
+    if (m.ended || (tick + m.id) % every) continue;
+    const k = Math.min(6, tick - (m.sent || tick - every)); m.sent = tick;
     let str;
     try {
       for (const e of m.g.ev) Sim.tally(m.stats, e, m.info);
-      const s = m.engine.snapshot(m.g); s.t2 = 's'; str = JSON.stringify({ t: 'snap', mid: m.id, s });
+      const s = m.engine.snapshot(m.g); s.t2 = 's'; str = JSON.stringify({ t: 'snap', mid: m.id, k, s });
     } catch (e) { close(m, e.stack); continue; }
     for (const c of m.conns) if (c && c.alive && c.match === m) c.sendSnap(str);
     for (const c of m.specs) c.sendSnap(str);

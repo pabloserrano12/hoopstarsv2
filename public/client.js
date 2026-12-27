@@ -999,9 +999,9 @@
     if (app.mode !== 'online' || !app.match || m.mid !== app.match.mid) return;
     const s = m.s;
     const fc = fxCtx();
-    if (app.tracker) app.tracker.frame(s.p[app.you], s.b.h >= 0 && s.b.h !== app.you, 1 / 30);
+    if (app.tracker) app.tracker.frame(s.p[app.you], s.b.h >= 0 && s.b.h !== app.you, (m.k || 2) / 60);
     for (const e of s.ev) { if (app.tracker) app.tracker.event(e, s.p[app.you].x, app.you, (p) => p === app.you); recordShopEvent(e); playEvent(e, app.sport, fc); }
-    if (s.ph !== 'countdown') Replay.record(app.rec, 1 / 30, s.ev, () => s);
+    if (s.ph !== 'countdown') Replay.record(app.rec, (m.k || 2) / 60, s.ev, () => s);
     app.snap = s;
     if (!app.disp) app.disp = JSON.parse(JSON.stringify(s));
   }
