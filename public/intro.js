@@ -1,7 +1,7 @@
 /* Intro para quien entra por primera vez: cuatro pantallas cortas con jugadas animadas. Se puede saltar en cualquier momento. */
 (function () {
   'use strict';
-  const { app, $, esc, R } = Game, { W, H, FLOOR } = Sim, NOTE = 'Usa un apodo, no tu nombre real. El creador del juego ve tu apodo, tu país y cuándo juegas.';
+  const { app, $, esc, R } = Game, { W, H, FLOOR } = Sim, NOTE = 'Usa un apodo, no tu nombre real.';
   const touch = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches), noName = () => /^Jugador\d*$/.test(app.name || 'Jugador');
   const cap = (k, t) => (touch ? '<b class="in-key">' + t + '</b>' : k.split(' ').map((x) => '<kbd class="in-key">' + x + '</kbd>').join(' '));
   const RULES = [[cap('← →', 'Mando'), 'Muévete por la pista'], [cap('↑', 'TIRO'), 'Mantén para tirar y suelta en lo verde'], [cap('X', 'ROBAR'), 'Quítale el balón al rival']];

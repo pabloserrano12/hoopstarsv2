@@ -531,7 +531,7 @@
     box.innerHTML = !state ? '' : '<button class="hint-close" type="button" data-act="hint-close" aria-label="Cerrar">✕</button>' +
       (noName ? '<b>👋 ¿Cómo te llamas?</b><form id="hintForm"><input id="hintName" maxlength="14" placeholder="Tu apodo" autocomplete="off" aria-label="Tu apodo"><button class="btn small primary" type="submit">Guardar</button></form>' : '') +
       (noAccount ? '<b>' + (noName ? 'Y no pierdas tu progreso' : '💾 No pierdas tu progreso') + '</b><div class="hint-row"><button class="btn small" type="button" data-act="account-login">Iniciar sesión</button><button class="btn small" type="button" data-act="account-register">Crear cuenta</button></div>' : '') +
-      '<small>Usa un apodo, no tu nombre real. El creador del juego ve tu apodo, tu país y cuándo juegas.</small>';
+      '<small>Usa un apodo, no tu nombre real.</small>';
   }
   $('#homeHint').addEventListener('submit', (e) => {
     e.preventDefault();
