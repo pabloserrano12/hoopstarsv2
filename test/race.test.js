@@ -9,6 +9,17 @@ async function server(t) {
   t.after(() => { child.kill(); fs.rmSync(dir, { recursive: true, force: true }); });
   await new Promise((ok) => child.stdout.once('data', ok)); return port;
 }
+test('enlaces por deporte y archivos que el navegador puede guardar', async (t) => {
+  const web = 'http://127.0.0.1:' + (await server(t)), get = (u, o) => fetch(web + u, o), html = await (await get('/')).text();
+  const refs = [...html.matchAll(/([\w-]+\.(?:js|css))\?v=([\w-]+)/g)]; assert.ok(refs.length > 40); assert.ok(refs.every((r) => /^[0-9a-f]{10}$/.test(r[2])));
+  for (const r of refs) { const a = await get('/' + r[0]); assert.equal(a.status, 200, r[0]); assert.match(a.headers.get('cache-control'), /immutable/, r[0]); await a.arrayBuffer(); }
+  for (const u of ['/client.js', '/client.js?v=vieja', '/']) { const a = await get(u); assert.equal(a.headers.get('cache-control'), 'no-cache', u); await a.arrayBuffer(); }
+  assert.ok(!/<script src="race-(gl|mesh)/.test(html)); assert.match(html, /name="race-src" content="race-mesh/);
+  for (const [u, title] of [['/baloncesto', 'Baloncesto'], ['/futbol', 'Fútbol'], ['/f%C3%BAtbol', 'Fútbol'], ['/Carreras', 'Carreras de coches']]) { const a = await get(u); assert.equal(a.status, 200, u); assert.ok((await a.text()).includes('<title>' + title + ' · HoopStars'), u); }
+  const slash = await get('/carreras/?claude', { redirect: 'manual' }); assert.equal(slash.status, 302); assert.equal(slash.headers.get('location'), '/carreras?claude');
+  const tag = (await get('/')).headers.get('etag'); assert.equal((await get('/', { headers: { 'If-None-Match': tag } })).status, 304);
+  for (const u of ['/games', '/%', '/..%2fserver.js']) assert.ok((await get(u)).status >= 400, u);
+});
 async function group(port, n) {
   const all = await Promise.all(Array.from({ length: n }, () => client(port)));
   all.forEach((c, i) => c.send({ t: 'hello', name: 'J' + i })); all[0].send({ t: 'party_create' });

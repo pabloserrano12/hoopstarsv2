@@ -23,6 +23,25 @@ const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : pat
 const accounts = createAccounts({ dataDir: DATA_DIR });
 
 // ------------------------------------------------------------------ HTTP
+// La versión (?v=) de cada archivo sale de su contenido y la pone el servidor: el navegador puede guardarlo para siempre,
+// porque si el archivo cambia también cambia su dirección.
+const marks = new Map(), digest = (data) => crypto.createHash('sha1').update(data).digest('hex').slice(0, 10);
+function mark(name) {
+  try {
+    const st = fs.statSync(path.join(PUBLIC, name)), was = marks.get(name); if (was && was.at === st.mtimeMs && was.size === st.size) return was.v;
+    const v = digest(fs.readFileSync(path.join(PUBLIC, name))); marks.set(name, { at: st.mtimeMs, size: st.size, v }); return v;
+  } catch (e) { return ''; }
+}
+// Enlaces directos a un deporte: es la misma página, que se abre con ese deporte elegido.
+const LINKS = { '/baloncesto': 'Baloncesto', '/futbol': 'Fútbol', '/fútbol': 'Fútbol', '/carreras': 'Carreras de coches', '/coches': 'Carreras de coches' };
+function home(req, res, sport) {
+  let html; try { html = fs.readFileSync(path.join(PUBLIC, 'index.html'), 'utf8'); } catch (e) { res.writeHead(500); res.end('500'); return; }
+  html = html.replace(/([\w-]+\.(?:js|css))\?v=[\w-]*/g, (all, name) => { const v = mark(name); return v ? name + '?v=' + v : all; });
+  if (sport) html = html.replace(/(<title>|og:title" content=")/g, '$1' + sport + ' · ');
+  const etag = 'W/"' + digest(html) + '"', head = { 'Content-Type': MIME['.html'], 'Cache-Control': 'no-cache', ETag: etag };
+  if (req.headers['if-none-match'] === etag) { res.writeHead(304, head); res.end(); return; }
+  res.writeHead(200, head); res.end(html);
+}
 const server = http.createServer((req, res) => {
   let url;
   try { url = decodeURIComponent((req.url || '/').split('?')[0]); } catch (e) { url = null; }
@@ -30,12 +49,18 @@ const server = http.createServer((req, res) => {
   if (url === null || url.includes('\0')) { res.writeHead(400); res.end('400'); return; }
   if (url === '/healthz') { res.writeHead(200, { 'Content-Type': 'text/plain' }); res.end('ok'); return; }
   if (accounts.handle(req, res, url)) return;
-  let file = path.normalize(path.join(PUBLIC, url === '/' ? 'index.html' : url));
+  const link = url.toLowerCase().normalize('NFC').replace(/(.)\/$/, '$1');
+  if (link === '/' || link === '/index.html' || LINKS[link]) {
+    if (link !== '/' && url.endsWith('/')) { const q = req.url.indexOf('?'); res.writeHead(302, { Location: encodeURI(link) + (q < 0 ? '' : req.url.slice(q)) }); res.end(); return; } // con la barra final fallarían los archivos
+    return home(req, res, LINKS[link]);
+  }
+  const file = path.normalize(path.join(PUBLIC, url));
   if (!file.startsWith(PUBLIC)) { res.writeHead(403); res.end('403'); return; }
   // Si el navegador ya tiene la última versión, no se vuelve a mandar.
   fs.stat(file, (err, st) => {
     if (err || !st.isFile()) { res.writeHead(404); res.end('404'); return; }
     const etag = 'W/"' + st.size.toString(36) + '-' + Math.round(st.mtimeMs).toString(36) + '"', head = { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache', ETag: etag };
+    const v = (/[?&]v=([\w-]+)/.exec(req.url) || [])[1]; if (v && v === mark(path.relative(PUBLIC, file))) head['Cache-Control'] = 'public, max-age=31536000, immutable';
     if (req.headers['if-none-match'] === etag) { res.writeHead(304, head); res.end(); return; }
     fs.readFile(file, (bad, data) => { if (bad) { res.writeHead(404); res.end('404'); return; } res.writeHead(200, head); res.end(data); });
   });

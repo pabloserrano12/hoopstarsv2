@@ -78,6 +78,8 @@
 
   // ---------------------------------------------------------------- estado
   const SPORTS = ['basketball', 'football', 'race'], sportOf = (v) => (SPORTS.includes(v) ? v : 'basketball');
+  // Enlaces directos: /baloncesto, /futbol y /carreras abren el juego con ese deporte.
+  let linkSport = { baloncesto: 'basketball', futbol: 'football', 'fútbol': 'football', carreras: 'race', coches: 'race' }[(() => { try { return decodeURIComponent(location.pathname).normalize('NFC').toLowerCase().slice(1); } catch (e) { return ''; } })()] || '';
   const app = {
     name: '', char: 0, team: 0, sport: 'basketball', buildMode: 'preset', build: Sim.normalizeBuild(), animations: Sim.normalizeAnimations(),
     ws: null, myId: null, party: null, screen: 'menu', mode: null,
@@ -214,7 +216,7 @@
   function applyAccountProfile(profile) {
     if (!profile || typeof profile !== 'object') return;
     app.name = String(profile.name || app.account.username || 'Jugador').slice(0, 14);
-    app.sport = sportOf(profile.sport);
+    app.sport = linkSport || sportOf(profile.sport); linkSport = '';
     app.char = ((profile.char | 0) % CHARS.length + CHARS.length) % CHARS.length;
     app.team = ((profile.team | 0) % TEAMS.length + TEAMS.length) % TEAMS.length;
     app.buildMode = profile.buildMode === 'custom' ? 'custom' : 'preset';
@@ -1967,6 +1969,7 @@
   const Game = window.Game = { onLeave: [() => { Courts.floorText = ''; }], app, $, esc, toast, api, send, R, showScreen, showPanel, hidePanel, pv, powerArt, slots: { html: savedSlotsHTML, bar: slotBarHTML, draw: drawSavedSlots, store: storeSlot, action: slotAction }, startLocal, exitToMenu, setMenuPage, setMenuSubpage, isNew, saveProfile, renderMenu, myInfo, rewardMatch, tourney: () => app.lt, ltAfterRace, firstMatch, giveGoalReward, randOpp, acts: {}, pages: {} };
   // ------------------------------------------------------------------- inicio
   loadProfile();
+  if (linkSport) { app.sport = linkSport; history.replaceState(null, '', '/' + location.search); }
   renderMenu();
   restoreAccount();
   fit();

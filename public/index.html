@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="theme-color" content="#0e1230">
 <title>HoopStars V2</title>
+<meta name="description" content="Baloncesto, fútbol y carreras de coches con tus amigos, gratis y en el navegador.">
+<meta property="og:title" content="HoopStars V2">
+<meta property="og:description" content="Baloncesto, fútbol y carreras de coches con tus amigos, gratis y en el navegador.">
+<!-- El servidor cambia cada ?v= por la versión real del archivo. Los de race-src se descargan al ir a las carreras o al garaje. -->
+<meta name="race-src" content="race-mesh.js?v=1 race-gl.js?v=1">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css?v=sala-2">
 <link rel="stylesheet" href="modes.css?v=6">
@@ -14,7 +19,7 @@
 <link rel="stylesheet" href="pass.css?v=3">
 <link rel="stylesheet" href="lobby.css?v=6">
 <link rel="stylesheet" href="race.css?v=1">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,800;1,800&family=Barlow:wght@500;700&display=swap">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,800;1,800&family=Barlow:wght@500;700&display=swap">
 </head>
 <body>
 <canvas id="bgCv" aria-hidden="true"></canvas>
@@ -312,8 +317,6 @@
 <script src="intro.js?v=2"></script>
 <script src="lineup.js?v=2"></script>
 <script src="venue.js?v=carreras-1"></script>
-<script src="race-mesh.js?v=1"></script>
-<script src="race-gl.js?v=1"></script>
 <script src="race-ui.js?v=1"></script>
 <script src="lobby.js?v=6"></script>
 </body>

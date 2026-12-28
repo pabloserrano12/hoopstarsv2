@@ -9,20 +9,28 @@
 
   // ------------------------------------------------ motor gráfico: uno solo, compartido con la tienda
   const glCv = document.createElement('canvas'); glCv.id = 'raceGl'; let G = null, ok = null, top = isTouch ? 1 : 2, was = store('raceauto') || {}, auto = Number.isInteger(was.q) ? clamp(was.q, 0, top) : top, res = was.q === auto && was.r >= 0.7 && was.r <= 1 ? was.r : 1, good = 0;
-  const can = () => (ok == null ? (ok = !!window.RaceGL && RaceGL.supported()) : ok);
+  // El motor y los circuitos se descargan la primera vez que hacen falta, no al abrir el juego.
+  let coming = null;
+  const fetchJs = (src) => new Promise((yes, no) => { const s = document.createElement('script'); s.src = src; s.onload = yes; s.onerror = () => { s.remove(); no(new Error(src)); }; document.head.appendChild(s); });
+  function load() {
+    if (!coming) { coming = document.querySelector('meta[name="race-src"]').content.split(' ').reduce((p, src) => p.then(() => fetchJs(src)), Promise.resolve()); coming.then(() => document.dispatchEvent(new Event('race-ready')), () => { setTimeout(() => { coming = null; }, 3000); }); }
+    return coming;
+  }
+  const can = () => (ok == null ? (window.RaceGL ? (ok = RaceGL.supported()) : true) : ok);
   const level = () => { const q = store('raceq'); return Number.isInteger(q) && q >= 0 ? q : auto; };
-  function engine() { if (G) return G; if (!can()) return null; try { G = RaceGL.create(glCv); } catch (e) { console.error(e); G = null; } if (!G) { ok = false; return null; } G.quality(level()); return G; }
-  // Coche en el garaje: `cv` es un lienzo normal al que se copia.
+  function engine() { if (G) return G; if (!window.RaceGL) { load(); return null; } if (!can()) return null; try { G = RaceGL.create(glCv); } catch (e) { console.error(e); G = null; } if (!G) { ok = false; return null; } G.quality(level()); return G; }
+  // Coche en el garaje: `cv` es un lienzo normal al que se copia. Mientras llega el motor se ve el coche de perfil (y devuelve false).
   let shot = '';
   function studio(cv, look, yaw, thumb) {
-    const g = engine(), x = cv.getContext('2d'); x.clearRect(0, 0, cv.width, cv.height); if (!g || S) { x.fillStyle = look.paint; x.fillRect(cv.width * 0.2, cv.height * 0.4, cv.width * 0.6, cv.height * 0.2); return; }
+    const g = engine(), x = cv.getContext('2d'); x.clearRect(0, 0, cv.width, cv.height); if (!g || S) { const k = cv.width / 300; x.save(); x.translate(cv.width / 2, cv.height / 2); x.scale(k, k); side(x, look, 0); x.restore(); return false; }
     if (shot !== 'studio') { g.quality(isTouch ? 1 : 2); g.world('studio', false); shot = 'studio'; } g.size(cv.width, cv.height); const far = thumb ? 7.4 : 8.1, me = { x: 0, y: 0, z: 0, h: yaw, look, steer: 0.25 };
-    g.render({ cam: { p: [0, thumb ? 2.3 : 2.4, far], t: [0, thumb ? 0.55 : 0.75, 0], fov: thumb ? 0.62 : 0.8 * Math.max(1, cv.height / cv.width / 1.39) }, cars: [me], me, t: performance.now() / 1000, dt: 0, plane: 0 }); x.drawImage(glCv, 0, 0, cv.width, cv.height);
+    g.render({ cam: { p: [0, thumb ? 2.3 : 2.4, far], t: [0, thumb ? 0.55 : 0.75, 0], fov: thumb ? 0.62 : 0.8 * Math.max(1, cv.height / cv.width / 1.39) }, cars: [me], me, t: performance.now() / 1000, dt: 0, plane: 0 }); x.drawImage(glCv, 0, 0, cv.width, cv.height); return true;
   }
 
   // El coche de perfil, para la portada y las tarjetas: centro en (0,0), 240 de ancho, ruedas apoyadas en y = 51.
   const SIDE = { gt: [-70, -46, 28, 56], rally: [-96, -52, 26, 50], muscle: [-62, -42, 26, 44], retro: [-66, -50, 22, 48], hyper: [-60, -36, 34, 72] };
   function side(x, L, turn) {
+    if (!window.RaceGL && !coming && app.sport === 'race') load(); // ya ha elegido coches: que esté listo al pulsar JUGAR
     const [a, top, b, nose] = SIDE[L.body] || SIDE.gt, oval = (y, w, h, c) => { x.fillStyle = c; x.beginPath(); x.ellipse(0, y, w, h, 0, 0, PI * 2); x.fill(); }; oval(50, 122, 8, 'rgba(4,8,30,.5)'); if (L.glow) { x.globalAlpha = 0.65; oval(47, 112, 10, L.glow); x.globalAlpha = 1; }
     const roof = () => { x.beginPath(); x.moveTo(a - 26, -9); x.quadraticCurveTo(a + 4, top, a + 42, top); x.quadraticCurveTo(b, top + 1, nose, -9); x.closePath(); }, body = () => { x.beginPath(); x.moveTo(-117, 32); x.quadraticCurveTo(-122, 2, -106, -9); x.lineTo(nose, -11); x.quadraticCurveTo(108, -6, 118, 18); x.lineTo(115, 34); x.closePath(); };
     if (L.wing !== 'none') { x.fillStyle = L.paint2; const h = { lip: 7, wing: 24, fin: 20, double: 32 }[L.wing] || 16; if (L.wing === 'fin') { x.beginPath(); x.moveTo(-60, -8); x.lineTo(-104, -9 - h); x.lineTo(-114, -9 - h); x.lineTo(-106, -8); x.fill(); } else { x.fillRect(-103, -8 - h, 5, h + 4); x.fillRect(-120, -12 - h, 34, 6); if (L.wing === 'double') x.fillRect(-116, -26, 28, 5); } }
@@ -51,13 +59,13 @@
   let S = null, map2d = null; const keys = {}, touch = {}; let hud = {};
   const put = (id, v) => { if (hud[id] !== v) { hud[id] = v; $('#' + id).textContent = v; } }, show = (id, on) => $('#' + id).classList.toggle('hidden', !on);
   const pickMap = (m) => (Cars.MAPS[m] ? m : Cars.MAP_IDS[floor(Math.random() * Cars.MAP_IDS.length)]), pickRain = (sky, m) => sky === 'rain' || (sky !== 'dry' && Math.random() < Cars.MAPS[m].rain);
-  function open(s) {
-    if (!can()) { toast('Este navegador no puede mostrar las carreras en 3D. Prueba con otro o actualízalo.'); if (s.online) send({ t: s.you < 0 ? 'unspectate' : 'leave_match' }); if (app.screen !== 'menu') Game.exitToMenu(); else { app.mode = null; app.match = null; } return; }
+  function open(s, lost) {
+    if (lost || !can()) { toast(lost ? 'No se ha podido descargar la carrera. Mira tu conexión y prueba otra vez.' : 'Este navegador no puede mostrar las carreras en 3D. Prueba con otro o actualízalo.'); if (s.online) send({ t: s.you < 0 ? 'unspectate' : 'leave_match' }); if (app.screen !== 'menu') Game.exitToMenu(); else { app.mode = null; app.match = null; } return; }
     stop(); S = s; hud = {}; S.acc = 0; S.camYaw = null; S.last = []; S.msgT = 0; S.shake = 0; S.cam = store('racecam') | 0; for (const k in keys) keys[k] = false; for (const k in touch) touch[k] = false;
     app.paused = false; app.ended = false; app.local = null; Game.showScreen('race'); root.classList.toggle('spec', s.you < 0); root.classList.toggle('free', !!s.free); $('#raceView').prepend(glCv);
     show('rcLoad', true); show('rcTouch', isTouch && s.you >= 0); show('rcMsg', false); $('#rcLights').className = ''; $('#rcName').textContent = Cars.MAPS[s.g.map].name; $('#rcSky').textContent = s.g.wet ? 'Con lluvia: frena un poco antes' : Cars.MAPS[s.g.map].text;
     show('rcHelp', !s.free && s.you >= 0 && (store('raceseen') | 0) < 3); if (s.you >= 0) store('raceseen', (store('raceseen') | 0) + 1); drawMap();
-    const mine = S; requestAnimationFrame(() => setTimeout(() => { if (S !== mine) return; const g = engine(); if (!g) { ok = false; return open(s); } g.quality(level()); g.world(s.g.map, s.g.wet); shot = s.g.map; S.ready = true; resize(); Snd.start(); show('rcLoad', false); }, 40));
+    const mine = S; load().then(() => requestAnimationFrame(() => setTimeout(() => { if (S !== mine) return; const g = engine(); if (!g) { ok = false; return open(s); } g.quality(level()); g.world(s.g.map, s.g.wet); shot = s.g.map; S.ready = true; resize(); Snd.start(); show('rcLoad', false); }, 40)), () => { if (S === mine) open(s, true); });
   }
   function stop() { Snd.stop(); S = null; }
   Game.onLeave.push(stop);
@@ -208,6 +216,7 @@
   // ------------------------------------------------ elegir circuito
   const seg = (k, now, opts) => '<div class="seg">' + opts.map(([v, l]) => '<button type="button" class="' + (now === v ? 'on' : '') + '" data-rc="' + k + '" data-val="' + v + '" aria-pressed="' + (now === v) + '">' + l + '</button>').join('') + '</div>';
   function setup(free) {
+    load().catch(() => {}); // al pulsar «¡A correr!» se volverá a intentar
     if (free != null) cfg.free = !!free; const f = cfg.free, maps = [['random', 'Sorpresa', 'Uno al azar'], ...Cars.MAP_IDS.map((id) => [id, Cars.MAPS[id].name, Cars.MAPS[id].text])];
     Game.showPanel('<div class="panel rc-setup"><h2>' + (f ? 'Entrenar' : 'Contra la máquina') + '</h2><div class="rc-maps">' + maps.map(([id, n, s]) => '<button type="button" class="m-' + id + (cfg.map === id ? ' on' : '') + '" data-rc="map" data-val="' + id + '" aria-pressed="' + (cfg.map === id) + '">' + outline(id) + '<b>' + n + '</b><small>' + s + '</small></button>').join('') + '</div>' +
       (f ? '' : '<div class="rc-row"><span>Rivales</span>' + seg('rivals', cfg.rivals, [1, 2, 3, 4, 5, 6, 7].map((n) => [n, n])) + '</div><div class="rc-row"><span>Dificultad</span>' + seg('diff', cfg.diff, [[1, 'Fácil'], [2, 'Normal'], [3, 'Difícil']]) + '</div><div class="rc-row"><span>Vueltas</span>' + seg('laps', cfg.laps, [[1, '1'], [2, '2'], [3, '3'], [5, '5']]) + '</div>') + '<div class="rc-row"><span>Tiempo</span>' + seg('sky', cfg.sky, [['random', 'Al azar'], ['dry', 'Seco'], ['rain', 'Lluvia']]) + '</div>' +
