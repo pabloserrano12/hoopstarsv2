@@ -119,7 +119,7 @@ function createVisits({ store, dayOf, allow, grace = GRACE }) {
     const kind = KINDS.includes(m.k) ? m.k : 'cpu', v = c.visit, jobs = [bump(v, 'k:' + kind)];
     if (kind !== 'training') {
       v.matches++;
-      jobs.push(bump(v, 'matches'), bump(v, 'g:' + (m.g === 'football' ? 'football' : 'basketball')));
+      jobs.push(bump(v, 'matches'), bump(v, 'g:' + (m.g === 'football' || m.g === 'race' ? m.g : 'basketball')));
       if (typeof m.x === 'string' && Object.prototype.hasOwnProperty.call(Sim.MODES, m.x)) jobs.push(bump(v, 'x:' + m.x));
     }
     Promise.all(jobs).catch(oops);

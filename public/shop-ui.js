@@ -8,6 +8,7 @@
   const coins = (n) => Math.round(n).toLocaleString('es') + ' 🪙', has = (it) => Shop.has(me(), it), look = () => app.customization;
   const SWATCHES = ['#ff4d4d', '#ff8a1a', '#ffd34d', '#4be07a', '#36c9ff', '#4d6bff', '#b67cff', '#ff5fb0', '#ffffff', '#1b1f3a'];
   const CALLS = { two: 'Canasta de 2', three: 'Triple', dunk: 'Mate', block: 'Tapón' };
+  const isCar = (it) => !!it && it.cat.startsWith('car'), CARS = Object.keys(Shop.CATS).filter((k) => k.startsWith('car'));
   let sec = 'home', cat = '', call = 'two', tryOn = null, prev = '';
 
   // ---------------------------------------------------------------- poner y quitar
@@ -45,6 +46,7 @@
   const thumbs = new Map(), CROP = { hat: [83, 24, 200], hair: [98, 78, 170], haircolor: [98, 78, 170], faces: [122, 112, 124], skin: [98, 84, 170], characters: [98, 84, 170], uniforms: [98, 176, 170], arm: [75, 170, 220], back: [30, 95, 280], shorts: [106, 256, 150], socks: [102, 332, 152], shoes: [118, 346, 146], colors: [75, 170, 210] };
   function paint(cv) {
     const it = Shop.BY_KEY[cv.dataset.art]; if (!it) return;
+    if (isCar(it)) { const c = Shop.carLook(lookWith([it]).cust), k = JSON.stringify(c); let im = thumbs.get(k); if (!im) { im = document.createElement('canvas'); im.width = im.height = 260; Race.studio(im, c, it.cat === 'carWing' ? 2.5 : it.cat === 'carWheels' || it.cat === 'carRim' ? 1.35 : 0.75, true); thumbs.set(k, im); } const g = cv.getContext('2d'); g.drawImage(im, 0, 0, cv.width, cv.height); return; }
     const x = cv.getContext('2d'), S = cv.width, crop = CROP[it.cat], base = JSON.parse(JSON.stringify(look())), t = 1;
     delete base[Shop.CATS[it.cat].slot]; delete base.calls; delete base.stands;
     const key = it.key + (crop || it.cat === 'celebration' ? JSON.stringify(base) + app.char + app.team : it.cat === 'ink' || it.cat === 'frame' ? app.name : '');
@@ -150,8 +152,8 @@
     if (cat === 'form:saved') return Game.slots.html();
     const chips = '<div class="sh-chips" role="group">' + s.cats.map((x) => '<button type="button" class="' + (x === cat ? 'on' : '') + '" data-cat="' + x + '">' + nameOf(x) + '</button>').join('') + '</div>';
     const fx = cat === 'effects' ? '<canvas id="fxPv" width="480" height="150"></canvas><div class="editor-field">Color del efecto' + swatches('data-fx-color', look().fxColor, '<button type="button" class="swatch team' + (!look().fxColor ? ' on' : '') + '" data-fx-color="">Auto</button>') + '</div>' : '';
-    const note = { characters: 'Cada personaje juega distinto. Los de temporada salen en el Hoop Pass y traen su propia cara.', specials: 'Llena la barra SUPER en el partido y lánzalo. Todos son gratis.', title: 'Sale encima de tu nombre en los partidos.', court: 'Lo ven todos en la pista cuando juegas tú.', effects: 'Sale en el aro cuando metes una canasta.', pet: 'Te acompaña al borde de la pista.' }[cat];
-    return '<div class="hub-panel sh-panel">' + chips + (note ? '<p class="hint">' + note + '</p>' : '') + (cat === 'form:team' ? teamHTML() : cat === 'form:stands' ? standsHTML() : cat === 'calls' ? callsHTML() : cat === 'builds' ? buildHTML() : fx + catalog(cat)) + '</div>';
+    const note = { characters: 'Cada personaje juega distinto. Los de temporada salen en el Hoop Pass y traen su propia cara.', specials: 'Llena la barra SUPER en el partido y lánzalo. Todos son gratis.', title: 'Sale encima de tu nombre en los partidos.', court: 'Lo ven todos en la pista cuando juegas tú.', effects: 'Sale en el aro cuando metes una canasta.', pet: 'Te acompaña al borde de la pista.', carBody: 'Solo cambia el aspecto: todos los coches corren lo mismo.', carGlow: 'Luz de neón debajo del coche. De noche se ve muchísimo.' }[cat];
+    return '<div class="hub-panel sh-panel">' + chips + (note ? '<p class="hint">' + note + '</p>' : '') + (s.id === 'garage' ? '<button type="button" class="btn small ghost" data-shuffle>🔀 Mezclar con lo que tengo</button>' : '') + (cat === 'form:team' ? teamHTML() : cat === 'form:stands' ? standsHTML() : cat === 'calls' ? callsHTML() : cat === 'builds' ? buildHTML() : fx + catalog(cat)) + '</div>';
   }
   function barHTML() {
     if (!tryOn) return '';
@@ -163,7 +165,7 @@
     return name + buy(Shop.price(it, d), it.price) + '<button type="button" class="btn ghost sh-save" data-wish>' + (wish ? '✓ Ahorrando' : 'Ahorrar para esto') + '</button>' + X;
   }
   function wornHTML() {
-    const rows = ['title', 'uniforms', 'shorts', 'shoes', 'hair', 'faces', 'hat', 'back', 'ball', 'trail', 'pet', 'celebration', 'specials'].map((k) => { const it = Shop.items(k).find(isOn); return '<button type="button" data-goto="' + k + '"><span>' + Shop.CATS[k].one + '</span><b>' + (it ? esc(it.name) : '—') + '</b></button>'; });
+    const rows = (sec === 'garage' ? CARS : ['title', 'uniforms', 'shorts', 'shoes', 'hair', 'faces', 'hat', 'back', 'ball', 'trail', 'pet', 'celebration', 'specials']).map((k) => { const it = Shop.items(k).find(isOn); return '<button type="button" data-goto="' + k + '"><span>' + Shop.CATS[k].one + '</span><b>' + (it ? esc(it.name) : '—') + '</b></button>'; });
     return '<h3>Llevas puesto</h3><div class="sh-worn">' + rows.join('') + '</div>';
   }
   function render() {
@@ -182,7 +184,7 @@
   function paintAll() {
     if (window.Scenes) Scenes.refresh(hub);
     Game.slots.draw(); $$('canvas[data-art]', hub).forEach(paint);
-    $$('canvas[data-setart]', hub).forEach((cv) => { const L = lookWith(Shop.BUNDLES.find((b) => b.id === cv.dataset.setart).keys.map((k) => Shop.BY_KEY[k])); R.drawPreview(cv, L.char, app.team, 1, app.animations, L.cust, { angle: 0, k: 0.78 }); extras(cv, L.cust, 1, true); });
+    $$('canvas[data-setart]', hub).forEach((cv) => { const set = Shop.BUNDLES.find((b) => b.id === cv.dataset.setart).keys.map((k) => Shop.BY_KEY[k]); if (set.every(isCar)) return Race.studio(cv, Shop.carLook(lookWith(set).cust), 0.75); const L = lookWith(Shop.BUNDLES.find((b) => b.id === cv.dataset.setart).keys.map((k) => Shop.BY_KEY[k])); R.drawPreview(cv, L.char, app.team, 1, app.animations, L.cust, { angle: 0, k: 0.78 }); extras(cv, L.cust, 1, true); });
   }
   // Lo que no va pegado al cuerpo: nombre, mascota, balón con estela.
   function extras(cv, c, t, still) {
@@ -204,7 +206,9 @@
   }
   function draw(t) {
     if (!hub.offsetParent) return;
-    const L = show($('#prevCv'), trying(), t), c = L.cust;
+    const pc = $('#prevCv'), car = sec === 'garage' || (trying().length > 0 && trying().every(isCar)); if (hub.classList.contains('car') !== car) { hub.classList.toggle('car', car); pc.width = car ? 580 : 360; pc.height = car ? 1000 : 500; $('.player-preview-label', hub).textContent = car ? 'TU COCHE' : 'TU JUGADOR'; }
+    if (car) return Race.studio(pc, Shop.carLook(previewLook().cust), pv.angle + 0.4);
+    const L = show(pc, trying(), t), c = L.cust;
     const st = $('#standsPv'); if (st) R.drawStandsPreview(st, { team: app.team, name: app.name, customization: c }, t);
     const fx = $('#fxPv'); if (fx) R.drawEffectPreview(fx, L.pack, c.fxColor, t);
   }
@@ -225,7 +229,7 @@
   }
   function shuffle() {
     const c = look(), any = (l) => l[Math.floor(Math.random() * l.length)];
-    for (const k of ['hair', 'haircolor', 'faces', 'uniforms', 'shorts', 'shoes', 'colors', 'hat', 'socks', 'arm', 'back', 'ball', 'trail', 'pet']) { const l = Shop.items(k).filter(has), K = Shop.CATS[k]; if (K.off && (!l.length || Math.random() < 0.35)) c[K.slot] = ''; else if (l.length) c[K.slot] = valueOf(any(l)); }
+    for (const k of sec === 'garage' ? CARS : ['hair', 'haircolor', 'faces', 'uniforms', 'shorts', 'shoes', 'colors', 'hat', 'socks', 'arm', 'back', 'ball', 'trail', 'pet']) { const l = Shop.items(k).filter(has), K = Shop.CATS[k]; if (K.off && (!l.length || Math.random() < 0.35)) c[K.slot] = ''; else if (l.length) c[K.slot] = valueOf(any(l)); }
     tryOn = null; done('win');
   }
   hub.addEventListener('click', (e) => {

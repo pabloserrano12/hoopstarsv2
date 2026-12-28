@@ -36,7 +36,7 @@
     for (const k of ['threes', 'dunks', 'blocks', 'goals']) t[k] += int(s[k]);
     if (match.win) {
       t.wins++;
-      if (match.sport !== 'football' && !int(s.dunked)) t.clean++;
+      if (match.sport !== 'football' && match.sport !== 'race' && !int(s.dunked)) t.clean++;
       if (match.hard) t.hard++;
       if (match.online) t.online++;
     }

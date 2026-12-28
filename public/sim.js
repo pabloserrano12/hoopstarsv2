@@ -281,6 +281,8 @@
     }
     return out;
   }
+  // El coche: carrocería, pintura, acabado, llantas... Los colores y formas viven en la tienda; aquí solo se guarda el nombre.
+  const CAR_BASE = { carBody: 'gt', carPaint: 'red', carTrim: 'white', carFinish: 'gloss', carWheels: 'five', carRim: 'silver', carDecal: '', carWing: '', carGlow: '' };
   const PASS_KEYS = ['ball', 'trail', 'celebration', 'pet', 'hat', 'title', 'frame', 'court', 'socks', 'arm', 'back', 'ink'];
   function normalizeCustomization(value) {
     value = value && typeof value === 'object' ? value : {};
@@ -306,6 +308,7 @@
       fxColor: HEX.test(value.fxColor) ? value.fxColor.toLowerCase() : null,
       // Objetos que se pueden llevar o no ('' = ninguno).
       ...Object.fromEntries(PASS_KEYS.map((key) => [key, /^[a-z]{1,16}$/.test(value[key]) ? value[key] : ''])),
+      ...Object.fromEntries(Object.keys(CAR_BASE).map((key) => [key, /^[a-z]{1,16}$/.test(value[key]) ? value[key] : CAR_BASE[key]])),
     };
   }
 

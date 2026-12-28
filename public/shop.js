@@ -14,6 +14,8 @@
     title: { name: 'Títulos', one: 'Título', slot: 'title', off: 1 }, ink: { name: 'Color del nombre', one: 'Color del nombre', slot: 'ink', off: 1 }, frame: { name: 'Marcos', one: 'Marco', slot: 'frame', off: 1 },
     ball: { name: 'Balones', one: 'Balón', slot: 'ball', off: 1 }, trail: { name: 'Estelas', one: 'Estela', slot: 'trail', off: 1 }, effects: { name: 'Efecto del aro', one: 'Efecto', slot: 'pack' }, celebration: { name: 'Celebraciones', one: 'Celebración', slot: 'celebration', off: 1 },
     pet: { name: 'Mascotas', one: 'Mascota', slot: 'pet', off: 1 }, court: { name: 'Ambiente', one: 'Ambiente', slot: 'court', off: 1 }, crowd: { name: 'Público', one: 'Público', slot: 'crowd' }, calls: { name: 'Frases', one: 'Frase', slot: 'calls' },
+    carBody: { name: 'Coche', one: 'Coche', slot: 'carBody' }, carPaint: { name: 'Pintura', one: 'Pintura', slot: 'carPaint' }, carTrim: { name: 'Segundo color', one: 'Segundo color', slot: 'carTrim' }, carFinish: { name: 'Acabado', one: 'Acabado', slot: 'carFinish' }, carDecal: { name: 'Vinilos', one: 'Vinilo', slot: 'carDecal', off: 1 },
+    carWheels: { name: 'Llantas', one: 'Llantas', slot: 'carWheels' }, carRim: { name: 'Color de llanta', one: 'Color de llanta', slot: 'carRim' }, carWing: { name: 'Alerones', one: 'Alerón', slot: 'carWing', off: 1 }, carGlow: { name: 'Neón', one: 'Neón', slot: 'carGlow', off: 1 },
     characters: { name: 'Personaje', one: 'Personaje', slot: 'char' }, specials: { name: 'Poder', one: 'Poder', slot: 'special' }, builds: { name: 'Mi build', one: 'Mi build', slot: 'build' },
   };
   // Secciones de la tienda. «form» son pantallas propias que no son una lista de objetos.
@@ -24,6 +26,7 @@
     { id: 'name', name: 'Título y nombre', color: '#5a2bb0', text: 'Que todo el mundo sepa quién eres', icon: '👑', cats: ['title', 'ink', 'frame', 'form:team'] },
     { id: 'ball', name: 'Balón y efectos', color: '#a83c0a', text: 'Dale estilo al balón y a tus canastas', icon: '🏀', cats: ['ball', 'trail', 'effects', 'celebration'] },
     { id: 'court', name: 'Pista y grada', color: '#1c6b35', text: 'Tu mascota, tu público y tu grada', icon: '🏟', cats: ['pet', 'court', 'crowd', 'form:stands', 'calls'] },
+    { id: 'garage', name: 'Garaje', color: '#1f2f6b', text: 'Tu coche para las carreras. Todos corren igual', icon: '🏎️', cats: Object.keys(CATS).filter((k) => k.startsWith('car')) },
     { id: 'skills', name: 'Habilidades', color: '#8f1d1d', text: 'Elige con quién juegas y tu poder', icon: '⚡', cats: ['characters', 'specials', 'builds'] },
     { id: 'saved', name: 'Mis jugadores', color: '#3a4a6b', text: 'Guarda tus looks y cambia con un toque', icon: '💾', cats: ['form:saved'] },
   ];
@@ -47,6 +50,15 @@
     pet: [['duck', 'Patito', 250, '#ffd34d'], ['cat', 'Gato', 350, '#8a93a8'], ['dog', 'Perro', 350, '#c68642'], ['frog', 'Rana', 380, '#4bcf6b'], ['slime', 'Slime', 420, '#5fe0a0'], ['chick', 'Gallo', 450, '#ffffff'], ['ghost', 'Fantasma', 600, '#e8f1ff'], ['robot', 'Robotito', 800, '#8fa7c4'], ['cactus', 'Cactus', 500, '#35a852'], ['fox', 'Zorro', 700, '#ff8a3d'], ['panda', 'Panda', 750, '#ffffff'], ['unicorn', 'Unicornio', 1800, '#ffb8e0']],
     court: [['petals', 'Pétalos', 500, '#ff9bbb'], ['fireflies', 'Luciérnagas', 600, '#ffe56b'], ['balloons', 'Globos', 650, '#ff5268'], ['bubbles', 'Burbujas', 600, '#8fd8ff'], ['lanterns', 'Farolillos', 900, '#ff8a1a'], ['shooting', 'Estrellas fugaces', 1000, '#ffffff'], ['rainbow', 'Arcoíris', 1200, '#ff5fb0']],
     ink: [['gold', 'Oro', 200, '#ffd34d'], ['sky', 'Cielo', 120, '#7fd4ff'], ['mint', 'Menta', 120, '#7ff0c0'], ['rose', 'Rosa', 120, '#ff9bcf'], ['orange', 'Naranja', 120, '#ffb066'], ['violet', 'Violeta', 160, '#c9a6ff'], ['red', 'Rojo', 160, '#ff7a7a'], ['fire', 'Fuego', 600, '#ff8a1a'], ['frost', 'Hielo', 600, '#bff0ff'], ['rainbow', 'Arcoíris', 1500, '#ff5fb0']],
+    carBody: [['gt', 'GT', 0, '#e8203f'], ['retro', 'Clásico', 600, '#35c08a'], ['rally', 'Rally', 900, '#f4f4f4'], ['muscle', 'Músculo', 1400, '#1248d8'], ['hyper', 'Hiper', 3000, '#ff8a1a']],
+    carPaint: [['red', 'Rojo', 0, '#e01830'], ['blue', 'Azul', 0, '#1450e0'], ['white', 'Blanco', 0, '#f2f3f6'], ['black', 'Negro', 0, '#14151b'], ['yellow', 'Amarillo', 100, '#ffc400'], ['green', 'Verde', 100, '#12a04a'], ['orange', 'Naranja', 100, '#ff6a00'], ['grey', 'Gris', 100, '#7a828f'], ['pink', 'Rosa', 150, '#ff4fa0'], ['purple', 'Morado', 150, '#7a2be0'], ['turquoise', 'Turquesa', 150, '#0cc0b8'], ['lime', 'Lima', 200, '#a4e01a'], ['wine', 'Granate', 200, '#6a0c22'], ['forest', 'Verde bosque', 200, '#0f4a34'], ['sky', 'Celeste', 200, '#6cc4ff'], ['gold', 'Oro', 900, '#d9a21c']],
+    carTrim: [['white', 'Blanco', 0, '#ffffff'], ['black', 'Negro', 0, '#101116'], ['red', 'Rojo', 60, '#e01830'], ['blue', 'Azul', 60, '#1450e0'], ['yellow', 'Amarillo', 60, '#ffc400'], ['orange', 'Naranja', 60, '#ff6a00'], ['green', 'Verde', 60, '#12a04a'], ['pink', 'Rosa', 80, '#ff4fa0'], ['purple', 'Morado', 80, '#7a2be0'], ['turquoise', 'Turquesa', 80, '#0cc0b8'], ['gold', 'Oro', 400, '#d9a21c']],
+    carFinish: [['gloss', 'Brillante', 0, '#ffffff'], ['matte', 'Mate', 250, '#8a93a8'], ['metal', 'Metalizado', 350, '#b9c4d6'], ['pearl', 'Perla', 700, '#ffb8e0'], ['neon', 'Luminoso', 1200, '#7ef3ff'], ['chrome', 'Cromado', 1600, '#dfe6f2']],
+    carDecal: [['stripes', 'Dos franjas', 80, '#ffffff'], ['line', 'Línea lateral', 120, '#ffffff'], ['slash', 'Zarpazos', 220, '#ffffff'], ['split', 'Mitad y mitad', 260, '#ffffff'], ['check', 'Ajedrez', 300, '#ffffff'], ['camo', 'Camuflaje', 380, '#6d8a4b'], ['flame', 'Llamas', 650, '#ff6a1a']],
+    carWheels: [['five', 'Cinco radios', 0, '#d8dce6'], ['star', 'Estrella', 180, '#d8dce6'], ['mesh', 'Malla', 350, '#d8dce6'], ['disc', 'Disco', 420, '#d8dce6'], ['turbine', 'Turbina', 600, '#d8dce6']],
+    carRim: [['silver', 'Plata', 0, '#d8dce6'], ['black', 'Negro', 100, '#1a1b20'], ['white', 'Blanco', 100, '#ffffff'], ['red', 'Rojo', 160, '#e01830'], ['blue', 'Azul', 160, '#1450e0'], ['bronze', 'Bronce', 240, '#9a5a2a'], ['gold', 'Oro', 450, '#e0a820']],
+    carWing: [['lip', 'Discreto', 80, '#ffffff'], ['wing', 'De carreras', 280, '#ffffff'], ['fin', 'Aleta', 480, '#ffffff'], ['double', 'Doble', 620, '#ffffff']],
+    carGlow: [['blue', 'Azul', 300, '#00b4ff'], ['pink', 'Rosa', 300, '#ff2f9d'], ['green', 'Verde', 300, '#20ff7a'], ['red', 'Rojo', 300, '#ff2020'], ['purple', 'Morado', 360, '#9a4dff'], ['gold', 'Dorado', 500, '#ffb020'], ['white', 'Blanco', 300, '#e8f4ff']],
     frame: [['simple', 'Borde blanco', 80, '#ffffff'], ['neon', 'Neón', 260, '#36f0ff'], ['wood', 'Madera', 220, '#b5793f'], ['leaf', 'Hojas', 300, '#4bcf6b'], ['pixel', 'Píxel', 320, '#8b5cf6'], ['flames', 'Llamas', 700, '#ff6a1a'], ['wings', 'Alas', 900, '#ffffff'], ['royal', 'Realeza', 2000, '#8a1f4b']],
   };
   // Títulos. need: [dato, cuánto, cómo se dice]. Sin need, se compran.
@@ -79,6 +91,7 @@
     { id: 'garden', name: 'Primavera', keys: ['hat:flower', 'back:butterfly', 'trail:petals', 'court:petals'] },
     { id: 'fire', name: 'En llamas', keys: ['uniforms:flames', 'shorts:flames', 'ink:fire', 'frame:flames'] },
     { id: 'astro', name: 'Espacial', keys: ['hat:ufo', 'back:jetpack', 'title:alien', 'court:shooting'] },
+    { id: 'racer', name: 'De carreras', keys: ['carPaint:yellow', 'carDecal:stripes', 'carWing:wing', 'carGlow:blue'] },
     { id: 'rainbow', name: 'Arcoíris', keys: ['shoes:rainbow', 'socks:rainbow', 'ink:rainbow', 'court:rainbow'] },
   ];
 
@@ -94,6 +107,10 @@
   }
   const find = (cat, id) => BY_KEY[cat + ':' + id] || null;
   const items = (cat) => LISTS[cat] || [];
+  // Lo que necesita el motor 3D para pintar un coche, y coches inventados para los bots (siempre el mismo para el mismo nombre).
+  const tint = (cat, id, or) => (BY_KEY[cat + ':' + id] || BY_KEY[cat + ':' + or] || { accent: '' }).accent;
+  function carLook(c) { c = c || {}; const ok = (cat, or) => (BY_KEY[cat + ':' + c[cat]] ? c[cat] : or); return { body: ok('carBody', 'gt'), paint: tint('carPaint', c.carPaint, 'red'), paint2: tint('carTrim', c.carTrim, 'white'), finish: ok('carFinish', 'gloss'), rims: ok('carWheels', 'five'), rimColor: tint('carRim', c.carRim, 'silver'), decal: ok('carDecal', 'none'), wing: ok('carWing', 'none'), glow: c.carGlow ? tint('carGlow', c.carGlow, '') : '' }; }
+  function botCar(name) { let h = 7; for (const ch of String(name)) h = Math.imul(h, 31) + ch.charCodeAt(0) | 0; const out = {}; Object.keys(CATS).filter((k) => k.startsWith('car')).forEach((k) => { h = Math.imul(h ^ (h >>> 13), 1274126177) + 77 | 0; const l = LISTS[k], i = (h >>> 5) % (l.length + (CATS[k].off ? 2 : 0)); out[k] = l[i] ? l[i].id : ''; }); return out; }
   const titleName = (id) => (BY_KEY['title:' + id] || {}).name || '';
 
   // c = { shop, pass, progress }: el jugador.
@@ -153,5 +170,5 @@
   // Títulos que se han ganado jugando: sirve para avisar de los nuevos después de un partido.
   const earned = (c) => LISTS.title.filter((it) => it.need && met(c, it)).map((it) => it.id);
   const progress = (c, cat) => { const l = items(cat).filter((it) => !it.only || has(c, it)); return [l.filter((it) => has(c, it)).length, l.length]; };
-  return { CATS, SECTIONS, FORMS, BUNDLES, BY_KEY, OFF, items, find, titleName, count, met, has, sellable, deals, price, buy, bundle, buyBundle, earned, bought, progress };
+  return { carLook, botCar, CATS, SECTIONS, FORMS, BUNDLES, BY_KEY, OFF, items, find, titleName, count, met, has, sellable, deals, price, buy, bundle, buyBundle, earned, bought, progress };
 });
