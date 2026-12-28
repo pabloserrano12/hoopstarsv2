@@ -82,28 +82,68 @@
 
   // ------------------------------------------------ amigos y grupo
   let friends = [];
+  const codeCard = (p) => '<h3>Tu grupo</h3><p class="fr-code" aria-label="Código del grupo">' + p.code + '</p><p>Pásale este código a quien quieras. ' + p.members.length + ' de 32 personas.</p><div class="fr-row"><button class="btn primary" data-act="party-copy">🔗 Copiar enlace</button><button class="btn danger" data-act="party-leave">Salir del grupo</button></div>';
+  // Todos los que están conectados: invitar, entrar en su grupo o pedirle ser amigos. Lo ya pedido se queda marcado un rato.
+  let crowdNow = null, shown = ''; const sent = new Map();
+  const asked = (kind, id) => (sent.get(kind + id) || 0) > Date.now();
+  function renderPeople() {
+    const box = $('#ppList'); if (!box) return;
+    const btn = (kind, m, text, cls) => '<button class="btn small ' + cls + '" data-act="pp-' + kind + '" data-id="' + m.id + '"' + (asked(kind, m.id) ? ' disabled>Pedido ✓' : ' aria-label="' + esc(text + ': ' + m.name) + '">' + text) + '</button>';
+    const html = !crowdNow ? '<p class="fr-none">Buscando gente…</p>' : !crowdNow.list.length ? '<p class="fr-none">Ahora mismo no hay nadie más. Pásale el juego a un amigo y aparecerá aquí.</p>'
+      : crowdNow.list.map((m) => '<div class="fr-pal pp on' + (m.busy ? ' busy' : '') + '"><i aria-hidden="true"></i><span><b>' + esc(m.name) + '</b><small>' + (m.here ? 'En tu grupo' : (m.busy ? 'Jugando' : 'Libre') + (m.grp ? ' · En un grupo de ' + m.grp : '')) + (m.pal ? ' · Amigo' : '') + '</small></span><div class="pp-acts">' +
+        (m.here ? '' : (m.grp ? btn('join', m, m.open ? 'Unirme' : 'Pedir unirme', 'primary') : '') + (m.busy ? '' : btn('invite', m, 'Invitar', m.grp ? '' : 'primary'))) + (m.acc && !m.pal ? btn('friend', m, 'Ser amigos', '') : '') + '</div></div>').join('') + (crowdNow.n > crowdNow.list.length ? '<p class="fr-none">Y ' + (crowdNow.n - crowdNow.list.length) + ' más.</p>' : '');
+    $('#ppCount').textContent = crowdNow ? '(' + crowdNow.n + ')' : ''; if (html === shown && box.firstChild) return; // sin repintar no se pierde el botón que estás pulsando
+    const at = document.activeElement && box.contains(document.activeElement) ? document.activeElement.dataset : null; box.innerHTML = shown = html;
+    if (at) { const el = box.querySelector('[data-act="' + at.act + '"][data-id="' + at.id + '"]'); if (el) el.focus(); }
+  }
+  const ask = (kind, msg) => { Game.acts['pp-' + kind] = (el) => { const id = +el.dataset.id; if (kind === 'friend' && !app.account) return toast('Entra con tu cuenta para tener amigos.'); send({ t: msg, id }); sent.set(kind + id, Date.now() + 30000); renderPeople(); }; };
+  ask('invite', 'person_invite'); ask('join', 'person_join'); ask('friend', 'friend_ask');
+  function renderGroup() {
+    const p = app.party, box = $('#grpCard'); if (!box || !p) return; const mine = boss(), open = !!p.settings.open;
+    box.innerHTML = codeCard(p) + '<h3 class="gp-who">Quién puede entrar</h3><div class="gp-open" role="group" aria-label="Quién puede entrar">' + [[false, 'Con permiso', 'Tienen que pedirlo'], [true, 'Cualquiera', 'Entran sin preguntar']].map(([v, n, s]) => '<button type="button" data-act="group-open" data-open="' + (v ? 1 : '') + '" aria-pressed="' + (v === open) + '"' + (mine ? '' : ' disabled') + '><b>' + n + '</b><small>' + s + '</small></button>').join('') + '</div><p class="hint">' + (mine ? 'Quien tenga el código o una invitación entra siempre.' : 'Los ajustes los cambia el anfitrión.') + '</p>';
+    if (window.Icons) Icons.sweep(box);
+  }
+  Game.acts['group-open'] = (el) => send({ t: 'party_set', open: !!el.dataset.open });
+  Game.pages.group = { render() { if (!app.party) return Game.setMenuPage('friends'); renderGroup(); } };
   function renderFriends() {
     const p = app.party, box = $('#frGroup'); if (!box) return;
-    box.innerHTML = p ? '<h3>Tu grupo</h3><p class="fr-code" aria-label="Código del grupo">' + p.code + '</p><p>Pásale este código a quien quieras. ' + p.members.length + ' de 32 personas.</p><div class="fr-row"><button class="btn primary" data-act="party-copy">🔗 Copiar enlace</button><button class="btn danger" data-act="party-leave">Salir del grupo</button></div>'
+    box.innerHTML = p ? codeCard(p)
       : '<h3>Crea un grupo</h3><p>Te damos un código. Tus amigos lo escriben y aparecen a tu lado en la página principal.</p><button class="btn primary" data-act="party-create">Crear grupo</button>';
-    $('#groupBox').classList.toggle('hidden', !p);
+    renderPeople();
     $('#frList').innerHTML = !app.account ? '<p class="fr-none">Con una cuenta puedes guardar a tus amigos y ver cuándo están conectados.</p><button class="btn" data-act="account-login">Entrar o crear cuenta</button>'
       : (friends.length ? friends.slice().sort((a, b) => b.on - a.on || a.user.localeCompare(b.user)).map((f) => '<div class="fr-pal' + (f.on ? ' on' : '') + '"><i aria-hidden="true"></i><span><b>' + esc(f.name) + '</b><small>' + (f.here ? 'En tu grupo' : f.busy ? 'Jugando' : f.on ? 'Conectado' : 'Desconectado') + '</small></span>' + (f.on && !f.here && !f.busy ? '<button class="btn small primary" data-act="friend-invite" data-user="' + esc(f.user) + '">Invitar</button>' : '') + '<button class="fr-del" data-act="friend-del" data-user="' + esc(f.user) + '" aria-label="Quitar a ' + esc(f.name) + '">✕</button></div>').join('') : '<p class="fr-none">Aún no tienes amigos guardados. Escribe el nombre de su cuenta cuando esté conectado.</p>') +
         '<form id="frForm" class="fr-row"><input id="frUser" maxlength="24" placeholder="Nombre de su cuenta" autocomplete="off" autocapitalize="none" aria-label="Nombre de la cuenta de tu amigo"><button class="btn">Añadir</button></form>';
   }
   document.addEventListener('submit', (e) => { if (e.target.id !== 'frForm') return; e.preventDefault(); const v = $('#frUser').value.trim(); if (v) { send({ t: 'friend_ask', user: v }); $('#frUser').value = ''; } });
-  Game.pages.friends = { render() { send({ t: 'friends' }); renderFriends(); } };
-  setInterval(() => { if (app.screen === 'menu' && app.menuPage === 'friends' && app.account && !document.hidden) send({ t: 'friends' }); }, 8000);
+  const look = () => { send({ t: 'friends' }); send({ t: 'people' }); };
+  Game.pages.friends = { render() { look(); renderFriends(); } };
+  setInterval(() => { if (app.screen === 'menu' && app.menuPage === 'friends' && !document.hidden) look(); }, 4000);
   Game.acts['friend-ask'] = (el) => { send({ t: 'friend_ask', id: +el.dataset.id }); Game.hidePanel(); };
   Game.acts['friend-invite'] = (el) => { send({ t: 'friend_invite', user: el.dataset.user }); el.disabled = true; };
   Game.acts['friend-del'] = (el) => { if (!el.dataset.sure) { el.dataset.sure = 1; el.textContent = '¿Quitar?'; return; } send({ t: 'friend_del', user: el.dataset.user }); };
-  Game.acts['friend-yes'] = (el) => { send({ t: 'friend_yes', user: el.dataset.user }); Game.hidePanel(); };
-  Game.acts['invite-yes'] = (el) => { send({ t: 'party_join', code: el.dataset.code }); Game.hidePanel(); };
-  const quiet = () => app.screen === 'game'; // jugando no se interrumpe con ventanas
+  // Avisos de otras personas: una tarjeta que no tapa lo que estás haciendo. Jugando se guardan hasta que vuelvas.
+  const ASKS = {
+    invite: { text: (m) => '<b>' + esc(m.name) + '</b> te invita a su grupo' + (m.n > 1 ? ' (' + m.n + ' personas)' : '') + '.' + (m.lose && group() ? ' Saldrías del tuyo.' : ''), yes: 'Entrar', go: (m) => send({ t: 'party_join', code: m.code }) },
+    join: { text: (m) => '<b>' + esc(m.name) + '</b> quiere entrar en tu grupo.', yes: 'Dejar entrar', go: (m) => send({ t: 'join_yes', from: m.from }) },
+    friend: { text: (m) => '<b>' + esc(m.name) + '</b> (' + esc(m.user) + ') quiere ser tu amigo.', yes: 'Aceptar', go: (m) => send({ t: 'friend_yes', user: m.user }) },
+  };
+  let waiting = [], showing = null;
+  function asks() {
+    const box = $('#askBox'), now = Date.now(); waiting = waiting.filter((q) => q.until > now && (q.kind !== 'join' || app.party));
+    const q = app.screen === 'menu' ? waiting[0] : null; if (q === showing && q) return; showing = q || null; box.classList.toggle('hidden', !q); if (!q) { box.innerHTML = ''; return; }
+    box.innerHTML = '<p>' + ASKS[q.kind].text(q.m) + '</p><div><button class="btn small primary" data-act="ask-yes">' + ASKS[q.kind].yes + '</button><button class="btn small" data-act="ask-no">Ahora no</button></div>';
+  }
+  function newAsk(kind, m) {
+    waiting = waiting.filter((q) => !(q.kind === kind && q.m.from === m.from)); if (waiting.length > 5) return;
+    waiting.push({ kind, m, until: Date.now() + 55000 }); if (app.screen === 'game') toast(m.name + (kind === 'invite' ? ' te invita a su grupo.' : kind === 'join' ? ' quiere entrar en tu grupo.' : ' quiere ser tu amigo.')); else R.sfx('ui'); asks();
+  }
+  const answer = (yes) => () => { const q = showing; if (!q) return; waiting = waiting.filter((x) => x !== q); if (yes) ASKS[q.kind].go(q.m); else send({ t: 'ask_no', kind: q.kind, from: q.m.from }); asks(); };
+  Game.acts['ask-yes'] = answer(true); Game.acts['ask-no'] = answer(false);
+  setInterval(asks, 1000);
   Game.net = {
     friends(m) { friends = m.list || []; const typing = document.activeElement && document.activeElement.id === 'frUser' && document.activeElement.value; if (app.menuPage === 'friends' && !typing) renderFriends(); },
-    friend_ask(m) { if (quiet()) return toast(m.name + ' quiere ser tu amigo.'); Game.showPanel('<div class="panel"><h2>¿Amigos?</h2><p><b>' + esc(m.name) + '</b> (' + esc(m.user) + ') quiere añadirte a sus amigos. Acepta solo si lo conoces.</p><button class="btn primary" data-act="friend-yes" data-user="' + esc(m.user) + '">Aceptar</button><button class="btn" data-act="close-modal">Ahora no</button></div>'); },
-    invite(m) { if (quiet()) return toast(m.name + ' te invita a su grupo: ' + m.code); Game.showPanel('<div class="panel"><h2>¡Te invitan!</h2><p><b>' + esc(m.name) + '</b> quiere que entres en su grupo.</p><button class="btn primary" data-act="invite-yes" data-code="' + esc(m.code) + '">Entrar</button><button class="btn" data-act="close-modal">Ahora no</button></div>'); },
+    people(m) { crowdNow = m; if (app.menuPage === 'friends') renderPeople(); },
+    friend_ask(m) { newAsk('friend', m); }, invite(m) { newAsk('invite', m); }, join_ask(m) { newAsk('join', m); },
   };
 
   // ------------------------------------------------ datos de la portada
@@ -122,7 +162,7 @@
     if (p) for (const b of document.querySelectorAll('#sportPick button')) { const on = b.dataset.sport === set; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
     const pill = $('#lbGroup'); pill.innerHTML = app.party ? '<b>' + app.party.code + '</b><span>' + few(app.party.members.length, 'persona') + '</span>' : '<b>＋</b><span>Invitar amigos</span>'; if (window.Icons) Icons.sweep(pill);
     pill.setAttribute('aria-label', app.party ? 'Tu grupo, código ' + app.party.code : 'Invitar amigos');
-    root.style.setProperty('--glow', GLOW[s.world]); if (app.menuPage === 'friends') renderFriends(); if (app.menuPage === 'modes') Game.pages.modes.render();
+    root.style.setProperty('--glow', GLOW[s.world]); $('#lbSet').classList.toggle('hidden', !app.party); if (app.menuPage === 'group') { if (app.party) renderGroup(); else Game.setMenuPage('play'); } if (app.menuPage === 'friends') renderFriends(); if (app.menuPage === 'modes') Game.pages.modes.render();
     sky.key = '';
   }
 
@@ -207,6 +247,6 @@
   cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
   cv.addEventListener('keydown', (e) => { const s = state(app.party ? app.party.you : 'me'); if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { s.yaw += e.key === 'ArrowLeft' ? -0.4 : 0.4; s.idle = 0; e.preventDefault(); } else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); Game.acts['lobby-me'](); } });
 
-  window.Lobby = { render, draw, play, pickSport, eventOf, say: (id, text) => { if (id) says.set(id, { text: text.length > 34 ? text.slice(0, 33) + '…' : text, at: performance.now() / 1000 }); }, state, get spots() { return spots; }, get mode() { return mode; } };
+  window.Lobby = { render, asks, draw, play, pickSport, eventOf, say: (id, text) => { if (id) says.set(id, { text: text.length > 34 ? text.slice(0, 33) + '…' : text, at: performance.now() / 1000 }); }, state, get spots() { return spots; }, get mode() { return mode; } };
   render(); if (window.Icons && Icons.sweep) Icons.sweep($('#menu'));
 })();

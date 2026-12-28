@@ -69,7 +69,7 @@ class Conn {
     this.away = false; this.asks = new Set(); this.askAt = 0;
     this.party = null; this.match = null; this.slot = -1; this.spec = null; this.queued = null;
     this.msgCount = 0; this.msgWin = Date.now(); this.chatN = 0; this.chatAt = 0;
-    this.key = crypto.randomBytes(12).toString('hex'); this.lost = false; this.timers = []; this.looksSeen = ''; this.look = null; this.said = false; this.lobbySeen = '';
+    this.key = crypto.randomBytes(12).toString('hex'); this.lost = false; this.timers = []; this.looksSeen = ''; this.look = null; this.said = false; this.lobbySeen = ''; this.pals = new Set(); this.knocks = new Map();
     conns.set(this.id, this); this.listen(socket);
   }
   listen(socket) {
@@ -191,7 +191,38 @@ function profile(c, m) {
 // Cola de partida rápida por tamaño. `any`: al jugador le vale cualquier deporte.
 const queues = new Map([[2, []], [4, []]]);
 // Personas, no conexiones: dos pestañas son la misma, y no cuenta quien se ha quedado sin red ni quien no ha llegado a presentarse.
-const people = () => new Set([...conns.values()].filter((c) => c.said && !c.lost).map((c) => (c.user ? 'u:' + c.user : c.gid || c.id))).size;
+const who = (c) => (c.user ? 'u:' + c.user : c.gid || c.id);
+const people = () => new Set([...conns.values()].filter((c) => c.said && !c.lost).map(who)).size;
+// La gente conectada que ve cada uno: sin nombres de cuenta ni códigos de grupo.
+const ROSTER_MAX = 60;
+function roster(c) {
+  const all = new Map(), mine = who(c), busy = (o) => (o.match || o.spec || o.away ? 1 : 0), size = (o) => (o.party ? o.party.members.size : 0);
+  for (const o of conns.values()) {
+    if (!o.said || o.lost || who(o) === mine) continue;
+    const had = all.get(who(o)); if (!had || busy(o) + size(o) > busy(had) + size(had)) all.set(who(o), o); // con varias pestañas, la que está usando
+  }
+  const list = [...all.values()].map((o) => ({ id: o.id, name: o.name, acc: o.user ? 1 : 0, busy: busy(o), grp: size(o) > 1 ? size(o) : 0, open: size(o) > 1 && o.party.settings.open ? 1 : 0, here: o.party && o.party === c.party ? 1 : 0, pal: o.user && c.pals.has(o.user) ? 1 : 0 }));
+  return { t: 'people', n: list.length, list: list.sort((a, b) => b.pal - a.pal || a.busy - b.busy || a.name.localeCompare(b.name)).slice(0, ROSTER_MAX) };
+}
+// Pedir algo a otra persona: sin repetirlo cada poco, y si dice que no, se le deja tranquila un rato.
+const ASK_AGAIN = 30000, ASK_NO = 300000;
+function knock(c, to, kind) {
+  const key = kind + '|' + who(c), now = Date.now();
+  if ((to.knocks.get(key) || 0) > now) { c.send({ t: 'error', msg: 'Ya se lo has pedido a ' + to.name + '. Espera un poco.' }); return false; }
+  if (to.knocks.size > 200) to.knocks.clear();
+  to.knocks.set(key, now + ASK_AGAIN); return true;
+}
+const someone = (c, id) => { const o = conns.get(id | 0); if (o && o.said && !o.lost && o !== c) return o; c.send({ t: 'error', msg: 'Esa persona ya se ha ido.' }); return null; };
+const hurry = (c) => { if (Date.now() - c.askAt < 1000) { c.send({ t: 'error', msg: 'Espera un momento antes de pedir otra cosa.' }); return true; } c.askAt = Date.now(); return false; };
+const full = (p) => (p.members.size >= 32 ? 'El grupo está lleno (máximo 32).' : p.t && p.t.status === 'running' ? 'Hay un torneo en curso en ese grupo.' : '');
+function joinParty(c, p) {
+  leaveQueue(c); leaveParty(c);
+  // Quien estaba solo buscando rival deja de buscar: ya tiene con quién jugar.
+  for (const mem of p.members.values()) if (mem.queued) { leaveQueue(mem); mem.send({ t: 'queue', state: 'idle' }); }
+  p.members.set(c.id, c); c.party = p; c.away = false; p.asks.delete(c.id);
+  sys(p, c.name + ' se ha unido.');
+  broadcastParty(p);
+}
 // Quién hay conectado y si alguien busca rival: se avisa a los que están en el menú, como mucho cada segundo.
 setInterval(() => {
   const waiting = queues.get(2), first = waiting[0];
@@ -215,6 +246,7 @@ function sendFriends(c) {
   const user = c.user;
   accounts.friends(user).then((mine) => {
     if (c.user !== user) return;
+    c.pals = new Set(mine);
     c.send({ t: 'friends', list: mine.map((u) => { const o = online(u)[0]; return { user: u, name: o ? o.name : u, on: o ? 1 : 0, busy: o && (o.match || o.away) ? 1 : 0, here: o && c.party && o.party === c.party ? 1 : 0 }; }) });
   }).catch((e) => console.error('Amigos:', e.message));
 }
@@ -237,7 +269,7 @@ function handle(c, m) {
     }
     case 'auth': { // vincula la conexión a una cuenta (para el ranking)
       const seq = ++c.authSeq;
-      c.user = '';
+      c.user = ''; c.pals = new Set();
       accounts.userOfToken(m.token).then((u) => { if (u && seq === c.authSeq) { c.user = u.username; accounts.visits.rename(c); sendFriends(c); if (c.party) broadcastParty(c.party); } }).catch(() => {});
       break;
     }
@@ -273,14 +305,56 @@ function handle(c, m) {
       const p = parties.get(code);
       if (p && c.party === p) return sendParty(p, c);
       if (!p) return c.send({ t: 'error', msg: 'No existe ningún grupo con ese código.', code: 'nojoin' });
-      if (p.members.size >= 32) return c.send({ t: 'error', msg: 'El grupo está lleno (máximo 32).', code: 'nojoin' });
-      if (p.t && p.t.status === 'running') return c.send({ t: 'error', msg: 'Hay un torneo en curso en ese grupo.', code: 'nojoin' });
-      leaveQueue(c); leaveParty(c);
-      // Quien estaba solo buscando rival deja de buscar: ya tiene con quién jugar.
-      for (const mem of p.members.values()) if (mem.queued) { leaveQueue(mem); mem.send({ t: 'queue', state: 'idle' }); }
-      p.members.set(c.id, c); c.party = p; c.away = false;
-      sys(p, c.name + ' se ha unido.');
-      broadcastParty(p);
+      if (full(p)) return c.send({ t: 'error', msg: full(p), code: 'nojoin' });
+      joinParty(c, p);
+      break;
+    }
+    // Gente conectada: cualquiera puede ver quién hay, invitarle a su grupo o pedir entrar en el suyo.
+    case 'people': c.send(roster(c)); break;
+    case 'person_invite': {
+      if (c.match || c.spec) return;
+      const to = someone(c, m.id); if (!to || hurry(c)) return;
+      if (c.party && to.party === c.party) return c.send({ t: 'toast', msg: to.name + ' ya está en tu grupo.' });
+      if (to.match || to.spec || to.away) return c.send({ t: 'error', msg: to.name + ' está jugando. Prueba cuando termine.' });
+      if (c.party && full(c.party)) return c.send({ t: 'error', msg: full(c.party) });
+      if (!knock(c, to, 'invite')) return;
+      if (!c.party) { leaveQueue(c); c.send({ t: 'queue', state: 'idle' }); createParty(c); }
+      to.send({ t: 'invite', from: c.id, code: c.party.code, name: c.name, n: c.party.members.size, lose: to.party && to.party.members.size > 1 ? 1 : 0 });
+      c.send({ t: 'toast', msg: 'Invitación enviada a ' + to.name + '.' });
+      break;
+    }
+    case 'person_join': {
+      if (c.match || c.spec) return;
+      const to = someone(c, m.id); if (!to || hurry(c)) return;
+      const p = to.party; if (!p || p.members.size < 2) return c.send({ t: 'error', msg: to.name + ' ya no está en un grupo.' });
+      if (p === c.party) return c.send({ t: 'toast', msg: 'Ya estás en ese grupo.' });
+      if (full(p)) return c.send({ t: 'error', msg: full(p) });
+      if (p.settings.open) return joinParty(c, p);
+      // Contesta el anfitrión; si está jugando, quien esté libre.
+      const boss = p.members.get(p.host), judge = [boss, to, ...p.members.values()].find((x) => x && isFree(x));
+      if (!judge) return c.send({ t: 'error', msg: 'Todo el grupo está jugando. Prueba cuando terminen.' });
+      if (!knock(c, judge, 'join')) return;
+      p.asks.set(c.id, Date.now() + 60000);
+      judge.send({ t: 'join_ask', from: c.id, name: c.name });
+      c.send({ t: 'toast', msg: 'Petición enviada. Falta que digan que sí.' });
+      break;
+    }
+    case 'join_yes': {
+      const p = c.party, exp = p && p.asks.get(m.from | 0), who2 = conns.get(m.from | 0);
+      if (!exp) return c.send({ t: 'error', msg: 'Esa petición ya no vale.' });
+      p.asks.delete(m.from | 0);
+      if (Date.now() > exp || !who2 || who2.lost || who2.party === p) return c.send({ t: 'error', msg: 'Esa petición ya no vale.' });
+      if (!isFree(who2)) return c.send({ t: 'error', msg: who2.name + ' se ha puesto a jugar.' });
+      if (full(p)) return c.send({ t: 'error', msg: full(p) });
+      joinParty(who2, p);
+      break;
+    }
+    case 'ask_no': { // «Ahora no»: a esa persona no se le vuelve a preguntar en un rato
+      const o = conns.get(m.from | 0); if (!o || !['invite', 'join', 'friend'].includes(m.kind)) return;
+      const key = m.kind + '|' + who(o); if (!c.knocks.has(key)) return;
+      c.knocks.set(key, Date.now() + ASK_NO);
+      if (m.kind === 'friend') c.asks.delete(o.user); if (m.kind === 'join' && c.party) c.party.asks.delete(o.id);
+      o.send({ t: 'toast', msg: c.name + ' dice que ahora no.' });
       break;
     }
     // Está en una partida contra la máquina: sigue en el grupo, pero no se le puede llamar.
@@ -308,14 +382,16 @@ function handle(c, m) {
       if (!c.user) return c.send({ t: 'error', msg: 'Entra con tu cuenta para tener amigos.' });
       if (Date.now() - c.askAt < 2000) return c.send({ t: 'error', msg: 'Espera un momento antes de pedir otra vez.' });
       c.askAt = Date.now();
-      const near = c.party && m.id ? c.party.members.get(m.id | 0) : null, name = clean(m.user, 24).toLowerCase();
+      const near = m.id ? someone(c, m.id) : null; if (m.id && !near) return;
+      const name = clean(m.user, 24).toLowerCase();
       if (near && !near.user) return c.send({ t: 'error', msg: near.name + ' no tiene cuenta todavía.' });
       const user = near ? near.user : name, there = user ? online(user) : [];
       if (user === c.user) return c.send({ t: 'error', msg: '¡Ese eres tú!' });
       if (!there.length) return c.send({ t: 'error', msg: 'No está conectado ahora mismo. Pídeselo cuando esté jugando.' });
       accounts.friends(c.user).then((mine) => {
         if (mine.includes(user)) return c.send({ t: 'toast', msg: 'Ya sois amigos.' });
-        for (const o of there) { if (o.asks.size > 20) o.asks.clear(); o.asks.add(c.user); o.send({ t: 'friend_ask', user: c.user, name: c.name }); }
+        if (!knock(c, there[0], 'friend')) return;
+        for (const o of there) { if (o.asks.size > 20) o.asks.clear(); o.asks.add(c.user); o.knocks.set('friend|' + who(c), Date.now() + ASK_AGAIN); o.send({ t: 'friend_ask', from: c.id, user: c.user, name: c.name }); }
         c.send({ t: 'toast', msg: 'Petición enviada. Falta que acepte.' });
       }).catch((e) => console.error('Amigos:', e.message));
       break;
@@ -341,7 +417,7 @@ function handle(c, m) {
         if (!there.length) return c.send({ t: 'error', msg: 'Ahora mismo no puede: está jugando o se ha ido.' });
         if (!c.alive || c.lost || c.match || c.spec) return;
         if (!c.party) createParty(c);
-        for (const o of there) o.send({ t: 'invite', code: c.party.code, name: c.name });
+        for (const o of there) o.send({ t: 'invite', from: c.id, code: c.party.code, name: c.name, n: c.party.members.size, lose: o.party && o.party.members.size > 1 ? 1 : 0 });
         c.send({ t: 'toast', msg: 'Invitación enviada.' });
       }).catch((e) => console.error('Amigos:', e.message));
       break;
@@ -351,6 +427,7 @@ function handle(c, m) {
     case 'party_set': {
       const p = c.party;
       if (!p || p.host !== c.id || (p.t && p.t.status === 'running')) return;
+      if (typeof m.open === 'boolean') p.settings.open = m.open;
       if (DURS.includes(m.dur | 0)) p.settings.dur = m.dur | 0;
       if (m.fmt === 'elim' || m.fmt === 'liga') p.settings.fmt = m.fmt;
       if (m.mode === 1 || m.mode === 2) p.settings.mode = m.mode;
@@ -661,7 +738,7 @@ function genCode() {
 }
 
 function createParty(c) {
-  const p = { code: genCode(), host: c.id, members: new Map(), settings: { dur: 60, fmt: 'elim', mode: 1, sport: 'basketball', crazy: 'random', venue: 'arena' }, t: null, chals: new Map(), timers: [], looks: 0, dirty: null, tick: '' };
+  const p = { code: genCode(), host: c.id, members: new Map(), settings: { dur: 60, fmt: 'elim', mode: 1, sport: 'basketball', crazy: 'random', venue: 'arena', open: false }, t: null, chals: new Map(), asks: new Map(), timers: [], looks: 0, dirty: null, tick: '' };
   p.members.set(c.id, c); c.party = p;
   parties.set(p.code, p);
   broadcastParty(p);
@@ -675,7 +752,7 @@ function leaveParty(c) {
   const p = c.party;
   if (!p) return;
   stopSpectating(c);
-  p.members.delete(c.id); p.chals.delete(c.id);
+  p.members.delete(c.id); p.chals.delete(c.id); p.asks.delete(c.id);
   c.party = null; c.looksSeen = '';
   if (p.members.size === 0) {
     for (const t of p.timers) clearTimeout(t);

@@ -471,7 +471,7 @@
     if (app.screen && app.screen !== name && (name === 'game' || app.screen === 'game') && !calm) {
       const w = $('#wipe'); w.classList.remove('go'); void w.offsetWidth; w.classList.add('go');
     }
-    app.screen = name;
+    app.screen = name; if (window.Lobby) Lobby.asks();
     const away = name === 'game' && app.mode === 'local'; if (away !== !!app.away) { app.away = away; send({ t: 'away', on: away }); } // el grupo sabe que estás ocupado
     for (const id of ['menu', 'game']) $('#' + id).classList.toggle('hidden', id !== name);
     updateTouch();
@@ -891,7 +891,7 @@
            app.myId = m.you; if (fresh) $('#chatLog').textContent = '';
           if (app.screen !== 'game') { if (fresh && m.members.length > 1) { hidePanel(); setMenuPage('play'); } renderParty(); } }
         break;
-      case 'party_left': app.party = null; if (app.mode === 'online' && app.you < 0) exitToMenu(); if (m.msg) toast(m.msg); if (window.Lobby) Lobby.render(); break;
+      case 'party_left': app.party = null; if (app.menuPage === 'group') setMenuPage('play'); if (app.mode === 'online' && app.you < 0) exitToMenu(); if (m.msg) toast(m.msg); if (window.Lobby) Lobby.render(); break;
       case 'chat': addChat(m.name, m.text); if (m.name && window.Lobby) Lobby.say(m.id, m.text); break;
       case 'challenge':
         showPanel('<div class="panel"><h2>¡Reto!</h2><p><b>' + esc(m.name) + '</b> te reta a un 1v1 ' + (m.sport === 'court' ? 'en la pista «' + esc(m.track) + '»' : 'de ' + (m.sport === 'crazy' ? 'modo loco: ' + (Sim.MODES[m.crazy] ? Sim.MODES[m.crazy].name.toLowerCase() : 'sorpresa') : m.sport === 'football' ? 'fútbol' : 'baloncesto')) + ', ' + m.dur + ' s.</p>' +
