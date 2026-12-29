@@ -17,12 +17,13 @@
   const SOLO = {
     online: { name: 'Partido online', sub: () => 'Contra otra persona conectada', icon: '🌐', color: '#1b86ff' },
     cpu: { name: 'Contra la máquina', sub: () => 'Un partido rápido, sin esperar', icon: '🤖', color: '#8c46e0', go: () => (racing() ? Race.setup(false) : Game.startLocal({ kind: 'quick', diff: 2, size: 1, sport: sport(), venue: 'random' })) },
+    duo: { name: 'Dos en este aparato', sub: () => 'Con alguien a tu lado', icon: '👥', color: '#0f9fb5', go: () => Game.acts['duo-open']() },
     event: { name: 'Evento de hoy', sub: () => Sim.MODES[eventOf(day())].name + '. Mañana, otro', icon: '🔥', color: '#e8203f', go: () => Game.startLocal({ kind: 'quick', diff: 2, size: 1, mode: eventOf(day()), venue: 'random' }) },
     free: { name: 'Pista libre', sub: () => (sport() === 'volley' ? 'Contra la pared: bate tu récord' : 'Practica sin rival y sin reloj'), icon: '🏀', color: '#16a65a', go: () => (racing() ? Race.setup(true) : Game.startLocal({ kind: 'training', training: true, sport: sport() })) },
   };
   // En las carreras los mismos modos se cuentan de otra manera, y no hay evento del día ni dos contra dos.
-  const RACE = { online: ['Carrera online', 'Contra otra persona conectada'], cpu: ['Contra la máquina', 'De 1 a 7 rivales, tú eliges circuito'], free: ['Entrenar solo', 'Da vueltas y bate tu récord'], duel: ['Carrera', 'Corre todo el grupo a la vez'], tourney: ['Torneo', 'Por rondas o todos en una carrera'] };
-  const modesOf = (all) => Object.fromEntries(Object.entries(all).filter(([id]) => !racing() || RACE[id]).map(([id, m]) => [id, racing() ? Object.assign({}, m, { name: RACE[id][0], sub: () => RACE[id][1], icon: id === 'duel' || id === 'free' ? '🏎️' : m.icon }) : m]));
+  const RACE = { online: ['Carrera online', 'Contra otra persona conectada'], cpu: ['Contra la máquina', 'De 1 a 7 rivales, tú eliges circuito'], duo: ['Dos en este aparato', 'A pantalla partida'], free: ['Entrenar solo', 'Da vueltas y bate tu récord'], duel: ['Carrera', 'Corre todo el grupo a la vez'], tourney: ['Torneo', 'Por rondas o todos en una carrera'] };
+  const modesOf = (all) => Object.fromEntries(Object.entries(all).filter(([id]) => !racing() || RACE[id]).map(([id, m]) => [id, racing() ? Object.assign({}, m, { name: RACE[id][0], sub: () => RACE[id][1], icon: id === 'free' || id === 'duel' ? '🏎️' : m.icon }) : m]));
   const TEAM = {
     duel: { name: 'Uno contra uno', sub: () => 'Dos del grupo; los demás miran', icon: '⚡', color: '#e8203f', need: 2 },
     doubles: { name: 'Dos contra dos', sub: () => 'Equipos al azar. Hacen falta 4', icon: '🙌', color: '#1b86ff', need: 4 },
@@ -54,7 +55,7 @@
     const p = group(), box = $('#modesBody'); if (!box) return;
     const list = (all, now) => Object.entries(all).map(([id, m]) => card('data-act="lobby-mode" data-id="' + id + '" aria-pressed="' + (id === now) + '"', m.icon, m.color, m.name, m.sub(), id === now)).join('');
     box.innerHTML = '<div class="page-heading"><h2>¿A qué jugamos?</h2><p>' + (p ? (boss() ? 'Elige qué jugáis. Luego pulsa JUGAR.' : 'Lo elige el anfitrión del grupo.') : 'Elige uno. Luego pulsa JUGAR.') + '</p></div>' +
-      (p ? '<section class="md-group"><h3>Con tu grupo</h3><div class="md-list">' + list(modesOf(TEAM), teamMode()) + '</div></section>' : '<section class="md-group"><div class="md-list md-four">' + list(modesOf(SOLO), soloMode()) + '</div></section>') +
+      (p ? '<section class="md-group"><h3>Con tu grupo</h3><div class="md-list">' + list(modesOf(TEAM), teamMode()) + '</div></section>' : '<section class="md-group"><div class="md-list md-five">' + list(modesOf(SOLO), soloMode()) + '</div></section>') +
       '<section class="md-group"><h3>Más cosas</h3><div class="md-list">' + card('data-menu-subpage="local"', '⚙️', '#ff8a1a', racing() ? 'Torneo contra la máquina' : 'Partido a medida', racing() ? 'Hasta 32 coches, o mezclado con otro deporte' : 'Dificultad, reglas, 2 contra 2 y torneo') + (racing() ? card('data-act="garage"', '🏎️', '#1f2f6b', 'Mi coche', 'Cámbiale el color, las llantas y todo') : card('data-menu-page="courts"', '🎨', '#1b86ff', 'Pistas', 'Dibuja la tuya o juega en las de otros') + card('data-act="tuto-start"', '🎓', '#16a65a', 'Tutorial', 'Aprende a jugar en dos minutos')) + '</div></section>';
     if (window.Icons && Icons.sweep) Icons.sweep(box);
   } };
@@ -71,15 +72,27 @@
   const cell = (n, l) => '<div><b>' + (n || 0) + '</b><span>' + l + '</span></div>';
   Game.acts['lobby-me'] = () => {
     const s = app.shop.stats || {};
-    Game.showPanel('<div class="panel lb-card"><h2>' + esc(app.name || 'Jugador') + '</h2><p>' + esc(Shop.titleName(app.customization.title) || 'Sin título') + ' · Nivel ' + Pass.level(app.pass) + '</p><div class="lb-stats">' + cell(s.matches, 'Partidos') + cell(s.wins, 'Victorias') + cell(s.threes, 'Triples') + cell(s.dunks, 'Mates') + cell(s.blocks, 'Tapones') + cell(app.shop.coins, 'Monedas') + '</div>' +
-      '<div class="end-actions"><button class="btn primary" data-act="lobby-look">Cambiar aspecto</button><button class="btn" data-act="home-title">Nombre y título</button><button class="btn ghost" data-act="close-modal">Cerrar</button></div></div>');
+    Game.showPanel('<div class="panel lb-card"><h2>' + esc(app.name || 'Jugador') + '</h2><p>' + esc(Shop.titleName(app.customization.title) || 'Sin título') + ' · Nivel ' + Pass.level(app.pass) + '</p><div class="lb-stats">' + cell(s.matches, 'Partidos') + cell(s.wins, 'Victorias') + cell(s.threes, 'Triples') + cell(s.dunks, 'Mates') + cell(s.blocks, 'Tapones') + cell(app.shop.coins, 'Monedas') + '</div><div class="sw-box" id="swMine"></div>' + (app.account || app.accountToken ? '' : '<div class="sw-ask"><p><b>Tu progreso solo está en este aparato.</b> Con una cuenta no se pierde.</p><button class="btn small primary" data-act="account-register">Crear cuenta</button><button class="btn small" data-act="account-login">Entrar</button></div>') +
+      '<div class="end-actions"><button class="btn primary" data-act="lobby-look">Cambiar aspecto</button><button class="btn" data-act="home-title">Nombre y título</button><button class="btn ghost" data-act="close-modal">Cerrar</button></div></div>'); Showcase.own('swMine');
   };
   const oldTitle = Game.acts['home-title']; Game.acts['home-title'] = (el) => { Game.hidePanel(); oldTitle(el); };
+  // Las vitrinas de los demás se piden al abrir su ficha.
+  let asking = null; const askShow = (ref, msg) => { asking = ref; send(Object.assign({ t: 'show' }, msg)); };
+  const onShow = (m) => { if (m.ref !== asking) return; const box = $('#swOther'); if (!box) return; if (m.d) Showcase.fill('swOther', m.d, false); else box.innerHTML = '<p class="sw-none">No tiene cuenta, así que no tiene vitrina.</p>'; };
+  const waitBox = '<div class="sw-box" id="swOther"><p class="sw-none">Cargando…</p></div>';
+  // ¿Ya somos amigos? Lo dice la lista de gente conectada; el nombre es el plan B mientras llega.
+  const isPal = (m) => (crowdNow && crowdNow.list.some((q) => q.id === m.id && q.pal)) || friends.some((f) => f.here && f.name === m.name);
+  const palBtn = (m, cls) => (isPal(m) ? '' : '<button class="btn ' + cls + '" data-act="grp-friend" data-id="' + m.id + '"' + (asked('friend', m.id) ? ' disabled>Pedido ✓' : '>Ser amigos') + '</button>');
+  Game.acts['grp-friend'] = (el) => {
+    if (!app.account) return Game.askAccount('Para guardar amigos hace falta una cuenta.'); const id = +el.dataset.id; send({ t: 'friend_ask', id }); sent.set('friend' + id, Date.now() + 30000); el.disabled = true; el.textContent = 'Pedido ✓';
+  };
+  Game.acts['friend-show'] = (el) => { const f = friends.find((q) => q.user === el.dataset.user); if (!f) return; Game.showPanel('<div class="panel lb-card"><h2>' + esc(f.name) + '</h2><p>' + (f.busy ? 'Jugando' : f.on ? 'Conectado' : 'Desconectado') + '</p>' + waitBox + '<button class="btn ghost" data-act="close-modal">Cerrar</button></div>'); askShow(f.user, { user: f.user }); };
+  Game.acts['grp-card'] = (el) => { const m = app.party && app.party.members.find((q) => q.id === +el.dataset.id); if (m) memberCard(m); };
   function memberCard(m) {
-    const free = !m.busy && !(app.party.tourney && app.party.tourney.status === 'running'), pal = friends.some((f) => f.here && f.name === m.name);
+    const free = !m.busy && !(app.party.tourney && app.party.tourney.status === 'running');
     Game.showPanel('<div class="panel lb-card"><h2>' + esc(m.name) + '</h2><p>' + esc((m.customization && Shop.titleName(m.customization.title)) || 'Sin título') + (m.id === app.party.host ? ' · Anfitrión' : '') + (m.busy === 2 ? ' · Sin conexión' : m.busy ? ' · Jugando' : '') + '</p><div class="lb-menu">' +
-      (free ? '<button class="btn primary" data-act="lobby-duel" data-id="' + m.id + '">Retar a un 1 contra 1</button>' : '') + (m.acc && app.account && !pal ? '<button class="btn" data-act="friend-ask" data-id="' + m.id + '">Añadir a amigos</button>' : '') +
-      (boss() ? '<button class="btn danger" data-act="lobby-kick" data-id="' + m.id + '">Sacar del grupo</button>' : '') + '<button class="btn ghost" data-act="close-modal">Cerrar</button></div></div>');
+      (free ? '<button class="btn primary" data-act="lobby-duel" data-id="' + m.id + '">Retar a un 1 contra 1</button>' : '') + palBtn(m, '') +
+      (boss() ? '<button class="btn danger" data-act="lobby-kick" data-id="' + m.id + '">Sacar del grupo</button>' : '') + '<button class="btn ghost" data-act="close-modal">Cerrar</button></div>' + waitBox + '</div>'); askShow(m.id, { id: m.id });
   }
   Game.acts['lobby-duel'] = (el) => { send({ t: 'party_challenge', to: +el.dataset.id }); Game.hidePanel(); };
   Game.acts['lobby-kick'] = (el) => { send({ t: 'party_kick', id: +el.dataset.id }); Game.hidePanel(); };
@@ -87,6 +100,8 @@
   // ------------------------------------------------ amigos y grupo
   let friends = [];
   const codeCard = (p) => '<h3>Tu grupo</h3><p class="fr-code" aria-label="Código del grupo">' + p.code + '</p><p>Pásale este código a quien quieras. ' + p.members.length + ' de 32 personas.</p><div class="fr-row"><button class="btn primary" data-act="party-copy">🔗 Copiar enlace</button><button class="btn danger" data-act="party-leave">Salir del grupo</button></div>';
+  // Quién hay en el grupo, con el botón de hacerse amigos al lado.
+  const memberList = (p) => { const l = p.members.filter((m) => m.id !== p.you); return !l.length ? '' : '<h3 class="gp-who">En el grupo contigo</h3><div class="gp-list">' + l.map((m) => '<div class="fr-pal' + (m.busy === 2 ? '' : ' on') + (m.busy === 1 ? ' busy' : '') + '"><i aria-hidden="true"></i><button type="button" class="fr-name" data-act="grp-card" data-id="' + m.id + '"><b>' + esc(m.name) + '</b><small>' + (m.id === p.host ? 'Anfitrión · ' : '') + (isPal(m) ? 'Amigo' : m.busy === 2 ? 'Sin conexión' : m.busy ? 'Jugando' : 'Ver su ficha') + '</small></button>' + palBtn(m, 'small') + '</div>').join('') + '</div>'; };
   // Todos los que están conectados: invitar, entrar en su grupo o pedirle ser amigos. Lo ya pedido se queda marcado un rato.
   let crowdNow = null, shown = ''; const sent = new Map();
   const asked = (kind, id) => (sent.get(kind + id) || 0) > Date.now();
@@ -104,18 +119,18 @@
   ask('invite', 'person_invite'); ask('join', 'person_join'); ask('friend', 'friend_ask');
   function renderGroup() {
     const p = app.party, box = $('#grpCard'); if (!box || !p) return; const mine = boss(), open = !!p.settings.open;
-    box.innerHTML = codeCard(p) + '<h3 class="gp-who">Quién puede entrar</h3><div class="gp-open" role="group" aria-label="Quién puede entrar">' + [[false, 'Con permiso', 'Tienen que pedirlo'], [true, 'Cualquiera', 'Entran sin preguntar']].map(([v, n, s]) => '<button type="button" data-act="group-open" data-open="' + (v ? 1 : '') + '" aria-pressed="' + (v === open) + '"' + (mine ? '' : ' disabled') + '><b>' + n + '</b><small>' + s + '</small></button>').join('') + '</div><p class="hint">' + (mine ? 'Quien tenga el código o una invitación entra siempre.' : 'Los ajustes los cambia el anfitrión.') + '</p>';
+    box.innerHTML = codeCard(p) + memberList(p) + '<h3 class="gp-who">Quién puede entrar</h3><div class="gp-open" role="group" aria-label="Quién puede entrar">' + [[false, 'Con permiso', 'Tienen que pedirlo'], [true, 'Cualquiera', 'Entran sin preguntar']].map(([v, n, s]) => '<button type="button" data-act="group-open" data-open="' + (v ? 1 : '') + '" aria-pressed="' + (v === open) + '"' + (mine ? '' : ' disabled') + '><b>' + n + '</b><small>' + s + '</small></button>').join('') + '</div><p class="hint">' + (mine ? 'Quien tenga el código o una invitación entra siempre.' : 'Los ajustes los cambia el anfitrión.') + '</p>';
     if (window.Icons) Icons.sweep(box);
   }
   Game.acts['group-open'] = (el) => send({ t: 'party_set', open: !!el.dataset.open });
-  Game.pages.group = { render() { if (!app.party) return Game.setMenuPage('friends'); renderGroup(); } };
+  Game.pages.group = { render() { if (!app.party) return Game.setMenuPage('friends'); look(); renderGroup(); } };
   function renderFriends() {
     const p = app.party, box = $('#frGroup'); if (!box) return;
-    box.innerHTML = p ? codeCard(p)
+    box.innerHTML = p ? codeCard(p) + memberList(p)
       : '<h3>Crea un grupo</h3><p>Te damos un código. Tus amigos lo escriben y aparecen a tu lado en la página principal.</p><button class="btn primary" data-act="party-create">Crear grupo</button>';
     renderPeople();
     $('#frList').innerHTML = !app.account ? '<p class="fr-none">Con una cuenta puedes guardar a tus amigos y ver cuándo están conectados.</p><button class="btn" data-act="account-login">Entrar o crear cuenta</button>'
-      : (friends.length ? friends.slice().sort((a, b) => b.on - a.on || a.user.localeCompare(b.user)).map((f) => '<div class="fr-pal' + (f.on ? ' on' : '') + '"><i aria-hidden="true"></i><span><b>' + esc(f.name) + '</b><small>' + (f.here ? 'En tu grupo' : f.busy ? 'Jugando' : f.on ? 'Conectado' : 'Desconectado') + '</small></span>' + (f.on && !f.here && !f.busy ? '<button class="btn small primary" data-act="friend-invite" data-user="' + esc(f.user) + '">Invitar</button>' : '') + '<button class="fr-del" data-act="friend-del" data-user="' + esc(f.user) + '" aria-label="Quitar a ' + esc(f.name) + '">✕</button></div>').join('') : '<p class="fr-none">Aún no tienes amigos guardados. Escribe el nombre de su cuenta cuando esté conectado.</p>') +
+      : (friends.length ? friends.slice().sort((a, b) => b.on - a.on || a.user.localeCompare(b.user)).map((f) => '<div class="fr-pal' + (f.on ? ' on' : '') + '"><i aria-hidden="true"></i><button type="button" class="fr-name" data-act="friend-show" data-user="' + esc(f.user) + '"><b>' + esc(f.name) + '</b><small>' + (f.here ? 'En tu grupo' : f.busy ? 'Jugando' : f.on ? 'Conectado' : 'Desconectado') + '</small></button>' + (f.on && !f.here && !f.busy ? '<button class="btn small primary" data-act="friend-invite" data-user="' + esc(f.user) + '">Invitar</button>' : '') + '<button class="fr-del" data-act="friend-del" data-user="' + esc(f.user) + '" aria-label="Quitar a ' + esc(f.name) + '">✕</button></div>').join('') : '<p class="fr-none">Aún no tienes amigos guardados. Escribe el nombre de su cuenta cuando esté conectado.</p>') +
         '<form id="frForm" class="fr-row"><input id="frUser" maxlength="24" placeholder="Nombre de su cuenta" autocomplete="off" autocapitalize="none" aria-label="Nombre de la cuenta de tu amigo"><button class="btn">Añadir</button></form>';
   }
   document.addEventListener('submit', (e) => { if (e.target.id !== 'frForm') return; e.preventDefault(); const v = $('#frUser').value.trim(); if (v) { send({ t: 'friend_ask', user: v }); $('#frUser').value = ''; } });
@@ -147,7 +162,8 @@
   Game.net = {
     clip_new(m) { ClipsUI.incoming(m); },
     friends(m) { friends = m.list || []; ClipsUI.pals(); const typing = document.activeElement && document.activeElement.id === 'frUser' && document.activeElement.value; if (app.menuPage === 'friends' && !typing) renderFriends(); },
-    people(m) { crowdNow = m; if (app.menuPage === 'friends') renderPeople(); },
+    people(m) { crowdNow = m; if (app.menuPage === 'friends') renderPeople(); else if (app.menuPage === 'group') renderGroup(); },
+    show: onShow,
     friend_ask(m) { newAsk('friend', m); }, invite(m) { newAsk('invite', m); }, join_ask(m) { newAsk('join', m); },
   };
 

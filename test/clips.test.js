@@ -34,6 +34,29 @@ test('mandar clips: solo a amigos, con límite, y se pueden borrar', async () =>
   await r['POST clip-drop']({ user: leo, body: { id: c.id } }); assert.deepEqual([Object.keys(h['clips:leo']).length, Object.keys(kv).length], [0, 0]);
   for (let i = 0; i < 25; i++) await r['POST clip-send']({ user: ana, body: clip }); assert.equal((await r['POST clip-box']({ user: leo })).list.length, 20); assert.equal(Object.keys(kv).length, 20, 'lo que no cabe se borra del todo');
 });
+const { weekOf } = require('../accounts.js');
+function rig() {
+  const h = {}, kv = {}, now = { off: 0 }, store = { hset: async (k, f, v) => { (h[k] = h[k] || {})[f] = JSON.parse(JSON.stringify(v)); }, hread: async (k, f) => (h[k] || {})[f] || null, hvals: async (k) => Object.values(h[k] || {}), hdel: async (k, f) => { delete (h[k] || {})[f]; }, set: async (k, v) => { kv[k] = v; }, get: async (k) => kv[k] || null, del: async (k) => { delete kv[k]; delete h[k]; } };
+  const need = (ok, status, msg) => { if (!ok) throw Object.assign(new Error(msg), { status }); }, make = () => createClips({ store, need, allow: () => true, friends: async () => [], weekOf: (d, o = 0) => weekOf(new Date(), o + now.off), isOwner: async (u) => u === 'jefe' }).routes;
+  const u = (n) => ({ username: n }), body = (o) => Object.assign({ sport: 'football', dur: 5, name: 'Golazo', by: 'Ana', data: Buffer.alloc(90, 7).toString('base64') }, o); return { h, kv, now, make, u, body };
+}
+test('mis clips en la cuenta: se guardan, se cambian y solo los ve su dueño', async () => {
+  const { kv, make, u, body } = rig(), r = make(); await assert.rejects(r['POST clip-put']({ body: body({ id: 'abc123' }) }), /cuenta/); await assert.rejects(r['POST clip-put']({ user: u('ana'), body: { id: 'abc123', name: 'x' } }), /no existe/); await assert.rejects(r['POST clip-put']({ user: u('ana'), body: body({ id: '../x' }) }), /estropeado/);
+  await r['POST clip-put']({ user: u('ana'), body: body({ id: 'abc123', in: 1, out: 4 }) }); await r['POST clip-put']({ user: u('ana'), body: { id: 'abc123', name: 'Otro', in: 2, out: 4 } });
+  const { list } = await r['POST clip-mine']({ user: u('ana') }); assert.deepEqual([list.length, list[0].name, list[0].sport, list[0].dur, list[0].in], [1, 'Otro', 'football', 5, 2]); assert.equal((await r['POST clip-load']({ user: u('ana'), body: { id: 'abc123' } })).data, body().data); await assert.rejects(r['POST clip-load']({ user: u('leo'), body: { id: 'abc123' } }), /no existe/);
+  for (let i = 0; i < 29; i++) await r['POST clip-put']({ user: u('ana'), body: body({ id: 'clip0' + i + 'x' }) }); await assert.rejects(r['POST clip-put']({ user: u('ana'), body: body({ id: 'demasiados' }) }), /No caben/);
+  await r['POST clip-rm']({ user: u('ana'), body: { id: 'abc123' } }); assert.equal((await r['POST clip-mine']({ user: u('ana') })).list.length, 29); assert.equal(kv['myclip:ana:abc123'], undefined);
+});
+test('clip de la semana: uno por cuenta, un voto por cuenta y el lunes hay ganador', async () => {
+  const { h, kv, now, make, u, body } = rig(); let r = make(); const enter = (n, o) => r['POST clip-enter']({ user: u(n), body: body(Object.assign({ by: n }, o)) }).then((x) => x.id), vote = (n, id) => r['POST clip-vote']({ user: n && u(n), body: { id } });
+  const a = await enter('ana'), b = await enter('leo', { name: 'Mate' }), t = await enter('prueba', { by: 'claude' }); await assert.rejects(enter('ana'), /Ya has presentado/); await assert.rejects(r['POST clip-enter']({ body: body() }), /cuenta/);
+  await assert.rejects(vote(null, a), /votar/); await assert.rejects(vote('ana', a), /propio/); await Promise.all(['v1', 'v2', 'v3'].map((v) => vote(v, b))); await vote('v1', a); await vote('v3', b); assert.deepEqual(await vote('v3', b), { on: true, votes: 3 });
+  let w = await r['POST clip-week']({ user: u('v1') }); assert.deepEqual([w.list.map((c) => c.id), w.list[0].votes, w.voted.sort(), w.winner], [[b, a], 3, [a, b].sort(), null]); assert.ok(!('from' in w.list[0]), 'no se enseña la cuenta'); assert.equal((await r['POST clip-week']({ user: u('prueba') })).list.length, 3); assert.ok(t);
+  assert.equal((await r['POST clip-weekget']({ body: { id: b } })).data, body().data);
+  now.off = 1; r = make(); w = await r['POST clip-week']({}); assert.deepEqual([w.winner.id, w.winner.name, w.list.length], [b, 'Mate', 0]); assert.equal(Object.keys(h['cw:winners']).length, 1);
+  await assert.rejects(r['POST clip-leave']({ user: u('ana'), body: { id: b } }), /no es tuyo/); await r['POST clip-leave']({ user: u('jefe'), body: { id: b } }); assert.equal((await r['POST clip-week']({})).winner, null); assert.equal(kv['cwd:' + b], undefined);
+  const c = await enter('ana'); await r['POST clip-leave']({ user: u('ana'), body: { id: c } }); assert.ok(await enter('ana', { name: 'Mejor' }), 'se puede cambiar');
+});
 test('la portada lleva a Clips y ya no hay Retos', () => {
   const fs = require('node:fs'), path = require('node:path'), html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8'); assert.ok(html.includes('data-menu-page="clips"') && html.includes('id="clipsBody"') && html.includes('id="rankBody"') && !html.includes('"goals"')); assert.equal(Goals.ACHIEVEMENTS, undefined);
   assert.equal(html.match(/data-act="clip-save"/g).length, 2, 'botón en los partidos y en las carreras');

@@ -267,7 +267,7 @@
   }, true);
 
   // Sale sola una vez, nada más entrar, salvo que vengas de una invitación. Detrás va la intro de quien llega por primera vez.
-  const q = new URLSearchParams(location.search), wanted = !seen() && (!q.has('e2e') || q.has('anuncio'));
+  const q = new URLSearchParams(location.search), wanted = !seen() && !app.back && (!q.has('e2e') || q.has('anuncio'));
   function enter() {
     if (document.hidden) { document.addEventListener('visibilitychange', enter, { once: true }); return; } // abierta en otra pestaña: espera a que la miren
     if (!wanted || app.screen !== 'menu' || app.invited || (app.menuPage || 'play') !== 'play') { Intro.first(); return; }

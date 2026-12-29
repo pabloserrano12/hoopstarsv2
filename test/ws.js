@@ -21,6 +21,7 @@ function client(port) {
       ok({
         send(o) { const d = Buffer.from(JSON.stringify(o)), h = d.length < 126 ? Buffer.from([0x81, 0x80 | d.length]) : Buffer.from([0x81, 0xfe, d.length >> 8, d.length & 255]); socket.write(Buffer.concat([h, Buffer.alloc(4), d])); },
         wait: (f, ms = 15000) => new Promise((res, rej) => { const old = seen.find(f); if (old) return res(old); waits.push({ f, ok: res }); setTimeout(() => rej(new Error('no llegó: ' + f)), ms).unref(); }),
+        raw: (op) => socket.write(Buffer.from([0x80 | op, 0x80, 0, 0, 0, 0])), // mensaje de control vacío (0x8: cierre del navegador)
         close: () => socket.destroy(),
       });
       read();

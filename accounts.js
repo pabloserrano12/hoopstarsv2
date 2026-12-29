@@ -9,7 +9,8 @@ const { createLeague, createIdentity } = require('./clones.js');
 const { createTracks } = require('./tracks.js');
 const { createIdeas } = require('./ideas.js');
 const { createLaps } = require('./laps.js');
-const { createClips, MAX_DATA } = require('./clips.js');
+const { createClips, MAX_DATA, BIG } = require('./clips.js');
+const { createShowcase } = require('./showcase.js');
 
 const env = (name) => String(process.env[name] || '').trim().replace(/^["']|["']$/g, '');
 const DAY = 86400, SESSION_TTL = 180 * DAY, RANK_TTL = 30 * DAY, PAIR_CAP = 5;
@@ -265,7 +266,8 @@ function createAccounts({ dataDir, leagueMinMatch, notify }) {
   const ideas = createIdeas({ store, allow, need, identify: createIdentity(need) });
   Object.assign(routes, ideas.routes);
   Object.assign(routes, createLaps({ store, allow, need, identify: createIdentity(need), friends: (u) => friends(u) }).routes);
-  Object.assign(routes, createClips({ store, allow, need, friends: (u) => friends(u), notify }).routes);
+  const clips = createClips({ store, allow, need, friends: (u) => friends(u), notify, weekOf, isOwner: async (u) => u === (normalizeUsername(env('STATS_OWNER')) || await store.get('stats:owner')) }), show = createShowcase({ store, allow, need, pins: clips.pins, wins: clips.wins });
+  Object.assign(routes, clips.routes, show.routes);
   const PRIVATE = new Set(['GET profile', 'PUT profile', 'GET me', 'POST logout', 'POST logout-all', 'POST password', 'POST ranking-prize', 'GET stats']);
 
   function readJson(req, max) {
@@ -290,7 +292,7 @@ function createAccounts({ dataDir, leagueMinMatch, notify }) {
     (async () => {
       const route = Object.prototype.hasOwnProperty.call(routes, name) ? routes[name] : null;
       need(route, 404, 'No existe.');
-      const body = req.method === 'GET' ? {} : await readJson(req, name === 'POST clip-send' ? MAX_DATA + 2000 : 65536); // un clip es lo único grande que se sube
+      const body = req.method === 'GET' ? {} : await readJson(req, BIG.has(name) ? MAX_DATA + 2000 : 65536); // un clip es lo único grande que se sube
       const t = String(req.headers.authorization || '').replace(/^Bearer /, '');
       const user = t ? await userOfToken(t) : null;
       need(user || !PRIVATE.has(name), 401, 'Sesión caducada. Vuelve a entrar.');
@@ -314,7 +316,7 @@ function createAccounts({ dataDir, leagueMinMatch, notify }) {
     const job = async () => { for (const [x, y] of [[a, b], [b, a]]) { const list = (await friends(x)).filter((u) => u !== y); if (on) list.push(y); await store.set('friends:' + x, list.slice(-100)); } };
     friendJob = friendJob.then(job, job); return friendJob;
   }
-  return { friends, befriend, handle, userOfToken, recordMatch, ranking, history, addHistory, visits, track: tracks.load };
+  return { friends, befriend, handle, userOfToken, recordMatch, ranking, history, addHistory, visits, track: tracks.load, showcase: show.load };
 }
 
 module.exports = { createAccounts, weekOf };

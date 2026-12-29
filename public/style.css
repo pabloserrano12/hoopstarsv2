@@ -793,8 +793,6 @@ h1, h2 { font-style: italic; text-transform: uppercase; letter-spacing: .02em; f
 .switch-row input:checked+i::after{transform:translateX(20px)}
 .switch-row input:focus-visible+i{outline:2px solid #1b86ff;outline-offset:2px}
 .settings-group input[type=range]{accent-color:#1b86ff}
-.fps-badge{position:fixed;right:10px;top:8px;z-index:60;padding:3px 9px;border-radius:8px;background:rgba(10,32,76,.75);color:#7dffb0;font:700 13px "Barlow Condensed","Arial Narrow",monospace;pointer-events:none}
-.fps-badge.hidden{display:none}
 .settings-group .btn.ghost{background:#fff;border:1px solid #bcd6f5;color:#0a2a5c}
 @media (max-width:700px){.settings-group.wide{grid-column:auto}}
 .settings-group .settings-group-title .ico{background:none;padding:0;width:24px;height:24px;border-radius:0;box-sizing:border-box;color:#1b86ff}

@@ -3,23 +3,23 @@
   'use strict';
   const { app, $, esc, toast, R } = Game, REWARD = 200;
   const touch = window.matchMedia && matchMedia('(pointer: coarse)').matches;
-  const key = (k, t) => (touch ? '<b class="tb">' + t + '</b>' : '<kbd>' + k + '</kbd>');
+  const key = (k, t) => (touch ? '<b class="tb">' + t + '</b>' : '<kbd translate="no">' + Controls.first('ball', k) + '</kbd>');
   const hoop = Sim.HOOPS[0];
   // Lo que hace el rival: quieto, con el balón o tirando para que lo tapones.
   const mine = (g) => { if (g.phase === 'play' && g.ball.held === 1) { Sim.giveBall(g, 0); g.players[1].x = 860; } };
   const parked = (g, x) => { const r = g.players[1]; r.x += Math.max(-4, Math.min(4, x - r.x)); r.vx = 0; Sim.setInput(r.inp, {}); };
   const STEPS = [
-    { title: 'Muévete', goal: 2, unit: 'zonas', btn: 'pad', text: () => 'Usa ' + (touch ? key('', 'el mando de la izquierda') : key('←') + ' ' + key('→')) + ' y pisa las zonas marcadas.',
+    { title: 'Muévete', goal: 2, unit: 'zonas', btn: 'pad', text: () => 'Usa ' + (touch ? key('', 'el mando de la izquierda') : key('l') + ' ' + key('r')) + ' y pisa las zonas marcadas.',
       init: (st) => { st.zone = 560; }, tick: (g, st) => { mine(g); parked(g, 900); if (Math.abs(g.players[0].x - st.zone) < 34) { st.hit(); st.zone = 180; } }, zone: (st) => st.zone },
-    { title: 'Corre', goal: 2, unit: 'carreras', btn: 'pad', text: () => (touch ? 'Dale dos toques rápidos al mando' : 'Pulsa dos veces seguidas ' + key('→') + ' o ' + key('←')) + ' para salir disparado.', tick: (g) => { mine(g); parked(g, 900); }, ev: (e, g, st) => { if (e.e === 'dash' && e.p === 0) st.hit(); } },
-    { title: 'Tira a canasta', goal: 2, unit: 'canastas', btn: 'u', text: () => 'Mantén ' + key('↑', 'TIRO') + ' y <em>suéltalo cuando la marca pise lo verde</em>. En el verde entra siempre.',
+    { title: 'Corre', goal: 2, unit: 'carreras', btn: 'pad', text: () => (touch ? 'Dale dos toques rápidos al mando' : 'Pulsa dos veces seguidas ' + key('r') + ' o ' + key('l')) + ' para salir disparado.', tick: (g) => { mine(g); parked(g, 900); }, ev: (e, g, st) => { if (e.e === 'dash' && e.p === 0) st.hit(); } },
+    { title: 'Tira a canasta', goal: 2, unit: 'canastas', btn: 'u', text: () => 'Mantén ' + key('u', 'TIRO') + ' y <em>suéltalo cuando la marca pise lo verde</em>. En el verde entra siempre.',
       init: (st, g) => { g.players[0].x = 620; }, tick: (g) => { mine(g); parked(g, 200); }, ev: (e, g, st) => { if (e.e === 'score' && e.p === 0 && !e.dunk) st.hit(); else if (e.e === 'score' && e.dunk) st.say('Eso ha sido un mate. Prueba a tirar desde más lejos.'); else if (e.e === 'shot' && e.p === 0) st.shots = (st.shots || 0) + 1; } },
-    { title: 'Haz un mate', goal: 1, unit: 'mate', btn: 'u', text: () => 'Acércate al aro de la derecha y pulsa ' + key('↑', 'MATE') + ' cuando estés pegado.', init: (st, g) => { g.players[0].x = 520; }, tick: (g) => { mine(g); parked(g, 200); }, zone: () => hoop.cx - 90,
+    { title: 'Haz un mate', goal: 1, unit: 'mate', btn: 'u', text: () => 'Acércate al aro de la derecha y pulsa ' + key('u', 'MATE') + ' cuando estés pegado.', init: (st, g) => { g.players[0].x = 520; }, tick: (g) => { mine(g); parked(g, 200); }, zone: () => hoop.cx - 90,
       ev: (e, g, st) => { if (e.e === 'score' && e.dunk && e.p === 0) st.hit(); else if (e.e === 'shot' && e.p === 0) st.say('Aún estabas lejos: métete en la zona marcada.'); } },
-    { title: 'Engaña', goal: 1, unit: 'amago', btn: 'd', text: () => 'Con el balón, pulsa ' + key('↓', 'AMAGO') + '. El rival salta… y tú tiras solo.', tick: (g) => { mine(g); parked(g, g.players[0].x + 80); }, ev: (e, g, st) => { if (e.e === 'fake' && e.p === 0) { g.players[1].vy = -560; g.players[1].ground = false; st.hit(); } } },
-    { title: 'Roba el balón', goal: 1, unit: 'robo', btn: 'x', text: () => 'Ponte cara a cara y pulsa ' + key('X', 'ROBAR') + '. Si fallas, te quedas parado un momento.', init: (st, g) => { Sim.giveBall(g, 1); },
+    { title: 'Engaña', goal: 1, unit: 'amago', btn: 'd', text: () => 'Con el balón, pulsa ' + key('d', 'AMAGO') + '. El rival salta… y tú tiras solo.', tick: (g) => { mine(g); parked(g, g.players[0].x + 80); }, ev: (e, g, st) => { if (e.e === 'fake' && e.p === 0) { g.players[1].vy = -560; g.players[1].ground = false; st.hit(); } } },
+    { title: 'Roba el balón', goal: 1, unit: 'robo', btn: 'x', text: () => 'Ponte cara a cara y pulsa ' + key('x', 'ROBAR') + '. Si fallas, te quedas parado un momento.', init: (st, g) => { Sim.giveBall(g, 1); },
       tick: (g) => { if (g.phase === 'play' && g.ball.held !== 1) Sim.giveBall(g, 1); parked(g, 520); g.players[0].stats = Object.assign({}, g.players[0].stats, { steal: 1.7 }); }, ev: (e, g, st) => { if (e.e === 'steal' && e.p === 0) st.hit(); } },
-    { title: 'Pon un tapón', goal: 1, unit: 'tapón', btn: 'u', text: () => 'El rival va a tirar. Pégate a él y pulsa ' + key('↑', 'SALTAR') + ' <em>cuando salte</em>.',
+    { title: 'Pon un tapón', goal: 1, unit: 'tapón', btn: 'u', text: () => 'El rival va a tirar. Pégate a él y pulsa ' + key('u', 'SALTAR') + ' <em>cuando salte</em>.',
       init: (st, g) => { st.wait = 1.8; Sim.giveBall(g, 1); }, tick: (g, st, dt) => {
         const r = g.players[1], p = g.players[0]; if (g.phase !== 'play') return;
         if (g.ball.held !== 1 && !r.shoot && (g.ball.held === 0 || !g.ball.flight)) { Sim.giveBall(g, 1); st.wait = 1.5; }
@@ -29,7 +29,7 @@
         const go = r.shoot ? (r.shoot.aim || 0) < 0.93 : st.wait <= 0; Sim.setInput(r.inp, { u: go }); if (r.shoot && r.shoot.rel) st.wait = 1.5;
         p.stats = Object.assign({}, p.stats, { block: 1.5 });
       }, ev: (e, g, st) => { if (e.e === 'block' && e.p === 0) st.hit(); else if (e.e === 'shot' && e.p === 1) { st.tries = (st.tries || 0) + 1; if (st.tries >= 5) { st.say('Es difícil. Ya le cogerás el punto.'); st.hit(); } else st.say(['Casi. Espera a que despegue.', 'Más cerca de él.', 'Salta justo después que el rival.'][st.tries % 3]); } } },
-    { title: 'Tu superpoder', goal: 1, unit: 'poder', btn: 'z', text: () => 'Con la barra SUPER llena y el balón, pulsa ' + key('Z', 'SUPER') + '. ¡Disfruta!', init: (st, g) => { Sim.giveBall(g, 0); g.players[0].x = 480; }, tick: (g) => { if (!g.special) mine(g); if (!g.special) parked(g, 640); }, ev: (e, g, st) => { if (e.e === 'special_start' && e.p === 0) st.done = 1; if (e.e === 'score' && st.done) st.hit(); } },
+    { title: 'Tu superpoder', goal: 1, unit: 'poder', btn: 'z', text: () => 'Con la barra SUPER llena y el balón, pulsa ' + key('z', 'SUPER') + '. ¡Disfruta!', init: (st, g) => { Sim.giveBall(g, 0); g.players[0].x = 480; }, tick: (g) => { if (!g.special) mine(g); if (!g.special) parked(g, 640); }, ev: (e, g, st) => { if (e.e === 'special_start' && e.p === 0) st.done = 1; if (e.e === 'score' && st.done) st.hit(); } },
   ];
   let run = null;
   const box = () => { let el = $('#coach'); if (!el) { el = document.createElement('div'); el.id = 'coach'; $('#stage').appendChild(el); } return el; };

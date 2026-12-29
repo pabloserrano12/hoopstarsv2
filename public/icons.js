@@ -73,7 +73,7 @@
     '👁': 'eye', '✨': 'sparkle', '✦': 'sparkle', '🔥': 'flame', '❄': 'snow', '🌙': 'moon', '☁': 'cloud', '💎': 'gem', '💠': 'gem', '🔆': 'sparkle',
     '🧢': 'cap', '🕶': 'glasses', '🧔': 'beard', '🙂': 'face', '🩳': 'shorts', '🚩': 'flag', '📣': 'megaphone', '🙌': 'hands', '🧬': 'dna', '🪐': 'planet',
     '🌀': 'spiral', '🌌': 'planet', '🌃': 'stadium', '➜': 'arrow', '→': 'arrow', '←': 'arrowL', '↑': 'arrowU', '↓': 'arrowD', '⬇': 'arrowD', '▶': 'arrow', '✕': 'close', '☰': 'menu', '⬆': 'up', '🎚': 'sparkle', '💈': 'ring', '🐯': 'face',
-    '🪣': 'bag', '🧈': 'ring', '🪄': 'sparkle', '🍳': 'ring', '🕸': 'ring', '💦': 'cloud', '🤖': 'face', '🪽': 'cloud', '🧍': 'person', '👾': 'monster', '🛠': 'tools', '💾': 'save', '🎓': 'hat', '👋': 'hands', '⚙': 'gear'
+    '🪣': 'bag', '🧈': 'ring', '🪄': 'sparkle', '🍳': 'ring', '🕸': 'ring', '💦': 'cloud', '🤖': 'face', '🪽': 'cloud', '🧍': 'person', '👾': 'monster', '🛠': 'tools', '💾': 'save', '🎓': 'hat', '👋': 'hands', '👥': 'person', '✋': 'hands', '🎯': 'ring', '⚙': 'gear'
   };
   function key(ch) { return ch.replace(/\uFE0F/g, ''); }
   function svg(name, o) {

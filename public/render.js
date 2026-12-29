@@ -55,7 +55,7 @@
   R.narratorMoments = narratorMoments;
   // ---- Comentarista: voz + subtítulos. Prioridad 1 = detalle, 2 = jugada, 3 = canasta/poder (grita e interrumpe).
   const say = { busyUntil: 0, prio: 0, lastMinor: 0, lastMid: 0, timer: null };
-  R.opts = { subs: true, shake: true, flash: true, fps: false, narRate: 1 };
+  R.opts = { subs: true, shake: true, flash: true };
   R.onSubtitle = null; R.canSpeak = () => narratorOn;
   R.say = (text, o) => {
     o = o || {};
@@ -83,7 +83,7 @@
     const maleVoice = pool.find((voice) => voice.gender === 'male' || (MALE.test(voice.name) && !FEM.test(voice.name))) || pool.find((voice) => !FEM.test(voice.name));
     utterance.voice = maleVoice || pool[0] || null;
     utterance.lang = utterance.voice && utterance.voice.lang ? utterance.voice.lang : 'en-US';
-    utterance.rate = rate * ((R.opts && R.opts.narRate) || 1);
+    utterance.rate = rate;
     utterance.pitch = shout ? 0.82 : 0.72; // grave siempre, también para frases con tono alto pedido
     utterance.volume = 1;
     if (prio >= 2 || window.speechSynthesis.speaking) window.speechSynthesis.cancel();
@@ -1694,7 +1694,7 @@
         ctx.fillStyle = '#fff'; ctx.fillText(info.name, p.x, ty + 1);
       }
       if (opt.you) {
-        ctx.fillStyle = '#ffd34d'; ctx.beginPath(); ctx.moveTo(p.x, ty - 14); ctx.lineTo(p.x - 6, ty - 24); ctx.lineTo(p.x + 6, ty - 24); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = opt.you === 2 ? '#5dc8ff' : '#ffd34d'; ctx.beginPath(); ctx.moveTo(p.x, ty - 14); ctx.lineTo(p.x - 6, ty - 24); ctx.lineTo(p.x + 6, ty - 24); ctx.closePath(); ctx.fill();
       }
       ctx.restore();
     }
@@ -2555,7 +2555,8 @@
   // Encuadre del móvil en vertical: sigue a tu jugador y al balón, y se abre cuando se separan.
   function followPlay(s, v, dt) {
     if (!view.portrait) { layoutView(); return; }
-    const me = s.p[v.replay ? v.replay.p : v.you >= 0 ? v.you : 0] || s.b, focus = me.x * 0.55 + s.b.x * 0.45, gap = Math.abs(me.x - s.b.x);
+    let me = s.p[v.replay ? v.replay.p : v.you >= 0 ? v.you : 0] || s.b; if (v.two && !v.replay) me = { x: (me.x + s.p[v.two].x) / 2 };
+    const focus = me.x * 0.55 + s.b.x * 0.45, gap = v.two && !v.replay ? Math.abs(s.p[0].x - s.p[v.two].x) : Math.abs(me.x - s.b.x);
     const k = 1 - Math.exp(-dt * 4), win = Math.max(500, Math.min(760, gap + 330));
     view.win += (win - view.win) * k * 0.6; layoutView();
     const lo = view.VW / 2 - 70, hi = W - view.VW / 2 + 70;
@@ -2640,7 +2641,7 @@
         R.drawHoopBack(ctx, s.sp.side, f.boardBreak && f.boardBreak.side === s.sp.side && f.boardBreak.t < 1.05);
         const visible = [attackerIndex, defenderIndex].filter((i, n, a) => i >= 0 && s.p[i] && a.indexOf(i) === n);
         visible.sort((a, b) => s.p[b].y - s.p[a].y);
-        for (const i of visible) R.drawPlayer(ctx, s.p[i], v.info[i], v.t, { you: v.you === i, ball: s.b, out: handOut, head: v.head });
+        for (const i of visible) R.drawPlayer(ctx, s.p[i], v.info[i], v.t, { you: v.you === i ? 1 : v.two === i ? 2 : 0, ball: s.b, out: handOut, head: v.head });
         R.drawBall(ctx, heldAtHand(s.b, handOut), v.t);
         R.drawHoopFront(ctx, s.sp.side, f.netT[s.sp.side] || 0);
         drawBoardShards(ctx, f.boardBreak);
@@ -2680,7 +2681,7 @@
       const guard = carrier >= 0 && sideOf(carrier) !== sideOf(i) && Math.abs(s.p[carrier].x - me.x) < 190 && me.y >= FLOOR - 1;
       if (c && c.defender === i && c.t < 0.72 && (c.moment === 'magic' || c.moment === 'eject')) continue;
       const C = window.Cosmetics, moved = C && C.celebrationBefore(ctx, i, s.p[i].x, s.p[i].y, 1);
-      R.drawPlayer(ctx, s.p[i], v.info[i], v.t, { you: v.you === i && !v.replay && !v.demo, ball: s.b, out: handOut, noTag: !!moved || !!(v.info[i] && v.info[i].boss) || !!v.replay || !!v.demo || !!v.clean, tagUp: tagUp(s, i, v.you, v.info), pose: poseOf(i), mood, guard, head: v.head, dust: true });
+      R.drawPlayer(ctx, s.p[i], v.info[i], v.t, { you: v.replay || v.demo ? 0 : v.you === i ? 1 : v.two === i ? 2 : 0, ball: s.b, out: handOut, noTag: !!moved || !!(v.info[i] && v.info[i].boss) || !!v.replay || !!v.demo || !!v.clean, tagUp: tagUp(s, i, v.you, v.info), pose: poseOf(i), mood, guard, head: v.head, dust: true });
       if (C) C.celebrationAfter(ctx, i, s.p[i].x, s.p[i].y, 1, moved);
       if (!v.replay && !v.demo && !v.clean) drawShotMeter(ctx, s.p[i]);
     }

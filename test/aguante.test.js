@@ -50,6 +50,16 @@ test('un corte de red no echa a nadie: vuelve a su sitio y a su partido', async 
   a.close(); c.close(); thief.close();
 });
 
+test('al recargar la página se vuelve al partido, que se para mientras tanto', async (t) => {
+  const s = await server(t), a = await client(s.port), b = await client(s.port); for (const [i, c] of [a, b].entries()) { const w = await c.wait((m) => m.t === 'welcome'); c.me = w.id; c.key = w.key; c.send({ t: 'hello', name: 'J' + i }); c.send({ t: 'queue', sport: 'basketball', size: 2, mode: '2' }); }
+  const { mid } = await b.wait((m) => m.t === 'match_start'); await a.wait((m) => m.t === 'match_start'); a.send({ t: 'skip' }); b.send({ t: 'skip' }); await a.wait((m) => m.t === 'snap' && m.s.ph === 'play');
+  b.raw(0x8); const miss = await a.wait((m) => m.t === 'missing' && m.on === 1); assert.deepEqual([miss.name, miss.s], ['J1', 10]);
+  const s1 = await a.wait((m) => m.t === 'snap' && m.s.hold === 1); await wait(700); let now = null; a.wait((m) => { if (m.t === 'snap') now = m; return false; }, 60000).catch(() => {}); await wait(150);
+  assert.ok(now.n > s1.n); assert.equal(now.s.t, s1.s.t, 'el reloj no corre mientras se le espera');
+  const c = await client(s.port); c.send({ t: 'resume', id: b.me, key: b.key }); assert.equal((await c.wait((m) => m.t === 'resume')).match, mid); await a.wait((m) => m.t === 'missing' && m.on === 0);
+  await wait(3200); assert.ok(!now.s.hold && now.s.t < s1.s.t, 'sigue al volver'); a.close(); c.close();
+});
+
 test('quien no vuelve pierde el partido y deja su sitio', async (t) => {
   const s = await server(t, { HOLD_MS: '500' }), [a, b] = await group(s.port, 2);
   a.send({ t: 'party_go', kind: 'duel' }); await b.wait((m) => m.t === 'match_start'); b.close();

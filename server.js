@@ -85,7 +85,7 @@ function frame(str, op) {
 let nextConn = 1;
 const conns = new Map();
 // Corte de red: se guarda el sitio un rato por si vuelve. Si estaba jugando, el rival espera menos.
-const HOLD = +process.env.HOLD_MS || 45000, HOLD_MATCH = Math.min(HOLD, 12000), SILENCE = 70000;
+const HOLD = +process.env.HOLD_MS || 45000, HOLD_MATCH = Math.min(HOLD, 25000), FREEZE = 10, SILENCE = 70000;
 const SLOW = 256 * 1024, STUCK = 4 * 1024 * 1024; // datos sin enviar: a partir de aquí se saltan fotogramas o se corta
 
 class Conn {
@@ -114,6 +114,7 @@ class Conn {
     this.lost = true; leaveQueue(this); try { this.socket.destroy(); } catch (e) { /* */ }
     if (this.match && !this.match.ended && this.slot >= 0) this.match.engine.setInput(this.match.g.players[this.slot].inp, {});
     this.timers = [setTimeout(() => { if (this.lost && this.match) leaveMatch(this); }, HOLD_MATCH), setTimeout(() => { if (this.lost) this.onClose(); }, HOLD)];
+    if (this.match) missing(this, true);
     if (this.party) broadcastParty(this.party);
   }
   // Vuelve con otra conexión: sigue siendo la misma persona, en el mismo sitio.
@@ -121,7 +122,7 @@ class Conn {
     const socket = other.socket, old = this.socket, rest = other.buf;
     this.timers.forEach(clearTimeout); this.timers = []; other.alive = false; conns.delete(other.id);
     this.lost = false; this.looksSeen = ''; this.lobbySeen = ''; this.listen(socket); if (old !== socket) try { old.destroy(); } catch (e) { /* */ }
-    const now = this.match || this.spec; accounts.visits.leave(other);
+    const now = this.match || this.spec; accounts.visits.leave(other); if (this.match) missing(this, false);
     this.send({ t: 'resume', ok: 1, id: this.id, party: this.party ? 1 : 0, match: now && !now.ended ? now.id : 0 });
     if (this.party) broadcastParty(this.party);
     if (now && !now.ended) this.send(startMsg(now, this.match ? this.slot : -1, true));
@@ -151,7 +152,7 @@ class Conn {
       const payload = Buffer.from(buf.subarray(off, off + len));
       this.buf = buf.subarray(off + len);
       if (mask) for (let i = 0; i < payload.length; i++) payload[i] ^= mask[i & 3];
-      if (op === 0x8) { this.close(); return; }
+      if (op === 0x8) { this.onLost(); return; } // cerrar o recargar la página: quien no vuelve se despide con «bye»
       if (op === 0x9) { try { this.socket.write(frame(payload.toString(), 0xA)); } catch (e) { /* */ } continue; }
       if (op === 0xA) continue;
       if (op === 0x1 || op === 0x2 || op === 0x0) {
@@ -299,7 +300,7 @@ function handle(c, m) {
     case 'alone': accounts.visits.alone(c); break;
     case 'plus': accounts.visits.plus(c); break;
     case 'profile': profile(c, m); accounts.visits.rename(c); if (c.party) broadcastParty(c.party); break;
-    case 'ping': c.send({ t: 'pong' }); break;
+    case 'ping': c.send({ t: 'pong', n: Number.isFinite(m.n) ? m.n : 0 }); break;
     case 'resume': {
       const old = conns.get(m.id | 0);
       if (old && old !== c && old.alive && !c.party && !c.match && typeof m.key === 'string' && old.key === m.key) old.adopt(c); else c.send({ t: 'resume', ok: 0 });
@@ -421,13 +422,22 @@ function handle(c, m) {
     }
     // Amigos: van con la cuenta y tienen que aceptar los dos. Solo un amigo ve si estás conectado o te invita.
     case 'friends': sendFriends(c); break;
+    // La vitrina de alguien que está conectado o de un amigo. Quien no tiene cuenta no la tiene.
+    case 'show': {
+      if (Date.now() - (c.showAt || 0) < 300) return; c.showAt = Date.now();
+      const pal = typeof m.user === 'string' && c.user && c.pals.has(m.user) ? m.user : '', o = pal ? null : someone(c, m.id), user = pal || (o && o.user); if (!pal && !o) return; const ref = pal || o.id;
+      if (!user) return c.send({ t: 'show', ref, d: null });
+      accounts.showcase(user).then((d) => c.send({ t: 'show', ref, d })).catch((e) => { console.error('Vitrina:', e.message); c.send({ t: 'show', ref, d: null }); }); break;
+    }
     case 'friend_ask': {
       if (!c.user) return c.send({ t: 'error', msg: 'Entra con tu cuenta para tener amigos.' });
       if (Date.now() - c.askAt < 2000) return c.send({ t: 'error', msg: 'Espera un momento antes de pedir otra vez.' });
       c.askAt = Date.now();
       const near = m.id ? someone(c, m.id) : null; if (m.id && !near) return;
       const name = clean(m.user, 24).toLowerCase();
-      if (near && !near.user) return c.send({ t: 'error', msg: near.name + ' no tiene cuenta todavía.' });
+      if (near && !near.user) { // sin cuenta no hay amigos guardados: se le avisa de que se la puede hacer
+        if (!knock(c, near, 'friend')) return; near.send({ t: 'need_account', name: c.name }); return c.send({ t: 'toast', msg: near.name + ' no tiene cuenta. Le avisamos de que te gustaría ser su amigo.' });
+      }
       const user = near ? near.user : name, there = user ? online(user) : [];
       if (user === c.user) return c.send({ t: 'error', msg: '¡Ese eres tú!' });
       if (!there.length) return c.send({ t: 'error', msg: 'No está conectado ahora mismo. Pídeselo cuando esté jugando.' });
@@ -729,6 +739,17 @@ function endMatch(m, winSlot, forfeit) {
   if (m.party) broadcastParty(m.party);
 }
 
+// Se le ha cortado a alguien en pleno partido: se avisa a los demás y, en un uno contra uno, el partido se para un poco para esperarle.
+function missing(c, on) {
+  const m = c.match; if (!m || m.ended) return;
+  const s = m.conns.length === 2 && m.sport !== 'race' ? Math.ceil(m.freeze == null ? FREEZE : Math.max(0, m.freeze)) : 0; if (!on) m.backAt = tick + 75;
+  for (const o of m.conns) if (o && o !== c && o.alive && o.match === m) o.send({ t: 'missing', mid: m.id, name: c.name, on: on ? 1 : 0, s });
+}
+// Diez segundos de espera por partido, en total: no sirve para parar el juego cuando uno quiera.
+function frozen(m) {
+  if (m.conns.length !== 2 || m.sport === 'race' || !(m.backAt > tick || m.conns.some((c) => c && c.lost))) return false;
+  if (m.freeze == null) m.freeze = FREEZE; if (m.freeze <= 0) return false; m.freeze -= DT; return true;
+}
 function leaveMatch(c) {
   const m = c.match;
   if (m) {
@@ -785,7 +806,7 @@ setInterval(() => {
   while (acc >= DT) {
     acc -= DT; tick++;
     for (const m of matches.values()) {
-      if (m.ended) continue;
+      if (m.ended || (m.still = frozen(m))) continue;
       try { if (m.bots) for (const [i, ai] of m.bots) m.engine.aiStep(m.g, i, ai, DT); m.engine.step(m.g, DT); } catch (e) { close(m, e.stack); continue; }
       if (m.g.phase === 'over' && m.g.overT > (m.g.cine ? m.g.cine.d + 0.8 : 2.5)) endMatch(m, m.g.winner, false);
     }
@@ -802,7 +823,7 @@ function broadcastSnaps() {
     let str;
     try {
       for (const e of m.g.ev) Sim.tally(m.stats, e, m.info);
-      const s = m.engine.snapshot(m.g); s.t2 = 's'; str = JSON.stringify({ t: 'snap', mid: m.id, k, s });
+      const s = m.engine.snapshot(m.g); s.t2 = 's'; if (m.still) s.hold = 1; str = JSON.stringify({ t: 'snap', mid: m.id, k, n: tick, s });
     } catch (e) { close(m, e.stack); continue; }
     for (const c of m.conns) if (c && c.alive && c.match === m) c.sendSnap(str);
     for (const c of m.specs) c.sendSnap(str);

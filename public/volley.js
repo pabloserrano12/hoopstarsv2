@@ -282,10 +282,10 @@
     if (wl) drawWall(x, wl, t); else net(x, false, 0); const sh = clamp(1 - (FLOOR - b.y) / 420, 0.35, 1); oval(x, b.x, FLOOR + 3, 13 * sh, 4 * sh, 'rgba(90,50,10,.4)'); const size = n > 4 ? 0.84 : 1;
     s.p.map((p, i) => i).filter((i) => !wl || !s.p[i].side).sort((a, c) => s.p[a].z - s.p[c].z).forEach((i) => {
       const p = s.p[i], fy = floorOf(p.z), mood = s.ph === 'over' && s.w != null ? (s.w === p.side ? 'joy' : 'sad') : s.ph === 'scored' && s.lp ? (s.lp.side === p.side ? 'joy' : 'sad') : ''; oval(x, p.x, fy + 1.5, 25 * size, 5, 'rgba(90,50,10,.38)');
-      if (n > 2 || view.you === i) { x.strokeStyle = view.you === i ? '#ffd34d' : col(p.side ? n / 2 : 0).c1; x.lineWidth = 3; x.beginPath(); x.ellipse(p.x, fy + 1.5, 30 * size, 7.5, 0, 0, TAU); x.stroke(); }
+      if (n > 2 || view.you === i || view.two === i) { x.strokeStyle = view.you === i ? '#ffd34d' : view.two === i ? '#5dc8ff' : col(p.side ? n / 2 : 0).c1; x.lineWidth = 3; x.beginPath(); x.ellipse(p.x, fy + 1.5, 30 * size, 7.5, 0, 0, TAU); x.stroke(); }
       if (p.ch) { const g = x.createRadialGradient(p.x, p.y - 55, 8, p.x, p.y - 55, 80); g.addColorStop(0, 'rgba(255,220,80,.7)'); g.addColorStop(1, 'rgba(255,160,20,0)'); x.fillStyle = g; x.fillRect(p.x - 80, p.y - 135, 160, 160); }
       x.save(); x.translate(p.x, p.y + fy - FLOOR); x.scale(size, size); if (p.dv) { x.translate(0, -10); x.rotate(p.f * 0.75); } x.translate(-p.x, -FLOOR); const sprite = { x: p.x, y: FLOOR, vx: p.gr ? p.vx : 0, vy: p.vy, f: p.f, gr: true };
-      RR.drawPlayer(x, sprite, info[i] || {}, t, { noShadow: true, noTag: !!sp || !!view.replay || !!view.clean || (n > 8 && view.you !== i), you: view.you === i && !view.replay, pose: RR.poseOf('v' + i), mood: mood && p.gr ? mood : '', hands: mood && p.gr ? null : sp && su.i === i ? [[-16, -130], [20, -112]] : hands(p, s.ph), legs: p.gr ? null : [0.5, -0.85] }); x.restore();
+      RR.drawPlayer(x, sprite, info[i] || {}, t, { noShadow: true, noTag: !!sp || !!view.replay || !!view.clean || (n > 8 && view.you !== i), you: view.replay ? 0 : view.you === i ? 1 : view.two === i ? 2 : 0, pose: RR.poseOf('v' + i), mood: mood && p.gr ? mood : '', hands: mood && p.gr ? null : sp && su.i === i ? [[-16, -130], [20, -112]] : hands(p, s.ph), legs: p.gr ? null : [0.5, -0.85] }); x.restore();
       if (sp && su.i === i) { x.save(); x.globalCompositeOperation = 'lighter'; x.strokeStyle = '#ffd34d'; x.lineWidth = 3; for (let k = 0; k < 22; k++) { const an = k / 22 * TAU + su.t * 1.4, r = 78 + (k % 3) * 12; x.globalAlpha = 0.5; x.beginPath(); x.moveTo(p.x + Math.cos(an) * r, p.y - 60 + Math.sin(an) * r); x.lineTo(p.x + Math.cos(an) * (r + 46), p.y - 60 + Math.sin(an) * (r + 46)); x.stroke(); } x.restore(); }
     });
     const look = (info[b.o] && info[b.o].customization) || {}; if (wl) drawBall(x, b, look, t); else if (abs(b.x - NET) < 40 && b.y > TOP - 60) { drawBall(x, b, look, t); net(x, true, s.flash || 0); } else { net(x, true, 0); drawBall(x, b, look, t); }
@@ -299,10 +299,12 @@
     if (s.ph === 'play' && s.sv < 0 && !su) { const y = scr.portrait ? 146 : s.overtime ? 112 : 84, on = s.tc[1]; for (let i = 0; i < 3; i++) { oval(x, mid - 22 + i * 22, y, 7.5, 7.5, 'rgba(8,24,60,.75)'); if (i < on) oval(x, mid - 22 + i * 22, y, 5.4, 5.4, on === 3 ? '#ff5a6b' : '#ffd34d'); } }
     if (su) title(x, mid, ty, '¡SÚPER REMATE!', 56 * ui, nm(su.i), 1); else if (wl && s.ph === 'scored') title(x, mid, ty, wl.rec ? '¡NUEVO RÉCORD!' : '¡AL SUELO!', 54 * ui, wl.n === 1 ? '1 punto' : wl.n + ' puntos', 1);
     else if (s.ph === 'scored' && s.lp) { const a = (POINT_T - s.pt) / 0.18; title(x, mid, ty, WORD[s.lp.kind], 62 * ui, s.lp.own ? '' : nm(s.lp.i), 1 + max(0, 1 - a) * 0.7); }
+    else if (s.ph === 'play' && view.two && s.sv <= 1) title(x, mid, ty, 'SACA ' + nm(s.sv), 40 * ui, '', 1);
     else if (s.ph === 'play' && s.sv === view.you && view.you >= 0) title(x, mid, ty, '¡TE TOCA SACAR!', 40 * ui, 'Pulsa REMATAR', 1);
     if (s.ph === 'countdown') { x.fillStyle = 'rgba(0,0,0,.34)'; x.fillRect(0, 0, VW, VH); title(x, mid, VH / 2 + 20, String(max(1, Math.ceil(s.pt))), 92, wl ? 'Que no toque el suelo · La diana vale 3' : n > 4 ? n / 2 + ' CONTRA ' + n / 2 : '', wl ? min(1, VW / 780) : 1); }
     if (s.ph === 'over') { x.fillStyle = 'rgba(0,0,0,.36)'; x.fillRect(0, 0, VW, VH); title(x, mid, VH / 2, '¡FINAL!', 72 * ui, '', 1); }
   }
 
-  return { W, H, DT, FLOOR, NET, TOP, LEFT, RIGHT, createGame, step, snapshot, setInput, newAI, aiStep, skipIntro, drawScene, reach, MAX_PLAYERS };
+  const SPAN = (side) => [side ? NET + 22 : 12, side ? W - 12 : NET - 22]; // por dónde puede ir cada equipo
+  return { SPAN, W, H, DT, FLOOR, NET, TOP, LEFT, RIGHT, createGame, step, snapshot, setInput, newAI, aiStep, skipIntro, drawScene, reach, MAX_PLAYERS };
 });

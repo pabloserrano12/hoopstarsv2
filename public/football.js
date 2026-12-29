@@ -661,7 +661,7 @@
       }
       const k = o.sc * 0.98 * (e.kind === 'keeper' ? 0.45 + 0.55 * body : body);
       if (many && e.kind === 'player') { // un aro del color de su equipo; el tuyo, dorado
-        const c = colors(e.p.side ? count / 2 : 0); ctx.strokeStyle = you === e.i ? '#ffd34d' : c.c1; ctx.fillStyle = you === e.i ? 'rgba(255,211,77,.35)' : 'rgba(8,16,40,.28)'; ctx.lineWidth = Math.max(2, 3 * o.sc * body);
+        const c = colors(e.p.side ? count / 2 : 0); ctx.strokeStyle = you === e.i ? '#ffd34d' : view.two === e.i ? '#5dc8ff' : c.c1; ctx.fillStyle = you === e.i ? 'rgba(255,211,77,.35)' : 'rgba(8,16,40,.28)'; ctx.lineWidth = Math.max(2, 3 * o.sc * body);
         ctx.beginPath(); ctx.ellipse(o.x, o.y, 27 * k, 10 * k, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       }
       let pinfo = e.info, face, run, ss = null, hasBall = 0, isYou = false;
@@ -674,7 +674,7 @@
         face = e.p.f || 1; run = Math.hypot(e.p.vx || 0, e.p.vy || 0);
         if (s.su && s.su.i === e.i) ss = { k: 'soccer', ph: 'kick', n: 1, t: Math.min(1, s.su.t / s.su.d) * 0.72 };
         else if (e.p.kt > 0) { const win = e.p.kk === 0 ? 0.32 : 0.4; ss = { k: 'soccer', ph: 'kick', t: (1 - e.p.kt / win) * 0.72 }; }
-        hasBall = e.p.hasBall; isYou = you === e.i;
+        hasBall = e.p.hasBall; isYou = you === e.i || view.two === e.i;
       }
       ctx.save();
       ctx.translate(o.x, o.y); ctx.scale(k, k); ctx.translate(0, -FLOOR_Y);
@@ -691,7 +691,7 @@
           ctx.fillStyle = 'rgba(5,8,22,.7)'; const tw = ctx.measureText(nm).width + 10; ctx.beginPath(); ctx.roundRect(o.x - tw / 2, ty - 8, tw, 15, 7); ctx.fill();
           ctx.fillStyle = '#fff'; ctx.fillText(nm, o.x, ty);
         }
-        if (isYou) { ctx.fillStyle = '#ffd34d'; ctx.beginPath(); ctx.moveTo(o.x - 6, ty - 14); ctx.lineTo(o.x + 6, ty - 14); ctx.lineTo(o.x, ty - 7); ctx.closePath(); ctx.fill(); }
+        if (isYou) { ctx.fillStyle = you === e.i ? '#ffd34d' : '#5dc8ff'; ctx.beginPath(); ctx.moveTo(o.x - 6, ty - 14); ctx.lineTo(o.x + 6, ty - 14); ctx.lineTo(o.x, ty - 7); ctx.closePath(); ctx.fill(); }
         if (hasBall || e.p.m > 0) {
           const bw = 38 * o.sc * 0.8; ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(o.x - bw / 2, o.y + 6 * o.sc, bw, 4);
           ctx.fillStyle = e.p.m >= 100 ? '#ffe27a' : '#74e7a5'; ctx.fillRect(o.x - bw / 2, o.y + 6 * o.sc, bw * clamp(e.p.m / 100, 0, 1), 4);
@@ -767,5 +767,6 @@
   }
   const FLOOR_Y = 470;
 
-  return { W, H, DT, createGame, step, snapshot, setInput, newAI, aiStep, skipIntro, drawScene, MAX_PLAYERS };
+  const BOUNDS = [LEFT + 16, TOP + 16, RIGHT - 16, BOTTOM - 16]; // por dónde pueden ir los jugadores
+  return { BOUNDS, W, H, DT, createGame, step, snapshot, setInput, newAI, aiStep, skipIntro, drawScene, MAX_PLAYERS };
 });
