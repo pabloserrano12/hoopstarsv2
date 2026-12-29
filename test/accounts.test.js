@@ -123,9 +123,9 @@ async function scenario(remote) {
   const dev = 'b'.repeat(32);
   assert.strictEqual(await idea({ ways: ['coins'] }), 401); assert.strictEqual(await idea({ ways: ['nada'], text: ' a ' }, dev), 400);
   assert.strictEqual(await idea({ ways: ['coins'], text: 'uno', name: 'Leo' }, dev), 200);
-  assert.strictEqual(await idea({ ways: ['pay', 'code', 'code'], text: 'dos\n' + 'x'.repeat(900), name: 'Leo' }, dev), 200);
+  assert.strictEqual(await idea({ ways: ['gems', 'pay', 'code', 'code'], text: 'dos\n' + 'x'.repeat(900), name: 'Leo' }, dev), 200);
   let ideas = (await call('account/stats', null, token)).ideas;
-  assert.deepStrictEqual([ideas.total, ideas.votes, ideas.list[0].n, ideas.list[0].t.length], [1, { code: 1, pay: 1 }, 'Leo', 300]);
+  assert.deepStrictEqual([ideas.total, ideas.votes, ideas.list[0].n, ideas.list[0].t.length], [1, { code: 1, gems: 1 }, 'Leo', 300]);
   assert.strictEqual(await idea({ ways: ['play'] }, dev, other), 200); ideas = (await call('account/stats', null, token)).ideas;
   assert.deepStrictEqual([ideas.total, ideas.list[0].u, ideas.votes], [1, 'cotilla', { play: 1 }], 'al iniciar sesión no se duplica');
   assert.ok(!JSON.stringify(ideas).includes(dev));

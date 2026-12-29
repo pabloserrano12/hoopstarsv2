@@ -1799,7 +1799,7 @@
   // Marcador para los dos deportes. En vertical usa una versión compacta de 480 px de ancho.
   R.drawHUD = function (ctx, s, info, opt) {
     opt = opt || {};
-    const second = info.length === 4 ? 2 : 1, compact = view.VW < 760, HW = compact ? 480 : W, k = compact ? view.VW / 480 : 1, mid = HW / 2;
+    const second = Math.max(1, info.length / 2), compact = view.VW < 760, HW = compact ? 480 : W, k = compact ? view.VW / 480 : 1, mid = HW / 2;
     const teams = [Sim.resolveTeam(info[0]), Sim.resolveTeam(info[second])];
     const HF = '"Barlow Condensed","Arial Narrow",Arial,sans-serif';
     const clean = (p) => String((p && p.name) || '').replace(/\s*\(CPU\)/, '');
@@ -1810,7 +1810,7 @@
     const py = compact ? 66 : 8, pw = compact ? 206 : 250, by = py + 48;
     for (let side = 0; side < 2; side++) {
       // placa de equipo (estilo retransmisión): nombre del jugador y club en diagonal
-      const tm = teams[side], nm = info.length === 4 ? clean(info[side * 2]) + ' / ' + clean(info[side * 2 + 1]) : clean(info[side]);
+      const tm = teams[side], nm = info.length > 4 ? 'Equipo de ' + clean(info[side * second]) : info.length === 4 ? clean(info[side * 2]) + ' / ' + clean(info[side * 2 + 1]) : clean(info[side]);
       const x = compact ? (side ? HW - pw - 16 : 16) : (side ? HW - 14 - pw : 62);
       ctx.save(); ctx.shadowColor = 'rgba(0,20,70,.35)'; ctx.shadowBlur = 12; ctx.shadowOffsetY = 3;
       const g = ctx.createLinearGradient(0, py, 0, py + 44); g.addColorStop(0, tm.c1); g.addColorStop(1, shade(tm.c1, 0.62));
@@ -1823,7 +1823,7 @@
       ctx.font = '700 12px ' + HF; ctx.fillStyle = 'rgba(255,255,255,.82)'; ctx.fillText(opt.football ? 'FÚTBOL' : String(tm.name).toUpperCase(), tx, py + 38, pw - 50);
       ctx.shadowBlur = 0;
       // barra de supertirada bajo la placa
-      const m = (s.p[side * second] || {}).m || 0, full = m >= 100, bw = compact ? 160 : 180, bx = compact ? (side ? HW - bw - 26 : 26) : (side ? HW - 206 : 74), fw = Math.max(0, (bw - 6) * Math.min(1, m / 100));
+      const mine = info.length > 4 && opt.you >= 0 && (opt.you >= second ? 1 : 0) === side ? opt.you : side * second, m = (s.p[mine] || {}).m || 0, full = m >= 100, bw = compact ? 160 : 180, bx = compact ? (side ? HW - bw - 26 : 26) : (side ? HW - 206 : 74), fw = Math.max(0, (bw - 6) * Math.min(1, m / 100));
       ctx.fillStyle = 'rgba(8,24,60,.62)'; para(bx, by, bw, 12, 5); ctx.fill();
       const mg = ctx.createLinearGradient(0, by + 2, 0, by + 10);
       if (full) { const on = Math.floor((opt.t || 0) * 6) % 2; mg.addColorStop(0, on ? '#fff3a0' : '#ffd34d'); mg.addColorStop(1, on ? '#ffb02e' : '#ff8a1a'); }

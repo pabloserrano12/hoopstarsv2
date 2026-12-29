@@ -54,6 +54,7 @@
     const hut = (bx, lv, name, col) => { const bh = 34 + lv * 13, bw = 96 + lv * 10; box(bx, 352 - bh, bw, bh, '#eef2f8'); box(bx, 352 - bh, bw, 8, col); for (let i = 0; i < Math.floor(bw / 24); i++) for (let k = 0; k <= Math.floor((bh - 26) / 18); k++) box(bx + 9 + i * 23, 366 - bh + k * 18, 13, 10, '#7fb2ea'); x.fillStyle = '#fff'; x.font = '700 18px Barlow,Arial'; x.fillText(name, bx + bw / 2, 374); }; hut(30, c.build.gym, 'Gimnasio', '#e8552b'); hut(1030 - c.build.clinic * 10, c.build.clinic, 'Fisio', '#2e9e5b'); hut(170, c.build.scouts, 'Ojeadores', '#e0a917');
     for (let i = 0; i < Math.min(46, 6 + Math.log2(c.fans / 80) * 6); i++) { const px = 420 + (i * 83) % 360, py = 364 + (i * 37) % 54, s = Math.sin(t * 5 + i) * 2; box(px, py + s, 7, 13, i % 3 ? c.c1 : c.c2); x.fillStyle = '#e0ac69'; x.beginPath(); x.arc(px + 3.5, py - 3 + s, 4, 0, 7); x.fill(); }
   }
+  window.ClubArt = { ground };
   function draw(t) { const c = club(); if (!c) return; document.querySelectorAll('.cl-face').forEach((cv) => { if (!cv.done) { cv.done = 1; paintFace(cv, c); } }); const g = $('#clGround'); if (g) ground(g, c, t); }
   // ---- partido
   function play() {

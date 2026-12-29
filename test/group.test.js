@@ -82,3 +82,32 @@ test('gente conectada: se ve a todos, se invita, y para entrar en un grupo dicen
   const inv = await d.wait((m) => m.t === 'invite'); assert.equal(inv.name, 'Eva'); d.send({ t: 'party_join', code: inv.code }); await e.wait((m) => m.t === 'party' && m.members.length === 2);
   for (const x of [a, b, c, d, e, mute]) x.close();
 });
+
+test('fútbol por equipos: un solo partido, pasa el equipo que gana entero y la final es uno contra uno', async (t) => {
+  const { all, host: a } = await group(await server(t), 8), [b] = all.slice(1);
+  b.send({ t: 'party_set', foot: 'teams' }); a.send({ t: 'party_set', sport: 'football', foot: 'teams', dur: 30 });
+  await a.wait((m) => m.t === 'party' && m.settings.foot === 'teams'); a.send({ t: 'party_go', kind: 'tourney' });
+  const starts = await Promise.all(all.map((c) => c.wait((m) => m.t === 'match_start')));
+  assert.equal(new Set(starts.map((m) => m.mid)).size, 1, 'todos en el mismo partido');
+  assert.deepEqual(starts.map((m) => m.you).sort(), [0, 1, 2, 3, 4, 5, 6, 7]); assert.equal(starts[0].squad, 1);
+  const kit = (side) => new Set(starts[0].players.filter((p) => p.side === side).map((p) => p.customization.identity.c1)); assert.equal(kit(0).size, 1); assert.equal(kit(1).size, 1); assert.notDeepEqual(kit(0), kit(1));
+  // Se van tres de un equipo: el partido sigue. Al irse el cuarto, pasa el otro equipo entero.
+  const side = (i) => starts[0].players[starts[i].you].side, losers = all.filter((c, i) => side(i) !== side(0)), winners = all.filter((c, i) => side(i) === side(0));
+  for (const c of losers.slice(0, 3)) c.send({ t: 'leave_match' });
+  await assert.rejects(a.wait((m) => m.t === 'match_end', 400), 'no se acaba porque se vaya uno');
+  losers[3].send({ t: 'leave_match' }); await a.wait((m) => m.t === 'match_end');
+  const next = await a.wait((m) => m.t === 'party' && m.tourney && m.tourney.rounds.length === 2), [r1, r2] = next.tourney.rounds;
+  const ids = new Set(winners.map((c) => c.me || next.host)); assert.equal(r2.length, 1); assert.ok(r2[0].team); assert.deepEqual(new Set(r2[0].ids), ids); assert.equal(r1[0].won, side(0));
+  // Uno de los cuatro se marcha antes de empezar: quedan tres, así que esa ronda pasa a ser uno contra uno.
+  winners[3].send({ t: 'party_leave' });
+  const odd = await a.wait((m) => m.t === 'party' && m.tourney && m.tourney.round === 1 && !m.tourney.rounds[1][0].team); assert.equal(odd.tourney.rounds[1].length, 2); assert.equal(odd.tourney.rounds[1].filter((s) => s.bye).length, 1);
+  for (const c of all) c.close();
+});
+
+test('fútbol por equipos: con 32 personas se juega un 16 contra 16 y los mensajes no se disparan', async (t) => {
+  const { all, host: a } = await group(await server(t), 32);
+  a.send({ t: 'party_set', sport: 'football', foot: 'teams' }); a.send({ t: 'party_go', kind: 'tourney' });
+  assert.equal((await a.wait((m) => m.t === 'match_start')).players.length, 32);
+  const snap = await a.wait((m) => m.t === 'snap' && m.s.ph === 'play'); assert.equal(snap.s.p.length, 32);
+  assert.ok(JSON.stringify(snap).length < 3200, 'fotograma de ' + JSON.stringify(snap).length); for (const c of all) c.close();
+});

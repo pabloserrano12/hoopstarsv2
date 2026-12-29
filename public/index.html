@@ -57,6 +57,7 @@
           <nav class="lb-side left" aria-label="Tu jugador">
             <button type="button" class="lb-btn c-shop" data-menu-page="player"><i>🛍️</i><b>Tienda</b></button>
             <button type="button" class="lb-btn c-goals" data-menu-page="goals"><i>🏆</i><b>Retos</b></button>
+            <button type="button" class="lb-btn c-news" data-act="plus-ad"><i>📣</i><b>Novedades</b></button>
           </nav>
           <nav class="lb-side right" aria-label="Jugar con otros y aventuras">
             <button type="button" class="lb-btn c-friends" data-menu-page="friends"><i>👋</i><b>Amigos</b></button>
@@ -138,6 +139,10 @@
         <label class="setrow">Modo
           <select id="pMode"><option value="1">1v1</option><option value="2">2v2</option></select>
         </label>
+        <label class="setrow hidden">Rondas de fútbol
+          <select id="pFoot"><option value="duel">Unos contra unos</option><option value="teams">Dos equipos</option></select>
+        </label>
+        <p class="hint" id="pFootHint"></p>
         <div id="pHostBtns">
           <button class="btn primary" id="pStart" data-act="tourney-start">🏆 Empezar torneo</button>
           <button class="btn danger" id="pStop" data-act="tourney-stop">Cancelar torneo</button>

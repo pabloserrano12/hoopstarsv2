@@ -16,7 +16,7 @@ const DUR_OVERRIDE = +process.env.DUR_OVERRIDE || 0; // solo para pruebas
 const PUBLIC = path.join(__dirname, 'public');
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.png': 'image/png', '.ico': 'image/x-icon', '.svg': 'image/svg+xml', '.json': 'application/json', '.webmanifest': 'application/manifest+json',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.svg': 'image/svg+xml', '.json': 'application/json', '.webmanifest': 'application/manifest+json',
 };
 
 const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(__dirname, 'data');
@@ -468,6 +468,7 @@ function handle(c, m) {
       if (typeof m.open === 'boolean') p.settings.open = m.open;
       if (DURS.includes(m.dur | 0)) p.settings.dur = m.dur | 0;
       if (m.fmt === 'elim' || m.fmt === 'liga') p.settings.fmt = m.fmt;
+      if (m.foot === 'duel' || m.foot === 'teams') p.settings.foot = m.foot;
       if (m.mode === 1 || m.mode === 2) p.settings.mode = m.mode;
       if (['football', 'basketball', 'mixed', 'crazy', 'race', 'mixed_bc', 'mixed_fc'].includes(m.sport)) p.settings.sport = m.sport;
       if (m.map === 'random' || Cars.MAP_IDS.includes(m.map)) p.settings.map = m.map;
@@ -623,16 +624,17 @@ function toMatch(m, msg) {
   for (const c of m.specs) c.send(str);
 }
 
-const startMsg = (m, slot, again) => ({ t: 'match_start', mid: m.id, you: slot, players: m.info, dur: m.dur, kind: m.kind, label: m.label, sport: m.sport, mode: m.mode, venue: m.venue, spectator: slot < 0, again: again ? 1 : 0, ...(m.sport === 'race' ? { map: m.map, laps: m.laps, rain: m.rain, pass: m.pass || 0 } : {}) });
+const startMsg = (m, slot, again) => ({ t: 'match_start', mid: m.id, you: slot, players: m.info, dur: m.dur, kind: m.kind, label: m.label, sport: m.sport, mode: m.mode, venue: m.venue, spectator: slot < 0, again: again ? 1 : 0, squad: m.bots ? 1 : 0, ...(m.sport === 'race' ? { map: m.map, laps: m.laps, rain: m.rain, pass: m.pass || 0 } : {}) });
 
 function matchTeamName(match, side) {
+  if (match.info.length > 4) return 'Equipo de ' + match.info.find((player) => player.side === side).name;
   return match.info.filter((player) => player.side === side).map((player) => player.name).join(' / ');
 }
 
 function startMatch(a, b, o) {
   const conns = Array.isArray(a) ? a : [a, b];
   if (o.sport === 'race') return startRace(conns, o);
-  if (conns.length !== 2 && conns.length !== 4) throw new RangeError('A match needs two or four players.');
+  if (conns.length !== 2 && conns.length !== 4 && !(o.squad && o.sport === 'football' && conns.length % 2 === 0 && conns.length > 1 && conns.length <= Football.MAX_PLAYERS)) throw new RangeError('A match needs two or four players.');
   if (conns.some((c) => !c || !c.alive || c.match || c.spec)) throw new Error('All match players must be available.');
   const teamSize = conns.length / 2;
   let info = conns.map((c, i) => ({
@@ -642,9 +644,13 @@ function startMatch(a, b, o) {
   for (let side = 0; side < 2; side++) {
     const sideInfo = info.filter((player) => player.side === side);
     if (sideInfo.length > 1) sideInfo.slice(1).forEach((player) => { player.team = sideInfo[0].team; });
+    if (o.squad) { // en los partidos por equipos todos llevan la camiseta del primero; el número, cada uno el suyo
+      const kit = Sim.resolveTeam(sideInfo[0]);
+      for (const player of sideInfo) player.customization = Object.assign({}, player.customization, { jersey: (sideInfo[0].customization || {}).jersey, identity: Object.assign({}, (player.customization || {}).identity, { name: kit.name, c1: kit.c1, c2: kit.c2 }) });
+    }
   }
   if (info[1].team === info[0].team && teamSize === 1) info[1].team = (info[0].team + 1) % Sim.TEAMS.length;
-  if (info[teamSize].team === info[0].team && teamSize === 2) {
+  if (info[teamSize].team === info[0].team && teamSize > 1) {
     info.filter((player) => player.side === 1).forEach((player) => { player.team = (info[0].team + 1) % Sim.TEAMS.length; });
   }
   info = Sim.separateTeams(info);
@@ -654,12 +660,13 @@ function startMatch(a, b, o) {
     id: nextMatch++, sport, engine, kind: o.kind, label: o.label, dur: o.dur, party: o.party || null, onEnd: o.onEnd || null,
     mode: o.mode || '', venue: sport === 'football' ? 'arena' : o.venue || 'arena', skips: new Set(), ids: conns.map(identity),
     conns, users: conns.map((c) => c.user), stats: Sim.newTally(conns.length), specs: new Set(), ended: false, endSent: false, rematch: new Set(), teamSize,
-    info, at: Date.now(),
+    info, at: Date.now(), bots: o.squad ? new Map() : null, // por equipos: si alguien se va, su sitio lo ocupa la CPU
   };
+  const intro = conns.length > 4 ? 0 : Sim.introSeconds(conns.length); // con mucha gente no se presenta a cada uno
   m.g = engine.createGame({
     duration: o.dur, mode: m.mode, players: m.info, intro: true, ...(o.track ? { rules: Maker.rules(o.track), world: World.create(Maker.spec(o.track).world) } : {}),
     // El fútbol añade su cuenta atrás de 3 s a la presentación.
-    countdown: Sim.introSeconds(conns.length) + (sport === 'football' ? 3 : 0), introSeconds: Sim.introSeconds(conns.length),
+    countdown: intro ? intro + (sport === 'football' ? 3 : 0) : 5, introSeconds: intro,
   });
   matches.set(m.id, m);
   conns.forEach((c, i) => { c.match = m; c.slot = i; c.away = false; });
@@ -721,6 +728,11 @@ function leaveMatch(c) {
     const slot = c.slot;
     const side = m.g.players[slot].side;
     if (!m.ended && m.sport === 'race') { m.engine.leave(m.g, slot); c.match = null; c.slot = -1; stopSpectating(c); if (c.party) broadcastParty(c.party); return; } // los demás siguen corriendo
+    if (!m.ended && m.bots) {
+      m.bots.set(slot, Football.newAI(2)); m.users[slot] = null; c.match = null; c.slot = -1;
+      if (m.g.players.every((player) => player.side !== side || m.bots.has(player.i))) endMatch(m, 1 - side, true);
+      stopSpectating(c); if (c.party) broadcastParty(c.party); return; // los demás siguen jugando
+    }
     if (!m.ended) endMatch(m, 1 - side, true);
     if (m.kind === 'quick') {
       c.match = null; c.slot = -1;
@@ -767,7 +779,7 @@ setInterval(() => {
     acc -= DT; tick++;
     for (const m of matches.values()) {
       if (m.ended) continue;
-      try { m.engine.step(m.g, DT); } catch (e) { close(m, e.stack); continue; }
+      try { if (m.bots) for (const [i, ai] of m.bots) Football.aiStep(m.g, i, ai, DT); m.engine.step(m.g, DT); } catch (e) { close(m, e.stack); continue; }
       if (m.g.phase === 'over' && m.g.overT > (m.g.cine ? m.g.cine.d + 0.8 : 2.5)) endMatch(m, m.g.winner, false);
     }
     broadcastSnaps();
@@ -778,7 +790,7 @@ setInterval(() => {
 function broadcastSnaps() {
   const every = matches.size > 5 ? 3 : 2;
   for (const m of matches.values()) {
-    const gap = m.sport === 'race' ? (m.conns.length > 12 ? 6 : 4) : every; if (m.ended || (tick + m.id) % gap) continue;
+    const gap = m.sport === 'race' ? (m.conns.length > 12 ? 6 : 4) : m.conns.length > 16 ? 5 : m.conns.length > 8 ? 4 : every; if (m.ended || (tick + m.id) % gap) continue;
     const k = Math.min(6, tick - (m.sent || tick - every)); m.sent = tick;
     let str;
     try {
@@ -801,7 +813,7 @@ function genCode() {
 }
 
 function createParty(c) {
-  const p = { code: genCode(), host: c.id, members: new Map(), settings: { dur: 60, fmt: 'elim', mode: 1, sport: 'basketball', crazy: 'random', venue: 'arena', map: 'random', laps: 3, sky: 'random', cut: 'half', open: false }, t: null, chals: new Map(), asks: new Map(), timers: [], looks: 0, dirty: null, tick: '' };
+  const p = { code: genCode(), host: c.id, members: new Map(), settings: { dur: 60, fmt: 'elim', mode: 1, foot: 'duel', sport: 'basketball', crazy: 'random', venue: 'arena', map: 'random', laps: 3, sky: 'random', cut: 'half', open: false }, t: null, chals: new Map(), asks: new Map(), timers: [], looks: 0, dirty: null, tick: '' };
   p.members.set(c.id, c); c.party = p;
   parties.set(p.code, p);
   broadcastParty(p);
@@ -840,6 +852,7 @@ function partyState(p) {
       const o = { a: s.a, b: s.b, w: s.w, sc: s.sc, bye: s.b == null ? 1 : 0 };
       const mt = s.mid && matches.get(s.mid);
       if (s.race) { o.race = 1; o.ids = s.ids; o.q = s.q; o.order = s.order; o.bye = 0; }
+      if (s.team) { o.team = 1; o.ids = s.ids; o.ga = s.ga; o.gb = s.gb; o.won = s.won; o.bye = 0; }
       if (mt && !mt.ended) { o.live = 1; o.mid = mt.id; o.sc = s.race ? null : mt.g.scores.slice(); }
       return o;
     };
@@ -911,7 +924,17 @@ function pairUp(list) {
   return res;
 }
 
-const roundOf = (step, list) => (step.s === 'race' ? [{ race: 1, ids: list, q: Math.min(step.q, list.length), a: null, b: null, w: null, sc: null, order: null, mid: null }] : pairUp(list));
+// Fútbol por equipos: un solo partido con todos; pasa el equipo que gana. Hace falta ser pares y al menos 4.
+function squadSlot(list) {
+  const mixed = shuffle(list.slice()), half = mixed.length / 2;
+  return { team: 1, ids: mixed, ga: mixed.slice(0, half), gb: mixed.slice(half), won: null, through: null, a: null, b: null, w: null, sc: null, mid: null };
+}
+function roundOf(t, idx, list) {
+  const step = t.plan && t.plan[idx], sport = step ? step.s : t.sport === 'mixed' ? Football.tournamentRoundSport(idx, t.totalRounds) : t.sport;
+  if (sport === 'race') return raceSlot(step, list);
+  return sport === 'football' && t.foot === 'teams' && list.length >= 4 && list.length % 2 === 0 ? [squadSlot(list)] : pairUp(list);
+}
+const raceSlot = (step, list) => [{ race: 1, ids: list, q: Math.min(step.q, list.length), a: null, b: null, w: null, sc: null, order: null, mid: null }];
 
 function startTourney(p) {
   const members = shuffle([...p.members.values()]);
@@ -919,7 +942,7 @@ function startTourney(p) {
   const entries = [];
   const teams = {};
   const selectedSport = ['football', 'basketball', 'mixed', 'crazy', 'court', 'race', 'mixed_bc', 'mixed_fc'].includes(p.settings.sport) ? p.settings.sport : 'basketball';
-  const t = { fmt: elimOnly(selectedSport) ? 'elim' : p.settings.fmt, mode, sport: selectedSport, teams, status: 'running', names: {}, rounds: [], round: -1, champion: null, dur: durOf(p.settings.dur), table: null, nextAt: 0, totalRounds: 0, roundSports: [] };
+  const t = { fmt: elimOnly(selectedSport) ? 'elim' : p.settings.fmt, mode, foot: p.settings.foot, sport: selectedSport, teams, status: 'running', names: {}, rounds: [], round: -1, champion: null, dur: durOf(p.settings.dur), table: null, nextAt: 0, totalRounds: 0, roundSports: [] };
   if (mode === 2) {
     for (let i = 0; i + 1 < members.length; i += 2) {
       const id = entries.length;
@@ -931,20 +954,20 @@ function startTourney(p) {
   } else {
     for (const member of members) { t.names[member.id] = member.name; entries.push(member.id); }
   }
-  if (t.sport === 'race' || Cars.MIXES[t.sport]) { t.plan = Cars.plan(entries.length, t.sport, p.settings.cut); t.rounds.push(roundOf(t.plan[0], entries)); }
-  else if (t.fmt === 'elim') t.rounds.push(pairUp(entries));
-  else {
+  if (t.sport === 'race' || Cars.MIXES[t.sport]) { t.plan = Cars.plan(entries.length, t.sport, p.settings.cut); }
+  else if (t.fmt !== 'elim') {
     t.table = {};
     for (const id of entries) t.table[id] = { id, name: t.names[id], pj: 0, pg: 0, pp: 0, pf: 0, pc: 0, pts: 0 };
     t.rounds = roundRobin(entries).map((r) => r.map(([x, y]) => (x == null ? mkSlot(y, null) : mkSlot(x, y))));
   }
   t.totalRounds = t.plan ? t.plan.length : t.fmt === 'elim' ? Math.ceil(Math.log2(Math.max(2, entries.length))) : t.rounds.length;
+  if (t.fmt === 'elim') t.rounds.push(roundOf(t, 0, entries));
   p.settings.fmt = t.fmt;
   p.t = t;
   t.rules = { sport: selectedSport, crazy: p.settings.crazy, venue: p.settings.venue, track: p.settings.track, map: p.settings.map, laps: p.settings.laps, sky: p.settings.sky };
   if (t.plan) sys(p, '¡Empieza el torneo ' + (t.sport === 'race' ? 'de carreras' : t.sport === 'mixed_bc' ? 'mixto de baloncesto y carreras' : 'mixto de fútbol y carreras') + '! (' + (t.plan.length === 1 ? 'una sola carrera' : t.plan.length + ' rondas') + ')');
   const sportLabel = t.sport === 'court' ? 'en la pista «' + p.settings.track.name + '»' : t.sport === 'crazy' ? 'de modos locos' : t.sport === 'mixed' ? 'mixto (rondas alternas y final de baloncesto)' : (t.sport === 'football' ? 'fútbol' : 'baloncesto');
-  if (!t.plan) sys(p, '¡Empieza el torneo ' + (t.sport === 'crazy' || t.sport === 'mixed' || t.sport === 'court' ? '' : 'de ') + sportLabel + ' ' + (mode === 2 ? '2v2' : '1v1') + '! (' + (t.fmt === 'elim' ? 'eliminatoria' : 'liga') + ')');
+  if (!t.plan) sys(p, '¡Empieza el torneo ' + (t.sport === 'crazy' || t.sport === 'mixed' || t.sport === 'court' ? '' : 'de ') + sportLabel + ' ' + (t.foot === 'teams' && t.rounds[0][0].team ? 'por equipos' : mode === 2 ? '2v2' : '1v1') + '! (' + (t.fmt === 'elim' ? 'eliminatoria' : 'liga') + ')');
   runRound(p, 0);
 }
 
@@ -975,11 +998,17 @@ function runRound(p, idx) {
   const t = p.t;
   if (!t || t.status !== 'running') return;
   t.round = idx; t.nextAt = 0;
+  // Por equipos: si alguien se ha ido, se rehacen con los que quedan (si salen impares, esa ronda es uno contra uno).
+  if (t.rounds[idx][0].team) {
+    const { ids } = t.rounds[idx][0], here = ids.filter((id) => { const l = tournamentPlayers(p, t, id); return l.length === t.mode && l.every((c) => c.alive && !c.match); });
+    if (here.length !== ids.length) t.rounds[idx] = here.length ? roundOf(t, idx, here) : pairUp(ids);
+  }
   const slots = t.rounds[idx];
   // En los torneos locos, todos los partidos de una ronda comparten modo.
   const rules = t.plan ? (t.plan[idx].s === 'race' ? raceRules(t.rules) : rulesOf({ sport: t.plan[idx].s, venue: t.rules.venue })) : rulesOf(t.sport === 'mixed' ? { sport: Football.tournamentRoundSport(idx, t.totalRounds), venue: t.rules.venue } : t.rules), roundSport = rules.sport;
   t.roundSports[idx] = roundSport;
   if (roundSport === 'race') return raceRound(p, idx, rules);
+  if (slots[0].team) return squadRound(p, idx, rules);
   const sportLabel = rules.mode ? Sim.MODES[rules.mode].icon + ' ' + Sim.MODES[rules.mode].name : roundSport === 'football' ? '⚽ fútbol' : '🏀 baloncesto';
   sys(p, (t.fmt === 'elim' ? 'Ronda ' : 'Jornada ') + (idx + 1) + ' · ' + sportLabel + ' (' + slots.filter((s) => s.b != null).length + ' partidos)');
   for (const slot of slots) {
@@ -1000,6 +1029,21 @@ function runRound(p, idx) {
     slot.mid = m.id;
   }
   roundCheck(p, idx);
+}
+
+// Ronda de fútbol por equipos: quien abandona a mitad no pasa, aunque su equipo gane.
+function squadRound(p, idx, rules) {
+  const t = p.t, slot = t.rounds[idx][0], owner = [], seats = (list) => list.flatMap((id) => tournamentPlayers(p, t, id).map((c) => { owner.push(id); stopSpectating(c); leaveQueue(c); return c; }));
+  const conns = [...seats(slot.ga), ...seats(slot.gb)], half = conns.length / 2;
+  sys(p, 'Ronda ' + (idx + 1) + ' · ⚽ fútbol por equipos: ' + half + ' contra ' + half + '. Pasa el equipo que gane.');
+  const m = startMatch(conns, null, {
+    kind: 'tourney', squad: true, party: p, dur: t.dur, sport: 'football', mode: rules.mode, venue: rules.venue, label: 'Ronda ' + (idx + 1) + ' · Fútbol por equipos',
+    onEnd: (side, sc, mt) => {
+      const won = side ? slot.gb : slot.ga, stay = won.filter((id) => owner.some((o, i) => o === id && !mt.bots.has(i)));
+      slot.won = side; slot.through = stay.length ? stay : won; slot.w = slot.through[0]; slot.sc = sc; slot.mid = null; roundCheck(p, idx);
+    },
+  });
+  slot.mid = m.id; broadcastParty(p);
 }
 
 // Ronda de carreras: corren todos los que quedan y pasan los primeros. En parejas cuenta el puesto medio.
@@ -1027,9 +1071,9 @@ function roundCheck(p, idx) {
   const slots = t.rounds[idx];
   if (slots.some((s) => s.w == null)) { broadcastParty(p); return; }
   if (t.fmt === 'elim') {
-    const winners = slots.flatMap((s) => (s.race ? s.order.slice(0, s.q) : [s.w]));
+    const winners = slots.flatMap((s) => (s.race ? s.order.slice(0, s.q) : s.team ? s.through : [s.w]));
     if (winners.length === 1 || (t.plan && idx === t.plan.length - 1)) return finishTourney(p, winners[0]);
-    t.rounds.push(t.plan ? roundOf(t.plan[idx + 1], winners) : pairUp(winners));
+    t.rounds.push(roundOf(t, idx + 1, winners));
   } else if (idx + 1 >= t.rounds.length) {
     return finishTourney(p, Object.values(t.table).sort(sortTable)[0].id);
   }

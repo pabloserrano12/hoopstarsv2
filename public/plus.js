@@ -3,7 +3,7 @@
   'use strict';
   const { app, $, esc, toast, api, R } = Game, TAU = Math.PI * 2, SAVED = 'hoopstars.plusIdea';
   const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const WAYS = { play: 'Jugando mucho', online: 'Ganando partidos online', coins: 'Con monedas del juego', code: 'Con un código secreto', friends: 'Invitando a amigos', gems: 'Con gemas', pay: 'Pagando con €' };
+  const WAYS = { play: 'Jugando mucho', online: 'Ganando partidos online', coins: 'Con monedas del juego', code: 'Con un código secreto', friends: 'Invitando a amigos', gems: 'Con gemas' };
   const FONT = '"Barlow Condensed", "Arial Narrow", Arial, sans-serif';
   let shake = -9, sending = false, asked = false;
 
@@ -45,13 +45,13 @@
   }
 
   const saved = () => { try { const v = JSON.parse(localStorage.getItem(SAVED)); return v && Array.isArray(v.ways) ? v : null; } catch (e) { return null; } };
-  const html = () => '<button type="button" class="px-card" data-act="plus"><canvas aria-hidden="true"></canvas><span><small>MUY PRONTO</small><b>Hoop Pass Plus</b><em>El pase dorado, con recompensas que no salen en ningún otro sitio.</em><i>🔒 Intentar abrirlo</i></span></button><button type="button" class="px-watch" data-act="plus-ad">▶ Ver el anuncio</button>';
+  const html = () => '<button type="button" class="px-card" data-act="plus"><canvas aria-hidden="true"></canvas><span><small>MUY PRONTO</small><b>Hoop Pass Plus</b><em>El pase dorado, con recompensas que no salen en ningún otro sitio.</em><i>🔒 Intentar abrirlo</i></span></button>';
 
   function open(el) {
     const pick = el && el.dataset && el.dataset.pick, old = saved(), now = performance.now() / 1000; shake = now + 0.25; R.sfx('ui');
     if (!asked) { asked = true; Game.send({ t: 'plus' }); }
     Game.showPanel('<div class="panel px-box" role="dialog" aria-modal="true" aria-labelledby="pxTitle"><button type="button" class="px-x" data-act="close-modal" aria-label="Cerrar">✕</button><canvas class="px-art" aria-hidden="true"></canvas><div class="px-body"><h2 id="pxTitle">Todavía está cerrado</h2>' +
-      '<p>Aún no hemos decidido cómo se consigue, y <b>puedes ayudar a que abra antes</b>. ¿Qué habría que hacer para ganarse sus recompensas?</p><button type="button" class="px-watch" data-act="plus-ad">▶ Ver el anuncio</button><form id="pxForm"><div class="px-ways" role="group" aria-label="Formas de conseguirlo">' +
+      '<p>Aún no hemos decidido cómo se consigue, y <b>puedes ayudar a que abra antes</b>. ¿Qué habría que hacer para ganarse sus recompensas?</p><form id="pxForm"><div class="px-ways" role="group" aria-label="Formas de conseguirlo">' +
       Object.entries(WAYS).map(([k, n]) => '<button type="button" data-act="plus-way" data-way="' + k + '" aria-pressed="' + !!((old && old.ways.includes(k)) || k === pick) + '">' + n + '</button>').join('') + '</div>' +
       '<label for="pxText">Tu comentario</label><textarea id="pxText" maxlength="300" rows="3" placeholder="Por ejemplo: que se abra al ganar 50 partidos">' + esc(old ? old.text : '') + '</textarea>' +
       '<p class="px-note">Lo lee el creador del juego junto a tu apodo. No pongas datos personales.</p><button type="submit" class="btn px-send">' + (old ? 'Cambiar mi idea' : 'Enviar mi idea') + '</button></form></div></div>');
@@ -74,9 +74,9 @@
 
   // Pestaña «Ideas» del panel de estadísticas.
   function report(d, tools) {
-    const i = d.ideas || { total: 0, votes: {}, list: [] }, tries = d.total.plus || 0, votes = Object.entries(i.votes).sort((a, b) => b[1] - a[1]);
+    const i = d.ideas || { total: 0, votes: {}, list: [] }, tries = d.total.plus || 0, votes = Object.entries(i.votes).filter(([k]) => WAYS[k]).sort((a, b) => b[1] - a[1]);
     return '<div class="sv-nums">' + tools.num(i.total, i.total === 1 ? 'persona ha dado su idea' : 'personas han dado su idea') + tools.num(tries, 'veces han intentado abrirlo') + '</div><h3>Cómo quieren conseguir el Hoop Pass Plus</h3>' + tools.list(votes, (k) => WAYS[k] || k) +
-      '<h3>Comentarios</h3><ul class="px-ideas">' + (i.list.map((v) => '<li><div><b>' + tools.who(v) + '</b><small>' + tools.when(v.at) + '</small></div>' + (v.t ? '<p>' + esc(v.t) + '</p>' : '') + (v.w.length ? '<span>' + v.w.map((w) => '<mark>' + (WAYS[w] || '') + '</mark>').join('') + '</span>' : '') + '</li>').join('') || '<li>Todavía no hay ninguno. Aparecerán aquí en cuanto alguien envíe su idea.</li>') + '</ul>';
+      '<h3>Comentarios</h3><ul class="px-ideas">' + (i.list.map((v) => '<li><div><b>' + tools.who(v) + '</b><small>' + tools.when(v.at) + '</small></div>' + (v.t ? '<p>' + esc(v.t) + '</p>' : '') + (v.w.some((w) => WAYS[w]) ? '<span>' + v.w.filter((w) => WAYS[w]).map((w) => '<mark>' + WAYS[w] + '</mark>').join('') + '</span>' : '') + '</li>').join('') || '<li>Todavía no hay ninguno. Aparecerán aquí en cuanto alguien envíe su idea.</li>') + '</ul>';
   }
   window.Plus = { html, paint, report, open, scene, gold };
   if (Game.pass) Game.pass.render();

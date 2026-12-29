@@ -2,7 +2,7 @@
 // Buzón de ideas del Hoop Pass Plus: cómo le gustaría a la gente conseguirlo. Cada persona tiene una idea y puede cambiarla.
 const { isTester } = require('./visits.js');
 const KEY = 'ideas:plus', MAX_ALL = 3000, TEXT_MAX = 300;
-const WAYS = ['play', 'online', 'coins', 'code', 'friends', 'gems', 'pay'];
+const WAYS = ['play', 'online', 'coins', 'code', 'friends', 'gems'];
 
 const clean = (v, max) => String(v == null ? '' : v).replace(/[\p{Cc}\p{Cf}\s]+/gu, ' ').trim().slice(0, max);
 

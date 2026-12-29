@@ -927,6 +927,7 @@
   }
 
   function teamName(players, side) {
+    if (players.length > 4) return 'Equipo de ' + (players.find((player) => player.side === side) || {}).name;
     return players
       .filter((player, index) => player.side == null ? (players.length === 4 ? Math.floor(index / 2) : index) === side : player.side === side)
       .map((player) => player.name)
@@ -971,7 +972,7 @@
     const profile = (player) => info[player];
     const packFor = (player) => Sim.animationPack(profile(player) && profile(player).animations && profile(player).animations.pack);
     return { hoopStyle: (player) => packFor(player).hoopStyle, color: (side) => {
-      const index = info.length === 4 ? side * 2 : side;
+      const index = side * Math.max(1, info.length / 2);
       return Sim.resolveTeam(info[index]).c1;
     }, animation: (player, kind, index) => {
       const owner = profile(player);
@@ -1026,6 +1027,7 @@
     const k = 1 - Math.exp(-dt * 26);
     for (let i = 0; i < s.p.length; i++) {
       const tp = s.p[i], dp = d.p[i];
+      for (const key in dp) if (!(key in tp)) delete dp[key];
       for (const key in tp) {
         if (key === 'x' || key === 'y') continue;
         dp[key] = tp[key];
@@ -1053,9 +1055,11 @@
     const rows = STAT_ROWS[o.football ? 'football' : 'basketball'], n = o.info.map((p) => esc(cleanName(p.name)));
     const value = (s) => (o.football ? s.goal * 5 + s.steal + s.pass * 0.5 + s.save : s.pts + (s.block + s.steal) * 2 + s.reb + s.dunk);
     const mvp = o.stats.reduce((b, s, i) => (value(s) > value(o.stats[b]) ? i : b), 0);
+    // En los partidos por equipos solo salen los seis mejores y tú.
+    const all = o.stats.map((s, i) => [s, i]), shown = all.length <= 8 ? all : all.slice().sort((a, b) => value(b[0]) - value(a[0])).filter(([, i], at) => at < 6 || i === o.you);
     let h = '<div class="end-stats">' + (value(o.stats[mvp]) ? '<p class="mvp">⭐ Mejor jugador: <b>' + n[mvp] + '</b></p>' : '');
     if (o.info.length === 2) h += rows.map(([label, f]) => { const a = f(o.stats[0]), b = f(o.stats[1]), max = Math.max(1, a, b); return '<div class="st-row"><b class="' + (a > b ? 'hi' : '') + '">' + a + '</b><i class="l"><u style="width:' + a / max * 100 + '%"></u></i><span>' + label + '</span><i class="r"><u style="width:' + b / max * 100 + '%"></u></i><b class="' + (b > a ? 'hi' : '') + '">' + b + '</b></div>'; }).join('');
-    else h += '<table class="tbl"><tr><th></th>' + rows.map(([label]) => '<th>' + (SHORT[label] || label) + '</th>').join('') + '</tr>' + o.stats.map((s, i) => '<tr class="' + (i === o.you ? 'me' : '') + '"><td>' + n[i] + '</td>' + rows.map(([, f]) => '<td>' + f(s) + '</td>').join('') + '</tr>').join('') + '</table>';
+    else h += '<table class="tbl"><tr><th></th>' + rows.map(([label]) => '<th>' + (SHORT[label] || label) + '</th>').join('') + '</tr>' + shown.map(([s, i]) => '<tr class="' + (i === o.you ? 'me' : '') + '"><td>' + n[i] + '</td>' + rows.map(([, f]) => '<td>' + f(s) + '</td>').join('') + '</tr>').join('') + '</table>';
     return h + '</div>';
   }
   function historyHTML(info, h) {
@@ -1112,7 +1116,7 @@
     const reward = spec ? 0 : rewardMatch(win, 'online:' + m.mid);
     showEnd({
       win: win || spec, title: spec ? 'GANA ' + esc(cleanName(teamName(p, m.winner))) : '', sc: m.sc, info: p, stats: m.stats, football: m.sport === 'football', mode: m.mode, venue: app.match.venue, reward, you: app.you, h2h: app.h2h,
-      note: m.forfeit ? 'Partido decidido por abandono.' : '',
+      note: m.forfeit ? 'Partido decidido por abandono.' : app.match.squad && !spec ? (win ? 'Todo tu equipo pasa a la siguiente ronda.' : 'Tu equipo queda eliminado. Puedes ver cómo sigue el torneo.') : '',
       actions: m.kind !== 'quick' || spec ? '<button class="btn primary" data-act="back-party">Volver al grupo</button>'
         : p.length === 2 ? '<button id="rmBtn" class="btn primary" data-act="rematch">Revancha</button><button class="btn" data-act="leave-match">Salir</button>' : '<button class="btn primary" data-act="leave-match">Salir al menú</button>',
     });
@@ -1310,9 +1314,11 @@
           return { id: loser, score: loserScore, margin: winnerScore - loserScore };
         }).sort((a, b) => a.margin - b.margin || b.score - a.score);
       const before = semi[0] && semi[0].race && !(finalRound[0] && finalRound[0].race) ? semi[0].order.find((id) => id !== tr.champion && id !== runnerUp) ?? null : null; // final de duelo tras una carrera: tercero, el mejor de los que no pasaron
+      const squad = semi[0] && semi[0].team && semi[0].won != null ? (semi[0].won ? semi[0].ga : semi[0].gb) : null; // semifinal por equipos: el tercer puesto es de los que perdieron
+      if (squad) third = squad;
       if (third == null) third = before != null ? before : thirdCandidates.length ? thirdCandidates[0].id : null;
     }
-    const playerLabel = (id) => id == null ? '—' : esc(tr.names[id] || 'Jugador');
+    const playerLabel = (id) => id == null ? '—' : Array.isArray(id) ? id.slice(0, 2).map(playerLabel).join(', ') : esc(tr.names[id] || 'Jugador');
     const card = (id, place, medal, height, delay) =>
       '<div class="podium-place place-' + place + '" style="--podium-height:' + height + 'px;--podium-delay:' + delay + 's">' +
         '<div class="podium-person"><span class="podium-medal">' + medal + '</span><b>' + playerLabel(id) + '</b></div>' +
@@ -1379,6 +1385,7 @@
   const nameOf = (tr, id) => (id == null ? '—' : esc(tr.names[id] != null ? tr.names[id] : 'J' + id));
   function slotHTML(tr, s) {
     if (s.race) { const list = s.order || s.ids, cut = s.order ? s.q : 0; return '<div class="bm br' + (s.live ? ' live' : '') + (list.length > 16 ? ' wide' : '') + '">' + list.map((id, i) => '<div class="' + (s.order ? (i < cut ? 'win' : 'lose') : '') + '"><span>' + (s.order ? '<i>' + (i + 1) + '.º</i> ' : '') + nameOf(tr, id) + '</span></div>').join('') + '</div>'; }
+    if (s.team) return '<div class="bm sq' + (s.live ? ' live' : '') + '">' + [s.ga, s.gb].map((g, i) => '<div class="' + (s.won == null ? '' : s.won === i ? 'win' : 'lose') + '"><span>' + g.map((id) => nameOf(tr, id)).join(', ') + '</span><b>' + (s.sc ? s.sc[i] : '') + '</b></div>').join('') + '</div>';
     const rowA = '<div class="' + (s.w != null ? (s.w === s.a ? 'win' : 'lose') : '') + '"><span>' + nameOf(tr, s.a) + '</span><b>' + (s.sc ? s.sc[0] : '') + '</b></div>';
     const rowB = s.b == null ? '<div class="tbd"><span>pasa directo</span></div>'
       : '<div class="' + (s.w != null ? (s.w === s.b ? 'win' : 'lose') : '') + '"><span>' + nameOf(tr, s.b) + '</span><b>' + (s.sc ? s.sc[1] : '') + '</b></div>';
@@ -1390,9 +1397,9 @@
     if (tr.fmt === 'elim') {
       h += '<div class="bracket">';
       tr.rounds.forEach((r, ri) => {
-        const title = tr.plan ? (ri === tr.plan.length - 1 ? 'Final' : 'Ronda ' + (ri + 1)) : r.length === 1 ? 'Final' : r.length === 2 ? 'Semifinales' : r.length === 4 ? 'Cuartos' : 'Ronda ' + (ri + 1);
+        const title = tr.plan ? (ri === tr.plan.length - 1 ? 'Final' : 'Ronda ' + (ri + 1)) : r[0].team ? 'Ronda ' + (ri + 1) : r.length === 1 ? 'Final' : r.length === 2 ? 'Semifinales' : r.length === 4 ? 'Cuartos' : 'Ronda ' + (ri + 1);
         const roundSport = tr.roundSports && tr.roundSports[ri] || (tr.sport === 'mixed' ? null : tr.sport);
-        const sportTag = roundSport === 'football' ? ' · ⚽ Fútbol' : roundSport === 'basketball' ? ' · 🏀 Basket' : roundSport === 'race' ? ' · 🏎️ Carrera' + (r[0].race && ri < tr.plan.length - 1 ? '<small>Pasan ' + r[0].q + ' de ' + r[0].ids.length + '</small>' : '') : '';
+        const sportTag = roundSport === 'football' ? ' · ⚽ Fútbol' + (r[0].team ? '<small>Pasa el equipo que gane</small>' : '') : roundSport === 'basketball' ? ' · 🏀 Basket' : roundSport === 'race' ? ' · 🏎️ Carrera' + (r[0].race && ri < tr.plan.length - 1 ? '<small>Pasan ' + r[0].q + ' de ' + r[0].ids.length + '</small>' : '') : '';
         h += '<div class="bcol"><h4>' + title + sportTag + '</h4>' + r.map((s) => slotHTML(tr, s)).join('') + '</div>';
       });
       h += '</div>';
@@ -1440,6 +1447,10 @@
     for (const [id, k] of [['pMap', 'map'], ['pLaps', 'laps'], ['pCut', 'cut'], ['pSky', 'sky']]) { const el = $('#' + id); el.closest('.setrow').classList.toggle('hidden', !racy); if (document.activeElement !== el) el.value = String(p.settings[k]); el.disabled = !isHost || running; }
     for (const el of [dur, fmt]) el.closest('.setrow').classList.toggle('hidden', p.settings.sport === 'race' || (racy && el === fmt)); if (p.settings.sport === 'race') $('#pVenueRow').classList.add('hidden');
     if (racy) $('#pCrazyHint').textContent = planText(Cars.plan(Math.max(2, mode.value === '2' ? Math.floor(p.members.length / 2) : p.members.length), p.settings.sport, p.settings.cut));
+    const foot = $('#pFoot'), kicks = ['football', 'mixed', 'mixed_fc'].includes(p.settings.sport) && p.settings.fmt === 'elim'; foot.closest('.setrow').classList.toggle('hidden', !kicks);
+    if (document.activeElement !== foot) foot.value = p.settings.foot; foot.disabled = !isHost || running;
+    const units = mode.value === '2' ? Math.floor(p.members.length / 2) : p.members.length, half = units / 2 * (mode.value === '2' ? 2 : 1);
+    $('#pFootHint').textContent = !kicks || p.settings.foot !== 'teams' ? (kicks ? 'En las rondas de fútbol se juega uno contra uno y pasa la mitad.' : '') : units >= 4 && units % 2 === 0 ? 'En las rondas de fútbol se juega un solo partido y pasa el equipo que gane entero. Con los que sois ahora: ' + half + ' contra ' + half + '.' : 'Para hacer dos equipos hay que ser pares y al menos 4. Si no, esa ronda se juega uno contra uno.';
     $('#pStart').classList.toggle('hidden', !isHost || running);
     $('#pStart').disabled = p.members.length < (mode.value === '2' ? 4 : 2);
     $('#pStop').classList.toggle('hidden', !(isHost && running));
@@ -1468,7 +1479,7 @@
   $('#pDur').addEventListener('change', (e) => send({ t: 'party_set', dur: +e.target.value }));
   $('#pFmt').addEventListener('change', (e) => send({ t: 'party_set', fmt: e.target.value }));
   $('#pMode').addEventListener('change', (e) => send({ t: 'party_set', mode: +e.target.value }));
-  for (const [id, k] of [['pMap', 'map'], ['pLaps', 'laps'], ['pCut', 'cut'], ['pSky', 'sky']]) $('#' + id).addEventListener('change', (e) => send({ t: 'party_set', [k]: k === 'laps' ? +e.target.value : e.target.value }));
+  for (const [id, k] of [['pMap', 'map'], ['pLaps', 'laps'], ['pCut', 'cut'], ['pSky', 'sky'], ['pFoot', 'foot']]) $('#' + id).addEventListener('change', (e) => send({ t: 'party_set', [k]: k === 'laps' ? +e.target.value : e.target.value }));
   $('#pCrazy').addEventListener('change', (e) => send({ t: 'party_set', crazy: e.target.value }));
   $('#pVenue').addEventListener('change', (e) => send({ t: 'party_set', venue: e.target.value }));
   $('#pSport').addEventListener('change', (e) => send(e.target.value === 'court' ? { t: 'party_set', track: (app.party && app.party.settings.track || Maker.HOUSE[0]).id } : { t: 'party_set', sport: e.target.value }));
