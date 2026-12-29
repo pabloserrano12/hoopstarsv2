@@ -8,6 +8,7 @@ const { createVisits, isTester } = require('./visits.js');
 const { createLeague, createIdentity } = require('./clones.js');
 const { createTracks } = require('./tracks.js');
 const { createIdeas } = require('./ideas.js');
+const { createLaps } = require('./laps.js');
 
 const env = (name) => String(process.env[name] || '').trim().replace(/^["']|["']$/g, '');
 const DAY = 86400, SESSION_TTL = 180 * DAY, RANK_TTL = 30 * DAY, PAIR_CAP = 5;
@@ -262,6 +263,7 @@ function createAccounts({ dataDir, leagueMinMatch }) {
   Object.assign(routes, tracks.routes);
   const ideas = createIdeas({ store, allow, need, identify: createIdentity(need) });
   Object.assign(routes, ideas.routes);
+  Object.assign(routes, createLaps({ store, allow, need, identify: createIdentity(need), friends: (u) => friends(u) }).routes);
   const PRIVATE = new Set(['GET profile', 'PUT profile', 'GET me', 'POST logout', 'POST logout-all', 'POST password', 'POST ranking-prize', 'GET stats']);
 
   function readJson(req) {

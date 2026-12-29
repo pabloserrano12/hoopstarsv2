@@ -34,6 +34,26 @@ function driver(c, start, speed) {
   return setInterval(() => { const now = Date.now(); if (run) { s += speed * (now - last) / 1000; const p = Cars.at(T, ((s % T.len) + T.len) % T.len); c.send({ t: 'car', c: [p.x, p.z, p.h, speed, 0, 0] }); } last = now; }, 66);
 }
 
+// Graba la mejor vuelta de un bot, como hace el navegador al entrenar.
+function botLap(map) {
+  const g = Cars.create({ map, cars: 1, laps: 1, seed: 7, level: [4], free: true }); let trace = [], n = 0, at = -1; g.you = -1;
+  for (let k = 0; k < 60 * 300; k++) { Cars.step(g, Cars.DT); const l = g.ev.find((e) => e.e === 'lap'); g.ev = []; if (l && l.lap === 2) return { map, t: l.time, p: trace }; const c = g.cars[0]; if (!c.go) continue; if (at !== c.lapAt) { at = c.lapAt; trace = []; n = 0; } if (n++ % 6 === 0) trace.push(Math.round(c.x * 100), Math.round(c.z * 100), Math.round(c.h * 100)); }
+  throw new Error('sin vuelta');
+}
+test('mejores tiempos: solo valen vueltas posibles, se ordenan y hay lista de amigos', async (t) => {
+  const laps = Object.fromEntries(Cars.MAP_IDS.map((m) => [m, botLap(m)])); for (const m of Cars.MAP_IDS) assert.ok(Cars.checkLap(m, laps[m].t, laps[m].p), m);
+  const L = laps.city, cut = L.p.slice(0, L.p.length >> 1), warp = L.p.slice(); warp.splice(300, 90); const fast = L.p.filter((_, i) => Math.floor(i / 3) % 2 === 0);
+  for (const [t0, p] of [[L.t - 5, L.p], [cut.length / 30, cut], [warp.length / 30, warp], [fast.length / 30, fast], [L.t, 'x'], [NaN, L.p]]) assert.equal(Cars.checkLap('city', t0, p), false);
+  const web = 'http://127.0.0.1:' + (await server(t)) + '/api/account/', post = async (path, body, o) => { const r = await fetch(web + path, { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, o.token ? { Authorization: 'Bearer ' + o.token } : {}, { 'X-Device': o.dev }), body: JSON.stringify(body) }); return Object.assign(await r.json(), { status: r.status }); };
+  const A = { dev: 'a'.repeat(32) }, B = { dev: 'b'.repeat(32) }, C = { dev: 'c'.repeat(32) };
+  assert.equal((await post('lap', { map: 'city', t: 20, p: [], name: 'Pillo' }, A)).status, 400);
+  const one = await post('lap', Object.assign({ name: 'Ana' }, L), A); assert.deepEqual([one.pos, one.total], [1, 1]);
+  assert.equal((await post('lap', Object.assign({ name: 'claude' }, L), C)).status, 200); // las pruebas no cuentan para los demás
+  const two = await post('lap', Object.assign({ name: 'Bea' }, L), B); assert.deepEqual([two.pos, two.total], [2, 2]);
+  let r = await post('laps', {}, B); assert.deepEqual(r.maps.city.all.rows.map((x) => [x.pos, x.n, x.me]), [[1, 'Ana', false], [2, 'Bea', true]]); assert.equal(r.friends, false); assert.equal(r.maps.alps.all.total, 0);
+  B.token = (await post('register', { username: 'beatriz', password: 'secreto1', profile: {} }, B)).token; r = await post('laps', {}, B); // al entrar con cuenta conserva su tiempo
+  assert.equal(r.maps.city.all.total, 2); assert.equal(r.maps.city.all.me.n, 'Bea'); assert.deepEqual(r.maps.city.mates.rows.map((x) => x.n), ['Bea']);
+});
 test('hay tres circuitos distintos, cerrados y sin tramos encima de otros', () => {
   assert.equal(Cars.MAP_IDS.length, 3);
   for (const id of Cars.MAP_IDS) { const T = Cars.track(id), a = T.S[0], b = T.S[T.n - 1]; assert.ok(T.len > 1200, id); assert.ok(Math.hypot(a.x - b.x, a.z - b.z) < 4, id + ' cierra'); assert.ok(T.S.every((s) => [s.x, s.y, s.z, s.w, s.h].every(Number.isFinite))); }

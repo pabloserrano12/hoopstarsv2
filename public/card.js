@@ -33,7 +33,7 @@
     const blob = await new Promise((ok) => draw(o).toBlob(ok, 'image/png'));
     const file = new File([blob], 'hoopstars.png', { type: 'image/png' });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      try { await navigator.share({ files: [file], text: o.title + ' ' + o.sc[0] + '-' + o.sc[1] + ' en HoopStars. ¿Me ganas? ' + location.origin }); return ''; } catch (e) { if (e.name === 'AbortError') return ''; }
+      try { await navigator.share({ files: [file], text: I18n.t(o.title + ' ' + o.sc[0] + '-' + o.sc[1] + ' en HoopStars. ¿Me ganas? ' + location.origin) }); return ''; } catch (e) { if (e.name === 'AbortError') return ''; }
     }
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'hoopstars.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     return 'Imagen guardada en tus descargas.';

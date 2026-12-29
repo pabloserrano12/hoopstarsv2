@@ -124,6 +124,15 @@
   // Cuando el jugador termina, el resto acaba su carrera sin que haya que mirarla.
   function finish(g) { for (let k = 0; k < 60 * 60 && g.cars.some((c) => !c.fin); k++) { g.ev = []; step(g, DT); } g.ev = []; return order(g); }
 
+  // Vuelta grabada: [x, z, rumbo] en centésimas cada décima de segundo. Es válida si da la vuelta entera por la pista sin ir más rápido de lo posible.
+  const TICK = 0.1;
+  function checkLap(map, t, p) {
+    if (!MAPS[map] || !Number.isFinite(t) || t < 15 || t > 600 || !Array.isArray(p) || p.length % 3 || abs(p.length / 3 * TICK - t) > 0.3 || !p.every(Number.isFinite)) return false;
+    const T = track(map), far = VNITRO * TICK * 1.15 + 1.5; let q = locate(T, p[0] / 100, p[1] / 100), sum = q.s > T.len / 2 ? q.s - T.len : q.s; if (abs(sum) > 14) return false;
+    for (let i = 0; i < p.length; i += 3) { const n = locate(T, p[i] / 100, p[i + 1] / 100, q.i, 12); let ds = n.s - q.s; ds -= Math.round(ds / T.len) * T.len; if (abs(ds) > far || abs(n.d) > T.S[n.i].w + SHOULDER + 2 || hypot(n.d - q.d, ds) > far + 20) return false; sum += ds; q = n; }
+    return abs(sum - T.len) < 14;
+  }
+
   // ------------------------------------------------------------------ carrera online: cada uno mueve su coche y el servidor vigila que sea posible
   const Host = {
     DT, setInput() {}, skipIntro(g) { g.pt = min(g.pt, COUNT); },
@@ -156,5 +165,5 @@
   }
   const clock = (t) => { if (!t) return '—'; const m = floor(t / 60), s = t - m * 60; return m + ':' + (s < 10 ? '0' : '') + s.toFixed(2).replace('.', ','); };
 
-  return { DT, MAPS, MAP_IDS, MAX, SHOULDER, VMAX, VNITRO, HALF, LONG, COUNT, track, locate, at, newCar, drive, settle, bump, speed, respawn, newBot, think, create, step, finish, order, lapOf, passLine, slips, Host, MIXES, plan, clock, rng, clamp, wrapA };
+  return { DT, MAPS, MAP_IDS, MAX, SHOULDER, VMAX, VNITRO, HALF, LONG, COUNT, track, locate, at, newCar, drive, settle, bump, speed, respawn, newBot, think, create, step, finish, order, lapOf, passLine, slips, checkLap, Host, MIXES, plan, clock, rng, clamp, wrapA };
 });

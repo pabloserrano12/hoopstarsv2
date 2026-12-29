@@ -38,7 +38,7 @@ vO=p;vec4 w4=uIsCar>.5?uModel*vec4(p,1.):vec4(p,1.);vP=w4.xyz;vN=uIsCar>.5?mat3(
   const FS = HEAD + `in vec3 vP,vN,vO;in vec2 vU;in vec4 vC;flat in ivec3 vK;in float vB;out vec4 o;
 uniform sampler2DArray uA,uB;uniform sampler2D uRefl;uniform sampler2DShadow uSh;uniform mat4 uShM;uniform vec3 uCam;uniform vec2 uRes;uniform float uT,uWet,uAmb,uRain,uMirror,uPlane,uShOn,uIsCar,uHasRefl,uStudio;
 uniform vec4 uLP[${NL}],uLC[${NL}];uniform vec4 uHP[2],uHD[2];uniform vec3 uFogC;uniform vec2 uFog;uniform vec4 uCP[${NC}],uCG[${NC}];
-uniform vec3 uPaint,uPaint2,uRim;uniform vec4 uFin;uniform int uDecal;uniform float uBrake,uHeadOn,uNum;\n` + NOISE + SKY + `
+uniform vec3 uPaint,uPaint2,uRim;uniform vec4 uFin;uniform int uDecal;uniform float uBrake,uHeadOn,uNum,uGhost;\n` + NOISE + SKY + `
 float D(float a,float h){float q=(h*a-h)*h+1.;return a/(3.14159*q*q);}
 float G(float k,float l,float v){return .25/max((l*(1.-k)+k)*(v*(1.-k)+k),.02);}
 vec3 F(vec3 f,float c){return f+(1.-f)*pow(1.-c,5.);}
@@ -48,7 +48,7 @@ r+=texture(uSh,vec3(s.xy+R*vec2(.9,.3),s.z));r+=texture(uSh,vec3(s.xy+R*vec2(-.4
 vec3 bumpN(vec3 N,vec3 p,vec2 uv,vec2 t){vec3 a=dFdx(p),b=dFdy(p);vec2 c=dFdx(uv),d=dFdy(uv);vec3 x=cross(b,N),y=cross(N,a),T=x*c.x+y*d.x,B=x*c.y+y*d.y;float k=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-12));return normalize(T*k*t.x+B*k*t.y+N);}
 vec2 ripple(vec2 p){vec2 s=vec2(0.);for(int k=0;k<2;k++){vec2 q=p*(k==0?1.9:2.7)+float(k)*7.3,i=floor(q),f=fract(q)-.5;float h=h21(i),t=fract(uT*1.3+h);vec2 c=f-(vec2(h21(i+3.),h21(i+9.))-.5)*.5;float d=length(c),w=sin((d-t*.42)*46.)*exp(-abs(d-t*.42)*26.)*(1.-t);s+=c/max(d,.01)*w;}return s;}
 void main(){
-if(uMirror>.5&&vP.y<uPlane+.01)discard;
+if(uMirror>.5&&vP.y<uPlane+.01)discard;if(uGhost>.5&&uIsCar>.5&&mod(floor(gl_FragCoord.x)+floor(gl_FragCoord.y),2.)>.5)discard;
 vec3 V=normalize(uCam-vP),Ng=normalize(vN);if(!gl_FrontFacing&&uIsCar<.5&&uMirror<.5&&vK.y!=1&&vK.y!=2&&dot(Ng,V)<0.)Ng=-Ng;
 vec3 N=Ng,al=pow(vC.rgb,vec3(2.2)),em=vec3(0.);float r=.6,m=0.,coat=0.,dist=length(uCam-vP),refl=0.;int k=vK.y;vec2 uv=vU;
 if(k==1)uv=vU/3.2;
@@ -79,7 +79,7 @@ if(refl>0.&&uHasRefl>.5){float fade=refl*exp(-abs(vP.y-uPlane)*.55);vec2 q=gl_Fr
 c+=irr*al*(1.-m)*occ+env*sp*mix(occ,1.,.35);
 if(coat>0.){float f=(.04+.96*pow(1.-nv,5.))*coat;vec3 rs=sky(R,.03)*(uAmb+.15);if(uStudio>.5)rs=env;c=c*(1.-f)+rs*f;vec3 H=normalize(V+uSun);c+=uSunC*sh*coat*D(.0016,max(dot(N,H),0.))*.02*max(dot(N,uSun),0.);for(int i=0;i<4;i++){vec3 d=uLP[i].xyz-vP;float q=dot(d,d);if(uLP[i].w>.1){vec3 h=normalize(V+d/sqrt(q));c+=uLC[i].rgb*D(.0025,max(dot(N,h),0.))*.012*coat/(q*.3+1.);}}}
 if(uFin.w>1.5&&k==4)c+=uPaint*(.22+.1*sin(uT*3.+vO.z*2.));
-c+=em;if(uMirror>.5){float f=1.-exp(-dist*uFog.x*1.4);c=mix(c,uFogC,f);}
+c+=em;if(uGhost>.5&&uIsCar>.5){float f=pow(1.-abs(dot(N,V)),2.);c=c*.15+vec3(.08,.7,1.3)*(uCity>.5?.45+1.8*f:1.7+3.*f);}if(uMirror>.5){float f=1.-exp(-dist*uFog.x*1.4);c=mix(c,uFogC,f);}
 o=vec4(min(c,vec3(60.)),1.);}`;
   const DEPTH_FS = HEAD + 'void main(){}';
   const QUAD = HEAD + 'out vec2 v;void main(){v=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(v*2.-1.,.99999,1.);}';
@@ -197,7 +197,7 @@ void main(){vec3 B=vec3(36.,20.,36.),r=h(float(gl_InstanceID)*.731),f=vec3(1.6,-
     const seen = (P, c, r) => { for (const p of P) if (p[0] * c[0] + p[1] * c[1] + p[2] * c[2] + p[3] < -r) return false; return true; };
     function model(c) { const h = c.h, a = c.pitch || 0, b = c.roll || 0, ch = cos(h), sh = sin(h), ca = cos(a), sa = sin(a), cb = cos(b), sb = sin(b), z = [sh * ca, sa, ch * ca]; let x = [ch, 0, -sh]; const y0 = cross(z, x), X = x.map((v, i) => v * cb + y0[i] * sb), Y = y0.map((v, i) => v * cb - x[i] * sb); return new Float32Array([...X, 0, ...Y, 0, ...z, 0, c.x, c.y, c.z, 1]); }
     function drawCars(list, P, cam, forceLow) {
-      for (const c of list) { if (P && !seen(P, [c.x, c.y + 0.6, c.z], 3)) continue; const far = hypot(c.x - cam[0], c.z - cam[2]), m = carMesh(c.look, forceLow || far > Q.lod), L = c.look; if (!c.m) c.m = model(c); set({ uModel: c.m, uIsCar: 1, uPaint: rgb(L.paint), uPaint2: rgb(L.paint2), uRim: rgb(L.rimColor), uFin: FINISH[L.finish] || FINISH.gloss, uDecal: max(0, DECALS.indexOf(L.decal)), uBrake: c.brake ? 1 : 0, uHeadOn: G.mood.head, uW: m.pivots, uSteer: (c.steer || 0) * -0.42, uSpin: c.spin || 0 }); gl.bindVertexArray(m.body.vao); gl.drawElements(gl.TRIANGLES, m.body.n, gl.UNSIGNED_INT, 0); if (forceLow && far > 60) continue; set({ uIsCar: 2 }); gl.bindVertexArray(m.wheels.vao); gl.drawElements(gl.TRIANGLES, m.wheels.n, gl.UNSIGNED_INT, 0); } set({ uIsCar: 0 });
+      for (const c of list) { if (c.phantom && forceLow) continue; /* el fantasma no da sombra ni reflejo */ if (P && !seen(P, [c.x, c.y + 0.6, c.z], 3)) continue; const far = hypot(c.x - cam[0], c.z - cam[2]), m = carMesh(c.look, forceLow || far > Q.lod), L = c.look; if (!c.m) c.m = model(c); set({ uModel: c.m, uIsCar: 1, uGhost: c.phantom ? 1 : 0, uPaint: rgb(L.paint), uPaint2: rgb(L.paint2), uRim: rgb(L.rimColor), uFin: FINISH[L.finish] || FINISH.gloss, uDecal: max(0, DECALS.indexOf(L.decal)), uBrake: c.brake ? 1 : 0, uHeadOn: G.mood.head, uW: m.pivots, uSteer: (c.steer || 0) * -0.42, uSpin: c.spin || 0 }); gl.bindVertexArray(m.body.vao); gl.drawElements(gl.TRIANGLES, m.body.n, gl.UNSIGNED_INT, 0); if (forceLow && far > 60) continue; set({ uIsCar: 2 }); gl.bindVertexArray(m.wheels.vao); gl.drawElements(gl.TRIANGLES, m.wheels.n, gl.UNSIGNED_INT, 0); } set({ uIsCar: 0 });
     }
     const drawWorld = (P, cam, far, type) => { for (const c of world.chunks) { if (type && c.type !== type) continue; if (!c.always && (!seen(P, c.c, c.r) || (c.type === 'p' && hypot(c.c[0] - cam[0], c.c[2] - cam[2]) - c.r > far))) continue; gl.bindVertexArray(c.vao); gl.drawElements(gl.TRIANGLES, c.n, gl.UNSIGNED_INT, 0); } };
 
@@ -208,7 +208,7 @@ void main(){vec3 B=vec3(36.,20.,36.),r=h(float(gl_InstanceID)*.731),f=vec3(1.6,-
       // Las farolas más cercanas que quedan delante.
       const pick = world.lights.map((l) => { const dx = l.x - cam.p[0], dz = l.z - cam.p[2], d = hypot(dx, dz), front = dx * dir[0] + dz * dir[2]; return { l, s: d - front * 0.55, d }; }).filter((o) => o.d < 130).sort((a, b) => a.s - b.s).slice(0, NL), LP = new Float32Array(NL * 4), LC = new Float32Array(NL * 4); const day = M.city || world.id === 'studio' ? 1 : wet ? 0.6 : 0.3; pick.forEach((o, i) => { const q = (1 - max(0, (o.d - 85) / 45)) * (i > NL - 3 ? 0.7 : 1) * day; LP.set([o.l.x, o.l.y, o.l.z, o.l.r], i * 4); LC.set(o.l.c.map((v) => v * q), i * 4); });
       const HP = new Float32Array(8), HD = new Float32Array(8); if (f.me && M.head > 0.2) for (const i of [0, 1]) { const c = f.me, s = i ? 1 : -1, fx = sin(c.h), fz = cos(c.h); HP.set([c.x + fx * 2.3 - fz * 0.62 * s, c.y + 0.65, c.z + fz * 2.3 + fx * 0.62 * s, world.id === 'studio' ? 0 : M.head], i * 4); HD.set([...norm([fx, -0.055 + (c.pitch || 0), fz]), 0], i * 4); }
-      const CP = new Float32Array(NC * 4).fill(-999), CG = new Float32Array(NC * 4); f.cars.map((c) => ({ c, d: hypot(c.x - cam.p[0], c.z - cam.p[2]) })).sort((a, b) => a.d - b.d).slice(0, NC).forEach(({ c }, i) => { CP.set([c.x, c.z, c.h, 0], i * 4); if (c.look.glow) CG.set([...rgb(c.look.glow), 1], i * 4); });
+      const CP = new Float32Array(NC * 4).fill(-999), CG = new Float32Array(NC * 4); f.cars.filter((c) => !c.phantom).map((c) => ({ c, d: hypot(c.x - cam.p[0], c.z - cam.p[2]) })).sort((a, b) => a.d - b.d).slice(0, NC).forEach(({ c }, i) => { CP.set([c.x, c.z, c.h, 0], i * 4); if (c.look.glow) CG.set([...rgb(c.look.glow), 1], i * 4); });
       // Sombra: una caja que sigue a la cámara.
       const box = world.id === 'studio' ? 9 : 78, cx = cam.p[0] + dir[0] * box * 0.62, cz = cam.p[2] + dir[2] * box * 0.62, sv = look([cx + sun[0] * 260, plane + sun[1] * 260, cz + sun[2] * 260], [cx, plane, cz], [0, 1, 0]), px = Q.sh ? 2 * box / Q.sh : 1; sv[12] = Math.round(sv[12] / px) * px; sv[13] = Math.round(sv[13] / px) * px; const shM = mul(ortho(box, 20, 560), sv), shOn = Q.sh ? 1 : 0;
       gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.disable(gl.CULL_FACE);

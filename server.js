@@ -16,7 +16,7 @@ const DUR_OVERRIDE = +process.env.DUR_OVERRIDE || 0; // solo para pruebas
 const PUBLIC = path.join(__dirname, 'public');
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.png': 'image/png', '.ico': 'image/x-icon', '.svg': 'image/svg+xml', '.json': 'application/json',
+  '.png': 'image/png', '.ico': 'image/x-icon', '.svg': 'image/svg+xml', '.json': 'application/json', '.webmanifest': 'application/manifest+json',
 };
 
 const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(__dirname, 'data');
@@ -38,7 +38,7 @@ function home(req, res, sport) {
   let html; try { html = fs.readFileSync(path.join(PUBLIC, 'index.html'), 'utf8'); } catch (e) { res.writeHead(500); res.end('500'); return; }
   html = html.replace(/([\w-]+\.(?:js|css))\?v=[\w-]*/g, (all, name) => { const v = mark(name); return v ? name + '?v=' + v : all; });
   if (sport) html = html.replace(/(<title>|og:title" content=")/g, '$1' + sport + ' · ');
-  const etag = 'W/"' + digest(html) + '"', head = { 'Content-Type': MIME['.html'], 'Cache-Control': 'no-cache', ETag: etag };
+  const etag = 'W/"' + digest(html) + '"', head = { 'Content-Type': MIME['.html'], 'Cache-Control': 'no-cache', ETag: etag, 'X-HoopStars': '1' };
   if (req.headers['if-none-match'] === etag) { res.writeHead(304, head); res.end(); return; }
   res.writeHead(200, head); res.end(html);
 }

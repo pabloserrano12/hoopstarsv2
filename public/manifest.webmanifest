@@ -1,0 +1,23 @@
+{
+  "name": "HoopStars",
+  "short_name": "HoopStars",
+  "description": "Baloncesto, fútbol y carreras de coches con tus amigos.",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "background_color": "#0e1230",
+  "theme_color": "#0e1230",
+  "categories": ["games", "sports"],
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icon-mask.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Baloncesto", "url": "/baloncesto" },
+    { "name": "Fútbol", "url": "/futbol" },
+    { "name": "Carreras", "url": "/carreras" }
+  ]
+}

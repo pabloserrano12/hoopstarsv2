@@ -151,7 +151,7 @@
   };
 
   // ------------------------------------------------ datos de la portada
-  const put = (id, text) => { const el = $('#' + id); if (el && el.textContent !== text) el.textContent = text; };
+  const put = (id, text) => { const el = $('#' + id); if (el && el.textContent !== I18n.t(text)) el.textContent = text; };
   function render() {
     const root = $('#homeCard'), fresh = Game.isNew(), s = season(), d = day(), lv = Pass.level(app.pass), top = lv >= Pass.LEVELS, xp = top ? Pass.LEVEL_XP : app.pass.xp % Pass.LEVEL_XP, p = group();
     put('lbLevel', String(lv)); put('lbXp', top ? 'Nivel máximo' : xp + ' / ' + Pass.LEVEL_XP + ' XP'); put('lbCoins', String(app.shop.coins)); put('pgCoins', String(app.shop.coins));

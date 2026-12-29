@@ -11,6 +11,14 @@
 <!-- El servidor cambia cada ?v= por la versión real del archivo. Los de race-src se descargan al ir a las carreras o al garaje. -->
 <meta name="race-src" content="race-mesh.js?v=1 race-gl.js?v=1">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="HoopStars">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="en-src" content="en.js?v=1">
+<script src="i18n.js?v=1"></script>
 <link rel="stylesheet" href="style.css?v=sala-2">
 <link rel="stylesheet" href="modes.css?v=6">
 <link rel="stylesheet" href="shop.css?v=1">
@@ -196,6 +204,8 @@
           <article class="settings-group"><div class="settings-group-title"><span>✨</span><div><b>Efectos visuales</b><small>Para jugar más cómodo.</small></div></div><label class="switch-row"><span>Sacudida de cámara</span><input type="checkbox" id="shakeChk" checked><i></i></label><label class="switch-row"><span>Destellos de pantalla</span><input type="checkbox" id="flashChk" checked><i></i></label><label class="switch-row"><span>Vibración (móvil)</span><input type="checkbox" id="vibChk" checked><i></i></label><label class="switch-row"><span>Mostrar FPS</span><input type="checkbox" id="fpsChk"><i></i></label></article>
           <article class="settings-group"><div class="settings-group-title"><span>🏎️</span><div><b>Gráficos de las carreras</b><small>En automático se ajustan solos a tu equipo.</small></div></div><label class="editor-field">Calidad<select id="raceQ"><option value="-1">Automática</option><option value="0">Baja</option><option value="1">Media</option><option value="2">Alta</option><option value="3">Máxima</option></select></label></article>
           <article class="settings-group"><div class="settings-group-title"><span>🎨</span><div><b>Modo daltónico</b><small>Corrige los colores de todo el juego.</small></div></div><label class="editor-field">Tipo<select id="cbMode"><option value="none">Desactivado</option><option value="protanopia">Protanopia (rojo)</option><option value="deuteranopia">Deuteranopia (verde)</option><option value="tritanopia">Tritanopia (azul)</option></select></label></article>
+          <article class="settings-group" id="langCard"><div class="settings-group-title"><span>🌐</span><div><b>Idioma</b><small translate="no">Español · English</small></div></div><label class="editor-field">Idioma del juego<select id="langSel" translate="no"><option value="es">Español</option><option value="en">English</option></select></label></article>
+          <article class="settings-group hidden" id="appCard"><div class="settings-group-title"><span>📲</span><div><b>Instalar como app</b><small>Con su icono, a pantalla completa y abre también sin conexión.</small></div></div><button class="btn ghost" data-act="app-install" id="appBtn">Instalar</button><p class="hint hidden" id="appHow">En iPhone o iPad: pulsa Compartir y luego «Añadir a pantalla de inicio».</p></article>
           <article class="settings-group wide"><div class="settings-group-title"><span>⌨️</span><div><b>Controles</b><small>Consulta las teclas para jugar.</small></div></div><button class="btn ghost" data-act="controls">Ver controles</button><button class="btn ghost" data-act="tuto-start">Repetir el tutorial</button><button class="btn ghost" data-act="intro-open">Ver la intro</button></article>
         </div>
       </section>
@@ -319,5 +329,6 @@
 <script src="venue.js?v=carreras-1"></script>
 <script src="race-ui.js?v=1"></script>
 <script src="lobby.js?v=6"></script>
+<script src="app.js?v=1"></script>
 </body>
 </html>

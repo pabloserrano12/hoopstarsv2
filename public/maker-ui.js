@@ -41,7 +41,7 @@
       onStep: test ? (L, dt, ev) => { for (const e of ev) if (e.e === 'score' && L.g.scores[0] > scored) { scored = L.g.scores[0]; if (edit && !edit.ok) { edit.ok = 1; store(); toast('✅ ¡Canasta! Ya puedes publicar tu pista.'); } } } : null,
       onEnd: (o) => { o.kicker = 'PISTA · ' + c.name.toUpperCase(); o.actions = '<button class="btn primary" data-act="ct-play" data-id="' + esc(c.id) + '">Otra vez</button>' + (c.house || c.mine ? '' : likeBtn(c)) + '<button class="btn" data-act="ct-back">Más pistas</button>'; } });
   }
-  async function share(c) { const url = link(c), text = 'Juega en mi pista «' + c.name + '» de HoopStars'; try { if (navigator.share && matchMedia('(pointer:coarse)').matches) return await navigator.share({ title: c.name, text, url }); await navigator.clipboard.writeText(url); toast('Enlace copiado. ¡Pégalo donde quieras!'); } catch (e) { if (e.name !== 'AbortError') toast('Enlace: ' + url); } }
+  async function share(c) { const url = link(c), text = I18n.t('Juega en mi pista «' + c.name + '» de HoopStars'); try { if (navigator.share && matchMedia('(pointer:coarse)').matches) return await navigator.share({ title: c.name, text, url }); await navigator.clipboard.writeText(url); toast('Enlace copiado. ¡Pégalo donde quieras!'); } catch (e) { if (e.name !== 'AbortError') toast('Enlace: ' + url); } }
 
   // ----------------------------------------------------------------- editor
   function start(court, key, ok) { edit = { court: Maker.normalize(court), key: key || 'b' + Date.now(), ok: ok ? 1 : 0 }; sel = -1; undo = []; bg = null; store(); renderEditor(); }

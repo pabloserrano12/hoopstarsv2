@@ -254,7 +254,9 @@
     try { if (token) localStorage.setItem('hoopstars.account.token', token); else localStorage.removeItem('hoopstars.account.token'); } catch (e) { /* ignore */ }
     sendAuth();
   }
+  const lastOwner = () => { try { return localStorage.getItem('hoopstars.owner') || ''; } catch (e) { return ''; } };
   function setMe(data) {
+    try { localStorage.setItem('hoopstars.owner', data.username); } catch (e) { /* ignore */ }
     app.account = { username: data.username };
     app.me = { username: data.username, createdAt: data.createdAt };
   }
@@ -270,7 +272,9 @@
     if (app.accountToken) {
       try {
         const data = await api('account/profile');
-        setMe(data); applyAccountProfile(data.profile); sendAuth();
+        // Si se ha jugado con el servidor dormido o sin conexión, lo de este dispositivo va por delante: se conserva y se sube.
+        const seen = (s) => (s && s.stats && s.stats.matches) || 0, mineFirst = lastOwner() === data.username && seen(app.shop) > seen(data.profile && data.profile.shop);
+        setMe(data); if (mineFirst) syncAccountProfile(); else applyAccountProfile(data.profile); sendAuth();
       } catch (e) {
         // Solo se cierra la sesión si el servidor la rechaza; si está caído se conserva.
         if (e.status === 401) setToken('');
@@ -822,7 +826,7 @@
   }
   function hello() {
         send({ t: 'hello', zone: Intl.DateTimeFormat().resolvedOptions().timeZone, from: cameFrom, gid: app.gid, name: app.name, char: app.char, team: app.team, customBuild: app.buildMode === 'custom', build: app.build, animations: app.animations, customization: app.customization });
-        sendAuth();
+        sendAuth(); if (app.restored && app.accountToken && !app.account) restoreAccount(); // el servidor estaba dormido al abrir
         setStatus('Conectado');
   }
   // ¿Sigue ahí el servidor? En un partido llegan 30 mensajes por segundo: unos segundos de silencio son un corte.
@@ -1279,7 +1283,7 @@
     let h = '<div class="panel tournament-panel" style="min-width:min(760px,94vw)"><h2>' + (lt.sport === 'crazy' ? 'Torneo loco 🤪' : lt.sport.startsWith('mixed') ? 'Torneo mixto 🔀' : lt.sport === 'race' ? 'Torneo de carreras 🏎️' : 'Torneo de ' + (lt.sport === 'football' ? 'fútbol ⚽' : 'baloncesto 🏀')) + '</h2>' +
       (tr.status === 'done' ? tournamentPodiumHTML(tr) : '') +
       (msg ? '<p>' + msg + '</p>' : '') + bracketHTML(tr);
-    if (alive) h += '<button class="btn primary" data-act="lt-play">' + (ltSport(tr.round) === 'race' ? 'Correr' : 'Jugar mi partido') + '</button><button class="btn" data-act="lt-exit">Abandonar torneo</button>';
+    if (alive) h += '<button class="btn primary" data-act="lt-play">' + (ltSport(tr.round) === 'race' ? '¡A correr!' : 'Jugar mi partido') + '</button><button class="btn" data-act="lt-exit">Abandonar torneo</button>';
     else h += '<button class="btn primary" data-act="lt-exit">Volver al menú</button>';
     h += '</div>';
     if (app.screen === 'race') Race.stop(); if (app.screen !== 'menu') showScreen('menu');
@@ -1450,7 +1454,7 @@
   function addChat(name, text) {
     const log = $('#chatLog');
     const p = document.createElement('p');
-    if (!name) { p.className = 'sys'; p.textContent = text; } else p.innerHTML = '<b>' + esc(name) + ':</b> ' + esc(text);
+    if (!name) { p.className = 'sys'; p.textContent = text; } else { p.setAttribute('translate', 'no'); p.innerHTML = '<b>' + esc(name) + ':</b> ' + esc(text); }
     log.appendChild(p);
     while (log.children.length > 80) log.removeChild(log.firstChild);
     log.scrollTop = log.scrollHeight;
