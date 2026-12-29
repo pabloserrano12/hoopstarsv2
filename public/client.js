@@ -1127,8 +1127,8 @@
   }
   function playEvent(e, sport, fc) {
     if (sport !== 'football') { R.onEvent(e, fc); return; }
-    if (e.e === 'score') { R.sfx('score'); R.sfx('roar', 1.2); } else if (e.e === 'tackle' || e.e === 'steal') R.sfx('block'); else if (e.e === 'shot' || e.e === 'pass') R.sfx('shot'); else if (e.e === 'goal_save') R.sfx('smack');
-    else if (e.e === 'skill') { R.sfx('super'); if (e.cine) R.say(R.powerPhrase(e.kind), { prio: 3, pitch: 1.12 }); }
+    if (e.e === 'score') { R.sfx('goal_horn'); R.sfx('roar', 1.2); } else if (e.e === 'tackle' || e.e === 'steal') R.sfx('tackle'); else if (e.e === 'shot') { R.sfx('kick', e.special ? 1.2 : 0.8); R.sfx('crowd_swell', 0.8); } else if (e.e === 'pass') R.sfx('kick', 0.35); else if (e.e === 'goal_save') { R.sfx('smack'); R.sfx('roar', 0.6); }
+    else if (e.e === 'skill') { R.sfx(e.cine ? 'super_charge' : 'super_release', { release: 1.7 }); if (e.cine) R.say(R.powerPhrase(e.kind), { prio: 3, pitch: 1.12 }); }
   }
   // Latidos en los últimos 10 segundos: el doble de rápido en los 5 finales.
   function heartbeat(s, dt) {
@@ -1481,6 +1481,8 @@
   const settings = { volume: 80, music: 50, vib: true, narrator: true, cb: 'none', subs: true, shake: true, flash: true, fps: false, narRate: 1 };
   try { Object.assign(settings, JSON.parse(localStorage.getItem('hoopstars.settings') || '{}')); } catch (e) { /* ignore */ }
   if (!settings.narratorV2) { settings.narrator = true; settings.narratorV2 = true; try { localStorage.setItem('hoopstars.settings', JSON.stringify(settings)); } catch (e) { /* ignore */ } } // el comentarista con voz nace activado
+  // Antes la barra de Sonido también bajaba la música. Ahora van aparte: se ajusta una vez para que a cada cual le suene igual que ayer.
+  if (!settings.audioV2) { settings.music = Math.min(100, Math.round(settings.music * settings.volume / 80 / 5) * 5); settings.audioV2 = true; try { localStorage.setItem('hoopstars.settings', JSON.stringify(settings)); } catch (e) { /* ignore */ } }
   function applySettings(save) {
     R.setVolume(settings.volume / 100); Music.setVolume(settings.music / 100); $('#musicRange').value = settings.music; $('#musicOut').textContent = settings.music + '%'; R.setNarrator(settings.narrator);
     Object.assign(R.opts, { subs: settings.subs !== false, shake: settings.shake !== false, flash: settings.flash !== false, fps: !!settings.fps, narRate: +settings.narRate || 1 });
@@ -1630,17 +1632,20 @@
     const h = s.b.h, p = h >= 0 && s.p[h], beat = Math.floor((s.gt * 9) / Math.PI);
     if (p && beat !== foot.beat && !p.sh && !p.du && !p.fk) R.sfx('dribble', h === v.you ? 1 : 0.5); foot.beat = beat;
   }
+  // Silbato del árbitro en el fútbol: al sacar y al acabar.
+  function referee(s) { const was = foot.ph; foot.ph = s.ph; if (was && was !== s.ph && !app.paused) { if (s.ph === 'play') R.sfx('whistle'); else if (s.ph === 'over') R.sfx('whistle', { end: 1 }); } }
   function soundtrack() {
     let want = { song: 'menu', duck: false, level: 1 };
     if (app.screen === 'race') return Music.update(Race.song());
     if (app.screen === 'game') {
       const s = lastView && lastView.s, L = app.mode === 'local' && app.local, playing = !!s && app.mode;
-      const left = s && Number.isFinite(s.t) ? s.t : 99, hot = playing && !s.tr && s.ph !== 'over' && (s.ot || (left > 0 && left <= 15));
+      const clock = s && (s.sport === 'football' || s.tm !== undefined) ? s.tm : s && s.t, left = Number.isFinite(clock) ? clock : 99, hot = playing && !s.tr && s.ph !== 'over' && (s.ot || s.overtime || (left > 0 && left <= 15));
       want = { song: (L && L.opts.song) || 'match', heat: hot ? 1 : 0, duck: R.speaking() || app.ended, level: app.paused ? 0.35 : 1, crowd: app.paused || (L && L.training) ? 0 : 0.25 + (R.fx.hype || 0) * 0.75 };
     } else if (Game.pages[app.menuPage] && Game.pages[app.menuPage].song) want.song = Game.pages[app.menuPage].song;
     Music.update(want);
   }
   document.addEventListener('pointerdown', (e) => { if (app.screen !== 'game' && e.target.closest && e.target.closest('button, .btn, select')) R.sfx(e.target.closest('[data-menu-page],[data-menu-subpage]') ? 'open' : 'ui'); });
+  let hovered = null; document.addEventListener('pointerover', (e) => { const b = e.pointerType === 'mouse' && e.target.closest && e.target.closest('button, .btn'); if (b !== hovered) { hovered = b; if (b && !b.disabled && app.screen !== 'game' && app.screen !== 'race') R.sfx('ui_hover'); } });
 
   // ---- saltar la presentación o la celebración final
   const SKIP = isTouch ? 'Toca para saltar' : 'ESPACIO para saltar';
@@ -1924,7 +1929,7 @@
         $('#touch').classList.toggle('intro-active', !!v.s.intro);
         if (v.sport === 'football') FootballSim.drawScene(ctx, v, dt); else R.drawScene(ctx, v, dt);
         if (app.local && app.mode === 'local' && app.local.opts.drawWorld && !v.s.sp) { R.worldIn(ctx); app.local.opts.drawWorld(ctx, t); }
-        if (v.sport !== 'football') { touchLabels(v); footSounds(v, dt); }
+        if (v.sport !== 'football') { touchLabels(v); footSounds(v, dt); } else { lastView = v; referee(v.s); }
         const s = v.s, W = R.view.VW, H = R.view.VH;
         heartbeat(s, dt); controlsHint(s, dt); R.viewIn(ctx);
         if (s.intro && !app.introSeen) { app.introSeen = true; R.sfx('door'); R.sfx('roar', 0.8); }

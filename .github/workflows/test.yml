@@ -32,6 +32,7 @@ jobs:
           node --check ideas.js
           node --check laps.js
           node --check public/audio.js
+          node --check public/soundfx.js
           node --check public/tutorial.js
           node --check public/goals.js
           node --check public/career.js

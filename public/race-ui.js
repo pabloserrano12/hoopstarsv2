@@ -40,21 +40,6 @@
     for (const w of [-70, 72]) { x.save(); x.translate(w, 29); x.fillStyle = '#11131b'; x.beginPath(); x.arc(0, 0, 22, 0, 7); x.fill(); x.fillStyle = '#2a2e3b'; x.beginPath(); x.arc(0, 0, 15, 0, 7); x.fill(); x.rotate(turn); x.fillStyle = L.rimColor; const n = { five: 5, star: 6, mesh: 10, disc: 0, turbine: 9 }[L.rims]; if (!n) { x.beginPath(); x.arc(0, 0, 13, 0, 7); x.fill(); x.fillStyle = 'rgba(0,0,0,.35)'; x.fillRect(-9, -1.5, 18, 3); } else for (let i = 0; i < n; i++) { x.rotate(PI * 2 / n); x.fillRect(n > 6 ? -1.2 : -2.4, 0, n > 6 ? 2.4 : 4.8, 14.5); } x.beginPath(); x.arc(0, 0, 3.6, 0, 7); x.fill(); x.restore(); }
   }
 
-  // ------------------------------------------------ sonido: motor, viento, derrape y lluvia, hechos en el momento
-  const Snd = { on: null,
-    start() {
-      this.stop(); const a = R.audio && R.audio(); if (!a || !a.ctx) return; const c = a.ctx, out = c.createGain(); out.gain.value = 0; out.connect(a.out); const cut = c.createBiquadFilter(); cut.type = 'lowpass'; cut.frequency.value = 500; cut.Q.value = 1.4; const eng = c.createGain(); eng.gain.value = 0.16; cut.connect(eng); eng.connect(out);
-      const osc = [['sawtooth', 1, 0.5], ['square', 0.5, 0.32], ['sawtooth', 2.01, 0.16]].map(([t, k, v]) => { const o = c.createOscillator(), g = c.createGain(); o.type = t; g.gain.value = v; o.connect(g); g.connect(cut); o.start(); return { o, k }; });
-      const buf = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; const noise = (type, f, q) => { const s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(); s.buffer = buf; s.loop = true; b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.value = 0; s.connect(b); b.connect(g); g.connect(out); s.start(); return { s, b, g }; };
-      this.on = { c, out, cut, osc, wind: noise('bandpass', 700, 0.5), skid: noise('bandpass', 1500, 5), rain: noise('highpass', 2600, 0.4) };
-    },
-    update(v, gas, skid, boost, wet, vol) {
-      const o = this.on; if (!o) return; const t = o.c.currentTime, set = (p, x) => p.setTargetAtTime(x, t, 0.05), gear = v < 11 ? 0 : v < 21 ? 1 : v < 32 ? 2 : v < 44 ? 3 : 4, lo = [0, 9, 18, 28, 39][gear], hi = [12, 23, 35, 48, 78][gear], rev = clamp((v - lo) / (hi - lo), 0, 1), f = 46 + rev * 92 + gear * 5 + (boost ? 14 : 0);
-      for (const { o: x, k } of o.osc) set(x.frequency, f * k); set(o.cut.frequency, 320 + rev * 900 + (gas ? 900 : 0) + (boost ? 900 : 0)); set(o.wind.g.gain, min(0.12, v * v * 0.00003) + (boost ? 0.06 : 0)); set(o.skid.g.gain, skid * 0.11); set(o.rain.g.gain, wet ? 0.035 : 0); set(o.out.gain, vol * (0.55 + (gas ? 0.35 : 0)));
-    },
-    stop() { const o = this.on; this.on = null; if (!o) return; for (const x of o.osc) x.o.stop(); for (const n of [o.wind, o.skid, o.rain]) n.s.stop(); o.out.disconnect(); },
-  };
-
   // ------------------------------------------------ estado de la carrera
   let S = null, map2d = null; const keys = {}, touch = {}; let hud = {};
   const put = (id, v) => { if (hud[id] !== v) { hud[id] = v; $('#' + id).textContent = v; } }, show = (id, on) => $('#' + id).classList.toggle('hidden', !on);
@@ -65,9 +50,9 @@
     app.paused = false; app.ended = false; app.local = null; Game.showScreen('race'); root.classList.toggle('spec', s.you < 0); root.classList.toggle('free', !!s.free); $('#raceView').prepend(glCv);
     show('rcLoad', true); show('rcTouch', isTouch && s.you >= 0); show('rcMsg', false); $('#rcLights').className = ''; $('#rcName').textContent = Cars.MAPS[s.g.map].name; $('#rcSky').textContent = s.g.wet ? 'Con lluvia: frena un poco antes' : Cars.MAPS[s.g.map].text;
     show('rcHelp', !s.free && s.you >= 0 && (store('raceseen') | 0) < 3); if (s.you >= 0) store('raceseen', (store('raceseen') | 0) + 1); drawMap();
-    const mine = S; load().then(() => requestAnimationFrame(() => setTimeout(() => { if (S !== mine) return; const g = engine(); if (!g) { ok = false; return open(s); } g.quality(level()); g.world(s.g.map, s.g.wet); shot = s.g.map; S.ready = true; resize(); Snd.start(); show('rcLoad', false); }, 40)), () => { if (S === mine) open(s, true); });
+    const mine = S; load().then(() => requestAnimationFrame(() => setTimeout(() => { if (S !== mine) return; const g = engine(); if (!g) { ok = false; return open(s); } g.quality(level()); g.world(s.g.map, s.g.wet); shot = s.g.map; S.ready = true; resize(); show('rcLoad', false); }, 40)), () => { if (S === mine) open(s, true); });
   }
-  function stop() { Snd.stop(); S = null; }
+  function stop() { SoundFX.stopEngine(); S = null; }
   Game.onLeave.push(stop);
 
   // ---- carrera en este dispositivo: contra bots, ronda de torneo o entrenamiento
@@ -133,8 +118,8 @@
   function say(text, cls, secs) { const el = $('#rcMsg'); el.textContent = text; el.className = cls || ''; void el.offsetWidth; el.classList.add('go'); S.msgT = secs || 1.8; }
   function events(evs) {
     const g = S.g; for (const e of evs) {
-      if (e.e === 'go') { R.sfx('whistle'); $('#rcLights').className = 'go'; show('rcHelp', false); say('¡YA!', 'big', 1); }
-      else if (e.e === 'hit') { const c = g.cars[e.i], d = S.you >= 0 ? hypot(c.x - g.cars[S.you].x, c.z - g.cars[S.you].z) : 99, mine = e.i === S.you || e.j === S.you; if (mine) { S.shake = max(S.shake, e.v); if (navigator.vibrate && isTouch) try { navigator.vibrate(round(20 + e.v * 40)); } catch (_) { /* da igual */ } } if (d < 25) { R.sfx('rim', 0.3 + e.v * 0.7); for (let k = 0; k < 7; k++) G.puff('spark', c.x + (Math.random() - 0.5) * 2, c.y + 0.5, c.z + (Math.random() - 0.5) * 2, c.vx * 0.5 + (Math.random() - 0.5) * 9, 2 + Math.random() * 4, c.vz * 0.5 + (Math.random() - 0.5) * 9, 0.07, 0.5); } }
+      if (e.e === 'go') { R.sfx('go'); $('#rcLights').className = 'go'; show('rcHelp', false); say('¡YA!', 'big', 1); }
+      else if (e.e === 'hit') { const c = g.cars[e.i], d = S.you >= 0 ? hypot(c.x - g.cars[S.you].x, c.z - g.cars[S.you].z) : 99, mine = e.i === S.you || e.j === S.you; if (mine) { S.shake = max(S.shake, e.v); if (navigator.vibrate && isTouch) try { navigator.vibrate(round(20 + e.v * 40)); } catch (_) { /* da igual */ } } if (d < 25) { R.sfx('crash', 0.3 + e.v * 0.7); for (let k = 0; k < 7; k++) G.puff('spark', c.x + (Math.random() - 0.5) * 2, c.y + 0.5, c.z + (Math.random() - 0.5) * 2, c.vx * 0.5 + (Math.random() - 0.5) * 9, 2 + Math.random() * 4, c.vz * 0.5 + (Math.random() - 0.5) * 9, 0.07, 0.5); } }
       else if (e.e === 'lap' && e.i === S.you) { R.sfx('score'); if (S.free) { const rec = store('racerec') || {}, k = g.map, old = rec[k]; if (e.time > 5 && (!old || e.time < old)) { rec[k] = e.time; store('racerec', rec); say('¡Récord! ' + Cars.clock(e.time), 'good', 2.6); bestLap(e.time); } else say(Cars.clock(e.time), '', 2.4); } else if (e.lap === g.laps - 1) say('ÚLTIMA VUELTA', 'good', 2.2); else say((e.best ? 'Tu mejor vuelta · ' : 'Vuelta ' + e.lap + ' · ') + Cars.clock(e.time), '', 2.2); }
       else if (e.e === 'fin' && e.i === S.you) { const pos = Cars.order(g).indexOf(S.you) + 1; if (!S.online) g.bots[S.you] = Cars.newBot(2, Math.random); say(pos === 1 ? '¡VICTORIA!' : '¡META! ' + pos + '.º', 'big', 3); R.sfx(pos === 1 ? 'win' : 'roar', 0.9); S.endIn = 2.6; }
     }
@@ -198,13 +183,13 @@
     if (mode === 2 && S.you >= 0) { const fx = sin(c.h), fz = cos(c.h); p = [c.x + fx * 1.2, c.y + 1.02, c.z + fz * 1.2]; look = [c.x + sin(yaw) * 20, c.y + 0.6 + g.T.S[c.i].g * 20, c.z + cos(yaw) * 20]; fov += 0.12; } else { p = [c.x - sin(yaw) * dist + q(), c.y + high + q(), c.z - cos(yaw) * dist + q()]; p[1] = max(p[1], Cars.locate(g.T, p[0], p[2], c.i, 12).y + 1.3); look = [c.x + sin(yaw) * 5, c.y + 1.0, c.z + cos(yaw) * 5]; }
     if (g.phase === 'count' && g.pt > Cars.COUNT - 0.4 && !S.free) { const u = clamp((g.pt - Cars.COUNT + 0.4) / 3, 0, 1), e = u * u * (3 - 2 * u), a = c.h + PI * (0.05 + e * 1.0), d = 6 + e * 7; const w = [c.x - sin(a) * d, c.y + 2.1 + e * 1.4, c.z - cos(a) * d], k = min(1, u * 5); p = p.map((x, i) => x + (w[i] - x) * k); look = look.map((x, i) => x + ([c.x, c.y + 0.8, c.z][i] - x) * k); }
     const fast = calm ? 0 : clamp((S.camV - 38) / 36, 0, 1) * 0.55 + S.push * 0.6; G.render({ cam: { p, t: look, fov, roll: calm ? 0 : -c.st * clamp(S.camV / 60, 0, 1) * 0.022, vel: [c.vx, 0, c.vz] }, cars: list, me: S.meCar, t, dt: app.paused ? 0 : dt, speed: fast, plane: c.y, lens: mode === 1 ? 0 : 1 });
-    paintTop(order, c); texts(order, c, v); const skid = c.drift > 0.5 && abs(c.lat || 0) > 2.5 ? clamp(abs(c.lat) / 9, 0, 1) : c.inp.brake && v > 18 ? 0.3 : 0; Snd.update(abs(v), c.inp.gas || S.you < 0, c.off ? 0 : skid * (g.wet ? 0.4 : 1), c.boost, g.wet, app.paused || app.muted || document.hidden || S.over ? 0 : 0.5);
+    paintTop(order, c); texts(order, c, v); const skid = c.drift > 0.5 && abs(c.lat || 0) > 2.5 ? clamp(abs(c.lat) / 9, 0, 1) : c.inp.brake && v > 18 ? 0.3 : 0; SoundFX.updateEngine(abs(v) / Cars.VNITRO, c.off ? 0 : skid * (g.wet ? 0.4 : 1), c.boost, { gas: c.inp.gas || S.you < 0, wet: g.wet, level: app.paused || S.over ? 0 : 0.5 });
   }
   function texts(order, c, v) {
     const g = S.g, pos = order.indexOf(S.focus) + 1, n = g.cars.length; put('rcPos', S.free ? '' : pos + '.º'); put('rcOf', S.free ? '' : 'de ' + n); put('rcLap', S.free ? 'Vuelta ' + Cars.lapOf(g, c) : 'Vuelta ' + Cars.lapOf(g, c) + ' de ' + g.laps); put('rcTime', Cars.clock(max(0.001, S.free ? (c.go ? g.t - c.lapAt : 0) : c.fin || g.t)).replace('—', '0:00,00'));
     put('rcBest', S.free ? (store('racerec') || {})[g.map] ? 'Récord ' + Cars.clock((store('racerec') || {})[g.map]) + (S.ghost && c.go && g.t - c.lapAt > 1 ? ' · ' + (S.gap < 0 ? '−' : '+') + abs(S.gap).toFixed(1).replace('.', ',') : '') : 'Haz tu primera vuelta' : S.left ? 'Termina en ' + S.left + ' s' : c.best ? 'Mejor ' + Cars.clock(c.best) : ''); put('rcSpeed', String(round(abs(v) * KMH))); const nit = round(c.nitro * 100); if (hud.nit !== nit) { hud.nit = nit; $('#rcNitro').style.transform = 'scaleX(' + nit / 100 + ')'; } const cls = (c.boost ? 'on ' : '') + (c.slip ? 'slip ' : '') + (nit > 98 ? 'full' : ''); if (hud.cls !== cls) { hud.cls = cls; $('#rcGauge').className = 'rc-hud ' + cls; }
     if (g.phase === 'count') { const k = Math.ceil(g.pt - 0.6), l = k <= 3 && k >= 1 ? 4 - k : 0; if (hud.light !== l) { hud.light = l; $('#rcLights').className = l ? 'l' + l : ''; if (l) R.sfx('beep'); } } else if (g.t > 1.4 && hud.light !== 9) { hud.light = 9; $('#rcLights').className = ''; }
-    const bad = c.wrong > 0.7; if (hud.bad !== bad) { hud.bad = bad; show('rcWrong', bad); } if (S.free) return; // clasificación
+    const bad = c.wrong > 0.7; if (hud.bad !== bad) { hud.bad = bad; show('rcWrong', bad); if (bad) R.sfx('wrong_way'); } if (hud.slip !== c.slip) { hud.slip = c.slip; if (c.slip) R.sfx('slipstream'); } if (S.free) return; // clasificación
     const at = order.indexOf(S.focus), from = clamp(at - 2, 0, max(0, order.length - 5)), key = order.slice(from, from + 5).join() + from; if (hud.list !== key) { hud.list = key; $('#rcList').innerHTML = order.slice(from, from + 5).map((i, k) => '<li class="' + (i === S.focus ? 'me' : '') + '"><b>' + (from + k + 1) + '</b>' + esc(S.names[i].replace(' (CPU)', '')) + '</li>').join(''); }
   }
   function drawMap() { const T = S.g.T, xs = T.S.map((s) => s.x), zs = T.S.map((s) => s.z), x0 = min(...xs), x1 = max(...xs), z0 = min(...zs), z1 = max(...zs); map2d = { x0, z1, k: 1 / max(x1 - x0, z1 - z0), w: x1 - x0, h: z1 - z0, pts: T.S.filter((_, i) => i % 4 === 0) }; }
@@ -266,5 +251,5 @@
   });
   const sel = $('#raceQ'); if (sel) { const q = store('raceq'); sel.value = Number.isInteger(q) ? String(q) : '-1'; sel.addEventListener('change', () => { store('raceq', +sel.value); if (G) { G.quality(level()); shot = ''; } }); }
 
-  window.Race = { local, online, snap, end, stop, frame, setup, studio, side, can, song: () => ({ song: 'match', heat: S && S.you >= 0 && S.g.laps > 1 && S.g.cars[S.you].lap === S.g.laps - 1 ? 1 : 0, duck: false, level: S && (app.paused || S.over) ? 0.35 : 0.55, crowd: 0 }), get state() { return S; }, get engine() { return G; } };
+  window.Race = { local, online, snap, end, stop, frame, setup, studio, side, can, song: () => ({ song: 'race', heat: S && S.you >= 0 && S.g.laps > 1 && S.g.cars[S.you].lap === S.g.laps - 1 ? 1 : 0, duck: false, level: S && (app.paused || S.over) ? 0.35 : 0.55, crowd: 0 }), get state() { return S; }, get engine() { return G; } };
 })();

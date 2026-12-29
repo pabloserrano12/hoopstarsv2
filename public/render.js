@@ -34,93 +34,15 @@
   R.setView = (cw, ch, px) => { view.cw = cw; view.ch = ch; view.px = px; layoutView(); };
   const TAU = Math.PI * 2;
   // ------------------------------------------------------------- sonido
-  let actx = null, muted = false, volume = 0.8, narratorOn = true, master = null;
-  R.setMuted = (m) => { muted = m; };
-  R.setVolume = (v) => { volume = Math.max(0, Math.min(1, v)); if (master) master.gain.value = volume; };
+  // Los sonidos los hace SoundFX (soundfx.js); aquí solo se le avisa.
+  let muted = false, narratorOn = true; const FX = window.SoundFX || { play() {}, unlock() {}, setVolume() {}, setMuted() {} };
+  R.setMuted = (m) => { muted = !!m; FX.setMuted(muted); };
+  R.setVolume = (v) => FX.setVolume(v);
   R.setNarrator = (on) => { narratorOn = !!on; if (!on && window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch (e) { /* ignore */ } };
-  const out = () => { if (!master) { master = actx.createGain(); master.gain.value = volume; master.connect(actx.destination); } return master; };
   R.isMuted = () => muted;
-  R.audio = () => (actx ? { ctx: actx, out: out() } : null);
   R.speaking = () => Date.now() < say.busyUntil && !muted && narratorOn;
-  R.unlock = () => {
-    if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { actx = null; } }
-    if (actx && actx.state === 'suspended') actx.resume();
-  };
-  function tone(freq, dur, type, vol, end) {
-    if (!actx || muted) return;
-    const t0 = actx.currentTime;
-    const o = actx.createOscillator(), g = actx.createGain();
-    o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t0);
-    if (end) o.frequency.exponentialRampToValueAtTime(end, t0 + dur);
-    g.gain.setValueAtTime(vol || 0.15, t0);
-    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    o.connect(g); g.connect(out());
-    o.start(t0); o.stop(t0 + dur + 0.02);
-  }
-  function noise(dur, vol, lp) {
-    if (!actx || muted) return;
-    const n = Math.floor(actx.sampleRate * dur), buf = actx.createBuffer(1, n, actx.sampleRate), d = buf.getChannelData(0);
-    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
-    const s = actx.createBufferSource(); s.buffer = buf;
-    const f = actx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp || 2000;
-    const g = actx.createGain(); g.gain.value = vol || 0.2;
-    s.connect(f); f.connect(g); g.connect(out()); s.start();
-  }
-  R.sfx = (name, v) => {
-    if (R.quiet > 1) return;
-    switch (name) {
-      case 'bounce': tone(130, 0.12, 'sine', 0.25 * (v || 0.6), 70); break;
-      case 'heart': tone(64, 0.17, 'sine', 0.55, 40); setTimeout(() => tone(54, 0.2, 'sine', 0.42, 34), 150); break;
-      case 'roar': noise(1.5, 0.2 * (v || 1), 900); noise(0.9, 0.09 * (v || 1), 2400); break;
-      case 'slam': tone(72, 0.5, 'sine', 0.6, 30); noise(0.3, 0.42, 520); tone(1240, 0.5, 'triangle', 0.1, 1120); tone(1810, 0.35, 'sine', 0.05); break;
-      case 'smack': tone(120, 0.16, 'sine', 0.5, 45); noise(0.12, 0.42, 1900); break;
-      case 'door': noise(0.7, 0.16, 420); tone(70, 0.6, 'sawtooth', 0.07, 52); break;
-      case 'whoosh': noise(0.28, 0.2, 1500); break;
-      case 'emote': tone(720, 0.07, 'sine', 0.1, 980); break;
-      case 'rim': tone(520, 0.25, 'triangle', 0.18, 380); tone(790, 0.18, 'sine', 0.08); break;
-      case 'board': tone(220, 0.1, 'square', 0.1, 160); break;
-      case 'swish': noise(0.3, 0.25, 3500); tone(880, 0.12, 'sine', 0.06, 1200); break;
-      case 'score': noise(0.3, 0.25, 3500); tone(660, 0.12, 'sine', 0.12); setTimeout(() => tone(880, 0.18, 'sine', 0.12), 90); break;
-      case 'score-two':
-        tone(115, 0.22, 'triangle', 0.22, 58); noise(0.09, 0.1, 950);
-        [523, 659].forEach((freq, i) => setTimeout(() => tone(freq, 0.2, 'sine', 0.11), i * 95));
-        break;
-      case 'score-three':
-        noise(0.16, 0.12, 4200);
-        [659, 784, 988, 1318].forEach((freq, i) => setTimeout(() => tone(freq, 0.23, 'triangle', 0.12), i * 75));
-        break;
-      case 'score-dunk':
-        tone(105, 0.32, 'sawtooth', 0.25, 42); noise(0.22, 0.25, 1050);
-        setTimeout(() => { tone(392, 0.16, 'triangle', 0.13); tone(587, 0.2, 'sine', 0.1); }, 75);
-        break;
-      case 'block': tone(180, 0.15, 'square', 0.2, 60); noise(0.1, 0.2, 800); break;
-      case 'steal': tone(500, 0.08, 'square', 0.1, 900); break;
-      case 'super': tone(220, 0.5, 'sawtooth', 0.12, 880); break;
-      case 'dash': noise(0.18, 0.12, 1500); break;
-      case 'jump': tone(300, 0.08, 'sine', 0.05, 420); break;
-      case 'shot': tone(420, 0.1, 'sine', 0.06, 560); break;
-      case 'fake': tone(350, 0.07, 'triangle', 0.06, 280); break;
-      case 'dunk': tone(150, 0.18, 'triangle', 0.2, 65); noise(0.12, 0.18, 900); break;
-      case 'buzz': tone(180, 0.9, 'square', 0.18); break;
-      case 'beep': tone(660, 0.12, 'square', 0.1); break;
-      case 'go': tone(990, 0.3, 'square', 0.12); break;
-      case 'win': [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, 0.22, 'triangle', 0.15), i * 130)); break;
-      case 'lose': [392, 330, 262].forEach((f, i) => setTimeout(() => tone(f, 0.28, 'triangle', 0.13), i * 160)); break;
-      case 'pick': tone(240, 0.05, 'sine', 0.06); break;
-      case 'dribble': tone(112, 0.09, 'sine', 0.13 * (v || 1), 62); noise(0.03, 0.035 * (v || 1), 1400); break;
-      case 'squeak': tone(1500 + Math.random() * 500, 0.055, 'triangle', 0.028, 2300); break;
-      case 'ui': tone(520, 0.05, 'triangle', 0.07, 700); break;
-      case 'open': tone(330, 0.09, 'triangle', 0.07, 560); noise(0.12, 0.035, 2600); break;
-      case 'coin': tone(988, 0.08, 'square', 0.05); setTimeout(() => tone(1319, 0.2, 'square', 0.05), 70); break;
-      case 'level': [523, 659, 784, 1047, 1319].forEach((f, i) => setTimeout(() => tone(f, 0.2, 'triangle', 0.12), i * 65)); break;
-      case 'zap': tone(1400, 0.22, 'sawtooth', 0.09, 160); noise(0.14, 0.12, 5200); break;
-      case 'boing': tone(170, 0.28, 'sine', 0.22, 620); break;
-      case 'boom': tone(90, 0.7, 'sine', 0.6, 28); noise(0.5, 0.4, 420); break;
-      case 'warn': tone(740, 0.11, 'square', 0.06); setTimeout(() => tone(740, 0.11, 'square', 0.06), 150); break;
-      case 'growl': tone(95, 0.8, 'sawtooth', 0.2, 48); tone(101, 0.8, 'square', 0.08, 52); noise(0.6, 0.12, 500); break;
-      default: break;
-    }
-  };
+  R.unlock = () => FX.unlock();
+  R.sfx = (name, v) => { if (R.quiet < 2) FX.play(name, v); }; // v: fuerza (número) u opciones ({ force, release… })
   const momentVisuals = {
     two: ['bucket', 'easy', 'butter', 'magic', 'cash', 'cooking', 'crown', 'gold', 'carpet', 'referee', 'magic'],
     three: ['downtown', 'bang', 'web', 'logo', 'meteor', 'splash', 'commentator', 'robot', 'ice', 'lights-out', 'logo'],
@@ -768,7 +690,7 @@
         f.joy = { side: e.p, t: 0 }; f.hype = 1;
         R.hitRim(e.p, e.dunk ? 9 : 1.6);
         if (e.dunk) { f.stop = 0.11; f.shake = 14; f.flash = 0.3; f.flashCol = '#fff'; R.sfx('slam'); R.sfx('roar', 1.2); R.puff(e.scorerX == null ? e.x : e.scorerX, FLOOR + 4, 10, 1.4); }
-        else if (e.three) R.sfx('roar', 0.7);
+        else { R.sfx('roar', e.three ? 0.7 : 0.35); if (!f.touched) R.sfx('swish'); } // limpia: no ha tocado ni aro ni tablero
         launchScoreCelebration(f, e, kind, animation, moment, accent, teamMark, hoopStyle);
         R.addText(e.x + HOOPS[e.p].dir * 120, HOOP_Y - 50, e.three ? '+3' : '+2', ctx.color(e.p), 54);
         break;
@@ -785,7 +707,7 @@
         const labels = R.POWER_LABELS = { stick: 'PALITO', bird: 'ANDRÉS', 'catapult-bomb': 'JOSE', guillermo: 'GUILLERMO', gonzalo: 'GONZALO', serrano: 'SERRANO', mikel: 'MIKEL', herrer: 'HERRER', alex: 'ALEX', nico: 'NICO', antman: 'GONZALÍN', soccer: 'HUGI' };
         const colors = { stick: '#8bff91', bird: '#8cf5ff', 'catapult-bomb': '#ff9b48', guillermo: '#c7d0d8', gonzalo: '#ffcf70', serrano: '#c69cff', mikel: '#79e6c1', herrer: '#ff83aa', alex: '#9aaeff', soccer: '#62e8a4' };
         const color = colors[e.kind] || '#fff';
-        R.sfx('super'); R.addText(e.x, e.y - 20, labels[e.kind] || 'SUPER', color, 34);
+        R.sfx('super_charge', { release: Sim.SPECIAL_SAY }); R.addText(e.x, e.y - 20, labels[e.kind] || 'SUPER', color, 34);
         f.flash = 0.3; f.flashCol = color; f.shake = 9;
         const label = labels[e.kind] || 'SUPER', phrase = POWER_PHRASES[Math.floor(Math.random() * POWER_PHRASES.length)].replace('{N}', label);
         f.powerIntro = { t: 0, dur: Sim.SPECIAL_SAY + 0.2, color, label, phrase, p: e.p };
@@ -798,11 +720,11 @@
         R.sfx('board'); R.addText(e.x, e.y - 56, 'TABLERO ROTO', '#baf7ff', 30);
         break;
       case 'bounce': R.sfx('bounce', e.v); break;
-      case 'rim': R.sfx('rim'); R.hitRim(e.x > W / 2 ? 0 : 1, 3.4); break;
-      case 'board': R.sfx('board'); R.hitRim(e.x > W / 2 ? 0 : 1, 2); break;
+      case 'rim': f.touched = true; R.sfx('rim_clank'); R.sfx('crowd_swell', 0.7); R.hitRim(e.x > W / 2 ? 0 : 1, 3.4); break;
+      case 'board': f.touched = true; R.sfx('board'); R.hitRim(e.x > W / 2 ? 0 : 1, 2); break;
       case 'dash': R.sfx('dash'); break;
       case 'jump': R.sfx('jump'); break;
-      case 'shot': R.sfx('shot'); break;
+      case 'shot': f.touched = false; R.sfx('shot'); R.sfx('crowd_swell', e.sup || e.special ? 0.9 : 0.4); break;
       case 'fake': R.sfx('fake'); break;
       case 'pick': R.sfx('pick'); break;
       case 'dunk': break;
@@ -814,7 +736,7 @@
         launchBlockEffect(f, e, animation, accent, moment); f.stop = 0.13; f.hype = 1; f.shake = 15; R.sfx('smack'); R.sfx('roar', 1.1); R.addText(e.x, e.y - 20, '¡TAPONAZO!', '#74e9ff', 48); break;
       }
       case 'dunk_miss': break;
-      case 'buzz': R.sfx('buzz'); break;
+      case 'buzz': R.sfx('buzzer'); break;
       case 'spring': R.sfx('boing'); R.puff(e.x, FLOOR + 4, 6, 1); break;
       case 'bumper': R.sfx('boing'); f.shake = Math.max(f.shake, 5); R.puff(e.x, e.y, 6, 1); break;
       case 'portal': R.sfx('emote'); R.puff(e.x, e.y, 10, 1); break;
