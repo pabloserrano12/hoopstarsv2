@@ -689,8 +689,8 @@
         const hoopStyle = ctx.hoopStyle ? ctx.hoopStyle(scorer) : null;
         f.joy = { side: e.p, t: 0 }; f.hype = 1;
         R.hitRim(e.p, e.dunk ? 9 : 1.6);
-        if (e.dunk) { f.stop = 0.11; f.shake = 14; f.flash = 0.3; f.flashCol = '#fff'; R.sfx('slam'); R.sfx('roar', 1.2); R.puff(e.scorerX == null ? e.x : e.scorerX, FLOOR + 4, 10, 1.4); }
-        else { R.sfx('roar', e.three ? 0.7 : 0.35); if (!f.touched) R.sfx('swish'); } // limpia: no ha tocado ni aro ni tablero
+        if (e.dunk) { f.stop = 0.11; f.shake = 14; f.flash = 0.3; f.flashCol = '#fff'; R.sfx('slam'); R.puff(e.scorerX == null ? e.x : e.scorerX, FLOOR + 4, 10, 1.4); }
+        else if (!f.touched) R.sfx('swish'); // limpia: no ha tocado ni aro ni tablero
         launchScoreCelebration(f, e, kind, animation, moment, accent, teamMark, hoopStyle);
         R.addText(e.x + HOOPS[e.p].dir * 120, HOOP_Y - 50, e.three ? '+3' : '+2', ctx.color(e.p), 54);
         break;
@@ -699,7 +699,7 @@
         const animation = ctx.animation ? ctx.animation(e.p, 'block', e.fxIndex) : null;
         const accent = ctx.accent ? ctx.accent(e.p) : null;
         const moment = ctx.moment ? ctx.moment(e.p, 'block', e.fxIndex) : 0;
-        launchBlockEffect(f, e, animation, accent, moment); f.stop = 0.1; f.hype = 1; R.sfx('smack'); R.sfx('roar', 0.8); R.addText(e.x, e.y - 20, '¡TAPÓN!', '#74e9ff', 44); break;
+        launchBlockEffect(f, e, animation, accent, moment); f.stop = 0.1; f.hype = 1; R.sfx('smack'); R.addText(e.x, e.y - 20, '¡TAPÓN!', '#74e9ff', 44); break;
       }
       case 'steal': R.sfx('steal'); R.addText(e.x, e.y, '¡ROBO!', '#5dd6ff', 30); break;
       case 'super': R.sfx('super'); R.addText(e.x, e.y, '¡SUPERTIRADA!', '#ffb02e', 32); f.flash = 0.25; f.flashCol = '#ffb02e'; break;
@@ -720,11 +720,11 @@
         R.sfx('board'); R.addText(e.x, e.y - 56, 'TABLERO ROTO', '#baf7ff', 30);
         break;
       case 'bounce': R.sfx('bounce', e.v); break;
-      case 'rim': f.touched = true; R.sfx('rim_clank'); R.sfx('crowd_swell', 0.7); R.hitRim(e.x > W / 2 ? 0 : 1, 3.4); break;
+      case 'rim': f.touched = true; R.sfx('rim_clank'); R.hitRim(e.x > W / 2 ? 0 : 1, 3.4); break;
       case 'board': f.touched = true; R.sfx('board'); R.hitRim(e.x > W / 2 ? 0 : 1, 2); break;
       case 'dash': R.sfx('dash'); break;
       case 'jump': R.sfx('jump'); break;
-      case 'shot': f.touched = false; R.sfx('shot'); R.sfx('crowd_swell', e.sup || e.special ? 0.9 : 0.4); break;
+      case 'shot': f.touched = false; R.sfx('shot'); break;
       case 'fake': R.sfx('fake'); break;
       case 'pick': R.sfx('pick'); break;
       case 'dunk': break;
@@ -733,7 +733,7 @@
         const animation = ctx.animation ? ctx.animation(blocker, 'block', e.fxIndex) : null;
         const accent = ctx.accent ? ctx.accent(blocker) : null;
         const moment = ctx.moment ? ctx.moment(blocker, 'block', e.fxIndex) : 0;
-        launchBlockEffect(f, e, animation, accent, moment); f.stop = 0.13; f.hype = 1; f.shake = 15; R.sfx('smack'); R.sfx('roar', 1.1); R.addText(e.x, e.y - 20, '¡TAPONAZO!', '#74e9ff', 48); break;
+        launchBlockEffect(f, e, animation, accent, moment); f.stop = 0.13; f.hype = 1; f.shake = 15; R.sfx('smack'); R.addText(e.x, e.y - 20, '¡TAPONAZO!', '#74e9ff', 48); break;
       }
       case 'dunk_miss': break;
       case 'buzz': R.sfx('buzzer'); break;
@@ -746,9 +746,9 @@
       case 'hurt': R.sfx('smack'); R.sfx('zap'); f.shake = 12; f.stop = 0.07; f.flash = 0.25; f.flashCol = '#ff3b3b'; R.addText(e.x, e.y - 40, '¡AY!', '#ff6b6b', 34); break;
       case 'strike': if (e.k === 'beam') R.sfx('zap'); else if (e.k === 'zone' || e.k === 'floor') { R.sfx('boom'); f.shake = Math.max(f.shake, 9); } else if (e.k === 'wave') { R.sfx('slam'); f.shake = Math.max(f.shake, 7); } else R.sfx('whoosh'); break;
       case 'boss_cast': R.sfx('warn'); break;
-      case 'boss_phase': R.sfx('growl'); f.shake = 20; f.flash = 0.4; f.flashCol = '#ff5a3d'; f.stop = 0.18; R.sfx('roar', 1.2); R.addText(W / 2, 210, '¡FASE ' + e.n + '!', '#ff7a5a', 62); break;
+      case 'boss_phase': R.sfx('growl'); f.shake = 20; f.flash = 0.4; f.flashCol = '#ff5a3d'; f.stop = 0.18; R.addText(W / 2, 210, '¡FASE ' + e.n + '!', '#ff7a5a', 62); break;
       case 'tip': R.sfx('go'); break;
-      case 'ot': R.addText(W / 2, 200, '¡CANASTA DE ORO!', '#ffd34d', 54); R.sfx('buzz'); R.sfx('roar', 1.2); break;
+      case 'ot': R.addText(W / 2, 200, '¡CANASTA DE ORO!', '#ffd34d', 54); R.sfx('buzz'); break;
       default: break;
     }
   };

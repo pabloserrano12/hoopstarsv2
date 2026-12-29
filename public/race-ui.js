@@ -121,7 +121,7 @@
       if (e.e === 'go') { R.sfx('go'); $('#rcLights').className = 'go'; show('rcHelp', false); say('¡YA!', 'big', 1); }
       else if (e.e === 'hit') { const c = g.cars[e.i], d = S.you >= 0 ? hypot(c.x - g.cars[S.you].x, c.z - g.cars[S.you].z) : 99, mine = e.i === S.you || e.j === S.you; if (mine) { S.shake = max(S.shake, e.v); if (navigator.vibrate && isTouch) try { navigator.vibrate(round(20 + e.v * 40)); } catch (_) { /* da igual */ } } if (d < 25) { R.sfx('crash', 0.3 + e.v * 0.7); for (let k = 0; k < 7; k++) G.puff('spark', c.x + (Math.random() - 0.5) * 2, c.y + 0.5, c.z + (Math.random() - 0.5) * 2, c.vx * 0.5 + (Math.random() - 0.5) * 9, 2 + Math.random() * 4, c.vz * 0.5 + (Math.random() - 0.5) * 9, 0.07, 0.5); } }
       else if (e.e === 'lap' && e.i === S.you) { R.sfx('score'); if (S.free) { const rec = store('racerec') || {}, k = g.map, old = rec[k]; if (e.time > 5 && (!old || e.time < old)) { rec[k] = e.time; store('racerec', rec); say('¡Récord! ' + Cars.clock(e.time), 'good', 2.6); bestLap(e.time); } else say(Cars.clock(e.time), '', 2.4); } else if (e.lap === g.laps - 1) say('ÚLTIMA VUELTA', 'good', 2.2); else say((e.best ? 'Tu mejor vuelta · ' : 'Vuelta ' + e.lap + ' · ') + Cars.clock(e.time), '', 2.2); }
-      else if (e.e === 'fin' && e.i === S.you) { const pos = Cars.order(g).indexOf(S.you) + 1; if (!S.online) g.bots[S.you] = Cars.newBot(2, Math.random); say(pos === 1 ? '¡VICTORIA!' : '¡META! ' + pos + '.º', 'big', 3); R.sfx(pos === 1 ? 'win' : 'roar', 0.9); S.endIn = 2.6; }
+      else if (e.e === 'fin' && e.i === S.you) { const pos = Cars.order(g).indexOf(S.you) + 1; if (!S.online) g.bots[S.you] = Cars.newBot(2, Math.random); say(pos === 1 ? '¡VICTORIA!' : '¡META! ' + pos + '.º', 'big', 3); R.sfx(pos === 1 ? 'win' : 'level', 0.9); S.endIn = 2.6; }
     }
   }
   // ---- final
@@ -251,5 +251,5 @@
   });
   const sel = $('#raceQ'); if (sel) { const q = store('raceq'); sel.value = Number.isInteger(q) ? String(q) : '-1'; sel.addEventListener('change', () => { store('raceq', +sel.value); if (G) { G.quality(level()); shot = ''; } }); }
 
-  window.Race = { local, online, snap, end, stop, frame, setup, studio, side, can, song: () => ({ song: 'race', heat: S && S.you >= 0 && S.g.laps > 1 && S.g.cars[S.you].lap === S.g.laps - 1 ? 1 : 0, duck: false, level: S && (app.paused || S.over) ? 0.35 : 0.55, crowd: 0 }), get state() { return S; }, get engine() { return G; } };
+  window.Race = { local, online, snap, end, stop, frame, setup, studio, side, can, song: () => ({ song: 'race', heat: S && S.you >= 0 && S.g.laps > 1 && S.g.cars[S.you].lap === S.g.laps - 1 ? 1 : 0, duck: false, level: S && (app.paused || S.over) ? 0.35 : 0.55 }), get state() { return S; }, get engine() { return G; } };
 })();

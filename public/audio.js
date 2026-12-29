@@ -60,7 +60,7 @@
     setVolume(v) { volume = Math.max(0, Math.min(1, v)); SoundFX.setMusicVolume(volume); },
     // Se llama en cada fotograma: elige tema, sube la tensión y baja si habla el comentarista.
     update(want) {
-      SoundFX.crowd(want.crowd || 0); enabled = !document.hidden && !R.isMuted() && volume > 0;
+      enabled = !document.hidden && !R.isMuted() && volume > 0;
       if (!setup() || ctx.state !== 'running') return;
       const on = enabled && want.song, now = ctx.currentTime;
       if (on && want.song !== name) { name = want.song; step = 0; nextAt = now + 0.12; bus.gain.cancelScheduledValues(now); bus.gain.setValueAtTime(0.0001, now); }

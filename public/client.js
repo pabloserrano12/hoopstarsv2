@@ -1127,7 +1127,7 @@
   }
   function playEvent(e, sport, fc) {
     if (sport !== 'football') { R.onEvent(e, fc); return; }
-    if (e.e === 'score') { R.sfx('goal_horn'); R.sfx('roar', 1.2); } else if (e.e === 'tackle' || e.e === 'steal') R.sfx('tackle'); else if (e.e === 'shot') { R.sfx('kick', e.special ? 1.2 : 0.8); R.sfx('crowd_swell', 0.8); } else if (e.e === 'pass') R.sfx('kick', 0.35); else if (e.e === 'goal_save') { R.sfx('smack'); R.sfx('roar', 0.6); }
+    if (e.e === 'score') { R.sfx('goal_horn'); } else if (e.e === 'tackle' || e.e === 'steal') R.sfx('tackle'); else if (e.e === 'shot') { R.sfx('kick', e.special ? 1.2 : 0.8); } else if (e.e === 'pass') R.sfx('kick', 0.35); else if (e.e === 'goal_save') { R.sfx('smack'); }
     else if (e.e === 'skill') { R.sfx(e.cine ? 'super_charge' : 'super_release', { release: 1.7 }); if (e.cine) R.say(R.powerPhrase(e.kind), { prio: 3, pitch: 1.12 }); }
   }
   // Latidos en los últimos 10 segundos: el doble de rápido en los 5 finales.
@@ -1640,7 +1640,7 @@
     if (app.screen === 'game') {
       const s = lastView && lastView.s, L = app.mode === 'local' && app.local, playing = !!s && app.mode;
       const clock = s && (s.sport === 'football' || s.tm !== undefined) ? s.tm : s && s.t, left = Number.isFinite(clock) ? clock : 99, hot = playing && !s.tr && s.ph !== 'over' && (s.ot || s.overtime || (left > 0 && left <= 15));
-      want = { song: (L && L.opts.song) || 'match', heat: hot ? 1 : 0, duck: R.speaking() || app.ended, level: app.paused ? 0.35 : 1, crowd: app.paused || (L && L.training) ? 0 : 0.25 + (R.fx.hype || 0) * 0.75 };
+      want = { song: (L && L.opts.song) || 'match', heat: hot ? 1 : 0, duck: R.speaking() || app.ended, level: app.paused ? 0.35 : 1 };
     } else if (Game.pages[app.menuPage] && Game.pages[app.menuPage].song) want.song = Game.pages[app.menuPage].song;
     Music.update(want);
   }
@@ -1932,7 +1932,7 @@
         if (v.sport !== 'football') { touchLabels(v); footSounds(v, dt); } else { lastView = v; referee(v.s); }
         const s = v.s, W = R.view.VW, H = R.view.VH;
         heartbeat(s, dt); controlsHint(s, dt); R.viewIn(ctx);
-        if (s.intro && !app.introSeen) { app.introSeen = true; R.sfx('door'); R.sfx('roar', 0.8); }
+        if (s.intro && !app.introSeen) { app.introSeen = true; R.sfx('door'); }
         if (!s.intro && app.introSeen === true) { app.introSeen = 1; if (app.local && app.local.opts.says) R.emote(1, app.local.opts.says[0]); }
         if (s.ph === 'countdown' && s.tp && !s.intro) {
           const n = Math.ceil(s.pt);

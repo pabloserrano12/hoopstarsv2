@@ -1,10 +1,10 @@
 /* SoundFX: todos los sonidos del juego, hechos en el momento con Web Audio (sin un solo archivo de audio).
-   No sabe nada del resto del juego. Uso: SoundFX.play('kick', { force: 0.8 }) · SoundFX.updateEngine(0.6, false, true) · SoundFX.crowd(0.5).
+   No sabe nada del resto del juego. Uso: SoundFX.play('kick', { force: 0.8 }) · SoundFX.updateEngine(0.6, false, true).
    Para añadir un sonido: una línea más en RECIPES. `t` es cuándo empieza, `F` la fuerza (0 a 1,5) y `o` el resto de opciones. */
 (function (root) {
   'use strict';
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), rnd = (a, b) => a + Math.random() * (b - a);
-  let ctx = null, main = null, sfxBus = null, musicBus = null, kit = null, bed = null, engine = null, volume = 0.8, musicVolume = 0.5, muted = false;
+  let ctx = null, main = null, sfxBus = null, musicBus = null, kit = null, engine = null, volume = 0.8, musicVolume = 0.5, muted = false;
   const last = {};
 
   // ------------------------------------------------ herramientas: tono, ruido y sala (sirven también para un contexto sin altavoz)
@@ -87,15 +87,13 @@
     // ---- carreras
     slipstream: (k, t, F) => { k.noise(t, { type: 'bandpass', cut: 1100, cutTo: 4800, cutIn: 0.5, q: 3, v: 0.12 * F, a: 0.25, d: 0.75 }); for (const f of [1319, 1976, 2637]) k.tone(t + 0.08, { f, to: f * 1.06, vib: [7, 14], v: 0.014 * F, a: 0.2, d: 0.7, room: 0.6 }); },
     wrong_way: (k, t, F) => { for (const g of [0, 0.24]) k.tone(t + g, { f: 494, wave: 'triangle', v: 0.13 * F, a: 0.01, hold: 0.1, d: 0.2 }); },
-    // ---- público y menús
-    roar: (k, t, F) => { bump(F); k.noise(t, { pink: true, type: 'bandpass', cut: 620, cutTo: 950, cutIn: 0.4, q: 0.5, v: 0.34 * F, a: 0.16, hold: 0.5, d: 1.9 }); k.noise(t, { type: 'bandpass', cut: 2100, q: 0.8, v: 0.045 * F, a: 0.2, d: 1.4 }); },
-    crowd_swell: (k, t, F) => { bump(F); k.noise(t, { pink: true, type: 'bandpass', cut: 420, cutTo: 700, cutIn: 0.6, q: 0.6, v: 0.13 * F, a: 0.35, d: 1.3 }); },
+    // ---- menús
     ui_click: (k, t, F) => { k.tone(t, { f: 880, to: 560, wave: 'triangle', v: 0.085 * F, d: 0.05 }); k.noise(t, { type: 'highpass', cut: 3200, v: 0.045 * F, d: 0.014 }); },
     ui_hover: (k, t, F) => k.tone(t, { f: 1250, v: 0.014 * F, d: 0.035 }),
     open: (k, t, F) => { k.tone(t, { f: 440, to: 740, wave: 'triangle', v: 0.075 * F, d: 0.1 }); k.noise(t, { type: 'bandpass', cut: 1600, cutTo: 4000, v: 0.05 * F, a: 0.02, d: 0.13 }); },
   };
   const ALIAS = { rim: 'rim_clank', squeak: 'sneaker_squeak', buzz: 'buzzer', super: 'super_release', ui: 'ui_click' };
-  const REST = { ui_hover: 0.05, sneaker_squeak: 0.12, crowd_swell: 1.2, roar: 0.25, slipstream: 1.6, rim_clank: 0.07, score: 0.09, whistle: 0.4 }; // segundos mínimos entre dos iguales
+  const REST = { ui_hover: 0.05, sneaker_squeak: 0.12, slipstream: 1.6, rim_clank: 0.07, score: 0.09, whistle: 0.4 }; // segundos mínimos entre dos iguales
 
   // ------------------------------------------------ arranque: el navegador solo deja sonar tras el primer toque o tecla
   function unlock() {
@@ -113,15 +111,6 @@
     o = typeof o === 'number' ? { force: o } : o || {}; const now = ctx.currentTime, F = clamp(o.force == null ? 1 : +o.force || 0, 0, 1.5); if (!F || now - (last[name] || -9) < (REST[name] || 0.02)) return false;
     last[name] = now; make(kit, now + 0.002, F, o); return true;
   }
-
-  // ------------------------------------------------ público de fondo: ruido rosa por dos «voces», con vaivén
-  function crowd(level) {
-    if (!ctx || ctx.state !== 'running') return; if (!bed) { if (!level) return; const c = ctx, s = c.createBufferSource(), g = c.createGain(), swell = c.createGain(), lfo = c.createOscillator(), depth = c.createGain(); s.buffer = kit.pink; s.loop = true; g.gain.value = 0;
-      for (const [f, q, v] of [[430, 0.8, 1], [1050, 1.2, 0.55]]) { const b = c.createBiquadFilter(), m = c.createGain(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; m.gain.value = v; s.connect(b); b.connect(m); m.connect(swell); }
-      lfo.frequency.value = 0.21; depth.gain.value = 0.18; lfo.connect(depth); depth.connect(swell.gain); swell.connect(g); g.connect(sfxBus); lfo.start(); s.start(); bed = { g, swell, level: 0 }; }
-    const v = level ? 0.05 + clamp(level, 0, 1) * 0.13 : 0; if (Math.abs(v - bed.level) < 0.004 && (v || !bed.level)) return; bed.level = v; bed.g.gain.setTargetAtTime(v, ctx.currentTime, v ? 0.5 : 0.2);
-  }
-  function bump(F) { if (!bed) return; const p = bed.swell.gain, t = ctx.currentTime; p.cancelScheduledValues(t); p.setTargetAtTime(1 + F * 0.9, t, 0.15); p.setTargetAtTime(1, t + 0.7 + F * 0.5, 0.7); }
 
   // ------------------------------------------------ motor de carreras: suena mientras se llame a updateEngine
   const GEARS = [[0, 0.16], [0.12, 0.31], [0.24, 0.47], [0.38, 0.65], [0.53, 1.04]];
@@ -152,9 +141,9 @@
     return (await c.startRendering()).getChannelData(0);
   }
 
-  const SoundFX = { play, unlock, crowd, updateEngine, stopEngine, render, names: Object.keys(RECIPES), has: (n) => !!RECIPES[ALIAS[n] || n],
+  const SoundFX = { play, unlock, updateEngine, stopEngine, render, names: Object.keys(RECIPES), has: (n) => !!RECIPES[ALIAS[n] || n],
     setVolume(v) { volume = clamp(+v || 0, 0, 1); levels(); }, setMusicVolume(v) { musicVolume = clamp(+v || 0, 0, 1); levels(); }, setMuted(m) { muted = !!m; levels(); },
-    get context() { return ctx; }, get music() { return musicBus; }, get state() { return { ctx: ctx ? ctx.state : 'none', volume, musicVolume, muted, engine: !!engine, crowd: bed ? bed.level : 0 }; } };
+    get context() { return ctx; }, get music() { return musicBus; }, get state() { return { ctx: ctx ? ctx.state : 'none', volume, musicVolume, muted, engine: !!engine }; } };
   if (root.document) {
     for (const ev of ['pointerdown', 'pointerup', 'touchend', 'keydown', 'click']) root.addEventListener(ev, () => { if (!ctx || ctx.state !== 'running') unlock(); }, { capture: true, passive: true });
     root.document.addEventListener('visibilitychange', () => { if (!ctx) return; if (root.document.hidden) ctx.suspend().catch(() => {}); else unlock(); }); // otra pestaña o el móvil bloqueado: silencio
