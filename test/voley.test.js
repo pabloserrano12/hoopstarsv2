@@ -30,6 +30,10 @@ test('voleibol: el súper pide la barra llena, para el juego y da el punto', () 
   p.m = 100; p.cd = 0; V.setInput(p.inp, {}); V.step(g, V.DT); put(); g.touch.n = 0; V.setInput(p.inp, { z: true }); V.step(g, V.DT); assert.ok(g.sup); assert.equal(p.m, 0); const was = g.scores[0]; until(g, () => g.phase === 'scored', 400); assert.equal(g.scores[0], was + 1); assert.equal(g.last.kind, 'super');
 });
 
+test('voleibol: el súper entra desde cualquier sitio del campo', () => {
+  for (let k = 0; k < 400; k++) { const g = V.createGame({ players: men(2), countdown: 0 }), p = g.players[0]; g.serve = null; p.x = 25 + k; p.m = 100; Object.assign(g.ball, { x: p.x, y: p.y - 50, vx: 0, vy: 30, last: 1, free: 0 }); V.setInput(p.inp, { z: true }); V.step(g, V.DT); until(g, () => g.phase === 'scored', 400); assert.equal(g.last.kind, 'super', 'desde ' + p.x); }
+});
+
 test('voleibol: partidos enteros entre máquinas, de 2 a 12 personas, acaban siempre y sin números rotos', () => {
   for (const n of [2, 4, 6, 12]) for (let k = 0; k < 25; k++) {
     const g = V.createGame({ players: men(n), countdown: 0, duration: 30 }), ai = g.players.map(() => V.newAI(1 + k % 3)), T = Sim.newTally(n); let f = 0;

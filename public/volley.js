@@ -48,11 +48,11 @@
     }
   }
   // Remate: recto y rápido hacia el suelo contrario. Si desde ahí no pasa por encima de la red, más largo o un poco más lento.
-  function smash(b, tx, side, speed) {
-    for (let k = 0; k < 16; k++) {
+  function smash(b, tx, side, speed, far) { // `far`: lo más lejos de la red que puede caer
+    for (let k = 0; k < 24; k++) {
       const T = abs(tx - b.x) / speed, vx = (tx - b.x) / T, vy = (FLOOR - BR - b.y - G * T * T / 2) / T, tn = (NET - b.x) / vx;
       if (tn <= 0 || b.y + vy * tn + G * tn * tn / 2 < TOP - BR - 3) { b.vx = vx; b.vy = vy; return true; }
-      if (abs(tx - NET) < 380) tx = sideX(1 - side, abs(tx - NET) + 34); else speed *= 0.93;
+      if (abs(tx - NET) < (far ? far - 34 : 380)) tx = sideX(1 - side, abs(tx - NET) + 34); else speed *= 0.93;
     }
     return false;
   }
@@ -130,13 +130,15 @@
     if (g.phase === 'countdown') { g.phaseT -= dt; for (const p of g.players) p.prev = Object.assign({}, p.inp); if (g.phaseT <= 0) { g.phase = 'play'; g.phaseT = 0; event(g, { e: 'kickoff' }); } return; }
     if (g.sup) { // el súper: todo se para, el jugador sube y remata un balón que nadie puede tocar
       const s = g.sup, p = g.players[s.i]; s.t += dt; const u = min(1, s.t / 0.5); p.gr = false; p.vy = 0; p.vx = 0; p.y = s.y0 + (FLOOR - 150 - s.y0) * u * (2 - u); b.x += (p.x + p.f * 14 - b.x) * min(1, dt * 12); b.y += (p.y - 128 - b.y) * min(1, dt * 12); b.vx = b.vy = 0; for (const q of g.players) q.prev = Object.assign({}, q.inp);
-      if (s.t >= s.dur) { g.sup = null; p.an = 3; p.at = 0; b.last = p.i; smash(b, sideX(1 - p.side, 150 + rnd() * 200), p.side, 1050); b.sp = 1; b.hot = 1; event(g, { e: 'spike', p: p.i, special: 1 }); } return;
+      if (s.t >= s.dur) { g.sup = null; p.an = 3; p.at = 0; b.last = p.i; smash(b, sideX(1 - p.side, 150 + rnd() * 200), p.side, 1050, RIGHT - NET - 20); // el súper nunca se va fuera
+        b.sp = 1; b.hot = 1; event(g, { e: 'spike', p: p.i, special: 1 }); } return;
     }
     const live = g.phase === 'play'; for (const p of g.players) { movePlayer(g, p, dt); if (live) buttons(g, p); }
     if (g.serve) { const p = g.players[g.serve.i]; g.serve.t += dt; b.x = p.x + p.f * 15; b.y = p.y - 52 - abs(Math.sin(g.serve.t * 5)) * 9; if (g.serve.t > 3) { g.serve = null; hit(g, p, 'serve'); } return; } // mientras se saca, el reloj espera
     if (live) { g.rally += dt; if (!g.training && !g.overtime) g.remaining = max(0, g.remaining - dt); b.free = max(0, (b.free || 0) - dt); }
     const x0 = b.x; b.vy += G * dt; b.x += b.vx * dt; b.y += b.vy * dt;
-    if ((x0 - NET) * (b.x - NET) <= 0 && x0 !== b.x) { if (b.y > TOP - 4) { b.x = x0 < NET ? NET - BR : NET + BR; b.vx *= -0.22; b.hot = 0; } else if (b.y > TOP - BR) { b.vy = -abs(b.vy) * 0.4; b.hot = 0; } if (sideOf(b.x) !== sideOf(x0)) { g.touch = { side: sideOf(b.x), n: 0 }; b.wall = 0; } }
+    if ((x0 - NET) * (b.x - NET) <= 0 && x0 !== b.x) { if (b.y > TOP - 4 + (b.sp ? 30 : 0)) { b.x = x0 < NET ? NET - BR : NET + BR; b.vx *= -0.22; b.hot = 0; } else if (b.y > TOP - BR && !b.sp) { // (el súper no se frena por rozar la cinta)
+        b.vy = -abs(b.vy) * 0.4; b.hot = 0; } if (sideOf(b.x) !== sideOf(x0)) { g.touch = { side: sideOf(b.x), n: 0 }; b.wall = 0; } }
     if (live) { blocks(g); touches(g); }
     if (b.y >= FLOOR - BR) {
       b.y = FLOOR - BR; if (live) { const s = sideOf(b.x), by = b.last >= 0 ? g.players[b.last].side : 0; event(g, { e: 'land', x: b.x, hard: b.hot }); if (b.x < LEFT - 8 || b.x > RIGHT + 8) award(g, 1 - by, 'out', b.last); else award(g, 1 - s, by === s && g.touch.side === s && g.touch.n ? 'net' : 'in', b.last); b.sp = 0; }

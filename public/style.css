@@ -873,6 +873,7 @@ body.xmas .mode-tile::before, body.xmas .home-card::before { content: ""; positi
 #gameControls { position: absolute; left: 50%; right: auto; bottom: 10px; transform: translateX(-50%); width: max-content; max-width: 96vw; min-height: 0; border-radius: 14px; border: 0; background: rgba(6,12,40,.72); color: #fff; transition: opacity .8s; z-index: 3; pointer-events: none; }
 #gameControls b, #gameControls span { color: #fff; }
 #gameControls.faded { opacity: 0; }
+#volleyControls:not(.hidden) ~ :not(.game-controls-set) { display: none; } /* en voleibol, solo las teclas del juego */
 @media (pointer: coarse) { #gameControls { display: none; } }
 #touch { padding: 0 calc(12px + env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left)); }
 @media (orientation: portrait) { #touch { padding-bottom: calc(34px + env(safe-area-inset-bottom)); } #hud-top { top: 47%; } #subs { bottom: 34% !important; } }
