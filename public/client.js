@@ -1157,7 +1157,7 @@
   function controlsHint(s, dt) {
     if (s.ph === 'countdown' || app.hintT < 0) return;
     if (!app.hintT) $('#gameControls').classList.remove('faded');
-    app.hintT += dt; if (app.hintT > 8) { app.hintT = -1; $('#gameControls').classList.add('faded'); }
+    app.hintT += dt; if (app.hintT > 8 && activeSport() !== 'volley') { app.hintT = -1; $('#gameControls').classList.add('faded'); }
   }
   // --------------------------------------------------------------- partida local
   function randOpp(avoidTeam) {
