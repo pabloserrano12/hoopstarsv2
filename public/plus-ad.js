@@ -231,8 +231,9 @@
       '<div class="pa-dots" aria-label="' + (at + 1) + ' / ' + SLIDES.length + '">' + SLIDES.map((q, i) => '<i class="' + (i < at ? 'done' : i === at ? 'on' : '') + '"' + (i === at ? ' style="--s:' + (q.s || 0) + 's"' : '') + '></i>').join('') + '</div>' +
       (locked ? '' : '<nav class="pa-nav">' + (at ? '<button type="button" class="pa-prev" data-act="pa-prev" aria-label="Atrás">‹</button>' : '<span></span>') + (last() ? '<button type="button" class="pa-next" data-act="pa-close">¡A jugar!</button>' : '<button type="button" class="pa-next" data-act="pa-next">Siguiente ›</button>') + '</nav>') + '</div></div>';
     R.sfx(s.sfx); (el().querySelector('.pa-go, .pa-next') || el()).focus({ preventScroll: true });
+    draw(); if (now() - born > 0.25) born = now(); // si preparar el 3D ha tardado, la escena empieza a contar ahora
     if (s.s && (locked || !calm)) timer = setTimeout(() => { if (at >= 0) go(1); }, s.s * 1000);
-    draw(); if (calm && document.fonts) document.fonts.ready.then(() => { if (at >= 0) draw(); });
+    if (calm && document.fonts) document.fonts.ready.then(() => { if (at >= 0) draw(); });
   }
   function draw() {
     if (at < 0) return; const t = calm ? 4 : now() - born, S = SLIDES[at], dt = Math.min(0.05, Math.max(0.001, now() - tick)); let sc = S.scene, from = 0, take = null; tick = now();
