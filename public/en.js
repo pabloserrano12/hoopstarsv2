@@ -2424,4 +2424,12 @@
   'En los torneos con tu grupo marcas los que queréis jugar y se van mezclando.': 'In your group tournaments, tick the ones you want to play and they get mixed.',
   'Más bonito y más loco': 'Prettier and crazier',
   'Pistas, mates y efectos nuevos. Y modos con cabezas gigantes o gravedad lunar.': 'New courts, dunks and effects. And modes with giant heads or moon gravity.',
+  'Contra la pared: bate tu récord': 'Against the wall: beat your record',
+  'PUNTOS': 'POINTS',
+  'RÉCORD': 'RECORD',
+  '¡DIANA!': 'BULLSEYE!',
+  '¡PAREDÓN!': 'WALL SMASH!',
+  '¡AL SUELO!': 'IT DROPPED!',
+  '¡NUEVO RÉCORD!': 'NEW RECORD!',
+  'Que no toque el suelo · La diana vale 3': 'Keep it up · The target is worth 3',
 });

@@ -34,6 +34,17 @@ test('voleibol: el súper entra desde cualquier sitio del campo', () => {
   for (let k = 0; k < 400; k++) { const g = V.createGame({ players: men(2), countdown: 0 }), p = g.players[0]; g.serve = null; p.x = 25 + k; p.m = 100; Object.assign(g.ball, { x: p.x, y: p.y - 50, vx: 0, vy: 30, last: 1, free: 0 }); V.setInput(p.inp, { z: true }); V.step(g, V.DT); until(g, () => g.phase === 'scored', 400); assert.equal(g.last.kind, 'super', 'desde ' + p.x); }
 });
 
+test('voleibol: entrenar es jugar contra la pared', () => {
+  const solo = (o) => V.createGame(Object.assign({ players: men(2), countdown: 0, training: true }, o)), put = (g, b) => { g.serve = null; Object.assign(g.ball, { x: V.NET - 40, y: 250, vx: 500, vy: 0, last: 0, free: 0, hot: 0, sp: 0 }, b); };
+  let g = solo({ best: 2 }); assert.equal(g.serve.i, 0); put(g, {}); g.wall.y = 300; until(g, () => g.wall.n > 0, 60); assert.deepEqual([g.wall.n, g.wall.best, g.wall.rec], [1, 2, 0]); assert.ok(g.ball.vx < 0, 'el balón vuelve'); assert.equal(g.touch.n, 0);
+  put(g, {}); g.wall.y = 254; until(g, () => g.wall.n > 1, 60); assert.deepEqual([g.wall.n, g.wall.best, g.wall.rec, g.wall.kind], [4, 4, 1, 'diana']);
+  put(g, { y: 420 }); until(g, () => g.phase === 'scored', 300); assert.equal(g.wall.n, 4, 'por debajo de la línea no puntúa'); assert.deepEqual(g.scores, [0, 0]);
+  until(g, () => g.phase === 'play', 300); assert.deepEqual([g.wall.n, g.wall.best, g.serve.i], [0, 4, 0]);
+  // Un rato largo jugando: nunca atraviesa la pared, la partida no acaba sola y nadie juega al otro lado
+  for (const d of [1, 2, 3]) { g = solo(); const ai = V.newAI(d); let hits = 0; for (let i = 0; i < 60 * 90; i++) { V.aiStep(g, 0, ai); V.step(g, V.DT); hits += g.ev.filter((e) => e.e === 'wallhit').length; g.ev = []; assert.ok(Number.isFinite(g.ball.x + g.ball.y) && g.ball.x < V.NET && g.touch.n <= 3 && g.phase !== 'over'); } assert.ok(hits > 5, 'da a la pared: ' + hits); assert.equal(g.players[1].vx, 0); }
+  assert.equal(V.snapshot(V.createGame({ players: men(2) })).wl, undefined);
+});
+
 test('voleibol: partidos enteros entre máquinas, de 2 a 12 personas, acaban siempre y sin números rotos', () => {
   for (const n of [2, 4, 6, 12]) for (let k = 0; k < 25; k++) {
     const g = V.createGame({ players: men(n), countdown: 0, duration: 30 }), ai = g.players.map(() => V.newAI(1 + k % 3)), T = Sim.newTally(n); let f = 0;

@@ -18,7 +18,7 @@
     online: { name: 'Partido online', sub: () => 'Contra otra persona conectada', icon: '🌐', color: '#1b86ff' },
     cpu: { name: 'Contra la máquina', sub: () => 'Un partido rápido, sin esperar', icon: '🤖', color: '#8c46e0', go: () => (racing() ? Race.setup(false) : Game.startLocal({ kind: 'quick', diff: 2, size: 1, sport: sport(), venue: 'random' })) },
     event: { name: 'Evento de hoy', sub: () => Sim.MODES[eventOf(day())].name + '. Mañana, otro', icon: '🔥', color: '#e8203f', go: () => Game.startLocal({ kind: 'quick', diff: 2, size: 1, mode: eventOf(day()), venue: 'random' }) },
-    free: { name: 'Pista libre', sub: () => 'Practica sin rival y sin reloj', icon: '🏀', color: '#16a65a', go: () => (racing() ? Race.setup(true) : Game.startLocal({ kind: 'training', training: true, sport: sport() })) },
+    free: { name: 'Pista libre', sub: () => (sport() === 'volley' ? 'Contra la pared: bate tu récord' : 'Practica sin rival y sin reloj'), icon: '🏀', color: '#16a65a', go: () => (racing() ? Race.setup(true) : Game.startLocal({ kind: 'training', training: true, sport: sport() })) },
   };
   // En las carreras los mismos modos se cuentan de otra manera, y no hay evento del día ni dos contra dos.
   const RACE = { online: ['Carrera online', 'Contra otra persona conectada'], cpu: ['Contra la máquina', 'De 1 a 7 rivales, tú eliges circuito'], free: ['Entrenar solo', 'Da vueltas y bate tu récord'], duel: ['Carrera', 'Corre todo el grupo a la vez'], tourney: ['Torneo', 'Por rondas o todos en una carrera'] };

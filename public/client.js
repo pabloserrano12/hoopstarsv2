@@ -1140,7 +1140,11 @@
   }
   // Arena que salta y sonido de cada golpe del voleibol.
   function sand(x, n, power) { for (let i = 0; i < n; i++) R.fx.particles.push({ x, y: Sim.FLOOR, px: x, py: Sim.FLOOR, vx: (Math.random() - 0.5) * 260 * power, vy: -(60 + Math.random() * 190) * power, age: 0, life: 0.35 + Math.random() * 0.3, size: 2 + Math.random() * 3, color: i % 2 ? '#f7dca0' : '#d9ab62', spin: 0, rotation: 0, shape: 'dot' }); }
+  // Récord del entrenamiento de voleibol contra la pared (se guarda en este aparato).
+  const WALL_KEY = 'hoopstars.pared', wallBest = () => { try { return Math.min(99999, parseInt(localStorage.getItem(WALL_KEY), 10) || 0); } catch (e) { return 0; } };
   function volleyEvent(e) {
+    if (e.e === 'wallhit') { R.sfx('smack', e.kind === 'super' ? 1.3 : 0.7); if (e.kind !== 'wall') R.sfx('score'); if (e.kind === 'super') R.fx.shake = Math.max(R.fx.shake, 14); if (e.n >= e.best && e.best > wallBest()) { try { localStorage.setItem(WALL_KEY, e.best); } catch (err) { /* sin sitio: no se guarda */ } } return; }
+    if (e.e === 'wallend') { R.sfx(e.rec ? 'win' : 'whistle'); return; }
     if (e.e === 'spike') { R.sfx('smack', e.special ? 1.3 : 1); R.fx.shake = Math.max(R.fx.shake, e.special ? 14 : 4); } else if (e.e === 'serve') R.sfx('kick', 0.6); else if (e.e === 'vblock') { R.sfx('slam', 0.6); R.fx.shake = Math.max(R.fx.shake, 6); }
     else if (e.e === 'bump' || e.e === 'vset' || e.e === 'over') R.sfx('kick', e.hard ? 0.6 : 0.35); else if (e.e === 'dive') R.sfx('whoosh', 0.6);
     else if (e.e === 'land') { sand(e.x, e.hard ? 22 : 9, e.hard ? 1.2 : 0.7); R.sfx('dribble', e.hard ? 1 : 0.6); }
@@ -1208,7 +1212,7 @@
     }
     if (!info[1].boss) info = Sim.separateTeams(info);
     const intro = o.training || o.world ? 0 : Sim.introSeconds(info.length), countdown = o.countdown || (o.training ? 3 : intro + (sport !== 'basketball' ? 3 : 0));
-    const g = engine.createGame({ duration: o.time || 60, training: !!o.training, mode, rules: o.rules, world: o.world ? World.create(o.world) : null, noCine: !!o.world, players: info, countdown, intro: !o.training && !o.world, introSeconds: intro });
+    const g = engine.createGame({ duration: o.time || 60, training: !!o.training, best: o.training && sport === 'volley' ? wallBest() : 0, mode, rules: o.rules, world: o.world ? World.create(o.world) : null, noCine: !!o.world, players: info, countdown, intro: !o.training && !o.world, introSeconds: intro });
     if (o.setup) o.setup(g);
     if (o.boost && sport === 'basketball') g.players[1].stats = Object.fromEntries(Object.entries(g.players[1].stats).map(([k, v]) => [k, typeof v === 'number' ? v * o.boost : v]));
     if (o.kind === 'career') g.players[0].stats = Object.assign({}, g.players[0].stats, Career.skillStats(app.progress.career, g.players[0].stats));
@@ -1995,7 +1999,7 @@
           ctx.save(); ctx.font = '700 14px Arial'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(0,0,0,.6)'; R.rr(ctx, W / 2 - 60, 70, 120, 22, 10); ctx.fill();
           ctx.fillStyle = '#ffd34d'; ctx.fillText('👁 ESPECTADOR', W / 2, 86); ctx.restore();
         }
-        if (app.mode === 'local' && app.local.training && !app.local.opts.onStep) {
+        if (app.mode === 'local' && app.local.training && !app.local.opts.onStep && app.local.sport !== 'volley') {
           ctx.save(); ctx.font = '700 13px Arial'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(0,0,0,.55)'; R.rr(ctx, W / 2 - 95, H - 30, 190, 22, 10); ctx.fill();
           ctx.fillStyle = '#fff'; ctx.fillText('ENTRENAMIENTO · R reiniciar', W / 2, H - 14); ctx.restore();
         }
