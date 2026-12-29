@@ -3,7 +3,7 @@
    Los personajes del Plus son ejemplos: no están en la tienda ni en el pase. */
 (function () {
   'use strict';
-  const { app, $, R } = Game, TAU = Math.PI * 2, SEEN = 'hoopstars.novedades2', WAIT = 2;
+  const { app, $, R } = Game, TAU = Math.PI * 2, SEEN = 'hoopstars.novedades2';
   const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const dot = (x, a, b, r, c) => { x.fillStyle = c; x.beginPath(); x.arc(a, b, r, 0, TAU); x.fill(); };
   const oval = (x, a, b, rx, ry, c, rot) => { x.fillStyle = c; x.beginPath(); x.ellipse(a, b, rx, ry, rot || 0, 0, TAU); x.fill(); };
@@ -266,11 +266,14 @@
     e.preventDefault(); e.stopPropagation();
   }, true);
 
-  // Sale sola una vez: dos segundos tranquilos en la portada, sin nada abierto, sin partida y sin venir de una invitación.
-  const q = new URLSearchParams(location.search), free = () => app.screen === 'menu' && !app.introOpen && !app.invited && !app.looking && !(app.party && app.party.members.length > 1) && (app.menuPage || 'play') === 'play' && $('#modal').classList.contains('hidden') && !document.hidden && !Game.isNew(); // quien acaba de llegar primero juega un partido: no sabe qué es «nuevo»
-  if (!seen() && (!q.has('e2e') || q.has('anuncio'))) {
-    let calmFor = 0; const id = setInterval(() => { calmFor = free() ? calmFor + 0.2 : 0; if (at >= 0 || seen()) clearInterval(id); else if (calmFor >= WAIT) { clearInterval(id); open(true); } }, 200);
+  // Sale sola una vez, nada más entrar, salvo que vengas de una invitación. Detrás va la intro de quien llega por primera vez.
+  const q = new URLSearchParams(location.search), wanted = !seen() && (!q.has('e2e') || q.has('anuncio'));
+  function enter() {
+    if (document.hidden) { document.addEventListener('visibilitychange', enter, { once: true }); return; } // abierta en otra pestaña: espera a que la miren
+    if (!wanted || app.screen !== 'menu' || app.invited || (app.menuPage || 'play') !== 'play') { Intro.first(); return; }
+    open(true); const id = setInterval(() => { if (at >= 0) return; if (app.screen !== 'menu') clearInterval(id); else if ($('#modal').classList.contains('hidden')) { clearInterval(id); Intro.first(); } }, 100);
   }
+  document.addEventListener('DOMContentLoaded', enter);
   // Si alguien entra en tu grupo o empieza un partido con el anuncio abierto, se quita solo.
   setInterval(() => { if (at >= 0 && app.screen !== 'menu') close(); }, 300);
   window.PlusAd = { open, close, SLIDES, CAST, go: (n) => { at = n; paint(); } };

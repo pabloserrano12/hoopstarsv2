@@ -104,6 +104,7 @@
   }, true);
   // Solo la primera vez, y nunca delante de una invitación ni de una pista compartida.
   const q = new URLSearchParams(location.search), fresh = () => !app.progress.intro && !app.progress.tuto && !app.shop.stats.matches && !app.account && !app.accountToken;
-  if (fresh() && !app.invited && (app.menuPage || 'play') === 'play' && (!q.has('e2e') || q.has('intro'))) open();
-  window.Intro = { open, close, SLIDES };
+  // La llama plus-ad.js: al entrar o, si sale el anuncio, justo cuando se cierra.
+  const first = () => { if (fresh() && !app.invited && (app.menuPage || 'play') === 'play' && (!q.has('e2e') || q.has('intro'))) open(); };
+  window.Intro = { first, open, close, SLIDES };
 })();
