@@ -109,28 +109,18 @@
   }
 
   // ------------------------------------------------ pelo y cara (cabeza centrada en 1,-86)
-  const scalp = (x) => { x.beginPath(); x.arc(1, -86, 11.5, Math.PI * 1.04, Math.PI * 1.96); x.fill(); };
-  // Lo que cuelga por detrás de la cabeza: se pinta antes que la cara.
-  function hairBack(x, id, c, t) {
-    const w = Math.sin(t * 4); x.fillStyle = c;
-    if (id === 'ponytail') { x.beginPath(); x.moveTo(-7, -96); x.bezierCurveTo(-20, -99, -25, -88, -20 + w * 1.4, -70); x.bezierCurveTo(-17, -76, -13, -82, -8, -88); x.fill(); }
-    else if (id === 'pigtails') oval(x, 14.4, -83 + w * 0.6, 3.6, 8.6, c, -0.2);
-    else if (id === 'long') { x.beginPath(); x.moveTo(-9, -92); x.bezierCurveTo(-17, -82, -17, -68, -13.5 + w * 0.5, -57); x.quadraticCurveTo(-8, -54.6, -2, -58); x.lineTo(4, -72); x.lineTo(2, -90); x.fill(); }
-    else if (id === 'braids') for (let i = 0; i < 3; i++) { const a = -10.4 + i * 3.9, n = 7 - i; for (let k = 0; k < n; k++) oval(x, a - Math.sin(k * 0.4) * 3.4 + w * k * 0.12, -84 + k * 3.8, 1.7, 2.3, c); dot(x, a - Math.sin(n * 0.4) * 3.4 + w * n * 0.12, -84.4 + n * 3.8, 1.8, ['#ffd34d', '#36c9ff', '#ff5fb0'][i]); }
-    else if (id === 'mullet') { x.beginPath(); x.moveTo(-9, -92); x.bezierCurveTo(-13, -84, -12, -74, -14.6 + w * 0.4, -66); x.quadraticCurveTo(-8, -65, -3, -72); x.lineTo(0, -84); x.fill(); }
-  }
+  const scalp = (x) => { x.beginPath(); x.arc(1, -86, 11.5, Math.PI * 1.02, Math.PI * 1.99); x.fill(); };
   function hair(x, id, c, t) {
     x.fillStyle = c;
-    if (id === 'ponytail') { scalp(x); x.save(); x.translate(-8.4, -93.6); x.rotate(0.6); box(x, -1.6, -3.4, 3.2, 6.8, '#ff5fb0'); x.restore(); }
-    else if (id === 'pigtails') { scalp(x); oval(x, -11.6, -82 + Math.sin(t * 4) * 0.6, 4.4, 9.6, c, 0.22); dot(x, -9.6, -91.4, 2.3, '#ffd34d'); dot(x, 12, -91, 1.9, '#ffd34d'); }
-    else if (id === 'bob') { scalp(x); x.beginPath(); x.moveTo(-10.4, -88); x.bezierCurveTo(-13.6, -80, -12.4, -74, -9, -71.6); x.quadraticCurveTo(-5, -70.6, -2.8, -73.4); x.quadraticCurveTo(-5.4, -80, -1.6, -87.4); x.lineTo(-2, -91); x.fill(); }
-    else if (id === 'side') { scalp(x); x.beginPath(); x.moveTo(-9.4, -91); x.quadraticCurveTo(-5, -101.4, 6, -100); x.quadraticCurveTo(15.6, -98, 13.6, -87.4); x.quadraticCurveTo(6, -93.6, -4, -91); x.fill(); }
-    else if (id === 'bowl') { x.beginPath(); x.arc(1, -87, 12.8, Math.PI * 0.98, TAU * 1.01); x.lineTo(13.4, -86); x.quadraticCurveTo(1, -84.4, -11.8, -84.6); x.fill(); }
-    else if (id === 'mullet') { scalp(x); x.beginPath(); x.moveTo(-8, -93); x.quadraticCurveTo(0, -101.4, 9, -97.6); x.quadraticCurveTo(14, -94, 12.8, -87); x.lineTo(4, -91); x.fill(); }
-    else if (id === 'long' || id === 'braids') { scalp(x); x.beginPath(); x.moveTo(-10.4, -88); x.quadraticCurveTo(-11.6, -80, -9.6, -76); x.quadraticCurveTo(-7, -80, -5.4, -88); x.fill(); }
+    if (id === 'ponytail') { scalp(x); x.beginPath(); x.moveTo(-9, -95); x.quadraticCurveTo(-26, -96, -21 + Math.sin(t * 4) * 2, -72); x.quadraticCurveTo(-15, -80, -8, -88); x.fill(); box(x, -12, -95, 3.4, 5, '#ff5fb0'); }
+    else if (id === 'pigtails') { scalp(x); for (const [a, k] of [[-13, 1], [16, 0.7]]) { oval(x, a, -84 + Math.sin(t * 4) * 0.8, 4.6 * k, 10 * k, c, a < 0 ? 0.3 : -0.3); dot(x, a * 0.84, -93, 2.2, '#ffd34d'); } }
+    else if (id === 'bob') { scalp(x); x.beginPath(); x.moveTo(-10.3, -87); x.quadraticCurveTo(-14, -76, -10, -72); x.lineTo(-3, -74); x.quadraticCurveTo(-5, -83, 1, -90); x.fill(); }
+    else if (id === 'side') { scalp(x); x.beginPath(); x.moveTo(-10, -92); x.quadraticCurveTo(-4, -103, 10, -98); x.quadraticCurveTo(16, -95, 12.4, -87.6); x.quadraticCurveTo(6, -95, -4, -91); x.fill(); }
+    else if (id === 'bowl') { x.beginPath(); x.arc(1, -87, 12.4, Math.PI, TAU); x.lineTo(13, -84.8); x.lineTo(-11, -84.8); x.fill(); }
+    else if (id === 'mullet') { scalp(x); x.beginPath(); x.moveTo(-9, -92); x.quadraticCurveTo(-20, -78, -17, -64); x.quadraticCurveTo(-10, -66, -6, -76); x.fill(); x.beginPath(); x.moveTo(-5, -94); x.lineTo(2, -102); x.lineTo(8.6, -94); x.fill(); }
     else if (id === 'dreads') { scalp(x); for (let i = 0; i < 6; i++) line(x, [[-9 + i * 1.6, -92], [-14 + i * 1.9, -80], [-13 + i * 1.8 + Math.sin(t * 3 + i) * 0.8, -66 - i * 1.5]], c, 3); for (let i = 0; i < 4; i++) dot(x, -6 + i * 5, -97, 3.4, c); }
     else if (id === 'tupe') { scalp(x); x.beginPath(); x.moveTo(-8, -93); x.quadraticCurveTo(-6, -109, 9, -107); x.quadraticCurveTo(21, -105, 14, -93); x.quadraticCurveTo(12, -99, 4, -96); x.fill(); }
-    else if (id === 'flat') { scalp(x); x.beginPath(); x.moveTo(-10, -88); x.lineTo(-10.6, -101); x.quadraticCurveTo(-10.4, -104, -7, -104); x.lineTo(9.6, -105); x.quadraticCurveTo(12.8, -105, 12.8, -102); x.lineTo(12.3, -88); x.fill(); }
+    else if (id === 'flat') { scalp(x); poly(x, [[-10, -89], [-11, -104], [13, -106], [12, -90]], c); }
     else if (id === 'shaved') oval(x, -2, -93, 3.4, 1.6, 'rgba(255,255,255,.35)', -0.4);
     else return false;
     return true;
@@ -297,5 +287,5 @@
   C.hat = (x, id, t) => { const f = HATS[id]; if (!f) return old.hat(x, id, t); x.save(); f(x, t); x.restore(); };
   C.pet = (x, id, a, b, t, f, k) => { const d = PETS[id]; if (!d) return old.pet(x, id, a, b, t, f, k); x.save(); x.translate(a, b); x.scale((f || 1) * (k || 1), k || 1); oval(x, 0, 0, 15, 4, 'rgba(0,0,0,.28)'); x.translate(0, -Math.abs(Math.sin(t * 4)) * (id === 'slime' || id === 'cactus' || id === 'ghost' ? 0 : 5)); d(x, t); x.restore(); };
   C.court = court;
-  window.Gear = { cloth, shorts, shoe, shoeExtra, sock, arm, back, strap, hairBack, hair, face, celBefore, celAfter, CEL_DRAW, CEL_MOVE, FRAMES, STOPS, CORNERS, inkFill };
+  window.Gear = { cloth, shorts, shoe, shoeExtra, sock, arm, back, strap, hair, face, celBefore, celAfter, CEL_DRAW, CEL_MOVE, FRAMES, STOPS, CORNERS, inkFill };
 })();
