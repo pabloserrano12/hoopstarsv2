@@ -156,7 +156,7 @@
       if (S.online) { others(now, dt); if (S.you >= 0 && g.phase === 'go' && now - S.sent > 0.066) { S.sent = now; const c = g.cars[S.you], r = (v) => round(v * 100) / 100; send({ t: 'car', c: [r(c.x), r(c.z), r(c.h), r(Cars.speed(c)), r(c.st), (c.inp.brake ? 1 : 0) + (c.boost ? 2 : 0) + (c.drift > 0.5 ? 4 : 0)] }); } }
       if (S.endIn > 0 && (S.endIn -= dt) <= 0 && !S.online) endLocal();
     }
-    draw(dt, t); adapt(dt);
+    ClipsUI.tapRace(S, dt); draw(dt, t); adapt(dt);
   }
   // Ajusta sola la nitidez y, si no basta, los efectos, según los fotogramas por segundo. Lo que funcione se recuerda.
   function adapt(dt) {
@@ -216,7 +216,7 @@
   for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) root.addEventListener(n, (e) => { const b = e.target.closest && e.target.closest('[data-rk]'); if (b) { touch[b.dataset.rk] = false; b.classList.remove('on'); } });
   root.addEventListener('contextmenu', (e) => e.preventDefault());
 
-  const HELP = isTouch ? '<p>El coche acelera solo. Gira con ◀ ▶.</p><p><b>DERRAPE</b> en las curvas llena el nitro. <b>NITRO</b> te da un empujón.</p>' : '<p><kbd>↑</kbd> acelerar · <kbd>↓</kbd> frenar · <kbd>←</kbd> <kbd>→</kbd> girar</p><p><kbd>Espacio</kbd> derrapar (llena el nitro) · <kbd>Z</kbd> nitro</p><p><kbd>C</kbd> cámara · <kbd>B</kbd> mirar atrás · <kbd>R</kbd> volver a la pista</p>'; $('#rcHelp').innerHTML = HELP;
+  const HELP = isTouch ? '<p>El coche acelera solo. Gira con ◀ ▶.</p><p><b>DERRAPE</b> en las curvas llena el nitro. <b>NITRO</b> te da un empujón.</p>' : '<p><kbd>↑</kbd> acelerar · <kbd>↓</kbd> frenar · <kbd>←</kbd> <kbd>→</kbd> girar</p><p><kbd>Espacio</kbd> derrapar (llena el nitro) · <kbd>Z</kbd> nitro</p><p><kbd>C</kbd> cámara · <kbd>B</kbd> mirar atrás · <kbd>R</kbd> volver a la pista</p><p><kbd>G</kbd> guardar un clip</p>'; $('#rcHelp').innerHTML = HELP;
   function pause() {
     if (!S || S.over || !S.ready) return; if (!S.online) app.paused = true; const spec = S.you < 0;
     Game.showPanel('<div class="panel"><h2>' + (S.online ? 'Carrera en marcha' : 'Pausa') + '</h2><div class="rc-help">' + (spec ? '<p>Cambia de coche con ← → o tocando la pantalla.</p>' : HELP) + '</div><button class="btn primary" data-act="race-resume">Seguir</button>' + (S.online ? '' : '<button class="btn" data-act="race-again">Empezar de nuevo</button>') + '<button class="btn" data-act="race-cam">Cambiar cámara</button><button class="btn danger" data-act="' + (spec ? 'unspec' : S.online ? 'leave-match' : S.list ? 'race-giveup' : 'race-exit') + '">' + (spec ? 'Dejar de mirar' : 'Abandonar') + '</button></div>');
@@ -269,5 +269,24 @@
     g3.size(round(cv.width * k), round(cv.height * k)); g3.render({ cam: { p, t: [c.x + sin(D.camYaw) * ahead, c.y + 1, c.z + cos(D.camYaw) * ahead], fov: (plan === 'chase' ? 1.15 : 0.95) * (tall ? 1.18 : 1), vel: [c.vx, 0, c.vz] }, cars: seen, me: list[D.focus], t: performance.now() / 1000, dt, speed: plan === 'chase' ? 0.5 : 0.15, plane: c.y, lens: 0 });
     const x = cv.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.imageSmoothingQuality = 'high'; x.drawImage(glCv, 0, 0, cv.width, cv.height); return true;
   }
-  window.Race = { load, demo, local, online, snap, end, stop, frame, setup, studio, side, can, song: () => ({ song: 'race', heat: S && S.you >= 0 && S.g.laps > 1 && S.g.cars[S.you].lap === S.g.laps - 1 ? 1 : 0, duck: false, level: S && (app.paused || S.over) ? 0.35 : 0.55 }), get state() { return S; }, get engine() { return G; } };
+  // ------------------------------------------------ un clip de una carrera
+  // `a` y `b` son los dos fotogramas guardados entre los que toca pintar y `u` cuánto falta para el segundo. Devuelve false si el 3D no está listo.
+  let V = null;
+  function film(cv, c, a, b, u, span, dt, close) {
+    if (!cv) { V = null; return false; } if (S || !can()) return false; const g3 = engine(); if (!g3 || G.lost) return false; const map = Cars.MAPS[c.film.map] ? c.film.map : 'city', wet = !!c.film.wet, key = 'clip' + map + (wet ? 1 : 0);
+    if (!V || V.c !== c) V = { c, last: [], camYaw: null, focus: clamp(c.film.you, 0, a.c.length - 1), g: { T: Cars.track(map), wet, cars: a.c.map(() => ({ inp: {} })) } };
+    if (shot !== key) { g3.quality(isTouch ? 0 : 1); g3.world(map, wet); shot = key; } const g = V.g, list = [], k = max(0.016, span), jump = g.cars[V.focus].x != null && hypot(g.cars[V.focus].x - a.c[V.focus][0], g.cars[V.focus].z - a.c[V.focus][1]) > 12; if (jump) { V.camYaw = null; V.last = []; }
+    S = V; try {
+      a.c.forEach((q, i) => {
+        const w = b.c[i], o = g.cars[i], far = hypot(w[0] - q[0], w[1] - q[1]) > 12, m = far ? 0 : u; o.x = q[0] + (w[0] - q[0]) * m; o.z = q[1] + (w[1] - q[1]) * m; o.h = q[2] + wrapA(w[2] - q[2]) * m; o.vx = far ? 0 : (w[0] - q[0]) / k; o.vz = far ? 0 : (w[1] - q[1]) / k; o.st = q[4] + (w[4] - q[4]) * m; o.inp.brake = q[5] & 1; o.boost = !!(q[5] & 2); o.drift = q[5] & 4 ? 1 : 0; o.lat = o.vx * cos(o.h) - o.vz * sin(o.h);
+        const at = Cars.locate(g.T, o.x, o.z, o.i, o.i == null ? undefined : 14), s = g.T.S[at.i], ov = Cars.speed(o); o.i = at.i; o.y = at.y; o.spin = ((o.spin || 0) + ov * dt / 0.35) % (PI * 2); o.lean = (o.lean || 0) + (clamp(o.st * ov * 0.0011, -0.055, 0.055) - (o.lean || 0)) * min(1, dt * 7);
+        if (dt > 0.002) effects(o, i, c.film.info[i].look, dt); const car = { x: o.x, y: o.y, z: o.z, h: o.h, pitch: s.g * cos(o.h - s.h) + (o.inp.brake && ov > 5 ? -0.018 : o.boost ? 0.02 : 0), roll: -o.lean, spin: o.spin, steer: o.st, brake: o.inp.brake, look: c.film.info[i].look }; if (i === V.focus) V.me = car; if (!(q[5] & 8)) list.push(car);
+      });
+    } finally { S = null; }
+    const o = g.cars[V.focus], v = Cars.speed(o), way = abs(v) > 6 ? Math.atan2(o.vx, o.vz) : o.h; if (V.camYaw == null) V.camYaw = way; V.camYaw += wrapA(way - V.camYaw) * (1 - exp(-dt * 6)); const yaw = V.camYaw + (close ? 0.62 : 0), far = close ? 5.2 : 6.8, ahead = close ? 1 : 5;
+    const p = [o.x - sin(yaw) * far, o.y + (close ? 1.35 : 2.2), o.z - cos(yaw) * far]; p[1] = max(p[1], Cars.locate(g.T, p[0], p[2], o.i, 14).y + 0.7); const sharp = min(1, Math.sqrt((isTouch ? 420000 : 900000) / (cv.width * cv.height)));
+    g3.size(round(cv.width * sharp), round(cv.height * sharp)); g3.render({ cam: { p, t: [o.x + sin(V.camYaw) * ahead, o.y + 1, o.z + cos(V.camYaw) * ahead], fov: close ? 0.95 : 1.12, vel: [o.vx, 0, o.vz] }, cars: list.filter((q) => q === V.me || hypot(q.x - p[0], q.z - p[2]) > 4), me: V.me, t: performance.now() / 1000, dt: max(0.001, dt), speed: o.boost ? 0.5 : 0.15, plane: o.y, lens: 0 });
+    const x = cv.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.imageSmoothingQuality = 'high'; x.drawImage(glCv, 0, 0, cv.width, cv.height); return true;
+  }
+  window.Race = { load, demo, film, local, online, snap, end, stop, frame, setup, studio, side, can, song: () => ({ song: 'race', heat: S && S.you >= 0 && S.g.laps > 1 && S.g.cars[S.you].lap === S.g.laps - 1 ? 1 : 0, duck: false, level: S && (app.paused || S.over) ? 0.35 : 0.55 }), get state() { return S; }, get engine() { return G; } };
 })();

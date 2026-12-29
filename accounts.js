@@ -9,6 +9,7 @@ const { createLeague, createIdentity } = require('./clones.js');
 const { createTracks } = require('./tracks.js');
 const { createIdeas } = require('./ideas.js');
 const { createLaps } = require('./laps.js');
+const { createClips, MAX_DATA } = require('./clips.js');
 
 const env = (name) => String(process.env[name] || '').trim().replace(/^["']|["']$/g, '');
 const DAY = 86400, SESSION_TTL = 180 * DAY, RANK_TTL = 30 * DAY, PAIR_CAP = 5;
@@ -96,7 +97,7 @@ function weekOf(now = new Date(), offset = 0) {
 }
 
 // ------------------------------------------------------------------ API
-function createAccounts({ dataDir, leagueMinMatch }) {
+function createAccounts({ dataDir, leagueMinMatch, notify }) {
   const url = env('UPSTASH_REDIS_REST_URL').replace(/\/+$/, ''), token = env('UPSTASH_REDIS_REST_TOKEN');
   const store = url && token ? upstashStore(url, token) : fileStore(dataDir);
 
@@ -264,14 +265,15 @@ function createAccounts({ dataDir, leagueMinMatch }) {
   const ideas = createIdeas({ store, allow, need, identify: createIdentity(need) });
   Object.assign(routes, ideas.routes);
   Object.assign(routes, createLaps({ store, allow, need, identify: createIdentity(need), friends: (u) => friends(u) }).routes);
+  Object.assign(routes, createClips({ store, allow, need, friends: (u) => friends(u), notify }).routes);
   const PRIVATE = new Set(['GET profile', 'PUT profile', 'GET me', 'POST logout', 'POST logout-all', 'POST password', 'POST ranking-prize', 'GET stats']);
 
-  function readJson(req) {
+  function readJson(req, max) {
     return new Promise((resolve, reject) => {
       const chunks = []; let size = 0;
-      req.on('data', (c) => { size += c.length; if (size <= 65536) chunks.push(c); });
+      req.on('data', (c) => { size += c.length; if (size <= max) chunks.push(c); });
       req.on('end', () => {
-        if (size > 65536) return reject(new Fail(413, 'Datos demasiado grandes.'));
+        if (size > max) return reject(new Fail(413, 'Datos demasiado grandes.'));
         try { const v = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'); resolve(v && typeof v === 'object' ? v : {}); }
         catch (e) { reject(new Fail(400, 'Datos inválidos.')); }
       });
@@ -288,7 +290,7 @@ function createAccounts({ dataDir, leagueMinMatch }) {
     (async () => {
       const route = Object.prototype.hasOwnProperty.call(routes, name) ? routes[name] : null;
       need(route, 404, 'No existe.');
-      const body = req.method === 'GET' ? {} : await readJson(req);
+      const body = req.method === 'GET' ? {} : await readJson(req, name === 'POST clip-send' ? MAX_DATA + 2000 : 65536); // un clip es lo único grande que se sube
       const t = String(req.headers.authorization || '').replace(/^Bearer /, '');
       const user = t ? await userOfToken(t) : null;
       need(user || !PRIVATE.has(name), 401, 'Sesión caducada. Vuelve a entrar.');

@@ -67,7 +67,7 @@
     T('rookie', 'Novato'),
     T('regular', 'Habitual', ['matches', 10, 'Juega 10 partidos']), T('veteran', 'Veterano', ['matches', 50, 'Juega 50 partidos']), T('tireless', 'Incansable', ['matches', 150, 'Juega 150 partidos']), T('eternal', 'Eterno', ['matches', 500, 'Juega 500 partidos']),
     T('winner', 'Ganador', ['wins', 5, 'Gana 5 partidos']), T('unbeaten', 'Invencible', ['wins', 25, 'Gana 25 partidos']), T('dominator', 'Dominador', ['wins', 75, 'Gana 75 partidos']), T('emperor', 'Emperador', ['wins', 200, 'Gana 200 partidos']),
-    T('shooter', 'Tirador', ['threes', 10, 'Mete 10 triples']), T('rain', 'Lluvia de triples', ['threes', 50, 'Mete 50 triples']), T('hothand', 'Mano caliente', ['threes', 150, 'Mete 150 triples']), T('parking', 'Desde el parking', ['threes', 400, 'Mete 400 triples']),
+    T('shooter', 'Tirador', ['threes', 10, 'Mete 10 triples']), T('rain', 'Lluvia de triples', ['threes', 50, 'Mete 50 triples']), T('sniper', 'Francotirador', ['threes', 100, 'Mete 100 triples']), T('hothand', 'Mano caliente', ['threes', 150, 'Mete 150 triples']), T('parking', 'Desde el parking', ['threes', 400, 'Mete 400 triples']),
     T('flyer', 'Volador', ['dunks', 5, 'Haz 5 mates']), T('rimbreaker', 'Rompearos', ['dunks', 30, 'Haz 30 mates']), T('dunkking', 'Rey del mate', ['dunks', 100, 'Haz 100 mates']), T('zerog', 'Gravedad cero', ['dunks', 300, 'Haz 300 mates']),
     T('guard', 'Guardián', ['blocks', 5, 'Pon 5 tapones']), T('notoday', 'Hoy no', ['blocks', 30, 'Pon 30 tapones']), T('skyscraper', 'Rascacielos', ['blocks', 100, 'Pon 100 tapones']), T('nopass', 'Prohibido pasar', ['blocks', 300, 'Pon 300 tapones']),
     T('striker', 'Goleador', ['goals', 15, 'Marca 15 goles en fútbol']), T('tenshirt', 'El diez', ['goals', 80, 'Marca 80 goles en fútbol']),
@@ -95,6 +95,7 @@
     { id: 'rainbow', name: 'Arcoíris', keys: ['shoes:rainbow', 'socks:rainbow', 'ink:rainbow', 'court:rainbow'] },
   ];
 
+  const GONE = ['title:unstoppable', 'title:hammer', 'title:wall', 'title:fortress']; // de los antiguos Retos: quien los tiene se los queda
   const PASS_CATS = Object.keys(Pass.SLOTS), LISTS = {}, BY_KEY = {};
   const add = (cat, o) => { const it = Object.assign({ cat, key: cat + ':' + o.id }, o); LISTS[cat].push(it); BY_KEY[it.key] = it; };
   for (const cat of Object.keys(CATS)) {
@@ -103,7 +104,7 @@
     for (const x of base) add(cat, { id: x.id, name: x.name, price: cat === 'skin' ? 0 : x.price, accent: x.accent, desc: x.desc || '', value: x.value, callKind: x.callKind, callIndex: x.callIndex, need: cat === 'builds' ? ['wins', 60, 'Gana 60 partidos'] : null, both: cat === 'builds' });
     if (cat === 'title') for (const x of TITLES) add(cat, Object.assign({ accent: '#ffd34d' }, x));
     for (const x of NEW[cat] || []) add(cat, { id: x[0], name: x[1], price: x[2], accent: x[3], need: null });
-    if (PASS_CATS.includes(cat)) for (const x of Pass.ITEMS) if (x.slot === cat) add(cat, { id: x.id, name: x.name, price: 0, accent: '#ff9d2e', only: Pass.seasonOf(x.key) ? 'Hoop Pass' : Pass.CHEST.includes(x.key) ? 'Cofre del día 7' : 'Premio especial', need: null });
+    if (PASS_CATS.includes(cat)) for (const x of Pass.ITEMS) if (x.slot === cat && !BY_KEY[x.key]) add(cat, { id: x.id, name: x.name, price: 0, accent: '#ff9d2e', only: GONE.includes(x.key) ? 'Ya no se consigue' : Pass.seasonOf(x.key) ? 'Hoop Pass' : Pass.CHEST.includes(x.key) ? 'Cofre del día 7' : 'Premio especial', need: null });
   }
   const find = (cat, id) => BY_KEY[cat + ':' + id] || null;
   const items = (cat) => LISTS[cat] || [];
@@ -129,7 +130,7 @@
     if (!it) return false;
     if (it.only) return c.pass.owned.includes(it.key);
     if (c.shop.owned.includes(it.key) || (it.cat === 'effects' && c.shop.owned.includes(it.id))) return true;
-    if (it.need && !it.both) return met(c, it);
+    if (it.need && !it.both) return met(c, it) || c.pass.owned.includes(it.key);
     return it.price === 0 || !!c.shop.unlockAll;
   }
   const sellable = (it) => !it.only && it.price > 0;

@@ -480,6 +480,7 @@
     const colors = (i) => { const p = info[i] || {}; return RR && RR.teamColors ? RR.teamColors(p) : (teams[(p.team | 0) % teams.length] || teams[0]); };
     const cel = s.ph === 'scored' && s.lg; // cinemática de gol
     const cv = updateCamera(s, dt);
+    if (view.close) { cv.cx += (s.b.x - cv.cx) * 0.7; cv.z = Math.min(1.7, cv.z + 0.4); } // clips vistos de cerca
     if (cel) { cv.cx += (s.lg.x - cv.cx) * 0.6; cv.z = Math.min(1.55, cv.z + 0.25); }
     const su = s.su, supP = su && s.p && s.p[su.i];
     if (supP) { // zoom fuerte sobre quien lanza el súper y vuelta al plano antes del tiro

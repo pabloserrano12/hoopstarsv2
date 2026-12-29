@@ -205,7 +205,7 @@
     { scene: 'club', s: 3.2, inc: NEW, sfx: 'whistle', title: 'Mi Club', text: 'Funda tu equipo, ficha jugadores y haz crecer tu estadio.' },
     { scene: 'group', s: 3, inc: NEW, sfx: 'win', title: 'Juega con tus amigos', text: 'Grupos de hasta 32 personas, con torneos, chat e invitaciones.' },
     { scene: 'shop', s: 3.4, inc: NEW, sfx: 'coin', title: 'Una tienda nueva', text: 'Peinados, ropa, alas, mascotas, balones, títulos y coches para que nadie vaya como tú.' },
-    { icons: [['flame', 'Modos locos', '#ff5a3c'], ['palette', 'Crea tus pistas', '#2f8bff'], ['shield', 'Liga de Copias', '#c9803a'], ['trophy', 'Hoop Pass y retos', '#16a65a'], ['hat', 'Tutorial', '#8c46e0'], ['globe', 'En español y en inglés', '#0fa3b1']], s: 3.8, inc: NEW, sfx: 'level', title: 'Y mucho más', text: '' },
+    { icons: [['flame', 'Modos locos', '#ff5a3c'], ['palette', 'Crea tus pistas', '#2f8bff'], ['shield', 'Liga de Copias', '#c9803a'], ['trophy', 'Hoop Pass', '#16a65a'], ['film', 'Clips de tus jugadas', '#8c46e0'], ['globe', 'En español y en inglés', '#0fa3b1']], s: 3.8, inc: NEW, sfx: 'level', title: 'Y mucho más', text: '' },
     { scene: 'card', s: 3.8, sfx: 'super_charge', title: 'Hoop Pass Plus', text: 'Y pronto, el pase dorado: más de 100 objetos exclusivos, altura extra y puntos de más para tu jugador.' },
     { scene: 'cast', s: 3.8, sfx: 'super_release', title: 'Personajes exclusivos', text: 'Y ropa, balones y mates que no se podrán conseguir de otra forma.', names: true },
     { bits: [['meteor', 'Mate Meteorito'], ['pet', 'Cría de dragón'], ['car', 'Coche de oro macizo'], ['aura', 'Entrada con aura dorada'], ['double', 'Doble de monedas y XP'], ['chest', 'Un cofre dorado al día']], s: 4.2, sfx: 'slam', title: 'Y todo esto también', text: '' },
@@ -215,16 +215,17 @@
   const takes = (s) => (Array.isArray(s.live) ? s.live.map((q) => (Array.isArray(q) ? { id: q[0], s: q[1] } : { id: q, s: AdLive.TAKES[q].s, tape: true })) : []);
   for (const s of SLIDES) if (Array.isArray(s.live)) s.s = takes(s).reduce((a, q) => a + q.s, 0);
   const TAPES = SLIDES.flatMap((s) => takes(s).filter((q) => q.tape).map((q) => q.id)); let tick = 0;
-  let at = -1, born = 0, before = null, timer = 0, locked = false; // `locked`: la primera vez, sin saltar ni pasar
+  let at = -1, born = 0, before = null, timer = 0, skipT = 0, locked = false; // `locked`: la primera vez no se cierra, pero cada apartado se puede saltar cuando lleva un 30 %
+  const SKIP_AT = 0.3, canSkip = () => { const b = el() && el().querySelector('.pa-jump'); return !!b && !b.classList.contains('hidden'); };
   const now = () => performance.now() / 1000, last = () => at === SLIDES.length - 1;
   const seen = () => { try { return !!localStorage.getItem(SEEN); } catch (e) { return true; } }; // sin memoria saldría siempre: mejor no enseñarlo
   const el = () => $('#plusAd');
 
   const remember = () => { try { localStorage.setItem(SEEN, '1'); } catch (e) { /* sin memoria en el navegador */ } };
   function paint() {
-    const s = SLIDES[at]; born = now(); clearTimeout(timer); if (last()) { locked = false; remember(); }
+    const s = SLIDES[at]; born = now(); clearTimeout(timer); clearTimeout(skipT); if (last()) { locked = false; remember(); }
     const figs = s.bits ? s.bits.map((b, i) => '<figure style="--i:' + i + '"><canvas data-bit="' + b[0] + '" aria-hidden="true"></canvas><figcaption>' + b[1] + '</figcaption></figure>') : s.icons ? s.icons.map((b, i) => '<figure class="pa-ico" style="--i:' + i + ';--c:' + b[2] + '">' + Icons.svg(b[0]) + '<figcaption>' + b[1] + '</figcaption></figure>') : null;
-    el().innerHTML = '<div class="pa-card pa-' + (s.scene || (s.live ? 'live' : 'bits')) + '">' + (locked ? '' : '<button type="button" class="pa-skip" data-act="pa-close">Cerrar ✕</button>') + (s.inc ? '<span class="pa-inc">Ahora el juego incluye</span>' : '') +
+    el().innerHTML = '<div class="pa-card pa-' + (s.scene || (s.live ? 'live' : 'bits')) + '">' + (locked ? '<button type="button" class="pa-skip pa-jump hidden" data-act="pa-next">Saltar ›</button>' : '<button type="button" class="pa-skip" data-act="pa-close">Cerrar ✕</button>') + (s.inc ? '<span class="pa-inc">Ahora el juego incluye</span>' : '') +
       (figs ? '<div class="pa-grid">' + figs.join('') + '</div>' : '<div class="pa-stage"><canvas data-scene="' + (s.scene || 'live') + '" aria-hidden="true"></canvas>' + (s.names ? '<ul class="pa-names">' + CAST.map((c) => '<li style="--c:' + c.color + '">' + c.name + '</li>').join('') + '</ul>' : '') + '</div>') +
       '<div class="pa-body"><div aria-live="polite"><h2 id="paTitle">' + s.title + '</h2>' + (s.text ? '<p>' + s.text + '</p>' : '') + '</div>' +
       (s.end ? '<div class="pa-ways"><button type="button" class="pa-go" data-act="pa-way" data-pick="gems">Con gemas</button><button type="button" class="pa-go" data-act="pa-way" data-pick="play">Jugando mucho</button><button type="button" class="pa-other" data-act="pa-way">Tengo otra idea</button></div><small>Todavía no está disponible y las recompensas pueden cambiar.</small>' : '') +
@@ -232,6 +233,7 @@
       (locked ? '' : '<nav class="pa-nav">' + (at ? '<button type="button" class="pa-prev" data-act="pa-prev" aria-label="Atrás">‹</button>' : '<span></span>') + (last() ? '<button type="button" class="pa-next" data-act="pa-close">¡A jugar!</button>' : '<button type="button" class="pa-next" data-act="pa-next">Siguiente ›</button>') + '</nav>') + '</div></div>';
     R.sfx(s.sfx); (el().querySelector('.pa-go, .pa-next') || el()).focus({ preventScroll: true });
     draw(); if (now() - born > 0.25) born = now(); // si preparar el 3D ha tardado, la escena empieza a contar ahora
+    if (locked && s.s) skipT = setTimeout(() => { const b = at >= 0 && el().querySelector('.pa-jump'); if (b) b.classList.remove('hidden'); }, s.s * SKIP_AT * 1000);
     if (s.s && (locked || !calm)) timer = setTimeout(() => { if (at >= 0) go(1); }, s.s * 1000);
     if (calm && document.fonts) document.fonts.ready.then(() => { if (at >= 0) draw(); });
   }
@@ -254,11 +256,11 @@
     before = document.activeElement; const d = document.createElement('div'); d.id = 'plusAd'; d.tabIndex = -1; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-labelledby', 'paTitle'); document.body.appendChild(d);
     app.introOpen = true; at = 0; paint(); requestAnimationFrame(loop); // `introOpen` para el dibujo de la portada mientras tanto
   }
-  function close() { if (at < 0) return; at = -1; clearTimeout(timer); app.introOpen = false; AdLive.forget(); el().remove(); if (before && before.isConnected) before.focus({ preventScroll: true }); }
+  function close() { if (at < 0) return; at = -1; clearTimeout(timer); clearTimeout(skipT); app.introOpen = false; AdLive.forget(); el().remove(); if (before && before.isConnected) before.focus({ preventScroll: true }); }
   Object.assign(Game.acts, { 'plus-ad': () => open(), 'pa-close': close, 'pa-next': () => go(1), 'pa-prev': () => go(-1), 'pa-way': (b) => { close(); Plus.open(b); } });
   document.addEventListener('keydown', (e) => {
     if (at < 0) return;
-    if (locked) { e.preventDefault(); e.stopPropagation(); return; }
+    if (locked) { if (canSkip() && !e.repeat && ['ArrowRight', 'Enter', ' ', 'Escape'].includes(e.key)) go(1); e.preventDefault(); e.stopPropagation(); return; }
     if (e.key === 'Escape') close(); else if (e.key === 'ArrowRight' && !last()) go(1); else if (e.key === 'ArrowLeft' && at) go(-1);
     else if (e.key === 'Tab') { const l = [...el().querySelectorAll('button')], i = l.indexOf(document.activeElement); l[(i + (e.shiftKey ? -1 : 1) + l.length) % l.length].focus(); } else return;
     e.preventDefault(); e.stopPropagation();

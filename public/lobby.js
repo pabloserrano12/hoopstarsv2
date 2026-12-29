@@ -145,7 +145,8 @@
   Game.acts['ask-yes'] = answer(true); Game.acts['ask-no'] = answer(false);
   setInterval(asks, 1000);
   Game.net = {
-    friends(m) { friends = m.list || []; const typing = document.activeElement && document.activeElement.id === 'frUser' && document.activeElement.value; if (app.menuPage === 'friends' && !typing) renderFriends(); },
+    clip_new(m) { ClipsUI.incoming(m); },
+    friends(m) { friends = m.list || []; ClipsUI.pals(); const typing = document.activeElement && document.activeElement.id === 'frUser' && document.activeElement.value; if (app.menuPage === 'friends' && !typing) renderFriends(); },
     people(m) { crowdNow = m; if (app.menuPage === 'friends') renderPeople(); },
     friend_ask(m) { newAsk('friend', m); }, invite(m) { newAsk('invite', m); }, join_ask(m) { newAsk('join', m); },
   };
@@ -252,6 +253,6 @@
   cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
   cv.addEventListener('keydown', (e) => { const s = state(app.party ? app.party.you : 'me'); if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { s.yaw += e.key === 'ArrowLeft' ? -0.4 : 0.4; s.idle = 0; e.preventDefault(); } else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); Game.acts['lobby-me'](); } });
 
-  window.Lobby = { render, asks, draw, play, pickSport, eventOf, say: (id, text) => { if (id) says.set(id, { text: text.length > 34 ? text.slice(0, 33) + '…' : text, at: performance.now() / 1000 }); }, state, get spots() { return spots; }, get mode() { return mode; } };
+  window.Lobby = { pals: () => friends.slice().sort((a, b) => b.on - a.on || a.user.localeCompare(b.user)), render, asks, draw, play, pickSport, eventOf, say: (id, text) => { if (id) says.set(id, { text: text.length > 34 ? text.slice(0, 33) + '…' : text, at: performance.now() / 1000 }); }, state, get spots() { return spots; }, get mode() { return mode; } };
   render(); if (window.Icons && Icons.sweep) Icons.sweep($('#menu'));
 })();

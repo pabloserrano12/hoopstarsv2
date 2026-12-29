@@ -3,7 +3,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..'), acorn = require('internal/deps/acorn/acorn/dist/acorn');
 const SKIP = new Set(['en.js', 'i18n.js', 'sw.js', 'race-gl.js', 'race-mesh.js', 'replay.js', 'lineup.js', 'hero-art.js', 'boss-art.js', 'season-art.js']);
-const files = fs.readdirSync(path.join(root, 'public')).filter((f) => f.endsWith('.js') && !SKIP.has(f)).map((f) => 'public/' + f).concat(['server.js', 'accounts.js', 'clones.js', 'tracks.js', 'ideas.js', 'laps.js']);
+const files = fs.readdirSync(path.join(root, 'public')).filter((f) => f.endsWith('.js') && !SKIP.has(f)).map((f) => 'public/' + f).concat(['server.js', 'accounts.js', 'clones.js', 'tracks.js', 'clips.js', 'ideas.js', 'laps.js']);
 const HOLE = '\u0001', found = new Map(), NOCALL = /^(\$|\$\$|querySelector|querySelectorAll|closest|matches|add|remove|toggle|contains|addEventListener|removeEventListener|getContext|createElement|matchMedia|setAttribute|getItem|setItem|removeItem|require|getExtension|RegExp|error|warn|log|createElementNS|getAttribute|setProperty|localeCompare|split|includes|startsWith|endsWith|indexOf|hasOwnProperty|event|dispatchEvent|sfx|store|run|getPropertyValue|Set)$/, NOPROP = /^(font|fillStyle|strokeStyle|className|cssText|key|code|id|type|href|src|transform|filter|lineCap|textAlign|cat|slot|kind|method|charset|color|d|cls)$/;
 function put(s, file) {
   s = s.replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/\s+/g, ' ').trim().replace(/\u0001/g, '{}').replace(/(\{\})+/g, '{}').replace(/\d+/g, '#').trim(); const bare = s.replace(/\{\}/g, ' ').trim();

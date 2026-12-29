@@ -27,6 +27,7 @@
 <link rel="stylesheet" href="pass.css?v=3">
 <link rel="stylesheet" href="lobby.css?v=6">
 <link rel="stylesheet" href="race.css?v=1">
+<link rel="stylesheet" href="clips.css?v=1">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,800;1,800&family=Barlow:wght@500;700&display=swap">
 </head>
 <body>
@@ -56,7 +57,7 @@
           <div class="home-hint hidden" id="homeHint"></div>
           <nav class="lb-side left" aria-label="Tu jugador">
             <button type="button" class="lb-btn c-shop" data-menu-page="player"><i>🛍️</i><b>Tienda</b></button>
-            <button type="button" class="lb-btn c-goals" data-menu-page="goals"><i>🏆</i><b>Retos</b></button>
+            <button type="button" class="lb-btn c-clips" data-menu-page="clips"><i>🎬</i><b>Clips</b><u class="lb-new hidden" id="lbClips"></u></button>
             <button type="button" class="lb-btn c-news" data-act="plus-ad"><i>📣</i><b>Novedades</b></button>
           </nav>
           <nav class="lb-side right" aria-label="Jugar con otros y aventuras">
@@ -111,6 +112,7 @@
           <article class="card" id="frGroup"></article>
           <article class="card"><h3>Entra en un grupo</h3><p>Escribe el código de cuatro letras de tu amigo.</p><div class="fr-row"><input id="codeIn" maxlength="4" placeholder="CÓDIGO" autocomplete="off" autocapitalize="characters" aria-label="Código del grupo"><button class="btn primary" data-act="party-join">Entrar</button></div><div class="status" id="netStatus"></div></article>
           <article class="card fr-wide"><h3>Tus amigos</h3><div id="frList"></div></article>
+          <div class="fr-wide" id="rankBody"></div>
         </div>
       </section>
 
@@ -200,7 +202,7 @@
 
       <section class="menu-page hidden" data-menu-section="pass"><button type="button" class="px-open" data-act="plus">🔒 Hoop Pass Plus</button><div id="passBody"></div></section>
 
-      <section class="menu-page hidden" data-menu-section="goals"><div id="goalsBody"></div></section>
+      <section class="menu-page hidden" data-menu-section="clips"><div id="clipsBody"></div></section>
 
       <section class="menu-page hidden" data-menu-section="options">
         <div class="page-heading"><span>PREFERENCIAS</span><h2>Ajustes</h2><p>Configura HoopStars a tu gusto.</p></div>
@@ -229,6 +231,7 @@
     <div id="hud-top">
       <button id="pauseBtn" class="mini" data-act="pause" aria-label="Menú">☰</button>
       <button class="mini" data-act="emotes" aria-label="Emotes">😀</button>
+      <button class="mini" data-act="clip-save" aria-label="Guardar clip" title="Guardar clip (G)">🎬</button>
       <button class="mini" id="fullBtn" data-act="fullscreen" aria-label="Pantalla completa">⛶</button>
     </div>
     <div id="emoteWheel" class="real-emoji hidden"></div>
@@ -296,7 +299,7 @@
     <button type="button" class="st-l" data-rk="left" aria-label="Girar a la izquierda"><svg viewBox="0 0 24 24"><path d="M16 4v16L5 12z"/></svg></button><button type="button" class="st-r" data-rk="right" aria-label="Girar a la derecha"><svg viewBox="0 0 24 24"><path d="M8 4v16l11-8z"/></svg></button>
     <button type="button" class="nit" data-rk="nitro">NITRO</button><button type="button" class="dri" data-rk="drift">DERRAPE</button><button type="button" class="bra" data-rk="brake">FRENO</button>
   </div>
-  <div class="rc-btns"><button type="button" data-act="race-cam">Cámara</button><button type="button" data-act="race-pause" aria-label="Pausa">❚❚</button></div>
+  <div class="rc-btns"><button type="button" data-act="clip-save" aria-label="Guardar clip" title="Guardar clip (G)">🎬</button><button type="button" data-act="race-cam">Cámara</button><button type="button" data-act="race-pause" aria-label="Pausa">❚❚</button></div>
   <div id="rcLoad" class="hidden"><b id="rcName"></b><span id="rcSky"></span><i></i></div>
 </section>
 
@@ -331,6 +334,7 @@
 <script src="xmas.js?v=2"></script>
 <script src="icons.js?v=5"></script>
 <script src="card.js?v=1"></script>
+<script src="clips.js?v=1"></script>
 <script src="client.js?v=coches-1"></script>
 <script src="scenes.js?v=3"></script>
 <script src="shop-ui.js?v=6"></script>
@@ -351,6 +355,7 @@
 <script src="venue.js?v=carreras-1"></script>
 <script src="race-ui.js?v=1"></script>
 <script src="lobby.js?v=6"></script>
+<script src="clips-ui.js?v=1"></script>
 <script src="app.js?v=1"></script>
 </body>
 </html>

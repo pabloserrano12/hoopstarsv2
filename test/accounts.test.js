@@ -140,10 +140,11 @@ async function scenario(remote) {
 test('cuentas y ranking con archivo local', () => scenario(false));
 test('cuentas y ranking con Upstash', () => scenario(true));
 
-test('logros', () => {
-  const p = Goals.normalize(null, { wins: 9 });
-  const fresh = Goals.applyMatch(p, { win: true, sport: 'basketball', stats: {} });
-  assert.deepStrictEqual(fresh.map((a) => a.id), ['first', 'wins10', 'clean1']);
-  for (const x of Goals.ACHIEVEMENTS) if (x.title) assert.ok(Pass.BY_KEY['title:' + x.title], x.title);
+test('progreso: cuenta lo que haces, guarda las medallas antiguas y Francotirador se gana en la tienda', () => {
+  const Shop = require('../public/shop.js'), p = Goals.normalize({ stats: { wins: 9 }, done: ['threes100', 'threes100', '<b>', 7] });
+  Goals.applyMatch(p, { win: true, sport: 'basketball', stats: { threes: 3 } }); assert.equal(p.stats.wins, 10); assert.equal(p.stats.threes, 3); assert.deepEqual(p.done, ['threes100']);
+  const me = (threes, owned) => ({ shop: { stats: { threes }, owned: [] }, pass: { owned: owned || [] }, progress: p }), it = Shop.BY_KEY['title:sniper'];
+  assert.equal(Shop.has(me(99), it), false); assert.equal(Shop.has(me(100), it), true); assert.equal(Shop.has(me(0, ['title:sniper']), it), true, 'quien ya lo tenía no lo pierde');
+  assert.equal(Shop.items('title').filter((x) => x.id === 'sniper').length, 1); assert.ok(Shop.has(me(0, ['title:hammer']), Shop.BY_KEY['title:hammer']));
   for (const id of ['weekly', 'career', 'galactic']) assert.ok(Pass.BY_KEY['title:' + id], id);
 });

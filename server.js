@@ -23,7 +23,7 @@ const MIME = {
 };
 
 const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(__dirname, 'data');
-const accounts = createAccounts({ dataDir: DATA_DIR });
+const accounts = createAccounts({ dataDir: DATA_DIR, notify: (user, msg) => { for (const o of online(user)) o.send(msg); } });
 
 // ------------------------------------------------------------------ HTTP
 // La versión (?v=) de cada archivo sale de su contenido y la pone el servidor: el navegador puede guardarlo para siempre,

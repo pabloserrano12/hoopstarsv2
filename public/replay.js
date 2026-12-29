@@ -37,6 +37,11 @@
     const best = r.clips.slice(-1).concat(r.clips.slice(0, -1).sort((a, b) => b.value - a.value)).slice(0, KEEP);
     return best.sort((a, b) => a.at - b.at);
   }
+  // Estado entre dos fotogramas: se mueve todo menos lo que da un salto (un cambio de sitio).
+  function blend(a, b, u) {
+    const mix = (x, y, far) => (Math.abs(y - x) > far ? y : x + (y - x) * u), move = (x, y, far) => Object.assign({}, x, { x: mix(x.x, y.x, far), y: mix(x.y, y.y, far) });
+    return Object.assign({}, a, { p: a.p.map((q, i) => (b.p[i] ? move(q, b.p[i], 140) : q)), b: move(a.b, b.b, 200), ev: [], cn: null, bt: 0 });
+  }
   function player(clips) { return clips.length ? { clips, i: 0, t: clips[0].frames[0].t, n: 0 } : null; }
   // Avanza y devuelve { s, p, ev, cut }: estado interpolado, protagonista y sucesos que acaban de pasar.
   function play(pl, dt) {
@@ -48,10 +53,8 @@
     while (pl.n < clip.frames.length - 2 && clip.frames[pl.n + 1].t <= pl.t) pl.n++;
     for (let i = from + 1; i <= pl.n; i++) ev.push(...clip.frames[i].ev);
     const a = clip.frames[pl.n], b = clip.frames[pl.n + 1], u = Math.max(0, Math.min(1, (pl.t - a.t) / (b.t - a.t)));
-    const mix = (x, y, far) => (Math.abs(y - x) > far ? y : x + (y - x) * u);
-    const move = (x, y, far) => Object.assign({}, x, { x: mix(x.x, y.x, far), y: mix(x.y, y.y, far) });
-    const s = Object.assign({}, a.s, { p: a.s.p.map((q, i) => move(q, b.s.p[i], 140)), b: move(a.s.b, b.s.b, 200), ev: [], cn: null, sp: null, bt: 0, ph: a.s.ph === 'scored' ? 'scored' : 'play' });
+    const s = Object.assign(blend(a.s, b.s, u), { sp: null, ph: a.s.ph === 'scored' ? 'scored' : 'play' });
     return { s, p: clip.p, ev, cut };
   }
-  return { recorder, record, finish, player, play };
+  return { worth, blend, recorder, record, finish, player, play };
 });

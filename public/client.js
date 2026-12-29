@@ -144,9 +144,7 @@
     const mine = { shop: app.shop, pass: app.pass, progress: app.progress }, wish = Shop.BY_KEY[app.shop.wish], day = today();
     const rich = wish && app.shop.coins >= Shop.price(wish, day);
     const L = app.mode === 'local' ? app.local : null;
-    const fresh = Goals.applyMatch(app.progress, { win: won, sport: (L ? L.sport : app.sport), stats: app.matchStats, hard: !!(L && L.diff >= 3), online: app.mode === 'online' });
-    for (const a of fresh) giveGoalReward(a);
-    if (fresh.length) setTimeout(() => toast('🏅 Logro: ' + fresh.map((a) => a.name).join(' · ')), 2600);
+    Goals.applyMatch(app.progress, { win: won, sport: (L ? L.sport : app.sport), stats: app.matchStats, hard: !!(L && L.diff >= 3), online: app.mode === 'online' });
     rollSeason();
     const gained = Pass.applyMatch(app.pass, { win: won, sport: app.sport === 'race' ? 'race' : ballSport(activeSport()), stats: app.matchStats, crazy: !!(L ? L.opts.mode : app.match && app.match.mode), career: !!L && L.kind === 'career', online: app.mode === 'online' }, today());
     if (gained.bonus) { app.shop.coins += gained.bonus.coins; setTimeout(() => toast('🎯 ¡Las 3 misiones de hoy completadas! +' + gained.bonus.coins + ' monedas y +' + gained.bonus.xp + ' XP'), 3400); }
@@ -368,7 +366,7 @@
     box.innerHTML = html;
   }
 
-  // ------------------------------------------------------------- retos
+  // ------------------------------------------------------------- premios y ranking
   function giveGoalReward(goal) {
     app.shop.coins += goal.coins;
     const key = 'title:' + goal.title;
@@ -382,19 +380,9 @@
       if (app.ranking.champion && !has) { app.pass.owned.push(key); saveProfile(); toast('👑 ¡Ganaste el ranking de la semana pasada! Título desbloqueado.'); }
       else if (!app.ranking.champion && has) { app.pass.owned = app.pass.owned.filter((k) => k !== key); dropUnowned(); saveProfile(); }
     }
-    renderGoals();
+    renderRank();
   }
-  function renderGoals() {
-    const box = $('#goalsBody');
-    if (!box || !window.Scenes) return;
-    const p = app.progress;
-    const rank = rankingHTML();
-    const total = Goals.ACHIEVEMENTS.length, goals = '<div class="hub-panel"><h3>Logros <small>' + p.done.length + ' de ' + total + '</small></h3><div class="ac-grid">' + Goals.ACHIEVEMENTS.map((a) => {
-      const done = p.done.includes(a.id), value = Math.min(a.goal, p.stats[a.stat]);
-      return '<article class="ac' + (done ? ' done' : '') + '">' + Scenes.badge(a.stat, { metal: Scenes.metalOf(a), on: done ? 1 : 0, u: (value / a.goal).toFixed(3) }) + '<b>' + esc(a.name) + '</b><p>' + esc(a.text) + '</p><span>' + (done ? '✓ Conseguido' : value + ' de ' + a.goal) + '</span><small>🪙 ' + a.coins + (a.title ? '<br>Título «' + esc(Pass.BY_KEY['title:' + a.title].name) + '»' : '') + '</small></article>';
-    }).join('') + '</div></div>';
-    box.innerHTML = Scenes.banner('goals', '#0f4a38', 'Retos', '<p>' + (p.done.length ? 'Tienes ' + p.done.length + ' de ' + total + ' medallas en la vitrina' : 'Llena la vitrina de medallas') + '</p>') + rank + goals;
-  }
+  function renderRank() { const box = $('#rankBody'); if (box && window.Scenes) box.innerHTML = rankingHTML(); }
   // ----------------------------------------------------------- ranking semanal
   const BOARDS = { points: ['Puntos', 'pts'], wins: ['Victorias', 'V'], threes: ['Triples', 'triples'], dunks: ['Mates', 'mates'], blocks: ['Tapones', 'tapones'] };
   function rankingHTML() {
@@ -1016,7 +1004,7 @@
     const fc = fxCtx();
     if (app.tracker) app.tracker.frame(s.p[app.you], s.b.h >= 0 && s.b.h !== app.you, (m.k || 2) / 60);
     for (const e of s.ev) { if (app.tracker) app.tracker.event(e, s.p[app.you].x, app.you, (p) => p === app.you); recordShopEvent(e); playEvent(e, app.sport, fc); }
-    if (s.ph !== 'countdown') Replay.record(app.rec, (m.k || 2) / 60, s.ev, () => s);
+    if (s.ph !== 'countdown') { Replay.record(app.rec, (m.k || 2) / 60, s.ev, () => s); ClipsUI.tap((m.k || 2) / 60, s.ev, () => s); }
     app.snap = s;
     if (!app.disp) app.disp = JSON.parse(JSON.stringify(s));
   }
@@ -1245,7 +1233,7 @@
         if (e.e === 'score' && !L.training) aiReact(e.scorer);
       }
       if (L.opts.onStep) L.opts.onStep(L, DT, ev);
-      if (L.g.phase !== 'countdown' && !L.training) Replay.record(app.rec, DT, ev, () => L.engine.snapshot(L.g));
+      if (L.g.phase !== 'countdown') { let now; const snap = () => now || (now = L.engine.snapshot(L.g)); if (!L.training) Replay.record(app.rec, DT, ev, snap); ClipsUI.tap(DT, ev, snap); }
     }
     if (L.g.phase === 'over' && (app.skipEnd || L.g.overT > (L.g.cine ? L.g.cine.d + 0.8 : 1.8))) { L.endShown = true; onLocalEnd(); }
   }
@@ -1773,7 +1761,7 @@
       '<tr><td><kbd>C</kbd></td><td>Chutar a portería</td></tr>' +
       '<tr><td><kbd>V</kbd></td><td>Pasar al compañero</td></tr>' +
       '<tr><td><kbd>Z</kbd> · <kbd>K</kbd></td><td>SUPER con la barra llena: gol garantizado</td></tr>' +
-      '<tr><td><kbd>1</kbd> – <kbd>6</kbd></td><td>Emotes</td></tr><tr><td><kbd>Esc</kbd></td><td>Pausa</td></tr></table><button class="btn primary" data-act="' + backAct + '">Volver</button></div>';
+      '<tr><td><kbd>1</kbd> – <kbd>6</kbd></td><td>Emotes</td></tr><tr><td><kbd>G</kbd></td><td>Guardar un clip de los últimos 10 segundos</td></tr><tr><td><kbd>Esc</kbd></td><td>Pausa</td></tr></table><button class="btn primary" data-act="' + backAct + '">Volver</button></div>';
     if (activeSport() === 'volley') return '<div class="panel"><h2>Controles de voleibol</h2><table class="keys">' +
       '<tr><td><kbd>←</kbd> <kbd>→</kbd> · <kbd>A</kbd> <kbd>D</kbd></td><td>Moverte. Si estás debajo del balón, lo recibes solo</td></tr>' +
       '<tr><td><kbd>C</kbd></td><td>Sacar y rematar: salta solo si el balón va alto</td></tr>' +
@@ -1781,7 +1769,7 @@
       '<tr><td><kbd>↑</kbd> · <kbd>W</kbd></td><td>Saltar. Pegado a la red, bloqueas</td></tr>' +
       '<tr><td>2× <kbd>←</kbd> / <kbd>→</kbd></td><td>Tirarte a por un balón lejano</td></tr>' +
       '<tr><td><kbd>Z</kbd> · <kbd>K</kbd></td><td>SUPER con la barra llena: tu próximo toque es un súper remate</td></tr>' +
-      '<tr><td><kbd>1</kbd> – <kbd>6</kbd></td><td>Emotes</td></tr><tr><td><kbd>Esc</kbd></td><td>Pausa</td></tr></table>' +
+      '<tr><td><kbd>1</kbd> – <kbd>6</kbd></td><td>Emotes</td></tr><tr><td><kbd>G</kbd></td><td>Guardar un clip de los últimos 10 segundos</td></tr><tr><td><kbd>Esc</kbd></td><td>Pausa</td></tr></table>' +
       '<p style="text-align:left">Tres toques por campo como mucho. Mientras golpeas, mantén la flecha hacia el rival para mandarla al fondo o hacia atrás para dejarla corta.</p><button class="btn primary" data-act="' + backAct + '">Volver</button></div>';
     return '<div class="panel"><h2>Controles</h2><table class="keys">' +
       '<tr><td><kbd>←</kbd> <kbd>→</kbd> · <kbd>A</kbd> <kbd>D</kbd></td><td>Moverte</td></tr>' +
@@ -1791,7 +1779,7 @@
       '<tr><td><kbd>Z</kbd> · <kbd>K</kbd></td><td>Supertirada (con la barra SUPER llena)</td></tr>' +
       '<tr><td>2× <kbd>←</kbd> / <kbd>→</kbd></td><td>Correr (dash)</td></tr>' +
       '<tr><td><kbd>1</kbd> – <kbd>6</kbd></td><td>Emotes: ' + R.EMOTES.join(' ') + '</td></tr>' +
-      '<tr><td><kbd>Esc</kbd></td><td>Menú de pausa</td></tr></table>' +
+      '<tr><td><kbd>G</kbd></td><td>Guardar un clip de los últimos 10 segundos</td></tr><tr><td><kbd>Esc</kbd></td><td>Menú de pausa</td></tr></table>' +
       '<p style="text-align:left">Canasta de 2 puntos dentro de la línea discontinua y de 3 detrás. Gana quien más puntos tenga al acabar el tiempo; si hay empate, canasta de oro: el primero que meta gana. ' +
       'Para bloquear, salta justo cuando el rival salta a tirar. En móvil usa los botones de pantalla (doble toque en ◀ ▶ para correr).</p>' +
       '<button class="btn primary" data-act="' + backAct + '">Volver</button></div>';
@@ -1845,7 +1833,7 @@
       case 'career-sponsor': app.progress.career.sponsor = el.dataset.id; saveProfile(); renderCareer(); break;
       case 'career-season': Career.nextSeason(app.progress.career); saveProfile(); renderCareer(); break;
       case 'career-open': exitToMenu(); setMenuPage('career'); break;
-      case 'rank-tab': app.rankTab = el.dataset.tab; renderGoals(); break;
+      case 'rank-tab': app.rankTab = el.dataset.tab; renderRank(); break;
       case 'rank-prize': claimPrize(); break;
       case 'hint-close': app.hintClosed = true; renderHomeHint(); break;
       case 'stats-refresh': openStats(); break;
@@ -1945,7 +1933,7 @@
     if (page === 'play') setMenuSubpage('home');
     if (page === 'career') renderCareer();
     if (page === 'pass') { if (Game.pass) Game.pass.open(); renderPass(); }
-    if (page === 'goals') { renderGoals(); refreshRanking(); }
+    if (page === 'friends') { renderRank(); refreshRanking(); }
     if (page === 'options') renderAccount();
     if (Game.pages[page]) Game.pages[page].render();
     if (page === 'player' && Game.shop) Game.shop.shown(); // las miniaturas solo se pintan con la tienda a la vista
