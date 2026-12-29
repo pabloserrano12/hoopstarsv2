@@ -35,6 +35,7 @@
     const c = JSON.parse(JSON.stringify(look())); let char = app.char, pack = app.animations.pack;
     if (app.standsDraft) c.stands = Sim.normalizeStands(app.standsDraft);
     for (const it of list) { if (it.cat === 'characters') char = +it.id.slice(5); else if (it.cat === 'effects') pack = it.id; else if (!['builds', 'calls', 'specials'].includes(it.cat)) c[Shop.CATS[it.cat].slot] = valueOf(it); }
+    if (list.length === 1 && list[0].cat === 'hair') c.hat = ''; // al probar un peinado se quita el gorro, para verlo entero
     return { char, cust: c, pack };
   }
   const trying = () => (!tryOn ? [] : tryOn.bundle ? tryOn.bundle.keys.map((k) => Shop.BY_KEY[k]) : [tryOn.it]);

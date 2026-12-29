@@ -1173,7 +1173,9 @@
   }
   // Gorros que dejan ver el pelo y la frente; los demás los tapan.
   const OPEN_HATS = { headphones: 1, cat: 1, bunny: 1, duck: 1, flower: 1, ufo: 1, crown: 1, laurel: 1, halo: 1, antlers: 1, antennae: 1, orbit: 1, party: 1, neptune: 1, mohawk: 1, helmet: 1, candles: 1 };
-  const TALL_HAIR = { afro: 1, mohawk: 1, curls: 1, bun: 1, spikes: 1, tupe: 1, flat: 1, side: 1, dreads: 1 };
+  const TALL_HAIR = { afro: 1, mohawk: 1, curls: 1, bun: 1, spikes: 1, tupe: 1, flat: 1, side: 1 };
+  // Lo que asoma de cada peinado por debajo de un gorro: círculos [x, y, radio].
+  const PEEK = { afro: [[-11.5, -89, 6], [-13, -84, 5.4], [-10.4, -79.6, 4.2], [14.2, -89, 4.2]], curls: [[-10.6, -88, 3.8], [-11, -83.4, 3.4], [-8.8, -79.6, 2.8], [12.6, -88.6, 2.8]], bun: [[-12.6, -84, 5.4]], spikes: [], tupe: [[10.6, -87.8, 3], [13, -88.8, 2.4]], side: [[10.6, -87.8, 2.8], [12.6, -88.4, 2.2]] };
   R.drawPlayer = function (ctx, p, info, t, opt) {
     opt = opt || {};
     const chBase = CHARS[info.char % CHARS.length], tm = Sim.resolveTeam(info);
@@ -1472,7 +1474,7 @@
     ctx.save(); ctx.translate(1, -72); ctx.scale(headK, headK); ctx.translate(-1, 72);
     // cráneo con mandíbula, oreja y sombra bajo la barbilla
     // Los gorros que tapan la frente quitan la cinta y aplastan los peinados altos.
-    const cover = !!customization.hat && !OPEN_HATS[customization.hat], hairId = cover && TALL_HAIR[customization.hairStyle] ? 'fade' : customization.hairStyle;
+    const cover = !!customization.hat && !OPEN_HATS[customization.hat], hairId = cover && TALL_HAIR[customization.hairStyle] ? 'fade' : customization.hairStyle, peek = hairId !== customization.hairStyle && PEEK[customization.hairStyle];
     ctx.fillStyle = ch.skin; ctx.beginPath();
     ctx.moveTo(-9.5, -86); ctx.bezierCurveTo(-10, -97, 11, -98, 12, -87);
     ctx.bezierCurveTo(12.6, -79.5, 10.4, -73, 3, -72.3); ctx.bezierCurveTo(-4.6, -72.6, -9, -79, -9.5, -86); ctx.closePath(); ctx.fill();
@@ -1481,6 +1483,7 @@
     if (!hero && !opt.rear) { ctx.strokeStyle = shade(ch.skin, 0.62); ctx.lineWidth = 1; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(1.4, -87.6); ctx.lineTo(6, -88.2); ctx.moveTo(8, -88.2); ctx.lineTo(11.2, -87.6); ctx.stroke(); }
     ctx.fillStyle = ch.hair;
     if (hero) { /* el personaje trae su propia cabeza */ }
+    else if (cover && hairId === 'dreads') { ctx.save(); ctx.beginPath(); ctx.rect(-40, -94, 80, 60); ctx.clip(); Gear.hair(ctx, hairId, ch.hair, t); ctx.restore(); }
     else if (Gear && Gear.hair(ctx, hairId, ch.hair, t)) { /* peinado de la tienda */ }
     else if (hairId === 'afro') {
       ctx.beginPath(); ctx.arc(1, -89, 14, Math.PI, TAU); ctx.lineTo(13.6, -85.8); ctx.lineTo(-11.6, -85.8); ctx.closePath(); ctx.fill();
@@ -1508,6 +1511,7 @@
     } else if (hairId !== 'shaved') {
       ctx.beginPath(); ctx.arc(1, -86, 11.5, Math.PI * 1.02, Math.PI * 1.99); ctx.fill();
     }
+    if (peek && !hero) { ctx.fillStyle = ch.hair; ctx.beginPath(); for (const [a, b, r] of peek) { ctx.moveTo(a + r, b); ctx.arc(a, b, r, 0, TAU); } if (customization.hairStyle === 'spikes') for (let i = 0; i < 3; i++) { ctx.moveTo(-8, -91 + i * 3.4); ctx.lineTo(-16.5 + i, -88.6 + i * 4); ctx.lineTo(-7.4, -86.6 + i * 3.2); } ctx.fill(); }
     const band = (top, bottom) => { ctx.fillStyle = accent; ctx.beginPath(); ctx.moveTo(-10.4, top); ctx.quadraticCurveTo(1, top + 0.5, 12.3, top); ctx.lineTo(12.4, bottom); ctx.quadraticCurveTo(1, bottom + 0.5, -10.4, bottom); ctx.closePath(); ctx.fill(); };
     const bandana = customization.face === 'bandana';
     if (hero) { /* sin cinta */ }
