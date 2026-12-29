@@ -85,6 +85,24 @@ test('dunk input scores two points for either attacking side', () => {
   }
 });
 
+test('en todos los mates la mano acaba justo en el aro', () => {
+  let seen = 0;
+  for (const mode of ['classic', 'moon']) for (const side of [0, 1]) for (const char of [0, 2, 5, 12]) for (const size of [1, 1.35]) for (const far of [5, 60, 110, 160]) {
+    const game = Sim.createGame({ mode, countdown: 0, players: [{ char, size }, { char, size }] });
+    game.phase = 'play'; game.tip = false; Sim.giveBall(game, side);
+    const p = game.players[side], hoop = Sim.hoopsOf(mode, 0).hoops[side], rimY = Sim.hoopsOf(mode, 0).y;
+    p.x = Math.max(26, Math.min(Sim.W - 26, hoop.cx + hoop.dir * far)); game.players[1 - side].x = Sim.W / 2;
+    Sim.setInput(p.inp, { u: true });
+    for (let i = 0; i < 40 && !game.ev.some((e) => e.e === 'dunk'); i++) Sim.step(game, Sim.DT);
+    const dunk = game.ev.find((e) => e.e === 'dunk'); assert.ok(dunk, [mode, side, char, size, far].join());
+    assert.ok(Math.abs(p.x + p.face * 23 * size - dunk.x) < 3, 'x ' + (p.x + p.face * 23 * size - dunk.x));
+    assert.ok(Math.abs(p.y - 127 * size - rimY) < 3, 'y ' + (p.y - 127 * size - rimY)); seen++;
+    const x = p.x, y = p.y; for (let i = 0; i < 10; i++) Sim.step(game, Sim.DT); assert.ok(Math.abs(p.x - x) < 1 && Math.abs(p.y - y) < 1, 'se cuelga un instante');
+    for (let i = 0; i < 60; i++) Sim.step(game, Sim.DT);
+  }
+  assert.equal(seen, 128);
+});
+
 test('normalizes and applies supported animation selections', () => {
   const animations = Sim.normalizeAnimations({ general: 'flow', dunk: 'windmill', pack: 'ruby', shoot: 'invalid' });
   assert.equal(animations.general, 'flow');

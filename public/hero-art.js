@@ -51,6 +51,15 @@
       poly(x, [[-4, -86], [0, -94], [5, -86.6]], L); poly(x, [[8, -86.6], [12.4, -94], [16, -86]], L); poly(x, [[5.6, -83.4], [7.4, -86], [9, -83.4]], L); poly(x, [[-5, -81], [-1, -79.4], [0.6, -81.4], [3, -78.6], [6, -80.6], [8.6, -78.6], [11, -81.4], [13, -79.4], [16, -81.4], [12, -74.6], [6, -73], [0, -74.6]], L);
     },
   };
+  // La nuca de cada uno: lo mismo sin cara, para verlos de espaldas.
+  const NAPE = {
+    yeti(x, t) { HEAD.yeti(x, t); dot(x, 1.5, -85, 13.4, '#fff'); for (let i = 0; i < 6; i++) curve(x, [-6 + (i % 3) * 6, -92 + (i > 2 ? 9 : 0)], [-3 + (i % 3) * 6, -89 + (i > 2 ? 9 : 0)], [-6 + (i % 3) * 6, -89 + (i > 2 ? 9 : 0)], '#d3e2f4', 1.4); },
+    volt(x, t) { HEAD.volt(x, t); box(x, -11, -96, 27, 21, '#8b93d6', 6); for (let i = 0; i < 3; i++) box(x, -5, -90 + i * 4, 14, 1.8, '#5d66b0', 1); box(x, 14, -93, 7, 15, '#ff3dce', 3); },
+    jaguar(x) { for (const a of [-8, 10]) dot(x, a, -98, 5.6, '#f4a92c'); dot(x, 1, -86, 14, '#f4a92c'); for (const [a, b, r] of [[-7, -92, 2], [-9, -85, 1.8], [-5, -78, 1.9], [0, -96, 1.7], [7, -95, 1.8], [1, -88, 2.1], [9, -88, 1.8], [6, -80, 2], [-2, -82, 1.5]]) { x.strokeStyle = '#4a2408'; x.lineWidth = 1.7; x.beginPath(); x.arc(a, b, r, 0.4, 5); x.stroke(); } },
+    shark(x) { x.fillStyle = '#6aa3cf'; x.beginPath(); x.moveTo(-12, -76); x.bezierCurveTo(-18, -106, 20, -106, 14, -76); x.quadraticCurveTo(1, -69, -12, -76); x.fill(); poly(x, [[-3, -94], [1, -118], [5, -94], [1, -82]], '#4a7ba6'); for (const d of [-1, 1]) for (let i = 0; i < 3; i++) line(x, [[1 + d * (6 + i * 2.4), -84], [1 + d * (6.6 + i * 2.2), -78]], '#4a7ba6', 1.3); },
+    alien(x, t) { HEAD.alien(x, t); x.fillStyle = '#7be05a'; x.beginPath(); x.moveTo(1, -72); x.bezierCurveTo(-8, -73, -18, -90, -13, -98); x.bezierCurveTo(-7, -106, 12, -106, 17, -98); x.bezierCurveTo(21, -90, 11, -73, 1, -72); x.fill(); curve(x, [1, -102], [1, -80], [3, -91], 'rgba(40,110,30,.28)', 1.6); },
+    pumpkin(x) { for (const [a, r, c] of [[-10, 8, '#d96a0c'], [12, 8, '#d96a0c'], [-5, 9.4, '#f08318'], [7, 9.4, '#f08318'], [1, 7, '#ff9a2e']]) oval(x, a, -85, r, 13.4, c); box(x, -1.6, -106, 5.4, 10, '#3f7d32', 2); curve(x, [3, -101], [13, -104], [9, -109], '#4f9a3f', 1.8); },
+  };
   const call = (set) => (x, id, t) => { if (!set[id]) return; x.save(); set[id](x, t); x.restore(); };
-  window.HeroArt = { back: call(BACK), head: call(HEAD) };
+  window.HeroArt = { back: call(BACK), head: call(HEAD), nape: call(NAPE) };
 })();

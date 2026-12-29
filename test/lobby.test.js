@@ -27,3 +27,14 @@ test('desde la portada se llega a todo, directamente o por su grupo', () => {
   const all = html.match(/ id="[^"]+"/g); assert.equal(new Set(all).size, all.length, 'hay identificadores repetidos');
   for (const m of fs.readFileSync(pub('client.js'), 'utf8').matchAll(/\$\('#(p[A-Z]\w+)'\)/g)) assert.ok(html.includes('id="' + m[1] + '"'), 'client.js usa #' + m[1] + ' y ya no existe');
 });
+
+test('el anuncio del Hoop Pass Plus: sus botones existen, está en inglés y las formas de conseguirlo las acepta el servidor', () => {
+  const ad = fs.readFileSync(pub('plus-ad.js'), 'utf8'), plus = fs.readFileSync(pub('plus.js'), 'utf8'), en = fs.readFileSync(pub('en.js'), 'utf8');
+  const ways = Object.keys(new Function('return ' + /WAYS = (\{[^}]+\})/.exec(plus)[1])());
+  assert.deepEqual(ways.sort(), [...require('../ideas.js').WAYS].sort());
+  for (const m of ad.matchAll(/data-pick="(\w+)"/g)) assert.ok(ways.includes(m[1]), m[1]);
+  for (const m of ad.matchAll(/data-act="([\w-]+)"/g)) assert.ok(ad.includes("'" + m[1] + "':"), 'nadie atiende ' + m[1]);
+  assert.equal((plus.match(/data-act="plus-ad"/g) || []).length, 2, 'se puede volver a ver desde el Plus');
+  for (const m of ad.matchAll(/(?:title|text|name): '([^'<]+)'/g)) assert.ok(en.includes("'" + m[1].replace(/\d+/g, '#') + "':") || !/[a-z]/.test(m[1]) || m[1] === 'Hoop Pass Plus' || ad.includes("identity: { name: '" + m[1] + "'"), 'sin inglés: ' + m[1]);
+  assert.ok(html.indexOf('plus-ad.js') > html.indexOf('"intro.js'), 'el anuncio va detrás de la intro');
+});

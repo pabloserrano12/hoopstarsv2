@@ -3,7 +3,7 @@
   'use strict';
   const { app, $, esc, toast, api, R } = Game, TAU = Math.PI * 2, SAVED = 'hoopstars.plusIdea';
   const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const WAYS = { play: 'Jugando mucho', online: 'Ganando partidos online', coins: 'Con monedas del juego', code: 'Con un código secreto', friends: 'Invitando a amigos', pay: 'Pagando' };
+  const WAYS = { play: 'Jugando mucho', online: 'Ganando partidos online', coins: 'Con monedas del juego', code: 'Con un código secreto', friends: 'Invitando a amigos', gems: 'Con gemas', pay: 'Pagando con €' };
   const FONT = '"Barlow Condensed", "Arial Narrow", Arial, sans-serif';
   let shake = -9, sending = false, asked = false;
 
@@ -14,7 +14,7 @@
     x.lineCap = 'round'; for (const odd of [0, 1]) for (let i = odd; i <= n; i += 2) { const a = at(i / n), b = at(Math.min(1, i / n + 0.02)), c = at(Math.max(0, i / n - 0.02)); link(x, a[0], a[1], Math.atan2(b[1] - c[1], b[0] - c[0]), odd); }
   }
   // La escena se dibuja alrededor de (0,0) y cabe en 380 × 230.
-  function scene(x, w, h, t) {
+  function scene(x, w, h, t, free) { // `free`: sin cadenas ni candado (para el anuncio)
     const k = Math.min(w / 380, h / 230), W = w / k, H = h / k, since = t - shake, jolt = since >= 0 && since < 0.7 ? Math.sin(since * 44) * (0.7 - since) * 11 : 0;
     x.save(); x.scale(k, k); x.translate(W / 2, H / 2); x.lineJoin = 'round';
     let g = x.createRadialGradient(0, 0, 20, 0, 0, Math.max(W, H) * 0.62); g.addColorStop(0, '#6b4310'); g.addColorStop(0.45, '#2a1a10'); g.addColorStop(1, '#0d0910'); x.fillStyle = g; x.fillRect(-W / 2, -H / 2, W, H);
@@ -29,6 +29,7 @@
     x.textAlign = 'center'; x.fillStyle = '#f6cf63'; x.font = 'italic 800 23px ' + FONT; x.fillText('HOOP PASS', 0, -42); x.font = 'italic 800 92px ' + FONT; x.lineWidth = 7; x.strokeStyle = '#1a0f05'; x.strokeText('PLUS', -3, 31); x.fillStyle = gold(x, -90, -36, 90, 34); x.fillText('PLUS', -3, 31);
     const m = ((t * 0.28) % 1.7) * 420 - 230; g = x.createLinearGradient(m, 0, m + 80, 26); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(255,250,225,.42)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(-140, -84, 280, 168); x.restore();
     x.restore();
+    if (free) { x.restore(); return; }
     // Las cadenas y el candado
     chain(x, [-W / 2 - 8, 22 - W * 0.02], [jolt, 62], 9); chain(x, [W / 2 + 8, 18 - W * 0.02], [jolt, 62], 9);
     x.save(); x.translate(jolt, 56); x.rotate(jolt * 0.018 + Math.sin(t * 1.6) * 0.02); x.lineCap = 'butt';
@@ -44,14 +45,14 @@
   }
 
   const saved = () => { try { const v = JSON.parse(localStorage.getItem(SAVED)); return v && Array.isArray(v.ways) ? v : null; } catch (e) { return null; } };
-  const html = () => '<button type="button" class="px-card" data-act="plus"><canvas aria-hidden="true"></canvas><span><small>MUY PRONTO</small><b>Hoop Pass Plus</b><em>El pase dorado, con recompensas que no salen en ningún otro sitio.</em><i>🔒 Intentar abrirlo</i></span></button>';
+  const html = () => '<button type="button" class="px-card" data-act="plus"><canvas aria-hidden="true"></canvas><span><small>MUY PRONTO</small><b>Hoop Pass Plus</b><em>El pase dorado, con recompensas que no salen en ningún otro sitio.</em><i>🔒 Intentar abrirlo</i></span></button><button type="button" class="px-watch" data-act="plus-ad">▶ Ver el anuncio</button>';
 
-  function open() {
-    const old = saved(), now = performance.now() / 1000; shake = now + 0.25; R.sfx('ui');
+  function open(el) {
+    const pick = el && el.dataset && el.dataset.pick, old = saved(), now = performance.now() / 1000; shake = now + 0.25; R.sfx('ui');
     if (!asked) { asked = true; Game.send({ t: 'plus' }); }
     Game.showPanel('<div class="panel px-box" role="dialog" aria-modal="true" aria-labelledby="pxTitle"><button type="button" class="px-x" data-act="close-modal" aria-label="Cerrar">✕</button><canvas class="px-art" aria-hidden="true"></canvas><div class="px-body"><h2 id="pxTitle">Todavía está cerrado</h2>' +
-      '<p>Aún no hemos decidido cómo se consigue, y <b>puedes ayudar a que abra antes</b>. ¿Qué habría que hacer para ganarse sus recompensas?</p><form id="pxForm"><div class="px-ways" role="group" aria-label="Formas de conseguirlo">' +
-      Object.entries(WAYS).map(([k, n]) => '<button type="button" data-act="plus-way" data-way="' + k + '" aria-pressed="' + !!(old && old.ways.includes(k)) + '">' + n + '</button>').join('') + '</div>' +
+      '<p>Aún no hemos decidido cómo se consigue, y <b>puedes ayudar a que abra antes</b>. ¿Qué habría que hacer para ganarse sus recompensas?</p><button type="button" class="px-watch" data-act="plus-ad">▶ Ver el anuncio</button><form id="pxForm"><div class="px-ways" role="group" aria-label="Formas de conseguirlo">' +
+      Object.entries(WAYS).map(([k, n]) => '<button type="button" data-act="plus-way" data-way="' + k + '" aria-pressed="' + !!((old && old.ways.includes(k)) || k === pick) + '">' + n + '</button>').join('') + '</div>' +
       '<label for="pxText">Tu comentario</label><textarea id="pxText" maxlength="300" rows="3" placeholder="Por ejemplo: que se abra al ganar 50 partidos">' + esc(old ? old.text : '') + '</textarea>' +
       '<p class="px-note">Lo lee el creador del juego junto a tu apodo. No pongas datos personales.</p><button type="submit" class="btn px-send">' + (old ? 'Cambiar mi idea' : 'Enviar mi idea') + '</button></form></div></div>');
     const cv = $('.px-art'), step = () => { if (!cv.isConnected) return; paint(cv, performance.now() / 1000); if (!calm) requestAnimationFrame(step); }; step();
@@ -77,6 +78,6 @@
     return '<div class="sv-nums">' + tools.num(i.total, i.total === 1 ? 'persona ha dado su idea' : 'personas han dado su idea') + tools.num(tries, 'veces han intentado abrirlo') + '</div><h3>Cómo quieren conseguir el Hoop Pass Plus</h3>' + tools.list(votes, (k) => WAYS[k] || k) +
       '<h3>Comentarios</h3><ul class="px-ideas">' + (i.list.map((v) => '<li><div><b>' + tools.who(v) + '</b><small>' + tools.when(v.at) + '</small></div>' + (v.t ? '<p>' + esc(v.t) + '</p>' : '') + (v.w.length ? '<span>' + v.w.map((w) => '<mark>' + (WAYS[w] || '') + '</mark>').join('') + '</span>' : '') + '</li>').join('') || '<li>Todavía no hay ninguno. Aparecerán aquí en cuanto alguien envíe su idea.</li>') + '</ul>';
   }
-  window.Plus = { html, paint, report };
+  window.Plus = { html, paint, report, open, scene, gold };
   if (Game.pass) Game.pass.render();
 })();

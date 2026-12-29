@@ -595,14 +595,26 @@
   }
 
   const hoopFor = (p) => HX[p.side];
+  // Dónde tienen que estar los pies para que la mano (23 px por delante y 127 por encima, a tamaño normal) quede en el aro.
+  function dunkSpot(p) {
+    const hoop = hoopFor(p);
+    return { x: clamp(hoop.cx + hoop.dir * 23 * p.size, 26, W - 26), y: Math.min(FLOOR - 14, HY + 127 * p.size) };
+  }
+  // Lleva al jugador en parábola hasta ese punto; `left` son los segundos que faltan. Al llegar queda clavado.
+  function flyToRim(p, left, dt) {
+    const to = dunkSpot(p);
+    if (left <= dt * 0.75) { p.vx = 0; p.vy = 0; p.x = to.x; p.y = to.y; } else {
+      const n = left / dt, v = (to.y - p.y) / left - GG * left / 2;
+      p.vx = (to.x - p.x) / left; p.x += (to.x - p.x) / n; p.y = Math.min(FLOOR, p.y + v * dt + GG * dt * dt / 2); p.vy = v + GG * dt;
+    }
+    p.ground = false; p.face = -hoopFor(p).dir;
+  }
   const otherPlayers = (g, p) => g.players.filter((other) => other.side !== p.side);
 
   function startDunk(p) {
     const hoop = hoopFor(p);
     if (!p.ball || !(p.ground || p.airT > 0) || p.shoot || Math.abs(hoop.cx - p.x) > 165) return false;
-    p.dunkT = 0.42; p.dunkResolved = false;
-    p.vy = -JUMP_V * p.stats.jump * 1.14 * (MOD.jump || 1);
-    p.vx = -hoop.dir * 260;
+    p.dunkT = 0.42; p.dunkResolved = false; p.hang = false;
     p.ground = false; p.fakeT = 0; p.dashT = 0; p.face = -hoop.dir;
     return true;
   }
@@ -611,7 +623,7 @@
     if (p.dunkResolved || !p.ball) return;
     p.dunkResolved = true;
     const hoop = hoopFor(p), b = g.ball;
-    const atRim = Math.abs(hoop.cx - p.x) < 108 && p.y < FLOOR - 72;
+    const atRim = Math.abs(hoop.cx - p.x) < 108;
     if (!atRim) { g.ev.push({ e: 'dunk_miss', p: p.i }); return; }
     const blocker = defenders.find((o) => Math.abs(o.x - p.x) < 72 && (o.y < FLOOR - 22 || o.stanceT > 0) && o.stunT <= 0);
     if (blocker && rnd() < 0.55) {
@@ -623,7 +635,7 @@
       g.ev.push({ e: 'dunk_block', p: p.i, blocker: blocker.i, fxIndex: nextFxIndex(g, blocker.i, 'block'), x: blocker.x, y: blocker.y - PH });
       return;
     }
-    p.ball = false; b.held = -1; b.x = hoop.cx; b.y = HY; b.py = HY;
+    p.ball = false; b.held = -1; b.x = hoop.cx; b.y = HY; b.py = HY; p.hang = true; p.dunkT = 0.26;   // se queda un instante colgado del aro
     b.vx = 0; b.vy = 180; b.flight = false; b.live = false; b.shotBy = p.i; b.shotThree = false; b.sup = false;
     const victim = p.special && g.players[p.special.defender]; if (victim) victim.special = null;
     g.ev.push({ e: 'dunk', p: p.i, x: hoop.cx, y: HY });
@@ -708,8 +720,7 @@
 
   function completeSpecialDunk(g, p) {
     const hoop = hoopFor(p), b = g.ball;
-    p.x = clamp(hoop.cx + hoop.dir * 62, 34, W - 34);
-    p.y = FLOOR - 86; p.vx = 0; p.vy = 0; p.ground = false;
+    const spot = dunkSpot(p); p.x = spot.x; p.y = spot.y; p.vx = 0; p.vy = 0; p.ground = false; p.dunkT = 0.3; p.dunkResolved = true; p.hang = true;
     p.face = -hoop.dir; p.ball = false; p.special.phase = 'flight'; p.special.t = 0.78;
     g.special.phase = 'flight'; g.special.t = 0;
     b.held = -1; b.x = hoop.cx; b.y = HY; b.py = HY;
@@ -719,6 +730,8 @@
     g.ev.push({ e: 'dunk', p: p.i, x: hoop.cx, y: HY });
     scored(g, p.i, true);
   }
+
+  function leapToRim(g, p) { p.special.phase = 'leap'; p.special.t = 0; g.special.phase = 'leap'; g.special.t = 0; p.dunkT = 0.3; p.dunkResolved = true; p.hang = false; }
 
   function advanceSpecialPlayer(g, p, dt) {
     const action = p.special;
@@ -733,7 +746,7 @@
       const target = hoop.cx + hoop.dir * 88;
       if (defender) { defender.x = W / 2 + (target - W / 2) * eased; defender.y = FLOOR - Math.sin(progress * Math.PI) * 5; defender.vx = 0; defender.vy = 0; }
       p.x = (defender ? defender.x : W / 2) + hoop.dir * 48; p.y = FLOOR - Math.sin(progress * Math.PI) * 12;
-      if (progress >= 1) completeSpecialDunk(g, p);
+      if (progress >= 1) leapToRim(g, p);
     } else if (action.phase === 'antman-setup' && action.t >= 0.12) {
       action.phase = 'antman-run'; action.t = 0; g.special.phase = action.phase; g.special.t = 0;
     } else if (action.phase === 'antman-run') {
@@ -845,7 +858,10 @@
       const hoop = hoopFor(p), target = hoop.cx + hoop.dir * 62;
       p.x = action.startX + (target - action.startX) * progress;
       p.y = FLOOR - Math.sin(progress * Math.PI) * 34;
-      if (progress >= 1) completeSpecialDunk(g, p);
+      if (progress >= 1) leapToRim(g, p);
+    } else if (action.phase === 'leap') {
+      flyToRim(p, 0.26 - action.t, dt); p.dunkT = Math.max(p.dunkT, 0.1);
+      if (action.t >= 0.26 - dt * 0.75) completeSpecialDunk(g, p);
     } else if (action.phase === 'airborne' && kind === 'alex-victim') {
       if (action.t >= 1.25) { action.phase = 'recover'; action.t = 0; }
     } else if (action.phase === 'recover' && kind === 'alex-victim' && action.t >= 0.7) {
@@ -1037,8 +1053,8 @@
     const sp = 235 * S.speed * spMul * (MOD.speed || 1) * (p.slow || 1);
     if (specialLocked) {
       p.vx = p.special && p.special.kind === 'guillermo' && p.special.phase === 'retreat' ? hoop.dir * 120 : 0;
-    } else if (p.dunkT > 0 && !p.dunkResolved) {
-      p.vx = -hoop.dir * 260;
+    } else if (p.dunkT > 0 && (p.hang || !p.dunkResolved)) {
+      p.vx = 0;   // el vuelo del mate lo lleva flyToRim
     } else if (p.dashT > 0) {
       p.dashT -= dt;
       p.vx = p.dashDir * 560 * Math.max(0.9, S.speed);
@@ -1059,11 +1075,14 @@
       p.face = p.ball ? -hoop.dir : (nearest.x >= p.x ? 1 : -1);
     }
 
-    p.vy += GG * dt;
-    p.y += p.vy * dt;
-    p.x += p.vx * dt + (MOD.wind || 0) * (p.ground ? 0.12 : 0.3) * dt;
-    if (p.y >= FLOOR) { p.y = FLOOR; p.vy = 0; p.ground = true; } else p.ground = false;
-    p.x = clamp(p.x, 26, W - 26);
+    if (p.dunkT > 0 && !specialLocked && (p.hang || (p.ball && !p.dunkResolved))) flyToRim(p, p.hang ? 0 : p.dunkT - 0.2, dt);
+    else {
+      p.vy += GG * dt;
+      p.y += p.vy * dt;
+      p.x += p.vx * dt + (MOD.wind || 0) * (p.ground ? 0.12 : 0.3) * dt;
+      if (p.y >= FLOOR) { p.y = FLOOR; p.vy = 0; p.ground = true; } else p.ground = false;
+      p.x = clamp(p.x, 26, W - 26);
+    }
 
     if (p.dunkT > 0 && !p.dunkResolved && p.dunkT <= 0.2) resolveDunk(g, p, defenders);
     if (p.shoot) {
