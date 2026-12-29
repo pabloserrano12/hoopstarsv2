@@ -1536,8 +1536,8 @@
   }
 
   // -------------------------------------------------- estadísticas de partido
-  // Se cuentan a partir de los eventos, así valen igual en local y en el servidor, en baloncesto y en fútbol.
-  const STAT_KEYS = ['pts', 'two', 'three', 'dunk', 'att', 'made', 'block', 'steal', 'reb', 'goal', 'shot', 'save', 'pass'];
+  // Se cuentan a partir de los eventos, así valen igual en local y en el servidor, en todos los deportes de pelota.
+  const STAT_KEYS = ['pts', 'two', 'three', 'dunk', 'att', 'made', 'block', 'steal', 'reb', 'goal', 'shot', 'save', 'pass', 'point', 'ace', 'spike', 'dig', 'wall'];
   const newTally = (count) => ({ loose: false, p: Array.from({ length: count }, () => Object.fromEntries(STAT_KEYS.map((k) => [k, 0]))) });
   function tally(T, e, info) {
     const add = (i, key, n) => { if (T.p[i]) T.p[i][key] += n == null ? 1 : n; };
@@ -1545,6 +1545,7 @@
     switch (e.e) {
       case 'score':
         if (e.goal) { add(e.scorer, 'goal'); break; }
+        if (e.volley) { if (!e.own) { add(e.scorer, 'point'); if (e.ace) add(e.scorer, 'ace'); } break; } // `own`: fallo del rival, no es de nadie
         add(e.scorer, 'pts', e.pts); add(e.scorer, e.dunk ? 'dunk' : e.three ? 'three' : 'two'); add(e.scorer, 'made'); T.loose = false; break;
       case 'shot': if (football) add(e.p, 'shot'); else { add(e.p, 'att'); T.loose = true; } break;
       case 'dunk': add(e.p, 'att'); break;
@@ -1554,6 +1555,9 @@
       case 'steal': add(e.p, 'steal'); T.loose = false; break;
       case 'pick': if (T.loose) add(e.p, 'reb'); T.loose = false; break;
       case 'pass': add(e.p, 'pass'); break;
+      case 'spike': add(e.p, 'spike'); break;
+      case 'bump': add(e.p, 'dig'); break;
+      case 'vblock': add(e.p, 'wall'); break;
       case 'goal_save': { const i = (info || []).findIndex((p, n) => (p.side == null ? (T.p.length === 4 ? n >> 1 : n) : p.side) === e.side); if (i >= 0) add(i, 'save'); break; }
       default: break;
     }

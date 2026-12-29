@@ -29,8 +29,7 @@
 body:has(#race:not(.hidden)) .xmas-sky { display: none; }
 #rcHelp { bottom: 2.5%; } .rc-end .end-actions .btn { flex: 1 1 28%; width: auto; min-width: 120px; } .rc-table i { font-style: inherit; } .rc-table .p1 { color: #b07800; } .rc-table .p2 { color: #5d6b80; } .rc-table .p3 { color: #a4541c; }
 .lobby .sport-pick button { padding: 3px 8px; }
-@media (max-width: 620px) { .lobby .sport-pick { grid-template-columns: 1fr 1fr 1fr; } .lobby .sport-pick button { min-width: 0; padding: 0 3px; } }
-.lobby .sport-pick button { padding: 0 8px; min-height: 0; font-size: 20px; line-height: 1; }
+.lobby .sport-pick { grid-template-columns: 1fr 1fr; } .lobby .sport-pick button { min-width: 38px; padding: 0 6px; min-height: 0; font-size: 20px; line-height: 1; } @media (max-width: 620px) { .lobby .sport-pick button { min-width: 0; padding: 0 3px; } }
 .hub .hub-tabs { grid-template-columns: repeat(9, auto); } .hub-left .player-preview-stage canvas { max-height: 420px; } .hub.car .player-preview-stage { padding: 0; background: #0a0f2c; } .hub.car .player-preview-stage canvas { align-self: stretch; height: auto; max-height: none; object-fit: cover; }
 @media (max-width: 1240px) { .hub .hub-tab { font-size: 14px; } } @media (max-width: 1000px) { .hub .hub-tabs { grid-template-columns: repeat(5, minmax(0, 1fr)); } .hub.car .player-preview-stage canvas { height: auto; max-height: 142px; } }
 .panel.rc-setup { padding-bottom: 0; } .rc-setup .end-actions { position: sticky; bottom: 0; margin: 8px -6px 0; padding: 10px 6px 16px; background: linear-gradient(#f6faff00, #f6faff 14px); } /* los botones siempre a la vista, también con el móvil tumbado */

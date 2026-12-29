@@ -5,7 +5,7 @@
   else root.Replay = factory();
 })(this, function () {
   const BEFORE = 2.2, AFTER = 0.9, STEP = 1 / 30, KEEP = 3, SLOW = 0.45;
-  const worth = (e) => (e.e === 'dunk_block' ? 4 : e.e === 'block' ? 3 : e.e !== 'score' ? 0 : e.goal ? 3 : e.special ? 4 : e.dunk ? 3 : e.three ? 2 : 1);
+  const worth = (e) => (e.e === 'dunk_block' ? 4 : e.e === 'block' ? 3 : e.e !== 'score' ? 0 : e.goal ? 3 : e.special ? 4 : e.volley ? (e.hot ? 3 : 1) : e.dunk ? 3 : e.three ? 2 : 1);
   const actor = (e) => (e.e === 'score' ? e.scorer : e.e === 'dunk_block' ? e.blocker : e.p) | 0;
 
   function recorder() { return { t: 0, last: -1, frames: [], waiting: [], clips: [], ev: [] }; }

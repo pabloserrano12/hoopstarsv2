@@ -3,6 +3,7 @@
 (function (root) {
   const P = {
     ball: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3v18M5.6 5.6c3 2.6 3 10.2 0 12.8M18.4 5.6c-3 2.6-3 10.2 0 12.8"/>',
+    volley: '<circle cx="12" cy="12" r="9"/><path d="M12 12c0-4 2-7 5-8M12 12c3.500 2 7 1.800 9-.8M12 12c-3.500 2-5 5.200-4.200 8.200M8.500 3.700c-2 3-2 7 0 9.800M20.400 15.300c-3.600.5-7-1-8.700-4M5.500 18.200c1-3.600 3.500-6 6.800-6.200"/>',
     soccer: '<circle cx="12" cy="12" r="9"/><path d="M12 8.2l3.4 2.5-1.3 4h-4.2l-1.3-4zM12 8.2V3.2M15.4 10.7l4.6-1.5M14.1 14.7l2.9 3.9M9.9 14.7l-2.9 3.9M8.6 10.7L4 9.2"/>',
     racecar: '<path d="M3 16.500v-3.200l3-1.300 3-4.200h6.200l3 4.200 2.800 1.300v3.200M9.700 16.500h4.600M6 12h12"/><circle cx="7" cy="16.800" r="2.300"/><circle cx="17" cy="16.800" r="2.300"/>',
     lock: '<rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 018 0v3M12 15v2.4"/>',
@@ -63,7 +64,7 @@
   };
   const DOT = { '🔵': '#3d7bff', '🟢': '#35c46a', '🟡': '#f6c23e', '🟤': '#8a5a3a', '🟠': '#ff8a2a', '🟫': '#7a4b2a', '🩷': '#ff7aa8', '🤍': '#f4f6fb', '🔴': '#ee4444', '🟣': '#9a5cff', '⭕': '#ff4d4d' };
   const MAP = {
-    '🏀': 'ball', '⚽': 'soccer', '🏎': 'racecar', '🏎️': 'racecar', '🔒': 'lock', '✓': 'check', '✔': 'check', '🪙': 'coin', '🏆': 'trophy', '🥇': 'medal', '🥈': 'medal', '🥉': 'medal',
+    '🏀': 'ball', '⚽': 'soccer', '🏐': 'volley', '🏎': 'racecar', '🏎️': 'racecar', '🔒': 'lock', '✓': 'check', '✔': 'check', '🪙': 'coin', '🏆': 'trophy', '🥇': 'medal', '🥈': 'medal', '🥉': 'medal',
     '👑': 'crown', '★': 'star', '⭐': 'star', '🌟': 'star', '⚡': 'bolt', '🛡': 'shield', '⛉': 'shield', '👕': 'shirt', '👟': 'shoe', '🏟': 'stadium',
     '🎙': 'mic', '🔊': 'soundOn', '🔇': 'soundOff', '🔀': 'shuffle', '🌐': 'globe', '🎮': 'pad', '🎨': 'palette', '🛍': 'bag', '🔗': 'link', '👤': 'person',
     '👁': 'eye', '✨': 'sparkle', '✦': 'sparkle', '🔥': 'flame', '❄': 'snow', '🌙': 'moon', '☁': 'cloud', '💎': 'gem', '💠': 'gem', '🔆': 'sparkle',

@@ -37,7 +37,8 @@ test('el anuncio de las novedades y del Hoop Pass Plus: sus botones existen, est
   assert.ok(!plus.includes('plus-ad') && html.includes('data-act="plus-ad"'), 'se vuelve a ver desde la portada, no desde el Plus');
   for (const f of [ad, plus, en]) assert.ok(!/Pagando con|Paying with/.test(f), 'ya no se habla de pagar');
   for (const m of ad.matchAll(/\['(\w+)', '([^']+)', '#/g)) assert.ok(en.includes("'" + m[2] + "':"), 'sin inglés: ' + m[2]);
-  for (const n of ['futbol', 'coches', 'pistas']) assert.ok(fs.statSync(pub('novedad-' + n + '.jpg')).size < 130000, 'foto ' + n);
+  assert.ok(!/\.(jpg|png|mp4|webm)/.test(ad), 'sin fotos ni archivos de vídeo: todo se dibuja en el momento'); assert.ok(html.indexOf('"ad-live.js') > html.indexOf('"volley.js') && html.indexOf('"ad-live.js') < html.indexOf('"plus-ad.js'));
+  const live = fs.readFileSync(pub('ad-live.js'), 'utf8'), takes = [...live.slice(live.indexOf('const TAKES'), live.indexOf('const tapes')).matchAll(/^ {4}(\w+): \{ sport/gm)].map((m) => m[1]), used = [...ad.matchAll(/live: \[(.*?)\], inc/g)].flatMap((m) => [...m[1].matchAll(/(?:^|, )'(\w+)'(?!, \d)/g)].map((q) => q[1])); assert.ok(used.length > 5 && used.every((n) => takes.includes(n)), 'las tomas existen: ' + used);
   for (const m of ad.matchAll(/(?:title|text|name): '([^'<]+)'/g)) assert.ok(en.includes("'" + m[1].replace(/\d+/g, '#') + "':") || !/[a-z]/.test(m[1]) || m[1] === 'Hoop Pass Plus' || ad.includes("identity: { name: '" + m[1] + "'"), 'sin inglés: ' + m[1]);
   assert.ok(html.indexOf('plus-ad.js') > html.indexOf('"intro.js'), 'el anuncio va detrás de la intro');
 });

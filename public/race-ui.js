@@ -251,5 +251,23 @@
   });
   const sel = $('#raceQ'); if (sel) { const q = store('raceq'); sel.value = Number.isInteger(q) ? String(q) : '-1'; sel.addEventListener('change', () => { store('raceq', +sel.value); if (G) { G.quality(level()); shot = ''; } }); }
 
-  window.Race = { local, online, snap, end, stop, frame, setup, studio, side, can, song: () => ({ song: 'race', heat: S && S.you >= 0 && S.g.laps > 1 && S.g.cars[S.you].lap === S.g.laps - 1 ? 1 : 0, duck: false, level: S && (app.paused || S.over) ? 0.35 : 0.55 }), get state() { return S; }, get engine() { return G; } };
+  // ------------------------------------------------ carrera en marcha para el anuncio
+  // `shot`: 'grid' la salida, 'chase' detrás de un coche con nitro, 'air' desde arriba y 'rain' con lluvia. Devuelve false si el 3D aún no está o no se puede.
+  let D = null;
+  function demo(cv, plan, u, dt) {
+    if (!cv) { D = null; return false; } if (S || !can()) return false; const g3 = engine(); if (!g3 || G.lost) return false; const rain = plan === 'rain';
+    if (!D) {
+      const n = isTouch ? 8 : 14, names = NAMES.slice(0, n), look = names.map((q, i) => Shop.carLook(i ? Shop.botCar(q + i) : app.customization)), g = Cars.create({ map: 'coast', cars: n, laps: 99, rain: false, seed: 7, you: 0, grid: [...names.keys()].reverse(), level: names.map((_, i) => (i ? 2 + (i % 3) : 4)) });
+      while (g.phase === 'count') Cars.step(g, Cars.DT); for (let i = 0; i < 40; i++) Cars.step(g, Cars.DT); g.ev = []; D = { g, look, last: [], acc: 0, focus: 0, camYaw: null };
+    }
+    const key = 'demo' + (rain ? 1 : 0); if (shot !== key) { g3.quality(isTouch ? 0 : 1); g3.world('coast', rain); shot = key; }
+    const g = D.g, list = []; g.wet = rain; D.acc = min(0.1, D.acc + dt); while (D.acc >= Cars.DT) { D.acc -= Cars.DT; Cars.step(g, Cars.DT); g.ev = []; } dt = max(0.001, dt);
+    S = D; try { g.cars.forEach((o, i) => { const s = g.T.S[o.i], ov = Cars.speed(o); o.spin = ((o.spin || 0) + ov * dt / 0.35) % (PI * 2); o.lean = (o.lean || 0) + (clamp(o.st * ov * 0.0011, -0.055, 0.055) - (o.lean || 0)) * min(1, dt * 7); if (plan === 'chase' && i === D.focus && o.nitro < 0.3) o.nitro = 1; effects(o, i, D.look[i], dt); list.push({ x: o.x, y: o.y, z: o.z, h: o.h, pitch: s.g * cos(o.h - s.h), roll: -o.lean, spin: o.spin, steer: o.st, brake: o.inp.brake, look: D.look[i] }); }); } finally { S = null; }
+    const c = g.cars[D.focus], v = Cars.speed(c), way = abs(v) > 6 ? Math.atan2(c.vx, c.vz) : c.h; if (D.camYaw == null) D.camYaw = way; D.camYaw += wrapA(way - D.camYaw) * (1 - exp(-dt * 6)); const tall = cv.height > cv.width, side = plan === 'grid' ? PI - 0.5 + u * 0.16 : plan === 'air' ? 0.5 + u * 0.1 : plan === 'rain' ? 0.12 : 0, far = plan === 'grid' ? 8.5 : plan === 'air' ? 19 : 6.6, high = plan === 'grid' ? 2.3 : plan === 'air' ? 10 : 2.1, yaw = D.camYaw + side;
+    const p = [c.x - sin(yaw) * far, c.y + high, c.z - cos(yaw) * far]; p[1] = max(p[1], Cars.locate(g.T, p[0], p[2], c.i, 14).y + 0.9); const ahead = plan === 'chase' || plan === 'rain' ? 5 : 0, k = min(1, Math.sqrt((isTouch ? 420000 : 900000) / (cv.width * cv.height)));
+    const seen = list.filter((q) => hypot(q.x - p[0], q.z - p[2]) > 5.5); // que ningún coche tape la cámara
+    g3.size(round(cv.width * k), round(cv.height * k)); g3.render({ cam: { p, t: [c.x + sin(D.camYaw) * ahead, c.y + 1, c.z + cos(D.camYaw) * ahead], fov: (plan === 'chase' ? 1.15 : 0.95) * (tall ? 1.18 : 1), vel: [c.vx, 0, c.vz] }, cars: seen, me: list[D.focus], t: performance.now() / 1000, dt, speed: plan === 'chase' ? 0.5 : 0.15, plane: c.y, lens: 0 });
+    const x = cv.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.imageSmoothingQuality = 'high'; x.drawImage(glCv, 0, 0, cv.width, cv.height); return true;
+  }
+  window.Race = { load, demo, local, online, snap, end, stop, frame, setup, studio, side, can, song: () => ({ song: 'race', heat: S && S.you >= 0 && S.g.laps > 1 && S.g.cars[S.you].lap === S.g.laps - 1 ? 1 : 0, duck: false, level: S && (app.paused || S.over) ? 0.35 : 0.55 }), get state() { return S; }, get engine() { return G; } };
 })();

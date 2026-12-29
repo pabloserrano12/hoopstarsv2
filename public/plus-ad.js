@@ -3,7 +3,7 @@
    Los personajes del Plus son ejemplos: no están en la tienda ni en el pase. */
 (function () {
   'use strict';
-  const { app, $, R } = Game, TAU = Math.PI * 2, SEEN = 'hoopstars.novedades1', WAIT = 2;
+  const { app, $, R } = Game, TAU = Math.PI * 2, SEEN = 'hoopstars.novedades2', WAIT = 2;
   const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const dot = (x, a, b, r, c) => { x.fillStyle = c; x.beginPath(); x.arc(a, b, r, 0, TAU); x.fill(); };
   const oval = (x, a, b, rx, ry, c, rot) => { x.fillStyle = c; x.beginPath(); x.ellipse(a, b, rx, ry, rot || 0, 0, TAU); x.fill(); };
@@ -75,15 +75,7 @@
   // ---- la historia y las mejoras
   const mix = (a, b, u) => 'rgb(' + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - u) + parseInt(b.slice(i, i + 2), 16) * u)).join(',') + ')';
   const DAY = 2.4; // segundos que tarda en pasar un día en la ventana
-  const LOW = new Set(['story', 'gift', 'boss', 'club', 'shop', 'group']); // en el móvil de pie sobra altura: se bajan un poco
-  const PICS = {};
-  function load() { for (const n of ['futbol', 'coches', 'pistas']) if (!PICS[n]) { PICS[n] = new Image(); PICS[n].src = 'novedad-' + n + '.jpg'; } }
-  // Foto del juego: llena el hueco y se va moviendo despacio, así en el móvil se ve entera.
-  const photo = (name) => (x, W, H, t, dur) => {
-    const im = PICS[name]; box(x, -W / 2, -H / 2, W, H, '#0b1030'); if (!im || !im.naturalWidth) return;
-    const k = Math.max(W / im.naturalWidth, H / im.naturalHeight) * (1.05 + (calm ? 0 : t * 0.008)), w = im.naturalWidth * k, h = im.naturalHeight * k, u = calm ? 0.5 : Math.min(1, t / dur);
-    x.drawImage(im, -W / 2 - (w - W) * (0.12 + 0.76 * u), -h / 2, w, h); if (im.done) return; im.done = 1; if (calm && document.fonts) setTimeout(draw, 0);
-  };
+  const LOW = new Set(['dinner', 'gifts', 'story', 'gift', 'boss', 'club', 'shop', 'group']); // en el móvil de pie sobra altura: se bajan un poco
   // Aspectos de la tienda para llenar las escenas de gente distinta.
   const looks = [];
   function look(i) {
@@ -92,8 +84,54 @@
     return (looks[i] = { char: 0, team: i % Sim.TEAMS.length, name: '', animations: Sim.normalizeAnimations(), customization: Sim.normalizeCustomization(c) });
   }
   const mine = () => ({ char: app.char, team: app.team, name: '', animations: app.animations, customization: app.customization });
+  // Quién sale en los vídeos: tú y gente distinta, cada equipo con su color.
+  const NAMES = ['Luna', 'Max', 'Kira', 'Dani', 'Nova', 'Leo', 'Mia', 'Hugo', 'Vera', 'Iker', 'Ari', 'Toni'];
+  AdLive.setCast((n) => { const me = mine(), other = (me.team + 3) % Sim.TEAMS.length; return Sim.separateTeams(Array.from({ length: n }, (_, i) => { const side = i < n / 2 ? 0 : 1; return Object.assign({}, i ? look(i * 3 + 1) : me, { name: i ? NAMES[(i - 1) % NAMES.length] : app.name || '', side, team: side ? other : me.team }); })); });
+
+  // ---- la familia: los mismos muñecos del juego, sentados a la mesa o abriendo regalos
+  const FAM = [['#e8b07c', '#eceff5', 4], ['#c98a5b', '#3a2417', 1], ['#f0c49a', '#c9702a', 5], ['#8d5524', '#17121b', 2], ['#e8b07c', '#5a3820', 0], ['#f0c49a', '#e6b84c', 3]].map(([skin, hair, team], i) => ({ skin, hair, team, i })), kin = [];
+  const relative = (i) => kin[i] || (kin[i] = { char: 0, team: FAM[i].team, name: '', animations: Sim.normalizeAnimations(), customization: Sim.normalizeCustomization(Object.assign({}, look(i * 5 + 2).customization, { skin: FAM[i].skin, hair: FAM[i].hair, hat: '', face: '', back: '', arm: '' })) });
+  // `hands`: dónde van las manos, con los pies en 0,0 y la cabeza en 1,-85. `held(x, mano)` dibuja lo que lleva.
+  function person(x, i, a, b, h, t, flip, hands, joy, held) {
+    const k = h / 112; x.save(); x.translate(a, b); x.scale(flip ? -k : k, k); x.save(); x.translate(0, -Sim.FLOOR); R.drawPlayer(x, { x: 0, y: Sim.FLOOR, vx: 0, vy: 0, f: 1, b: 0, sh: 0, st: 0, du: 0, fk: 0, dh: 0, sl: 0, sn: 0, sa: 0, m: 0 }, relative(i), t + i, { noTag: true, noShadow: true, hands, legs: [0.1, -0.1], mood: joy && !hands ? 'joy' : '' }); x.restore();
+    if (i % 2 === 0) { x.fillStyle = '#e23b4e'; x.beginPath(); x.moveTo(-14, -94); x.quadraticCurveTo(-8, -118, -25, -110); x.quadraticCurveTo(-4, -128, 15, -95); x.fill(); line(x, [[-14, -94], [15, -96]], '#fff', 6); dot(x, -25, -109, 4.4, '#fff'); } else if (i !== 3) { const c = ['#ffd34d', '#5fd0ff', '#7be3a1'][i >> 1]; poly(x, [[-14, -94], [-16, -110], [-8, -102], [-3, -114], [3, -103], [9, -114], [12, -103], [18, -110], [15, -95]], c); }
+    if (held) held(x, hands); x.restore();
+  }
+  const fork = (x, q) => { line(x, [[q[0] - 5, q[1] + 6], [q[0] + 5, q[1] - 7]], '#e9eef8', 2.2); dot(x, q[0] + 6, q[1] - 9, 3.4, '#b5652d'); };
+  const glass = (x, q, c) => { line(x, [[q[0], q[1] + 4], [q[0], q[1] - 4]], '#e9f6ff', 2); line(x, [[q[0] - 4, q[1] + 5], [q[0] + 4, q[1] + 5]], '#e9f6ff', 2); poly(x, [[q[0] - 5, q[1] - 17], [q[0] + 5, q[1] - 17], [q[0] + 2.6, q[1] - 4], [q[0] - 2.6, q[1] - 4]], 'rgba(233,246,255,.6)'); poly(x, [[q[0] - 4.2, q[1] - 13], [q[0] + 4.2, q[1] - 13], [q[0] + 2.4, q[1] - 4.6], [q[0] - 2.4, q[1] - 4.6]], c); };
+  function parlour(x, W, H, t) { // el salón: pared, zócalo, ventana con nieve y guirnalda de luces
+    const L = -W / 2, T = -H / 2; box(x, L, T, W, H, '#8e2f3c'); for (let i = 0; i * 40 < W; i++) box(x, L + i * 40, T, 20, H, 'rgba(255,220,170,.06)'); box(x, L, 40, W, H, '#6b3d24'); box(x, L, 34, W, 9, '#d9a566'); box(x, L, 146, W, H, '#8a5a34'); for (let i = -9; i < 10; i++) line(x, [[i * 46, 146], [i * 74, H / 2 + 60]], 'rgba(50,20,5,.25)', 2); glow(x, 0, -40, 300, 'rgba(255,200,110,.45)');
+    for (const d of [-1, 1]) { const a = d * Math.min(218, W * 0.36); box(x, a - 53, -142, 106, 128, '#fff4de', 8); x.save(); x.beginPath(); x.roundRect(a - 46, -135, 92, 114, 4); x.clip(); const g = x.createLinearGradient(0, -135, 0, -20); g.addColorStop(0, '#0d1748'); g.addColorStop(1, '#4b4f9e'); x.fillStyle = g; x.fillRect(a - 46, -135, 92, 114); oval(x, a - 14, -14, 62, 22, '#dfe8ff'); for (let i = 0; i < 20; i++) { const q = (t * (0.12 + (i % 4) * 0.03) + i * 0.173) % 1; dot(x, a - 46 + (i * 37 + Math.sin(t + i) * 5) % 92, -135 + q * 114, 1.4 + i % 3 * 0.5, '#fff'); } x.restore(); box(x, a - 3, -140, 6, 122, '#fff4de'); box(x, a - 50, -80, 100, 6, '#fff4de'); }
+    const n = Math.ceil(W / 26); x.strokeStyle = '#1f5c39'; x.lineWidth = 9; x.beginPath(); for (let i = 0; i <= n; i++) { const a = L + i * W / n, b = T + 20 + Math.abs(Math.sin(i * 0.62)) * 17; i ? x.lineTo(a, b) : x.moveTo(a, b); } x.stroke(); for (let i = 0; i <= n; i++) { const a = L + i * W / n, b = T + 22 + Math.abs(Math.sin(i * 0.62)) * 17, up = calm || Math.sin(t * 5 + i * 2) > -0.2; if (up) glow(x, a, b + 3, 13, ['rgba(255,211,77,.8)', 'rgba(255,90,107,.8)', 'rgba(95,208,255,.8)'][i % 3]); dot(x, a, b + 3, 3.8, up ? ['#ffe28a', '#ff8794', '#a5e6ff'][i % 3] : '#5b4650'); }
+  }
   let foes = null, clubCv = null;
   Object.assign(SCENES, {
+    dinner(x, W, H, t) { // cenan y, a mitad, brindan
+      parlour(x, W, H, t); const toast = calm ? 1 : Math.max(0, Math.min(1, (t - 2.1) / 0.35)), ease = toast * toast * (3 - 2 * toast), tall = H > W * 1.2, n = tall ? 4 : 6, gap = Math.min(104, W / (n + 0.1)), top = 72, sip = Math.sin(t * 7) * 1.6 * ease;
+      for (let j = 0; j < n; j++) { const i = tall ? j + 1 : j, a = (j - (n - 1) / 2) * gap, kid = i === 1 || i === 4, h = Math.min(214, gap * 2.1) * (kid ? 0.84 : 1), flip = i > 2, up = Math.max(0, Math.sin(t * 4.2 + i * 1.9)), nod = calm ? 0 : Math.sin(t * 4.2 + i * 1.9) * 1.6 + ease * Math.abs(Math.sin(t * 6 + i)) * 4;
+        box(x, a - gap * 0.3, top - h * 0.36, gap * 0.6, h * 0.5, '#5a2f1a', 9); box(x, a - gap * 0.23, top - h * 0.32, gap * 0.46, h * 0.4, '#7a4426', 6);
+        const eat = [15 - up * 3, -58 - up * 19], cup = [24, -92 + sip], q = [eat[0] + (cup[0] - eat[0]) * ease, eat[1] + (cup[1] - eat[1]) * ease]; person(x, i, a, top + h * (kid ? 0.55 : 0.49) - nod, h, t, flip, [q, [-10, -56]], false, (c, m) => (toast < 0.4 ? fork(c, m[0]) : glass(c, m[0], kid ? '#ff9d2e' : '#c4224a'))); }
+      if (toast > 0.9) for (let i = 0; i < 14; i++) { const u = ((t - 2.4) * 0.8 + i / 14) % 1, a = Math.sin(i * 2.3) * W * 0.4; x.globalAlpha = 1 - u; star(x, a, -20 - u * 110, 5 + i % 3 * 2, ['#ffd34d', '#fff', '#ff8794'][i % 3]); } x.globalAlpha = 1;
+      // La mesa puesta
+      const R0 = Math.min(W / 2 - 8, gap * (n / 2 + 0.25)); box(x, -R0, top, R0 * 2, 17, '#fff', 8); box(x, -R0 + 6, top + 12, R0 * 2 - 12, H, '#f3e4d2'); for (let i = 0; i * 44 < R0 * 2 - 30; i++) { poly(x, [[-R0 + 8 + i * 44, top + 14], [-R0 + 52 + i * 44, top + 14], [-R0 + 30 + i * 44, top + 40]], i % 2 ? '#e23b4e' : '#1d7a47'); } for (let i = 1; i < 9; i++) line(x, [[-R0 + i * R0 / 4.5, top + 44], [-R0 + i * R0 / 4.5 + 4, H / 2 + 60]], 'rgba(120,70,30,.13)', 5);
+      for (let i = 0; i < n; i++) { const a = (i - (n - 1) / 2) * gap + (i >= n / 2 ? -10 : 10); if (i === n / 2 - 1 || i === n / 2) continue; oval(x, a, top + 3, 25, 7, '#cfd8ea'); oval(x, a, top + 1, 24, 6.4, '#fff'); oval(x, a - 6, top - 2, 9, 5, '#b5652d'); oval(x, a + 7, top - 1, 7, 4, '#58b45c'); dot(x, a + 1, top - 4, 3.2, '#ff8a3c'); }
+      oval(x, 0, top + 2, 76, 11, '#b9c3d9'); oval(x, 0, top - 1, 74, 10, '#e9eef8'); for (let i = 0; i < 9; i++) dot(x, -62 + i * 15.5, top - 3, 6, i % 2 ? '#4fae57' : '#ff8a3c'); oval(x, 0, top - 15, 34, 18, '#b8622a'); oval(x, -6, top - 21, 24, 9, '#d98540'); for (const d of [-1, 1]) { x.save(); x.translate(d * 28, top - 9); x.rotate(d * -0.6); oval(x, 0, 0, 15, 8, '#a5531f'); box(x, d > 0 ? 11 : -25, -3, 14, 6, '#f7ead6', 3); x.restore(); }
+      for (const a of [-gap * 1.12, gap * 1.12]) { box(x, a - 4, top - 34, 8, 34, '#fff6e2', 2); oval(x, a, top + 1, 13, 4, '#d9a92f'); const w = calm ? 0 : Math.sin(t * 11 + a) * 1.5; glow(x, a, top - 44, 40, 'rgba(255,215,120,.75)'); poly(x, [[a - 4, top - 38], [a + w, top - 53], [a + 4, top - 38]], '#ffb52e'); dot(x, a, top - 39, 4, '#ffe28a'); }
+      for (let i = 0; i < 4; i++) { const u = (t * 0.35 + i / 4) % 1; x.globalAlpha = Math.sin(u * Math.PI) * 0.4; curve(x, [-24 + i * 16, top - 52 - u * 34], [-24 + i * 16, top - 76 - u * 34], [-24 + i * 16 + (i % 2 ? 11 : -11), top - 64 - u * 34], '#fff', 4); } x.globalAlpha = 1;
+    },
+    gifts(x, W, H, t) { // cada uno rasga su regalo, salta la tapa y sale lo de dentro
+      parlour(x, W, H, t); const S = Math.min(1.25, W / 560), A = 0; box(x, A - 10, 100, 20, 40, '#5c331a'); for (let i = 0; i < 4; i++) poly(x, [[A - 92 + i * 17, 118 - i * 50], [A, 22 - i * 48], [A + 92 - i * 17, 118 - i * 50]], ['#17653b', '#1d7a47', '#238b52', '#2a9d5e'][i]); for (let i = 0; i < 22; i++) { const b = 108 - i * 10, r = (84 - i * 3.7) * Math.sin(i * 2.4) * 0.86, up = calm || Math.sin(t * 5 + i * 1.7) > -0.3; if (up) glow(x, A + r, b, 13, 'rgba(255,225,130,.6)'); dot(x, A + r, b, 5, ['#ffd34d', '#ff5a6b', '#5fd0ff'][i % 3]); } glow(x, A, -128, 44, 'rgba(255,230,130,.9)'); star(x, A, -128, 17);
+      oval(x, 0, 158, Math.min(300, W * 0.48), 24, '#b3293a'); oval(x, 0, 157, Math.min(284, W * 0.45), 19, '#d8495a');
+      const gap = Math.min(150, W / 3.9), C = [['#2f7bff', '#ffd34d'], ['#ffd34d', '#e23b4e'], ['#8c46e0', '#fff'], ['#1fae6b', '#ffd34d']], IN = [(c) => { dot(c, 0, 0, 15, '#f0852d'); c.strokeStyle = '#5a2205'; c.lineWidth = 2; c.beginPath(); c.arc(0, 0, 15, 0, TAU); c.moveTo(-15, 0); c.lineTo(15, 0); c.moveTo(0, -15); c.lineTo(0, 15); c.stroke(); }, (c) => { c.scale(0.52, 0.52); BITS.car(c, t); }, (c) => { for (const d of [-1, 1]) dot(c, d * 9, -12, 5.4, '#a5672f'); oval(c, 0, 10, 12, 12, '#a5672f'); dot(c, 0, -4, 12, '#bd7c3f'); oval(c, 0, 0, 5.4, 4, '#f0d2a8'); dot(c, -4, -6, 1.7, '#22130a'); dot(c, 4, -6, 1.7, '#22130a'); dot(c, 0, -1.6, 1.8, '#22130a'); }, (c) => { dot(c, 0, 0, 15, '#f7fafc'); curve(c, [-15, 0], [13, -8], [0, -11], '#1b6fe0', 3.4); curve(c, [-9, 12], [14, 5], [6, 0], '#ffc233', 3.4); }];
+      [0, 1, 2, 3].forEach((n) => {
+        const a = (n - 1.5) * gap + (n < 2 ? -20 : 20), open = calm ? 1 : Math.max(0, Math.min(1, (t - 0.75 - n * 0.42) / 0.4)), kid = n === 1 || n === 2, h = (kid ? 118 : 146) * S, y = kid ? 160 : 150, flip = n > 1, rip = calm ? 0 : Math.sin(t * 24 + n) * 5, hop = open >= 1 && !calm ? Math.abs(Math.sin(t * 5 + n)) * 9 : 0;
+        oval(x, a, y, h * 0.24, 6, 'rgba(60,10,15,.35)'); person(x, n + 1, a, y - hop, h, t, flip, open < 1 ? [[30 + rip, -40], [18 - rip, -44]] : null, true);
+        const b = a + (flip ? -1 : 1) * h * 0.36, s = 44 * S, F = y + 8; x.save(); x.translate(b, F); if (open < 1 && !calm) x.rotate(Math.sin(t * 24 + n) * 0.035); box(x, -s / 2, -s * 0.8, s, s * 0.8, C[n][0], 4); box(x, -s * 0.08, -s * 0.8, s * 0.16, s * 0.8, C[n][1]); if (open) { oval(x, 0, -s * 0.8, s * 0.48, s * 0.12, '#2a1420'); glow(x, 0, -s, s * 1.3 * open, 'rgba(255,240,170,.85)'); } x.restore();
+        const e = 1 - Math.pow(1 - open, 3); if (open) { x.save(); x.translate(b, F - s * 0.7 - e * 52 * S + Math.sin(t * 3 + n) * 3); x.scale(e * S * 1.1, e * S * 1.1); IN[n](x); x.restore(); }
+        x.save(); x.translate(b + (flip ? -1 : 1) * open * 34, F - s * 0.8 - Math.sin(open * Math.PI) * 62 + open * (s * 0.8 - 5)); x.rotate((flip ? -1 : 1) * open * 2.9); box(x, -s * 0.56, -s * 0.2, s * 1.12, s * 0.24, C[n][0], 3); box(x, -s * 0.08, -s * 0.2, s * 0.16, s * 0.24, C[n][1]); for (const d of [-1, 1]) oval(x, d * s * 0.16, -s * 0.28, s * 0.17, s * 0.09, C[n][1], d * -0.45); x.restore();
+        const age = t - 0.95 - n * 0.42; if (!calm && age > 0 && age < 1.7) for (let i = 0; i < 14; i++) { const v = i * 2.4 + n; x.save(); x.translate(b + Math.cos(v) * 74 * age, F - s - Math.abs(Math.sin(v * 1.3)) * 170 * age + 150 * age * age); x.rotate(age * 7 + i); x.globalAlpha = Math.max(0, 1 - age / 1.7); box(x, -4, -2.6, 8, 5.2, [C[n][0], C[n][1], '#fff'][i % 3], 1); x.restore(); }
+      }); x.globalAlpha = 1; if (window.Cosmetics) Cosmetics.pet(x, 'dog', -W * 0.5 + 44, 166, t * 1.6, 1, 1.25);
+    },
     story(x, W, H, t) {
       const day = calm ? 0.25 : t / DAY, u = day % 1, sun = u < 0.5, p = (u * 2) % 1, high = Math.sin(p * Math.PI), night = sun ? Math.max(0, 0.75 - high * 1.6) : Math.min(1, 0.75 + high), n = Math.floor(day), L = -W / 2, T = -H / 2;
       box(x, L, T, W, H, mix('#d99a6c', '#3a3565', night)); for (let i = 0; i * 46 < W; i++) box(x, L + i * 46, T, 23, H, 'rgba(255,255,255,.05)'); box(x, L, 146, W, H, mix('#8a5432', '#2a2148', night)); box(x, L, 142, W, 7, mix('#fff1dc', '#57508c', night));
@@ -127,7 +165,6 @@
       IT.forEach((f, i) => { const k = calm ? 1 : Math.min(1, Math.max(0, (t - 0.8 - i * 0.12) / 0.6)), e = 1 - Math.pow(1 - k, 3); if (!k) return; x.save(); x.translate((i - 2) * Math.min(112, W * 0.2) * e, 40 - e * (150 - Math.abs(i - 2) * 34) + Math.sin(t * 2.4 + i) * 5); x.rotate(Math.sin(t * 1.7 + i) * 0.14); x.scale(e, e); f(); x.restore(); });
       x.save(); x.translate(jig, 0); box(x, -82, 40, 164, 116, '#2f7bff', 8); box(x, -82, 40, 164, 22, 'rgba(0,0,0,.18)'); box(x, -14, 40, 28, 116, '#ffd34d'); x.save(); x.translate(o * 118, 26 - Math.sin(o * Math.PI) * 90 + o * 104); x.rotate(o * 1.9); box(x, -92, -14, 184, 32, '#4a92ff', 7); box(x, -14, -14, 28, 32, '#ffd34d'); for (const d of [-1, 1]) { oval(x, d * 24, -26, 24, 12, '#ffd34d', d * -0.45); oval(x, d * 24, -26, 12, 5, '#c98a14', d * -0.45); } dot(x, 0, -20, 9, '#e2a92f'); x.restore(); x.restore();
     },
-    foot: photo('futbol'), race: photo('coches'), looks: photo('pistas'),
     boss(x, W, H, t) {
       back(x, W, H, t, '#8a1c2c', '#12040c'); if (!foes) foes = [1, 6, 3, 8, 9].map((i) => Bosses.setup(Bosses.LIST[i], Game.myInfo()).foe); const S = Math.min(1.35, H / 360);
       [[-0.36, 92, 150], [0.36, 92, 150], [-0.19, 128, 172], [0.19, 128, 172], [0, 166, 232]].forEach(([a, y, h], i) => { const f = foes[i], k = h * S / 118 / f.size, e = pop(t, 0.1 + i * 0.22); if (e <= 0) return; oval(x, a * W, y * S + 1, h * S * 0.27, 9 * S, 'rgba(0,0,0,.5)'); x.save(); x.translate(a * W, y * S - Math.abs(Math.sin(t * 2.2 + i)) * 4); x.scale((a > 0 ? -k : k) * e, k * e); x.translate(0, -Sim.FLOOR); R.drawPlayer(x, { x: 0, y: Sim.FLOOR, vx: 0, vy: 0, f: 1, b: 0, sh: 0, st: 0, du: 0, fk: 0, dh: 0, sl: 0, sn: 0, sa: 0, m: 0 }, f, t + i, { noTag: true, noShadow: true, apose: true }); x.restore(); });
@@ -154,22 +191,30 @@
   // ---------------------------------------------- pantallas (`s`: segundos que dura cada una)
   const NEW = 1; // las que llevan la etiqueta «Ahora el juego incluye»
   const SLIDES = [
-    { scene: 'story', s: 9.6, sfx: 'open', title: 'Estas navidades…', text: 'Mientras todos comíais y abríais regalos, una persona ha estado trabajando en mejorar el juego.' },
-    { scene: 'gift', s: 3.4, sfx: 'level', title: 'Gracias a eso…', text: 'Ahora el juego incluye todo esto:' },
-    { scene: 'foot', s: 4.8, inc: NEW, sfx: 'goal_horn', title: 'Fútbol mejorado', text: 'Súper tiros con curva, porteros que puedes mover y partidos por equipos con tu grupo: hasta 16 contra 16.' },
-    { scene: 'race', s: 4.2, inc: NEW, sfx: 'super_release', title: 'Carreras de coches', text: 'Tres circuitos, nitro, lluvia y hasta 32 coches en la misma carrera.' },
-    { scene: 'boss', s: 4.2, inc: NEW, sfx: 'slam', title: 'Jefes finales', text: 'Diez jefes, cada uno con sus trucos. Si los ganas, te llevas un objeto exclusivo.' },
-    { scene: 'career', s: 4.2, inc: NEW, sfx: 'swish', title: 'Modo Carrera', text: 'Empieza en la Liga de Barrio y sube, rival a rival, hasta los Galácticos.' },
-    { scene: 'club', s: 4.4, inc: NEW, sfx: 'whistle', title: 'Mi Club', text: 'Funda tu equipo, ficha jugadores y haz crecer tu estadio.' },
-    { scene: 'group', s: 4.2, inc: NEW, sfx: 'win', title: 'Juega con tus amigos', text: 'Grupos de hasta 32 personas, con torneos, chat e invitaciones.' },
-    { scene: 'shop', s: 4.4, inc: NEW, sfx: 'coin', title: 'Una tienda nueva', text: 'Peinados, ropa, alas, mascotas, balones, títulos y coches para que nadie vaya como tú.' },
-    { scene: 'looks', s: 4.2, inc: NEW, sfx: 'swish', title: 'Más bonito que nunca', text: 'Pistas, público, mates, sonidos y efectos nuevos en cada partido.' },
-    { icons: [['flame', 'Modos locos', '#ff5a3c'], ['palette', 'Crea tus pistas', '#2f8bff'], ['shield', 'Liga de Copias', '#c9803a'], ['trophy', 'Hoop Pass y retos', '#16a65a'], ['hat', 'Tutorial', '#8c46e0'], ['globe', 'En español y en inglés', '#0fa3b1']], s: 4.6, inc: NEW, sfx: 'level', title: 'Y mucho más', text: '' },
-    { scene: 'card', s: 4.4, sfx: 'super_charge', title: 'Hoop Pass Plus', text: 'Y pronto, el pase dorado: más de 100 objetos exclusivos, altura extra y puntos de más para tu jugador.' },
-    { scene: 'cast', s: 4.6, sfx: 'super_release', title: 'Personajes exclusivos', text: 'Y ropa, balones y mates que no se podrán conseguir de otra forma.', names: true },
-    { bits: [['meteor', 'Mate Meteorito'], ['pet', 'Cría de dragón'], ['car', 'Coche de oro macizo'], ['aura', 'Entrada con aura dorada'], ['double', 'Doble de monedas y XP'], ['chest', 'Un cofre dorado al día']], s: 4.8, sfx: 'slam', title: 'Y todo esto también', text: '' },
+    { scene: 'dinner', s: 4, sfx: 'open', title: 'Estas navidades…', text: 'Mientras todos comíais…' },
+    { scene: 'gifts', s: 4, sfx: 'coin', title: '…y abríais regalos…', text: '' },
+    { scene: 'story', s: 6.6, sfx: 'whoosh', title: '…una persona trabajaba', text: 'Día y noche delante del ordenador, para mejorar el juego.' },
+    { scene: 'gift', s: 2.8, sfx: 'level', title: 'Gracias a eso…', text: 'Ahora el juego incluye todo esto:' },
+    { live: ['rally', 'spike'], inc: NEW, sfx: 'whistle', title: 'Voleibol', text: 'Un deporte nuevo, en la playa: recibe, coloca y remata. Y con la barra llena, el súper remate.' },
+    { live: ['goal', 'army'], inc: NEW, sfx: 'whistle', title: 'Fútbol mejorado', text: 'Súper tiros con curva, porteros que puedes mover y partidos por equipos con tu grupo: hasta 16 contra 16.' },
+    { live: [['grid', 1.7], ['chase', 1.9], ['air', 1.6], ['rain', 1.7]], inc: NEW, sfx: 'super_release', title: 'Carreras de coches', text: 'Tres circuitos, nitro, lluvia y hasta 32 coches en la misma carrera.' },
+    { live: 'wall', s: 4.2, inc: NEW, sfx: 'level', title: 'Elige los deportes', text: 'En los torneos con tu grupo marcas los que queréis jugar y se van mezclando.' },
+    { live: [['boss:scene', 1.6], 'boss'], inc: NEW, sfx: 'slam', title: 'Jefes finales', text: 'Diez jefes, cada uno con sus trucos. Si los ganas, te llevas un objeto exclusivo.' },
+    { live: ['dunk', 'heads', 'moon'], inc: NEW, sfx: 'swish', title: 'Más bonito y más loco', text: 'Pistas, mates y efectos nuevos. Y modos con cabezas gigantes o gravedad lunar.' },
+    { scene: 'career', s: 3.2, inc: NEW, sfx: 'swish', title: 'Modo Carrera', text: 'Empieza en la Liga de Barrio y sube, rival a rival, hasta los Galácticos.' },
+    { scene: 'club', s: 3.2, inc: NEW, sfx: 'whistle', title: 'Mi Club', text: 'Funda tu equipo, ficha jugadores y haz crecer tu estadio.' },
+    { scene: 'group', s: 3, inc: NEW, sfx: 'win', title: 'Juega con tus amigos', text: 'Grupos de hasta 32 personas, con torneos, chat e invitaciones.' },
+    { scene: 'shop', s: 3.4, inc: NEW, sfx: 'coin', title: 'Una tienda nueva', text: 'Peinados, ropa, alas, mascotas, balones, títulos y coches para que nadie vaya como tú.' },
+    { icons: [['flame', 'Modos locos', '#ff5a3c'], ['palette', 'Crea tus pistas', '#2f8bff'], ['shield', 'Liga de Copias', '#c9803a'], ['trophy', 'Hoop Pass y retos', '#16a65a'], ['hat', 'Tutorial', '#8c46e0'], ['globe', 'En español y en inglés', '#0fa3b1']], s: 3.8, inc: NEW, sfx: 'level', title: 'Y mucho más', text: '' },
+    { scene: 'card', s: 3.8, sfx: 'super_charge', title: 'Hoop Pass Plus', text: 'Y pronto, el pase dorado: más de 100 objetos exclusivos, altura extra y puntos de más para tu jugador.' },
+    { scene: 'cast', s: 3.8, sfx: 'super_release', title: 'Personajes exclusivos', text: 'Y ropa, balones y mates que no se podrán conseguir de otra forma.', names: true },
+    { bits: [['meteor', 'Mate Meteorito'], ['pet', 'Cría de dragón'], ['car', 'Coche de oro macizo'], ['aura', 'Entrada con aura dorada'], ['double', 'Doble de monedas y XP'], ['chest', 'Un cofre dorado al día']], s: 4.2, sfx: 'slam', title: 'Y todo esto también', text: '' },
     { scene: 'end', sfx: 'win', title: '¿Cómo quieres conseguirlo?', end: true, text: 'El Hoop Pass Plus todavía está cerrado. ¿Lo abrimos con <b>gemas</b>, <b>jugando mucho</b> o de otra forma? Tú decides.' },
   ];
+  // Vídeos: cada pantalla es una lista de tomas (de ad-live.js) o de cámaras de la carrera, una detrás de otra.
+  const takes = (s) => (Array.isArray(s.live) ? s.live.map((q) => (Array.isArray(q) ? { id: q[0], s: q[1] } : { id: q, s: AdLive.TAKES[q].s, tape: true })) : []);
+  for (const s of SLIDES) if (Array.isArray(s.live)) s.s = takes(s).reduce((a, q) => a + q.s, 0);
+  const TAPES = SLIDES.flatMap((s) => takes(s).filter((q) => q.tape).map((q) => q.id)); let tick = 0;
   let at = -1, born = 0, before = null, timer = 0, locked = false; // `locked`: la primera vez, sin saltar ni pasar
   const now = () => performance.now() / 1000, last = () => at === SLIDES.length - 1;
   const seen = () => { try { return !!localStorage.getItem(SEEN); } catch (e) { return true; } }; // sin memoria saldría siempre: mejor no enseñarlo
@@ -179,8 +224,8 @@
   function paint() {
     const s = SLIDES[at]; born = now(); clearTimeout(timer); if (last()) { locked = false; remember(); }
     const figs = s.bits ? s.bits.map((b, i) => '<figure style="--i:' + i + '"><canvas data-bit="' + b[0] + '" aria-hidden="true"></canvas><figcaption>' + b[1] + '</figcaption></figure>') : s.icons ? s.icons.map((b, i) => '<figure class="pa-ico" style="--i:' + i + ';--c:' + b[2] + '">' + Icons.svg(b[0]) + '<figcaption>' + b[1] + '</figcaption></figure>') : null;
-    el().innerHTML = '<div class="pa-card pa-' + (s.scene || 'bits') + '">' + (locked ? '' : '<button type="button" class="pa-skip" data-act="pa-close">Cerrar ✕</button>') + (s.inc ? '<span class="pa-inc">Ahora el juego incluye</span>' : '') +
-      (figs ? '<div class="pa-grid">' + figs.join('') + '</div>' : '<div class="pa-stage"><canvas data-scene="' + s.scene + '" aria-hidden="true"></canvas>' + (s.names ? '<ul class="pa-names">' + CAST.map((c) => '<li style="--c:' + c.color + '">' + c.name + '</li>').join('') + '</ul>' : '') + '</div>') +
+    el().innerHTML = '<div class="pa-card pa-' + (s.scene || (s.live ? 'live' : 'bits')) + '">' + (locked ? '' : '<button type="button" class="pa-skip" data-act="pa-close">Cerrar ✕</button>') + (s.inc ? '<span class="pa-inc">Ahora el juego incluye</span>' : '') +
+      (figs ? '<div class="pa-grid">' + figs.join('') + '</div>' : '<div class="pa-stage"><canvas data-scene="' + (s.scene || 'live') + '" aria-hidden="true"></canvas>' + (s.names ? '<ul class="pa-names">' + CAST.map((c) => '<li style="--c:' + c.color + '">' + c.name + '</li>').join('') + '</ul>' : '') + '</div>') +
       '<div class="pa-body"><div aria-live="polite"><h2 id="paTitle">' + s.title + '</h2>' + (s.text ? '<p>' + s.text + '</p>' : '') + '</div>' +
       (s.end ? '<div class="pa-ways"><button type="button" class="pa-go" data-act="pa-way" data-pick="gems">Con gemas</button><button type="button" class="pa-go" data-act="pa-way" data-pick="play">Jugando mucho</button><button type="button" class="pa-other" data-act="pa-way">Tengo otra idea</button></div><small>Todavía no está disponible y las recompensas pueden cambiar.</small>' : '') +
       '<div class="pa-dots" aria-label="' + (at + 1) + ' / ' + SLIDES.length + '">' + SLIDES.map((q, i) => '<i class="' + (i < at ? 'done' : i === at ? 'on' : '') + '"' + (i === at ? ' style="--s:' + (q.s || 0) + 's"' : '') + '></i>').join('') + '</div>' +
@@ -190,21 +235,25 @@
     draw(); if (calm && document.fonts) document.fonts.ready.then(() => { if (at >= 0) draw(); });
   }
   function draw() {
-    if (at < 0) return; const t = calm ? 4 : now() - born, sc = SLIDES[at].scene;
+    if (at < 0) return; const t = calm ? 4 : now() - born, S = SLIDES[at], dt = Math.min(0.05, Math.max(0.001, now() - tick)); let sc = S.scene, from = 0, take = null; tick = now();
+    if (Array.isArray(S.live)) { const l = takes(S); take = calm ? l.find((q) => q.tape) || l[1] : l[0]; if (!calm) for (const q of l) { take = q; if (t < from + q.s) break; from += q.s; } if (take.id === 'boss:scene') { sc = 'boss'; take = null; } }
     el().querySelectorAll('canvas').forEach((cv) => {
       const w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return; const d = Math.min(2, window.devicePixelRatio || 1), W = Math.round(w * d), H = Math.round(h * d); if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
-      const x = cv.getContext('2d'), bit = cv.dataset.bit, k = bit ? Math.min(w / 120, h / 96) : Math.min(w / (sc === 'cast' || sc === 'end' ? 500 : sc === 'story' && h > w ? 520 : 580), h / 360); x.setTransform(d * k, 0, 0, d * k, W / 2, H / 2); x.clearRect(-w / k, -h / k, 2 * w / k, 2 * h / k); x.save(); if (bit) BITS[bit](x, calm ? 1.2 : now()); else { const low = LOW.has(sc) ? Math.max(0, h / k - 400) * 0.24 : 0; x.translate(0, low); SCENES[sc](x, w / k, h / k + low * 2, t, SLIDES[at].s || 5); } x.restore();
+      if (S.live && !sc) { const u = Math.min(t - from, (take ? take.s : 9) - 0.02); if (!take) AdLive.wall(cv, t, dt, calm); else if (take.tape) AdLive.show(cv, take.id, u, dt, calm); else if (!Race.demo(cv, take.id, calm ? 1 : u, dt)) parked(cv, now()); return; }
+      const x = cv.getContext('2d'), bit = cv.dataset.bit, k = bit ? Math.min(w / 120, h / 96) : Math.min(w / (sc === 'cast' || sc === 'end' ? 500 : sc === 'story' && h > w ? 520 : sc === 'dinner' && h > w * 1.2 ? 400 : sc === 'gifts' && h > w * 1.2 ? 500 : 580), h / 360); x.setTransform(d * k, 0, 0, d * k, W / 2, H / 2); x.clearRect(-w / k, -h / k, 2 * w / k, 2 * h / k); x.save(); if (bit) BITS[bit](x, calm ? 1.2 : now()); else { const low = LOW.has(sc) ? Math.max(0, h / k - 400) * 0.24 : 0; x.translate(0, low); SCENES[sc](x, w / k, h / k + low * 2, t, SLIDES[at].s || 5); } x.restore();
       if (sc === 'cast') { const P = places(w / k, h / k); document.querySelectorAll('.pa-names li').forEach((li, i) => { li.style.left = w / 2 + P[i].a * k + 'px'; li.style.top = h / 2 + (P[i].y + 14) * k + 'px'; }); }
     });
   }
-  const loop = () => { if (at < 0) return; draw(); if (!calm) requestAnimationFrame(loop); };
+  // Sin 3D (o mientras se descarga): un coche de perfil a toda velocidad.
+  function parked(cv, t) { const x = cv.getContext('2d'), k = Math.max(cv.width / 640, cv.height / 480), w = cv.width / k, h = cv.height / k; x.setTransform(k, 0, 0, k, cv.width / 2, cv.height / 2); box(x, -w / 2, -h / 2, w, h, '#ff9a5a'); dot(x, 90, -30, 60, '#ffe08a'); box(x, -w / 2, 10, w, h, '#2f3446'); for (let i = -4; i < 6; i++) box(x, i * 130 - (t * 700) % 130, 92, 70, 8, '#fff', 2); x.translate(0, 34 + Math.sin(t * 30)); x.scale(1.35, 1.35); Race.side(x, Shop.carLook(app.customization), t * 24); x.setTransform(1, 0, 0, 1, 0, 0); }
+  const loop = () => { if (at < 0) return; draw(); if (!calm) AdLive.prepare(TAPES, SLIDES[at].live ? 2 : 5); if (!calm) requestAnimationFrame(loop); };
   const go = (d) => { at = Math.max(0, Math.min(SLIDES.length - 1, at + d)); paint(); };
   function open(first) { // `first`: sale solo por primera vez; desde el botón se puede cerrar y pasar
-    if (at >= 0) return; Game.hidePanel(); load(); locked = first === true; if (!locked) remember();
+    if (at >= 0) return; Game.hidePanel(); Race.load().catch(() => {}); locked = first === true; if (!locked) remember();
     before = document.activeElement; const d = document.createElement('div'); d.id = 'plusAd'; d.tabIndex = -1; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-labelledby', 'paTitle'); document.body.appendChild(d);
     app.introOpen = true; at = 0; paint(); requestAnimationFrame(loop); // `introOpen` para el dibujo de la portada mientras tanto
   }
-  function close() { if (at < 0) return; at = -1; clearTimeout(timer); app.introOpen = false; el().remove(); if (before && before.isConnected) before.focus({ preventScroll: true }); }
+  function close() { if (at < 0) return; at = -1; clearTimeout(timer); app.introOpen = false; AdLive.forget(); el().remove(); if (before && before.isConnected) before.focus({ preventScroll: true }); }
   Object.assign(Game.acts, { 'plus-ad': () => open(), 'pa-close': close, 'pa-next': () => go(1), 'pa-prev': () => go(-1), 'pa-way': (b) => { close(); Plus.open(b); } });
   document.addEventListener('keydown', (e) => {
     if (at < 0) return;
@@ -221,5 +270,5 @@
   }
   // Si alguien entra en tu grupo o empieza un partido con el anuncio abierto, se quita solo.
   setInterval(() => { if (at >= 0 && app.screen !== 'menu') close(); }, 300);
-  window.PlusAd = { open, close, SLIDES, CAST };
+  window.PlusAd = { open, close, SLIDES, CAST, go: (n) => { at = n; paint(); } };
 })();

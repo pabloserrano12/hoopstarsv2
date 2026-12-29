@@ -11,7 +11,7 @@
   // ------------------------------------------------ evento del día: un modo loco distinto cada día, el mismo para todos
   const EVENTS = Object.keys(Sim.MODES);
   const eventOf = (d) => { const n = Math.round(Date.parse(d + 'T12:00:00Z') / 864e5); return EVENTS[(n * 5 % EVENTS.length + EVENTS.length) % EVENTS.length]; }; // de cinco en cinco: no se repite hasta pasar por todos
-  const football = () => app.sport === 'football', racing = () => (group() ? group().settings.sport : app.sport) === 'race', sport = () => (racing() ? 'race' : football() ? 'football' : 'basketball');
+  const racing = () => (group() ? group().settings.sport : app.sport) === 'race', sport = () => { const s = group() ? group().settings.sport : app.sport; return Sports.IDS.includes(s) ? s : Sports.of(app.sport); }, football = () => sport() === 'football';
 
   // ------------------------------------------------ modos de juego: lo que hace el botón JUGAR
   const SOLO = {
@@ -179,7 +179,7 @@
     const c = $('#lbSky'), w = c.clientWidth, h = c.clientHeight, s = season().world; if (w < 60 || h < 60) return;
     const floor = cv.offsetTop + feet, horizon = Math.round(Math.min(floor - cv.clientHeight * 0.25, cv.offsetTop + back - 16)), key = [w, h, floor, horizon, s, sport()].join('|');
     if (sky.key === key && (calm || t - sky.at < (people.size > 9 ? 0.12 : 0.05))) return; const k = Math.min(Math.max(1.25, window.devicePixelRatio || 1), Math.sqrt(3e6 / (w * h))), W = Math.round(w * k), H = Math.round(h * k);
-    if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } const x = c.getContext('2d'), fresh = sky.court !== key + k, o = { w, h, floor, horizon, world: s, football: football(), race: racing(), tall: cv.clientHeight, crowded: floor - horizon > cv.clientHeight * 0.3, bulbs: cv.offsetTop - 2 };
+    if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } const x = c.getContext('2d'), fresh = sky.court !== key + k, o = { w, h, floor, horizon, world: s, football: football(), race: racing(), volley: sport() === 'volley', tall: cv.clientHeight, crowded: floor - horizon > cv.clientHeight * 0.3, bulbs: cv.offsetTop - 2 };
     if (fresh) { court.width = W; court.height = H; const v = court.getContext('2d'); v.setTransform(k, 0, 0, k, 0, 0); Venue.paint(v, o); sky.court = key + k; }
     sky.key = key; sky.at = t; const land = horizon * 1.06, z = land / 400; x.setTransform(k * z, 0, 0, k * z, 0, 0); Worlds.paint(x, w / z, 400, s, Pass.level(app.pass) / Pass.LEVELS, calm ? 1 : t);
     x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(court, 0, 0); x.setTransform(k, 0, 0, k, 0, 0); Venue.lights(x, o, calm ? 1 : t);

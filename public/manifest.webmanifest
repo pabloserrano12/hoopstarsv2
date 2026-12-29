@@ -18,6 +18,7 @@
   "shortcuts": [
     { "name": "Baloncesto", "url": "/baloncesto" },
     { "name": "Fútbol", "url": "/futbol" },
+    { "name": "Voleibol", "url": "/voleibol" },
     { "name": "Carreras", "url": "/carreras" }
   ]
 }

@@ -6,6 +6,9 @@ const path = require('path');
 const crypto = require('crypto');
 const Sim = require('./public/sim.js');
 const Football = require('./public/football.js');
+const Volley = require('./public/volley.js');
+const Sports = require('./public/sports.js');
+const ENGINES = { basketball: Sim, football: Football, volley: Volley }; // las carreras van aparte (startRace)
 const Cars = require('./public/cars.js');
 const World = require('./public/world.js');
 const Maker = require('./public/maker.js');
@@ -33,7 +36,7 @@ function mark(name) {
   } catch (e) { return ''; }
 }
 // Enlaces directos a un deporte: es la misma página, que se abre con ese deporte elegido.
-const LINKS = { '/baloncesto': 'Baloncesto', '/futbol': 'Fútbol', '/fútbol': 'Fútbol', '/carreras': 'Carreras de coches', '/coches': 'Carreras de coches' };
+const LINKS = { '/baloncesto': 'Baloncesto', '/futbol': 'Fútbol', '/fútbol': 'Fútbol', '/voleibol': 'Voleibol', '/voley': 'Voleibol', '/carreras': 'Carreras de coches', '/coches': 'Carreras de coches' };
 function home(req, res, sport) {
   let html; try { html = fs.readFileSync(path.join(PUBLIC, 'index.html'), 'utf8'); } catch (e) { res.writeHead(500); res.end('500'); return; }
   html = html.replace(/([\w-]+\.(?:js|css))\?v=[\w-]*/g, (all, name) => { const v = mark(name); return v ? name + '?v=' + v : all; });
@@ -261,16 +264,18 @@ const identity = (c) => (c.user ? 'u:' + c.user : c.gid ? 'g:' + c.gid : '');
 function rulesOf(set) {
   const mode = set.sport === 'crazy' ? Sim.resolveMode(set.crazy) || Sim.resolveMode('random') : '';
   const sport = mode ? Sim.MODES[mode].sport || 'basketball' : set.sport;
-  if (set.sport === 'race' || (Cars.MIXES[set.sport] && Math.random() < 0.5)) return raceRules(set);
+  if (set.sport === 'mix') return rulesOf(Object.assign({}, set, { sport: Sports.any(set.mix) })); // partido suelto: uno de los elegidos
+  if (set.sport === 'race') return raceRules(set);
   if (set.sport === 'court' && set.track) return { sport: 'basketball', mode: '', venue: set.track.venue, track: set.track };
-  return { sport: sport === 'football' || sport === 'mixed_fc' ? 'football' : 'basketball', mode, venue: Sim.resolveVenue(set.venue) };
+  return { sport: ENGINES[sport] ? sport : 'basketball', mode, venue: Sim.resolveVenue(set.venue) };
 }
 // Carrera: circuito, vueltas y tiempo. Lo que quede al azar se decide aquí para que todos vean lo mismo.
 function raceRules(set) {
   const map = Cars.MAPS[set.map] ? set.map : Cars.MAP_IDS[Math.floor(Math.random() * Cars.MAP_IDS.length)];
   return { sport: 'race', mode: '', venue: '', map, laps: LAPS.includes(set.laps) ? set.laps : 3, rain: set.sky === 'rain' || (set.sky !== 'dry' && Math.random() < Cars.MAPS[map].rain) };
 }
-const elimOnly = (sport) => sport === 'mixed' || sport === 'race' || !!Cars.MIXES[sport];
+const elimOnly = (sport) => sport === 'mix' || sport === 'race';
+const PARTY_SPORTS = [...Sports.IDS, 'mix', 'crazy'], squadMax = (sport) => (sport === 'football' ? Football.MAX_PLAYERS : sport === 'volley' ? Volley.MAX_PLAYERS : 0); // partidos por equipos
 const parties = new Map();
 const isFree = (c) => !c.match && !c.spec && !c.away && c.alive && !c.lost;
 const online = (user) => [...conns.values()].filter((o) => o.user === user && o.alive);
@@ -321,7 +326,7 @@ function handle(c, m) {
       if (c.match || c.spec) return c.send({ t: 'error', msg: 'Termina la partida actual primero.' });
       if (c.party && c.party.members.size > 1) return c.send({ t: 'error', msg: 'Estás en un grupo: jugad entre vosotros o sal para buscar rival.' });
       const size = m.size === 4 ? 4 : 2;
-      const sport = m.sport === 'football' || (m.sport === 'race' && size === 2) ? m.sport : 'basketball';
+      const sport = m.sport === 'race' && size !== 2 ? 'basketball' : Sports.of(m.sport);
       leaveQueue(c);
       c.queued = { sport, any: m.any === true && sport !== 'race' }; // quien quiere correr solo se junta con quien quiere correr
       queues.get(size).push(c);
@@ -470,7 +475,9 @@ function handle(c, m) {
       if (m.fmt === 'elim' || m.fmt === 'liga') p.settings.fmt = m.fmt;
       if (m.foot === 'duel' || m.foot === 'teams') p.settings.foot = m.foot;
       if (m.mode === 1 || m.mode === 2) p.settings.mode = m.mode;
-      if (['football', 'basketball', 'mixed', 'crazy', 'race', 'mixed_bc', 'mixed_fc'].includes(m.sport)) p.settings.sport = m.sport;
+      if (Sports.mix(m.mix)) p.settings.mix = Sports.mix(m.mix);
+      if (typeof m.sport === 'string' && Object.prototype.hasOwnProperty.call(Sports.OLD, m.sport)) { p.settings.sport = 'mix'; p.settings.mix = Sports.OLD[m.sport].slice(); } // páginas abiertas desde antes
+      else if (PARTY_SPORTS.includes(m.sport)) p.settings.sport = m.sport;
       if (m.map === 'random' || Cars.MAP_IDS.includes(m.map)) p.settings.map = m.map;
       if (LAPS.includes(m.laps)) p.settings.laps = m.laps;
       if (CUTS.includes(m.cut)) p.settings.cut = m.cut;
@@ -504,7 +511,7 @@ function handle(c, m) {
       const to = p.members.get(m.to | 0);
       if (!to || to === c || !isFree(to)) return c.send({ t: 'error', msg: 'Ese jugador no está disponible.' });
       p.chals.set(to.id, { from: c.id, exp: Date.now() + 20000 });
-      to.send({ t: 'challenge', from: c.id, name: c.name, dur: durOf(p.settings.dur), sport: p.settings.sport, crazy: p.settings.crazy, track: p.settings.sport === 'court' && p.settings.track ? p.settings.track.name : '' });
+      to.send({ t: 'challenge', from: c.id, name: c.name, dur: durOf(p.settings.dur), sport: p.settings.sport, mix: p.settings.sport === 'mix' ? p.settings.mix : undefined, crazy: p.settings.crazy, track: p.settings.sport === 'court' && p.settings.track ? p.settings.track.name : '' });
       c.send({ t: 'toast', msg: 'Reto enviado a ' + to.name + '.' });
       break;
     }
@@ -634,7 +641,7 @@ function matchTeamName(match, side) {
 function startMatch(a, b, o) {
   const conns = Array.isArray(a) ? a : [a, b];
   if (o.sport === 'race') return startRace(conns, o);
-  if (conns.length !== 2 && conns.length !== 4 && !(o.squad && o.sport === 'football' && conns.length % 2 === 0 && conns.length > 1 && conns.length <= Football.MAX_PLAYERS)) throw new RangeError('A match needs two or four players.');
+  if (conns.length !== 2 && conns.length !== 4 && !(o.squad && conns.length % 2 === 0 && conns.length > 1 && conns.length <= squadMax(o.sport))) throw new RangeError('A match needs two or four players.');
   if (conns.some((c) => !c || !c.alive || c.match || c.spec)) throw new Error('All match players must be available.');
   const teamSize = conns.length / 2;
   let info = conns.map((c, i) => ({
@@ -654,19 +661,19 @@ function startMatch(a, b, o) {
     info.filter((player) => player.side === 1).forEach((player) => { player.team = (info[0].team + 1) % Sim.TEAMS.length; });
   }
   info = Sim.separateTeams(info);
-  const sport = o.sport === 'football' ? 'football' : 'basketball';
-  const engine = sport === 'football' ? Football : Sim;
+  const sport = ENGINES[o.sport] ? o.sport : 'basketball';
+  const engine = ENGINES[sport];
   const m = {
     id: nextMatch++, sport, engine, kind: o.kind, label: o.label, dur: o.dur, party: o.party || null, onEnd: o.onEnd || null,
-    mode: o.mode || '', venue: sport === 'football' ? 'arena' : o.venue || 'arena', skips: new Set(), ids: conns.map(identity),
+    mode: o.mode || '', venue: sport !== 'basketball' ? 'arena' : o.venue || 'arena', skips: new Set(), ids: conns.map(identity),
     conns, users: conns.map((c) => c.user), stats: Sim.newTally(conns.length), specs: new Set(), ended: false, endSent: false, rematch: new Set(), teamSize,
     info, at: Date.now(), bots: o.squad ? new Map() : null, // por equipos: si alguien se va, su sitio lo ocupa la CPU
   };
   const intro = conns.length > 4 ? 0 : Sim.introSeconds(conns.length); // con mucha gente no se presenta a cada uno
   m.g = engine.createGame({
     duration: o.dur, mode: m.mode, players: m.info, intro: true, ...(o.track ? { rules: Maker.rules(o.track), world: World.create(Maker.spec(o.track).world) } : {}),
-    // El fútbol añade su cuenta atrás de 3 s a la presentación.
-    countdown: intro ? intro + (sport === 'football' ? 3 : 0) : 5, introSeconds: intro,
+    // El fútbol y el voleibol añaden su cuenta atrás de 3 s a la presentación.
+    countdown: intro ? intro + (sport !== 'basketball' ? 3 : 0) : 5, introSeconds: intro,
   });
   matches.set(m.id, m);
   conns.forEach((c, i) => { c.match = m; c.slot = i; c.away = false; });
@@ -729,7 +736,7 @@ function leaveMatch(c) {
     const side = m.g.players[slot].side;
     if (!m.ended && m.sport === 'race') { m.engine.leave(m.g, slot); c.match = null; c.slot = -1; stopSpectating(c); if (c.party) broadcastParty(c.party); return; } // los demás siguen corriendo
     if (!m.ended && m.bots) {
-      m.bots.set(slot, Football.newAI(2)); m.users[slot] = null; c.match = null; c.slot = -1;
+      m.bots.set(slot, m.engine.newAI(2)); m.users[slot] = null; c.match = null; c.slot = -1;
       if (m.g.players.every((player) => player.side !== side || m.bots.has(player.i))) endMatch(m, 1 - side, true);
       stopSpectating(c); if (c.party) broadcastParty(c.party); return; // los demás siguen jugando
     }
@@ -779,7 +786,7 @@ setInterval(() => {
     acc -= DT; tick++;
     for (const m of matches.values()) {
       if (m.ended) continue;
-      try { if (m.bots) for (const [i, ai] of m.bots) Football.aiStep(m.g, i, ai, DT); m.engine.step(m.g, DT); } catch (e) { close(m, e.stack); continue; }
+      try { if (m.bots) for (const [i, ai] of m.bots) m.engine.aiStep(m.g, i, ai, DT); m.engine.step(m.g, DT); } catch (e) { close(m, e.stack); continue; }
       if (m.g.phase === 'over' && m.g.overT > (m.g.cine ? m.g.cine.d + 0.8 : 2.5)) endMatch(m, m.g.winner, false);
     }
     broadcastSnaps();
@@ -813,7 +820,7 @@ function genCode() {
 }
 
 function createParty(c) {
-  const p = { code: genCode(), host: c.id, members: new Map(), settings: { dur: 60, fmt: 'elim', mode: 1, foot: 'duel', sport: 'basketball', crazy: 'random', venue: 'arena', map: 'random', laps: 3, sky: 'random', cut: 'half', open: false }, t: null, chals: new Map(), asks: new Map(), timers: [], looks: 0, dirty: null, tick: '' };
+  const p = { code: genCode(), host: c.id, members: new Map(), settings: { dur: 60, fmt: 'elim', mode: 1, foot: 'duel', sport: 'basketball', mix: Sports.IDS.slice(), crazy: 'random', venue: 'arena', map: 'random', laps: 3, sky: 'random', cut: 'half', open: false }, t: null, chals: new Map(), asks: new Map(), timers: [], looks: 0, dirty: null, tick: '' };
   p.members.set(c.id, c); c.party = p;
   parties.set(p.code, p);
   broadcastParty(p);
@@ -924,15 +931,15 @@ function pairUp(list) {
   return res;
 }
 
-// Fútbol por equipos: un solo partido con todos; pasa el equipo que gana. Hace falta ser pares y al menos 4.
+// Fútbol o voleibol por equipos: un solo partido con todos; pasa el equipo que gana. Hace falta ser pares, al menos 4 y que quepan.
 function squadSlot(list) {
   const mixed = shuffle(list.slice()), half = mixed.length / 2;
   return { team: 1, ids: mixed, ga: mixed.slice(0, half), gb: mixed.slice(half), won: null, through: null, a: null, b: null, w: null, sc: null, mid: null };
 }
 function roundOf(t, idx, list) {
-  const step = t.plan && t.plan[idx], sport = step ? step.s : t.sport === 'mixed' ? Football.tournamentRoundSport(idx, t.totalRounds) : t.sport;
+  const step = t.plan && t.plan[idx], sport = step ? step.s : t.sport;
   if (sport === 'race') return raceSlot(step, list);
-  return sport === 'football' && t.foot === 'teams' && list.length >= 4 && list.length % 2 === 0 ? [squadSlot(list)] : pairUp(list);
+  return t.foot === 'teams' && list.length >= 4 && list.length % 2 === 0 && list.length * t.mode <= squadMax(sport) ? [squadSlot(list)] : pairUp(list);
 }
 const raceSlot = (step, list) => [{ race: 1, ids: list, q: Math.min(step.q, list.length), a: null, b: null, w: null, sc: null, order: null, mid: null }];
 
@@ -941,8 +948,8 @@ function startTourney(p) {
   const mode = p.settings.mode === 2 ? 2 : 1;
   const entries = [];
   const teams = {};
-  const selectedSport = ['football', 'basketball', 'mixed', 'crazy', 'court', 'race', 'mixed_bc', 'mixed_fc'].includes(p.settings.sport) ? p.settings.sport : 'basketball';
-  const t = { fmt: elimOnly(selectedSport) ? 'elim' : p.settings.fmt, mode, foot: p.settings.foot, sport: selectedSport, teams, status: 'running', names: {}, rounds: [], round: -1, champion: null, dur: durOf(p.settings.dur), table: null, nextAt: 0, totalRounds: 0, roundSports: [] };
+  const selectedSport = [...PARTY_SPORTS, 'court'].includes(p.settings.sport) ? p.settings.sport : 'basketball', mix = p.settings.mix;
+  const t = { fmt: elimOnly(selectedSport) ? 'elim' : p.settings.fmt, mode, foot: p.settings.foot, sport: selectedSport, mix, teams, status: 'running', names: {}, rounds: [], round: -1, champion: null, dur: durOf(p.settings.dur), table: null, nextAt: 0, totalRounds: 0, roundSports: [] };
   if (mode === 2) {
     for (let i = 0; i + 1 < members.length; i += 2) {
       const id = entries.length;
@@ -954,7 +961,11 @@ function startTourney(p) {
   } else {
     for (const member of members) { t.names[member.id] = member.name; entries.push(member.id); }
   }
-  if (t.sport === 'race' || Cars.MIXES[t.sport]) { t.plan = Cars.plan(entries.length, t.sport, p.settings.cut); }
+  if (t.sport === 'race' || t.sport === 'mix') {
+    t.plan = Cars.plan(entries.length, t.sport === 'mix' ? mix : 'race', p.settings.cut);
+    // Con pocas personas no da tiempo a jugar a todo: el próximo torneo empieza por los que se han quedado fuera.
+    if (t.sport === 'mix') { const seen = t.plan.map((r) => r.s); p.settings.mix = [...mix.filter((s) => !seen.includes(s)), ...mix.filter((s) => seen.includes(s))]; }
+  }
   else if (t.fmt !== 'elim') {
     t.table = {};
     for (const id of entries) t.table[id] = { id, name: t.names[id], pj: 0, pg: 0, pp: 0, pf: 0, pc: 0, pts: 0 };
@@ -965,9 +976,9 @@ function startTourney(p) {
   p.settings.fmt = t.fmt;
   p.t = t;
   t.rules = { sport: selectedSport, crazy: p.settings.crazy, venue: p.settings.venue, track: p.settings.track, map: p.settings.map, laps: p.settings.laps, sky: p.settings.sky };
-  if (t.plan) sys(p, '¡Empieza el torneo ' + (t.sport === 'race' ? 'de carreras' : t.sport === 'mixed_bc' ? 'mixto de baloncesto y carreras' : 'mixto de fútbol y carreras') + '! (' + (t.plan.length === 1 ? 'una sola carrera' : t.plan.length + ' rondas') + ')');
-  const sportLabel = t.sport === 'court' ? 'en la pista «' + p.settings.track.name + '»' : t.sport === 'crazy' ? 'de modos locos' : t.sport === 'mixed' ? 'mixto (rondas alternas y final de baloncesto)' : (t.sport === 'football' ? 'fútbol' : 'baloncesto');
-  if (!t.plan) sys(p, '¡Empieza el torneo ' + (t.sport === 'crazy' || t.sport === 'mixed' || t.sport === 'court' ? '' : 'de ') + sportLabel + ' ' + (t.foot === 'teams' && t.rounds[0][0].team ? 'por equipos' : mode === 2 ? '2v2' : '1v1') + '! (' + (t.fmt === 'elim' ? 'eliminatoria' : 'liga') + ')');
+  if (t.plan) sys(p, '¡Empieza el torneo ' + (t.sport === 'race' ? 'de carreras' : 'mixto de ' + Sports.names(mix)) + '! (' + (t.plan.length === 1 ? (t.sport === 'race' ? 'una sola carrera' : 'una sola ronda') : t.plan.length + ' rondas') + ')');
+  const sportLabel = t.sport === 'court' ? 'en la pista «' + p.settings.track.name + '»' : t.sport === 'crazy' ? 'de modos locos' : Sports.LIST[Sports.of(t.sport)].low;
+  if (!t.plan) sys(p, '¡Empieza el torneo ' + (t.sport === 'crazy' || t.sport === 'court' ? '' : 'de ') + sportLabel + ' ' + (t.foot === 'teams' && t.rounds[0][0].team ? 'por equipos' : mode === 2 ? '2v2' : '1v1') + '! (' + (t.fmt === 'elim' ? 'eliminatoria' : 'liga') + ')');
   runRound(p, 0);
 }
 
@@ -1005,11 +1016,11 @@ function runRound(p, idx) {
   }
   const slots = t.rounds[idx];
   // En los torneos locos, todos los partidos de una ronda comparten modo.
-  const rules = t.plan ? (t.plan[idx].s === 'race' ? raceRules(t.rules) : rulesOf({ sport: t.plan[idx].s, venue: t.rules.venue })) : rulesOf(t.sport === 'mixed' ? { sport: Football.tournamentRoundSport(idx, t.totalRounds), venue: t.rules.venue } : t.rules), roundSport = rules.sport;
+  const rules = t.plan ? (t.plan[idx].s === 'race' ? raceRules(t.rules) : rulesOf({ sport: t.plan[idx].s, venue: t.rules.venue })) : rulesOf(t.rules), roundSport = rules.sport;
   t.roundSports[idx] = roundSport;
   if (roundSport === 'race') return raceRound(p, idx, rules);
   if (slots[0].team) return squadRound(p, idx, rules);
-  const sportLabel = rules.mode ? Sim.MODES[rules.mode].icon + ' ' + Sim.MODES[rules.mode].name : roundSport === 'football' ? '⚽ fútbol' : '🏀 baloncesto';
+  const sportLabel = rules.mode ? Sim.MODES[rules.mode].icon + ' ' + Sim.MODES[rules.mode].name : Sports.LIST[roundSport].icon + ' ' + Sports.LIST[roundSport].low;
   sys(p, (t.fmt === 'elim' ? 'Ronda ' : 'Jornada ') + (idx + 1) + ' · ' + sportLabel + ' (' + slots.filter((s) => s.b != null).length + ' partidos)');
   for (const slot of slots) {
     if (slot.b == null) { slot.w = slot.a; continue; }
@@ -1023,7 +1034,7 @@ function runRound(p, idx) {
     }
     const m = startMatch([...sideA, ...sideB], null, {
       kind: 'tourney', party: p, dur: t.dur, sport: roundSport, mode: rules.mode, venue: rules.venue, track: rules.track,
-      label: (t.fmt === 'elim' ? 'Ronda ' : 'Jornada ') + (idx + 1) + ' · ' + (rules.mode ? Sim.MODES[rules.mode].name : roundSport === 'football' ? 'Fútbol' : 'Baloncesto'),
+      label: (t.fmt === 'elim' ? 'Ronda ' : 'Jornada ') + (idx + 1) + ' · ' + (rules.mode ? Sim.MODES[rules.mode].name : Sports.LIST[roundSport].name),
       onEnd: (winSlot, sc) => { recordResult(p, t, slot, winSlot, sc); roundCheck(p, idx); },
     });
     slot.mid = m.id;
@@ -1031,13 +1042,13 @@ function runRound(p, idx) {
   roundCheck(p, idx);
 }
 
-// Ronda de fútbol por equipos: quien abandona a mitad no pasa, aunque su equipo gane.
+// Ronda por equipos: quien abandona a mitad no pasa, aunque su equipo gane.
 function squadRound(p, idx, rules) {
   const t = p.t, slot = t.rounds[idx][0], owner = [], seats = (list) => list.flatMap((id) => tournamentPlayers(p, t, id).map((c) => { owner.push(id); stopSpectating(c); leaveQueue(c); return c; }));
   const conns = [...seats(slot.ga), ...seats(slot.gb)], half = conns.length / 2;
-  sys(p, 'Ronda ' + (idx + 1) + ' · ⚽ fútbol por equipos: ' + half + ' contra ' + half + '. Pasa el equipo que gane.');
+  const { icon, low, name } = Sports.LIST[rules.sport]; sys(p, 'Ronda ' + (idx + 1) + ' · ' + icon + ' ' + low + ' por equipos: ' + half + ' contra ' + half + '. Pasa el equipo que gane.');
   const m = startMatch(conns, null, {
-    kind: 'tourney', squad: true, party: p, dur: t.dur, sport: 'football', mode: rules.mode, venue: rules.venue, label: 'Ronda ' + (idx + 1) + ' · Fútbol por equipos',
+    kind: 'tourney', squad: true, party: p, dur: t.dur, sport: rules.sport, mode: rules.mode, venue: rules.venue, label: 'Ronda ' + (idx + 1) + ' · ' + name + ' por equipos',
     onEnd: (side, sc, mt) => {
       const won = side ? slot.gb : slot.ga, stay = won.filter((id) => owner.some((o, i) => o === id && !mt.bots.has(i)));
       slot.won = side; slot.through = stay.length ? stay : won; slot.w = slot.through[0]; slot.sc = sc; slot.mid = null; roundCheck(p, idx);

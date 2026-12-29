@@ -681,7 +681,7 @@
       if (RR && RR.drawPlayer) RR.drawPlayer(ctx, sprite, pinfo, tNow, { noTag: true, football: true, pose: RR.poseOf(e.kind === 'keeper' ? 'k' + e.side : e.i), mood: s.ph === 'over' && e.kind === 'player' && s.w != null ? (s.w === e.p.side ? 'joy' : 'sad') : '' });
       else { ctx.fillStyle = '#fff'; ctx.fillRect(-10, FLOOR_Y - 90, 20, 90); }
       ctx.restore();
-      if (e.kind === 'player' && (!named || named.has(e.i))) {
+      if (e.kind === 'player' && !view.clean && (!named || named.has(e.i))) {
         const nm = String(pinfo.name || ('J' + (e.i + 1))).replace(/\s*\(CPU\)/, '').slice(0, 12), ty = o.y - 112 * k;
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '800 ' + Math.max(9, Math.round(11 * o.sc)) + 'px Arial';
         const look = pinfo.customization || {};
@@ -743,6 +743,7 @@
     if (typeof window !== 'undefined' && window.Xmas && window.Xmas.active()) window.Xmas.snow(ctx, tNow, VW, VH, 90, 0.8);
     if (RR) RR.fx.dust.length = 0;
     (s.p || []).forEach((p, i) => { const o = screenPos[i]; if (o && RR) RR.drawEmote(ctx, i, o.x, o.y - 128 * o.sc * body, 0.5 + 0.5 * body); });
+    if (view.clean) return; // solo la jugada, para los vídeos del anuncio
     if (view.replay) { RR.replayTag(ctx, tNow); return; }
     // Mismo marcador que el baloncesto.
     if (RR) { const hs = { p: s.p, sc: s.sc || [0, 0], t: Number.isFinite(s.tm) ? s.tm : 0, tr: !Number.isFinite(s.tm), ot: s.overtime, ph: s.ph }; RR.drawTension(ctx, hs); RR.drawHUD(ctx, hs, info, { football: true, t: tNow, you: view.you }); RR.viewIn(ctx); }
@@ -765,10 +766,5 @@
   }
   const FLOOR_Y = 470;
 
-  function tournamentRoundSport(roundIndex, totalRounds) {
-    if (roundIndex >= totalRounds - 1) return 'basketball';
-    return (totalRounds - 2 - roundIndex) % 2 === 0 ? 'football' : 'basketball';
-  }
-
-  return { W, H, DT, createGame, step, snapshot, setInput, newAI, aiStep, skipIntro, drawScene, tournamentRoundSport, MAX_PLAYERS };
+  return { W, H, DT, createGame, step, snapshot, setInput, newAI, aiStep, skipIntro, drawScene, MAX_PLAYERS };
 });

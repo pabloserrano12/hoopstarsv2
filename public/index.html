@@ -67,14 +67,15 @@
           <small class="lb-turn">Arrastra para girar · Toca para ver la ficha</small>
           <div class="lb-bottom">
             <button type="button" class="lb-pass" data-menu-page="pass"><i class="lb-gifts hidden" id="lbGifts"></i><b>HOOP PASS</b><i class="lb-xp"><u></u></i><small id="lbSeason"></small></button>
-            <div class="lb-modebox"><div class="sport-pick" id="sportPick" role="group" aria-label="Deporte"><button type="button" data-act="sport-pick" data-sport="basketball" aria-label="Baloncesto">🏀</button><button type="button" data-act="sport-pick" data-sport="football" aria-label="Fútbol">⚽</button><button type="button" data-act="sport-pick" data-sport="race" aria-label="Carreras de coches">🏎️</button></div><button type="button" class="lb-mode" data-menu-page="modes"><small>MODO DE JUEGO</small><b id="lbMode">Partido online</b></button></div>
+            <div class="lb-modebox"><div class="sport-pick" id="sportPick" role="group" aria-label="Deporte"><button type="button" data-act="sport-pick" data-sport="basketball" aria-label="Baloncesto">🏀</button><button type="button" data-act="sport-pick" data-sport="football" aria-label="Fútbol">⚽</button><button type="button" data-act="sport-pick" data-sport="volley" aria-label="Voleibol">🏐</button><button type="button" data-act="sport-pick" data-sport="race" aria-label="Carreras de coches">🏎️</button></div><button type="button" class="lb-mode" data-menu-page="modes"><small>MODO DE JUEGO</small><b id="lbMode">Partido online</b></button></div>
             <button class="hero-play" type="button" data-act="quick-match"><span id="playWord">JUGAR</span><small id="playSub">Contra otra persona conectada</small></button>
           </div>
         </div>
         <section class="menu-subpage hidden" data-menu-subsection="local">
           <div class="page-heading"><span>PARTIDAS LOCALES</span><h2>Configura tu partido</h2><p>Elige las reglas y empieza a jugar contra la CPU.</p></div>
           <div class="local-settings-list">
-            <div class="local-setting-row"><span class="local-setting-label">DEPORTE</span><div class="local-picker" data-local-picker="sport"><button class="local-arrow" type="button" data-local-cycle="localSport" data-direction="-1" aria-label="Anterior">◀</button><span class="local-picker-value" id="localSportValue" aria-live="polite">🏀 Baloncesto</span><button class="local-arrow" type="button" data-local-cycle="localSport" data-direction="1" aria-label="Siguiente">▶</button><select class="local-picker-source" id="localSport" tabindex="-1" aria-hidden="true"><option value="basketball">🏀 Baloncesto</option><option value="football">⚽ Fútbol</option><option value="race">🏎️ Carreras</option><option value="mixed">🔀 Baloncesto y fútbol</option><option value="mixed_bc">🔀 Baloncesto y carreras</option><option value="mixed_fc">🔀 Fútbol y carreras</option><option value="crazy">🤪 Modos locos</option></select></div></div>
+            <div class="local-setting-row"><span class="local-setting-label">DEPORTE</span><div class="local-picker" data-local-picker="sport"><button class="local-arrow" type="button" data-local-cycle="localSport" data-direction="-1" aria-label="Anterior">◀</button><span class="local-picker-value" id="localSportValue" aria-live="polite">🏀 Baloncesto</span><button class="local-arrow" type="button" data-local-cycle="localSport" data-direction="1" aria-label="Siguiente">▶</button><select class="local-picker-source" id="localSport" tabindex="-1" aria-hidden="true"><option value="basketball">🏀 Baloncesto</option><option value="football">⚽ Fútbol</option><option value="volley">🏐 Voleibol</option><option value="race">🏎️ Carreras</option><option value="mix">🔀 Varios deportes</option><option value="crazy">🤪 Modos locos</option></select></div></div>
+            <div class="local-setting-row hidden" id="localMixRow"><span class="local-setting-label">QUÉ DEPORTES</span><div class="sport-mix" id="localMix" role="group" aria-label="Deportes elegidos"></div></div>
             <div class="local-setting-row hidden" id="localCrazyRow"><span class="local-setting-label">MODO LOCO</span><div class="local-picker"><button class="local-arrow" type="button" data-local-cycle="localCrazy" data-direction="-1" aria-label="Anterior">◀</button><span class="local-picker-value" id="localCrazyValue" aria-live="polite">🎲 Sorpresa</span><button class="local-arrow" type="button" data-local-cycle="localCrazy" data-direction="1" aria-label="Siguiente">▶</button><select class="local-picker-source" id="localCrazy" tabindex="-1" aria-hidden="true"></select></div></div>
             <div class="local-setting-row"><span class="local-setting-label">MODO</span><div class="local-picker" data-local-picker="mode"><button class="local-arrow" type="button" data-local-cycle="localMode" data-direction="-1" aria-label="Anterior">◀</button><span class="local-picker-value" id="localModeValue" aria-live="polite">Partida vs CPU</span><button class="local-arrow" type="button" data-local-cycle="localMode" data-direction="1" aria-label="Siguiente">▶</button><select class="local-picker-source" id="localMode" tabindex="-1" aria-hidden="true"><option value="quick">Partida vs CPU</option><option value="tourney">Torneo vs CPU</option></select></div></div>
             <div class="local-setting-row"><span class="local-setting-label">DIFICULTAD CPU</span><div class="local-picker" data-local-picker="diff"><button class="local-arrow" type="button" data-local-cycle="localDiff" data-direction="-1" aria-label="Anterior">◀</button><span class="local-picker-value" id="localDiffValue" aria-live="polite">Normal</span><button class="local-arrow" type="button" data-local-cycle="localDiff" data-direction="1" aria-label="Siguiente">▶</button><select class="local-picker-source" id="localDiff" tabindex="-1" aria-hidden="true"><option value="1">Fácil</option><option value="2" selected>Normal</option><option value="3">Difícil</option></select></div></div>
@@ -120,8 +121,9 @@
       <div class="card">
         <h3>Ajustes de los partidos</h3>
         <label class="setrow">Deporte
-          <select id="pSport"><option value="basketball">🏀 Baloncesto</option><option value="football">⚽ Fútbol</option><option value="race">🏎️ Carreras</option><option value="mixed">🔀 Baloncesto y fútbol</option><option value="mixed_bc">🔀 Baloncesto y carreras</option><option value="mixed_fc">🔀 Fútbol y carreras</option><option value="crazy">🤪 Modos locos</option><option value="court">🛠️ Pista creada</option></select>
+          <select id="pSport"><option value="basketball">🏀 Baloncesto</option><option value="football">⚽ Fútbol</option><option value="volley">🏐 Voleibol</option><option value="race">🏎️ Carreras</option><option value="mix">🔀 Varios deportes</option><option value="crazy">🤪 Modos locos</option><option value="court">🛠️ Pista creada</option></select>
         </label>
+        <div class="hidden" id="pMixRow"><span class="mix-title">Marca los deportes que queréis jugar</span><div class="sport-mix" id="pMix" role="group" aria-label="Deportes elegidos"></div></div>
         <label class="setrow hidden" id="pCrazyRow">Modo loco<select id="pCrazy"></select></label>
         <label class="setrow hidden" id="pTrackRow">Pista<select id="pTrack"></select></label>
         <label class="setrow hidden">Pasan de cada carrera<select id="pCut"><option value="half">La mitad</option><option value="0">Una sola carrera, todos a la vez</option><option value="2">Los 2 primeros</option><option value="4">Los 4 primeros</option><option value="8">Los 8 primeros</option><option value="16">Los 16 primeros</option></select></label>
@@ -139,7 +141,7 @@
         <label class="setrow">Modo
           <select id="pMode"><option value="1">1v1</option><option value="2">2v2</option></select>
         </label>
-        <label class="setrow hidden">Rondas de fútbol
+        <label class="setrow hidden"><span id="pFootName">Rondas de fútbol</span>
           <select id="pFoot"><option value="duel">Unos contra unos</option><option value="teams">Dos equipos</option></select>
         </label>
         <p class="hint" id="pFootHint"></p>
@@ -243,6 +245,10 @@
         <button data-k="c" class="big hot football-only"><span class="ti"></span><small>CHUTAR</small></button>
         <button data-k="pass" class="big football-only"><span class="ti"></span><small>PASAR</small></button>
         <button data-k="z" class="big sup football-only"><span class="ti"></span><small>SUPER</small></button>
+        <button data-k="z" class="big sup volley-only"><span class="ti"></span><small>SUPER</small></button>
+        <button data-k="x" class="big volley-only"><span class="ti"></span><small>COLOCAR</small></button>
+        <button data-k="u" class="big volley-only"><span class="ti"></span><small>SALTAR</small></button>
+        <button data-k="c" class="big hot volley-only"><span class="ti"></span><small>REMATAR</small></button>
       </div>
     </div>
   </div>
@@ -256,6 +262,15 @@
       <span><kbd>V</kbd> Pasar</span>
       <span><kbd>Z</kbd> SUPER · gol seguro</span>
       <span><kbd>W</kbd> <kbd>S</kbd> Portero</span>
+    </div>
+    <div id="volleyControls" class="game-controls-set hidden">
+      <b>🏐 VOLEIBOL</b>
+      <span><kbd>← →</kbd> Mover</span>
+      <span><kbd>C</kbd> Rematar o sacar</span>
+      <span><kbd>X</kbd> Colocar</span>
+      <span><kbd>↑</kbd> Saltar / bloquear</span>
+      <span><kbd>Z</kbd> SUPER</span>
+      <span><kbd>2× ← / →</kbd> Tirarse</span>
     </div>
     <div id="basketballControls" class="game-controls-set">
       <b>🏀 BALONCESTO</b>
@@ -293,9 +308,11 @@
 <div id="modal" class="hidden"></div>
 <div id="toast" class="hidden"></div>
 
+<script src="sports.js?v=1"></script>
 <script src="sim.js?v=coches-1"></script>
 <script src="cars.js?v=1"></script>
 <script src="football.js?v=sala-2"></script>
+<script src="volley.js?v=1"></script>
 <script src="pass.js?v=temporadas-2"></script>
 <script src="career.js?v=1"></script>
 <script src="soundfx.js?v=1"></script>
@@ -331,6 +348,7 @@
 <script src="maker-ui.js?v=3"></script>
 <script src="club-ui.js?v=3"></script>
 <script src="intro.js?v=2"></script>
+<script src="ad-live.js?v=1"></script>
 <script src="plus-ad.js?v=1"></script>
 <script src="lineup.js?v=2"></script>
 <script src="venue.js?v=carreras-1"></script>

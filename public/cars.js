@@ -156,14 +156,16 @@
   };
 
   // ------------------------------------------------------------------ torneos con carreras: qué se juega en cada ronda y cuántos pasan
-  const MIXES = { mixed_bc: 'basketball', mixed_fc: 'football' };
   const passes = (n, cut) => clamp(+cut > 0 && +cut < n ? +cut : ceil(n / 2), 2, max(2, n - 1));
+  // `sport`: 'race' o la lista de deportes elegidos, en el orden en que se van a jugar.
   function plan(n, sport, cut) {
-    if (sport === 'race') { const out = []; if (String(cut) === '0') return [{ s: 'race', n, q: 1 }]; for (let left = n; ;) { const q = passes(left, cut); if (left <= 4 || left <= +cut) { out.push({ s: 'race', n: left, q: 1 }); return out; } out.push({ s: 'race', n: left, q }); left = q; } }
-    const duel = MIXES[sport], build = (race) => { const out = []; for (let left = n; left > 1; race = !race) { if (left > 2 && race) { const q = passes(left, cut); out.push({ s: 'race', n: left, q }); left = q; } else { out.push({ s: duel, n: left, q: ceil(left / 2) }); left = ceil(left / 2); } } return out; };
-    const good = (p) => p.every((r, i) => !i || r.s !== p[i - 1].s), a = build(true), b = build(false); return good(a) || !good(b) || !b.some((r) => r.s === 'race') ? a : b;
+    if (!Array.isArray(sport)) { const out = []; if (String(cut) === '0') return [{ s: 'race', n, q: 1 }]; for (let left = n; ;) { const q = passes(left, cut); if (left <= 4 || left <= +cut) { out.push({ s: 'race', n: left, q: 1 }); return out; } out.push({ s: 'race', n: left, q }); left = q; } }
+    // Se van turnando. Una carrera de dos no tiene gracia: con dos, siempre un duelo.
+    const duels = sport.filter((s) => s !== 'race'), cars = duels.length < sport.length;
+    const build = (race) => { const out = []; let k = 0; for (let left = n; left > 1;) { if (race && left > 2) { const q = passes(left, cut); out.push({ s: 'race', n: left, q }); left = q; race = false; } else { out.push({ s: duels[k % duels.length], n: left, q: ceil(left / 2) }); left = ceil(left / 2); k++; race = cars && k % duels.length === 0; } } return out; };
+    const worth = (p) => new Set(p.map((r) => r.s)).size * 10 - p.filter((r, i) => i && r.s === p[i - 1].s).length + (p.some((r) => r.s === 'race') ? 5 : 0), a = build(cars), b = build(false); return worth(b) > worth(a) ? b : a;
   }
   const clock = (t) => { if (!t) return '—'; const m = floor(t / 60), s = t - m * 60; return m + ':' + (s < 10 ? '0' : '') + s.toFixed(2).replace('.', ','); };
 
-  return { DT, MAPS, MAP_IDS, MAX, SHOULDER, VMAX, VNITRO, HALF, LONG, COUNT, track, locate, at, newCar, drive, settle, bump, speed, respawn, newBot, think, create, step, finish, order, lapOf, passLine, slips, checkLap, Host, MIXES, plan, clock, rng, clamp, wrapA };
+  return { DT, MAPS, MAP_IDS, MAX, SHOULDER, VMAX, VNITRO, HALF, LONG, COUNT, track, locate, at, newCar, drive, settle, bump, speed, respawn, newBot, think, create, step, finish, order, lapOf, passLine, slips, checkLap, Host, plan, clock, rng, clamp, wrapA };
 });

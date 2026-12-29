@@ -69,8 +69,8 @@ test('los bots acaban la carrera en todos los circuitos, con y sin lluvia, y con
 
 test('las rondas clasifican a la mitad o a los que se elija, y nunca se repite deporte en los mixtos', () => {
   const s = (n, sport, cut) => Cars.plan(n, sport, cut).map((r) => r.s[0] + r.n).join(' ');
-  assert.equal(s(32, 'race', '0'), 'r32'); assert.equal(s(32, 'race', 'half'), 'r32 r16 r8 r4'); assert.equal(s(32, 'mixed_bc', '8'), 'r32 b8 r4 b2');
-  for (const mix of ['mixed_bc', 'mixed_fc']) for (const cut of ['half', '2', '4', '8', '16']) for (let n = 3; n <= 32; n++) {
+  assert.equal(s(32, 'race', '0'), 'r32'); assert.equal(s(32, 'race', 'half'), 'r32 r16 r8 r4'); assert.equal(s(32, ['race', 'basketball'], '8'), 'r32 b8 r4 b2');
+  for (const mix of [['race', 'basketball'], ['race', 'football']]) for (const cut of ['half', '2', '4', '8', '16']) for (let n = 3; n <= 32; n++) {
     const p = Cars.plan(n, mix, cut), tag = mix + ' ' + n + ' ' + cut; assert.ok(p.some((r) => r.s === 'race'), tag); assert.equal(p[p.length - 1].q, 1, tag);
     p.forEach((r, i) => { if (i) { assert.equal(r.n, p[i - 1].q, tag); } assert.ok(r.q < r.n, tag); });
   }
@@ -109,7 +109,7 @@ test('buscar rival en carreras no junta con quien busca baloncesto', async (t) =
 
 test('torneo mixto de verdad: carrera de cuatro, pasan los dos primeros y juegan la final a baloncesto', { timeout: 90000 }, async (t) => {
   const all = await group(await server(t), 4), [a] = all;
-  a.send({ t: 'party_set', sport: 'mixed_bc', map: 'city', laps: 1, cut: 'half', sky: 'dry' }); await a.wait((m) => m.t === 'party' && m.settings.sport === 'mixed_bc' && m.settings.laps === 1); a.send({ t: 'party_tourney' });
+  a.send({ t: 'party_set', sport: 'mixed_bc', map: 'city', laps: 1, cut: 'half', sky: 'dry' }); await a.wait((m) => m.t === 'party' && m.settings.sport === 'mix' && m.settings.mix.includes('race') && m.settings.laps === 1); a.send({ t: 'party_tourney' });
   const st = await Promise.all(all.map((x) => x.wait((m) => m.t === 'match_start', 15000))); assert.ok(st.every((m) => m.sport === 'race' && m.players.length === 4 && m.pass === 2));
   const timers = all.map((x, i) => driver(x, st[i], [78, 69, 84, 61][i])); t.after(() => timers.forEach(clearInterval));
   const finals = [all[0], all[2]].map((x) => x.wait((m) => m.t === 'match_start' && m.sport === 'basketball', 85000)), end = await a.wait((m) => m.t === 'match_end', 80000); timers.forEach(clearInterval);

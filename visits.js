@@ -3,6 +3,7 @@
 // No se guarda la IP; del código secreto del dispositivo solo queda una huella.
 const crypto = require('crypto');
 const Sim = require('./public/sim.js');
+const Sports = require('./public/sports.js');
 
 const KINDS = ['online', 'party', 'career', 'league', 'boss', 'club', 'court', 'tourney', 'cpu', 'training'], PEOPLE_MAX = 5000;
 const LOG_MAX = 300, KEEP = 400 * 86400, LOG_TTL = 90 * 86400, GRACE = 60000;
@@ -119,7 +120,7 @@ function createVisits({ store, dayOf, allow, grace = GRACE }) {
     const kind = KINDS.includes(m.k) ? m.k : 'cpu', v = c.visit, jobs = [bump(v, 'k:' + kind)];
     if (kind !== 'training') {
       v.matches++;
-      jobs.push(bump(v, 'matches'), bump(v, 'g:' + (m.g === 'football' || m.g === 'race' ? m.g : 'basketball')));
+      jobs.push(bump(v, 'matches'), bump(v, 'g:' + Sports.of(m.g)));
       if (typeof m.x === 'string' && Object.prototype.hasOwnProperty.call(Sim.MODES, m.x)) jobs.push(bump(v, 'x:' + m.x));
     }
     Promise.all(jobs).catch(oops);

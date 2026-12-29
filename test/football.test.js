@@ -220,18 +220,6 @@ test('C shoots a normal football shot while Z SUPER guarantees a goal', () => {
   assert.ok(['scored', 'over'].includes(otherSide.phase));
 });
 
-test('mixed tournament rounds alternate and always finish with basketball', () => {
-  assert.deepEqual(
-    [0, 1, 2].map((round) => Football.tournamentRoundSport(round, 3)),
-    ['basketball', 'football', 'basketball']
-  );
-  assert.deepEqual(
-    [0, 1].map((round) => Football.tournamentRoundSport(round, 2)),
-    ['football', 'basketball']
-  );
-  assert.equal(Football.tournamentRoundSport(0, 1), 'basketball');
-});
-
 test('partidos por equipos: de 6 a 32 jugadores colocados sin pisarse, con goles y final', () => {
   for (const n of [6, 8, 14, 32]) {
     const game = Football.createGame({ countdown: 0, duration: 40, players: Array.from({ length: n }, (_, i) => ({ name: 'J' + i, team: i < n / 2 ? 0 : 1 })) }), ais = game.players.map(() => Football.newAI(3));

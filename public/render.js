@@ -999,9 +999,9 @@
   // una de sus franjas: el público se sigue moviendo y dibujarlo cuesta la cuarta parte.
   const STRIPS = 4;
   let court = null;
-  function courtLayer(ctx, t, info, venue, mode) {
+  function courtLayer(ctx, t, info, venue, mode) { // `view.hd`: más detalle, para cuando la cámara se acerca
     makeCrowd(info);
-    const need = bounds(), k = view.s * view.px, key = [crowdSignature, venue, mode, k, view.pad, view.right, window.Xmas && window.Xmas.active()].join('/');
+    const need = bounds(), k = view.s * view.px * (view.hd || 1), key = [crowdSignature, venue, mode, k, view.pad, view.right, window.Xmas && window.Xmas.active()].join('/');
     if (!court || court.key !== key || need.X0 < court.b.X0 || need.X1 > court.b.X1 || need.Y0 < court.b.Y0 || need.Y1 > court.b.Y1) {
       const room = view.portrait ? 260 : 0, b = { X0: need.X0 - room, X1: need.X1 + room, Y0: need.Y0, Y1: need.Y1 };
       const c = (court && court.c) || document.createElement('canvas');
@@ -1248,6 +1248,7 @@
     }
     else if (opt.cine) { a1 = opt.cine.a1; a2 = -opt.cine.a1; }
     else if (opt.apose) { a1 = 0.3; a2 = -0.3; }
+    else if (opt.legs) { a1 = opt.legs[0]; a2 = opt.legs[1]; }
     else if (moving) { a1 = Math.sin(ph) * runAmp; a2 = -a1; } else if (opt.guard) { a1 = 0.5; a2 = -0.42; } else { a1 = 0.08; a2 = -0.08; }
     if (pose && !opt.cine && !p.ss && !moving) { const q = 1 - Math.exp(-frameDt * 18); pose.a1 = pose.a1 == null ? a1 : pose.a1 + (a1 - pose.a1) * q; pose.a2 = pose.a2 == null ? a2 : pose.a2 + (a2 - pose.a2) * q; a1 = pose.a1; a2 = pose.a2; } else if (pose) { pose.a1 = a1; pose.a2 = a2; }
     // Al correr, la pierna que avanza se dobla y levanta el pie.
@@ -1316,6 +1317,7 @@
       bounce = { x: 25 + pace * 5, y: -9 - (top - 9) * (1 - Math.pow(1 - high, 1.6)), top };
     }
     if (opt.cine) { nh = opt.cine.nh; fh = opt.cine.fh; }
+    else if (opt.hands) { nh = opt.hands[0]; fh = opt.hands[1]; }
     else if (opt.apose) { nh = [27, -40]; fh = [-27, -40]; }
     else if (p.ss && p.ss.k === 'nico') {
       const push = p.ss.ph === 'elbow-push' ? Math.min(1, p.ss.t / 0.24) : 0.25;
@@ -1820,7 +1822,7 @@
       ctx.textAlign = side ? 'right' : 'left'; ctx.fillStyle = '#fff'; ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 3;
       const tx = side ? x + pw - 24 : x + 22;
       ctx.font = 'italic 800 21px ' + HF; ctx.fillText(nm.toUpperCase(), tx, py + 23, pw - 50);
-      ctx.font = '700 12px ' + HF; ctx.fillStyle = 'rgba(255,255,255,.82)'; ctx.fillText(opt.football ? 'FÚTBOL' : String(tm.name).toUpperCase(), tx, py + 38, pw - 50);
+      ctx.font = '700 12px ' + HF; ctx.fillStyle = 'rgba(255,255,255,.82)'; ctx.fillText(opt.football ? 'FÚTBOL' : opt.sport ? opt.sport : String(tm.name).toUpperCase(), tx, py + 38, pw - 50);
       ctx.shadowBlur = 0;
       // barra de supertirada bajo la placa
       const mine = info.length > 4 && opt.you >= 0 && (opt.you >= second ? 1 : 0) === side ? opt.you : side * second, m = (s.p[mine] || {}).m || 0, full = m >= 100, bw = compact ? 160 : 180, bx = compact ? (side ? HW - bw - 26 : 26) : (side ? HW - 206 : 74), fw = Math.max(0, (bw - 6) * Math.min(1, m / 100));
@@ -1849,7 +1851,7 @@
     ctx.restore();
     if (gold && s.ph !== 'over') {
       const y = compact ? 132 : 74; ctx.fillStyle = 'rgba(60,34,0,.88)'; rr(ctx, mid - 138, y, 276, 24, 12); ctx.fill(); ctx.strokeStyle = '#ffd34d'; ctx.lineWidth = 2; ctx.stroke();
-      ctx.fillStyle = '#ffe48a'; ctx.font = 'italic 800 16px ' + HF; ctx.fillText(opt.football ? 'GOL DE ORO · EL QUE MARQUE GANA' : 'CANASTA DE ORO · EL QUE META GANA', mid, y + 17);
+      ctx.fillStyle = '#ffe48a'; ctx.font = 'italic 800 16px ' + HF; ctx.fillText(opt.gold ? opt.gold : opt.football ? 'GOL DE ORO · EL QUE MARQUE GANA' : 'CANASTA DE ORO · EL QUE META GANA', mid, y + 17);
     }
     ctx.restore();
   };
@@ -2192,6 +2194,7 @@
   const cam = { cx: W / 2, cy: H / 2, z: 1, bars: 0 };
   R.cam = cam;
   function cineTarget(s, v) {
+    if (v && v.focus) return v.focus; // los vídeos del anuncio llevan su propia cámara
     const P = s.p, home = { cx: view.fx, cy: H / 2, z: 1 };
     if (v && v.replay) { const who = P[v.replay.p] || P[0]; return { cx: s.b.x * 0.5 + who.x * 0.5 + view.right * 0.4, cy: Math.min(s.b.y, who.y - 70) * 0.6 + 300 * 0.4, z: view.portrait ? 1.15 : 1.55 }; }
     if (v && v.demo) return { cx: s.b.x * 0.5 + W * 0.25 - view.pad * 0.62, cy: 300, z: 1.18 };
@@ -2677,9 +2680,9 @@
       const guard = carrier >= 0 && sideOf(carrier) !== sideOf(i) && Math.abs(s.p[carrier].x - me.x) < 190 && me.y >= FLOOR - 1;
       if (c && c.defender === i && c.t < 0.72 && (c.moment === 'magic' || c.moment === 'eject')) continue;
       const C = window.Cosmetics, moved = C && C.celebrationBefore(ctx, i, s.p[i].x, s.p[i].y, 1);
-      R.drawPlayer(ctx, s.p[i], v.info[i], v.t, { you: v.you === i && !v.replay && !v.demo, ball: s.b, out: handOut, noTag: !!moved || !!(v.info[i] && v.info[i].boss) || !!v.replay || !!v.demo, tagUp: tagUp(s, i, v.you, v.info), pose: poseOf(i), mood, guard, head: v.head, dust: true });
+      R.drawPlayer(ctx, s.p[i], v.info[i], v.t, { you: v.you === i && !v.replay && !v.demo, ball: s.b, out: handOut, noTag: !!moved || !!(v.info[i] && v.info[i].boss) || !!v.replay || !!v.demo || !!v.clean, tagUp: tagUp(s, i, v.you, v.info), pose: poseOf(i), mood, guard, head: v.head, dust: true });
       if (C) C.celebrationAfter(ctx, i, s.p[i].x, s.p[i].y, 1, moved);
-      if (!v.replay && !v.demo) drawShotMeter(ctx, s.p[i]);
+      if (!v.replay && !v.demo && !v.clean) drawShotMeter(ctx, s.p[i]);
     }
     if (window.Cosmetics) s.p.forEach((p, i) => {
       const look = v.info[i] && v.info[i].customization;
@@ -2697,7 +2700,7 @@
     drawBoardShards(ctx, f.boardBreak);
     s.p.forEach((p, i) => R.drawEmote(ctx, i, p.x, Math.max(90, p.y - PH - 58), 1));
     ctx.restore();
-    if (v.demo) return;
+    if (v.demo || v.clean) return; // `clean`: solo la jugada, para los vídeos del anuncio
     if (v.replay) { R.replayTag(ctx, v.t); return; }
     R.drawTension(ctx, s);
     R.cineBars(ctx);

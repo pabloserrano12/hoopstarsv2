@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const W = 1080, H = 1350, F = '"Barlow Condensed","Arial Narrow",Arial,sans-serif';
-  // o: { win, sc, players, names, football, mode, venue, stats:[mi equipo, rival] como [[nombre, a, b]...], tag }
+  // o: { win, sc, players, names, sport, venue, stats:[mi equipo, rival] como [[nombre, a, b]...], tag }
   function draw(o) {
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     const ctx = cv.getContext('2d'), second = o.players.length === 4 ? 2 : 1, c0 = Sim.resolveTeam(o.players[0]).c1, c1 = Sim.resolveTeam(o.players[second]).c1;
@@ -15,7 +15,7 @@
     text(o.title, W / 2, 228, 92, o.win ? '#ffd34d' : '#ff7a8a', 'center', 1000);
     const who = document.createElement('canvas'); who.width = 520; who.height = 620;
     for (const [i, x, angle] of [[0, 10, 0.35], [second, W - 530, Math.PI - 0.35]]) {
-      const p = o.players[i]; R.drawPreview(who, p.char || 0, p.team || 0, 0.6, p.animations, Sim.normalizeCustomization(p.customization), { angle, football: o.football });
+      const p = o.players[i]; R.drawPreview(who, p.char || 0, p.team || 0, 0.6, p.animations, Sim.normalizeCustomization(p.customization), { angle, football: o.sport === 'football' });
       ctx.drawImage(who, x, 262);
     }
     text(o.names[0].toUpperCase(), 270, 880, 46, '#fff', 'center', 480); text(o.names[1].toUpperCase(), W - 270, 880, 46, '#fff', 'center', 480);
