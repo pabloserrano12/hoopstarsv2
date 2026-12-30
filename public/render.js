@@ -1502,6 +1502,30 @@
     }
 
     if (boss) boss.body(ctx, info.boss, t, p); else if (opt.art && opt.art.body && !opt.rear) opt.art.body(ctx, t);
+    // brazo cercano (de espaldas sale del borde del hombro, para no tapar el nombre)
+    const nearArm = () => {
+    const nx = sx + (opt.rear ? 13 : 4);
+    const ang = arm(nx, nh, 8.2, ch.skin, false);
+    ctx.fillStyle = ch.skin; ctx.beginPath(); ctx.ellipse(nh[0], nh[1] + 0.5, 3.4, 3.8, 0.15, 0, TAU); ctx.fill();
+    {
+      // mano natural: muñeca, palma, cuatro dedos largos algo curvados y pulgar aparte (dibujada en el eje del antebrazo)
+      const skin = ch.skin, dark = shade(skin, 0.78);
+      ctx.save(); ctx.translate(nh[0], nh[1]); ctx.rotate(ang);
+      if (!customization.arm || customization.arm === 'tattoo') { ctx.fillStyle = '#fff'; rr(ctx, -4.4, -4.1, 3.6, 8.2, 1); ctx.fill(); }                        // muñequera
+      ctx.fillStyle = skin; ctx.beginPath(); ctx.moveTo(-1, -3.4); ctx.quadraticCurveTo(3.5, -4.4, 6.4, -3); ctx.lineTo(6.4, 3); ctx.quadraticCurveTo(3.5, 4.4, -1, 3.4); ctx.closePath(); ctx.fill();
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      const fl = [5.6, 6.6, 6.2, 4.8], fy = [-2.5, -0.85, 0.85, 2.5], sp = [-0.16, -0.05, 0.06, 0.18];
+      for (let i = 0; i < 4; i++) {
+        const x0 = 6, y0 = fy[i], x1 = x0 + fl[i] * Math.cos(sp[i]) * 0.7, y1 = y0 + fl[i] * Math.sin(sp[i]), x2 = x0 + fl[i] * Math.cos(sp[i] * 1.6) + 0.5, y2 = y1 + (i < 2 ? -0.7 : 0.8) + sp[i] * 2;
+        ctx.strokeStyle = dark; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(x1, y1, x2, y2); ctx.stroke();
+        ctx.strokeStyle = skin; ctx.lineWidth = 1.9; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(x1, y1, x2, y2); ctx.stroke();
+      }
+      ctx.strokeStyle = dark; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(1.5, 3); ctx.quadraticCurveTo(4, 6.4, 7.4, 6.8); ctx.stroke();   // pulgar
+      ctx.strokeStyle = skin; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(1.5, 3); ctx.quadraticCurveTo(4, 6.2, 7.2, 6.6); ctx.stroke();
+      ctx.restore();
+    }
+    };
+    if (opt.armsBack && !opt.rear) nearArm(); // al estirarse pasa por detrás de la cabeza y no tapa la cara
     // cabeza (proporción más natural: algo más pequeña)
     const headK = 0.9 * (opt.head || 1);
     ctx.save(); ctx.translate(1, -72); ctx.scale(headK, headK); ctx.translate(-1, 72);
@@ -1612,27 +1636,7 @@
     ctx.restore();
     // La pelota solo la toca la mano: guardamos dónde está la mano (en coordenadas de mundo) para dibujarla ahí.
     if (opt.out && p.b && !(p.ss && p.ss.k === 'soccer')) opt.out[p.idx === undefined ? 'h' : p.idx] = bounce ? { x: p.x + (p.f < 0 ? -1 : 1) * bounce.x * body, y: p.y + bounce.y * body } : { x: p.x + (p.f < 0 ? -1 : 1) * (nh[0] + 3) * body, y: p.y + nh[1] * body - 7 };
-    // brazo cercano (de espaldas sale del borde del hombro, para no tapar el nombre)
-    const nx = sx + (opt.rear ? 13 : 4);
-    const ang = arm(nx, nh, 8.2, ch.skin, false);
-    ctx.fillStyle = ch.skin; ctx.beginPath(); ctx.ellipse(nh[0], nh[1] + 0.5, 3.4, 3.8, 0.15, 0, TAU); ctx.fill();
-    {
-      // mano natural: muñeca, palma, cuatro dedos largos algo curvados y pulgar aparte (dibujada en el eje del antebrazo)
-      const skin = ch.skin, dark = shade(skin, 0.78);
-      ctx.save(); ctx.translate(nh[0], nh[1]); ctx.rotate(ang);
-      if (!customization.arm || customization.arm === 'tattoo') { ctx.fillStyle = '#fff'; rr(ctx, -4.4, -4.1, 3.6, 8.2, 1); ctx.fill(); }                        // muñequera
-      ctx.fillStyle = skin; ctx.beginPath(); ctx.moveTo(-1, -3.4); ctx.quadraticCurveTo(3.5, -4.4, 6.4, -3); ctx.lineTo(6.4, 3); ctx.quadraticCurveTo(3.5, 4.4, -1, 3.4); ctx.closePath(); ctx.fill();
-      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-      const fl = [5.6, 6.6, 6.2, 4.8], fy = [-2.5, -0.85, 0.85, 2.5], sp = [-0.16, -0.05, 0.06, 0.18];
-      for (let i = 0; i < 4; i++) {
-        const x0 = 6, y0 = fy[i], x1 = x0 + fl[i] * Math.cos(sp[i]) * 0.7, y1 = y0 + fl[i] * Math.sin(sp[i]), x2 = x0 + fl[i] * Math.cos(sp[i] * 1.6) + 0.5, y2 = y1 + (i < 2 ? -0.7 : 0.8) + sp[i] * 2;
-        ctx.strokeStyle = dark; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(x1, y1, x2, y2); ctx.stroke();
-        ctx.strokeStyle = skin; ctx.lineWidth = 1.9; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(x1, y1, x2, y2); ctx.stroke();
-      }
-      ctx.strokeStyle = dark; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(1.5, 3); ctx.quadraticCurveTo(4, 6.4, 7.4, 6.8); ctx.stroke();   // pulgar
-      ctx.strokeStyle = skin; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(1.5, 3); ctx.quadraticCurveTo(4, 6.2, 7.2, 6.6); ctx.stroke();
-      ctx.restore();
-    }
+    if (!opt.armsBack || opt.rear) nearArm();
     if (Number.isFinite(opt.floorSalute) && opt.floorSalute > 0.12) {
       ctx.strokeStyle = ch.skin; ctx.lineWidth = 2.8; ctx.lineCap = 'round';
       for (let finger = 0; finger < 4; finger++) {
@@ -2852,7 +2856,7 @@
   R.drawFigure = function (ctx, x, y, h, angle, info, t, o) {
     o = o || {}; const k = h / 112, g = o.flip ? -1 : 1; let c = Math.cos(angle); const rear = c < 0; if (Math.abs(c) < 0.3) c = rear ? -0.3 : 0.3;
     ctx.save(); ctx.translate(x, y); ctx.scale(k * c * g, k); ctx.fillStyle = 'rgba(4,10,40,.36)'; ctx.beginPath(); ctx.ellipse(0, -1, 27, 5, 0, 0, TAU); ctx.fill(); ctx.translate(0, -FLOOR);
-    R.drawPlayer(ctx, { x: 0, y: FLOOR, vx: 0, vy: 0, f: 1, b: 0, sh: 0, st: 0, du: 0, fk: 0, dh: 0, sl: 0, sn: 0, sa: 0, m: 0 }, info, t, { noTag: true, noShadow: true, apose: !o.joy, rear, mirror: c * g < 0, art: o.art, football: !!o.football, mood: o.joy ? 'joy' : '', hands: o.hands, gaze: o.gaze && [o.gaze[0] * (c * g < 0 ? -1 : 1), o.gaze[1]], blink: o.blink, yawn: o.yawn });
+    R.drawPlayer(ctx, { x: 0, y: FLOOR, vx: 0, vy: 0, f: 1, b: 0, sh: 0, st: 0, du: 0, fk: 0, dh: 0, sl: 0, sn: 0, sa: 0, m: 0 }, info, t, { noTag: true, noShadow: true, apose: !o.joy, rear, mirror: c * g < 0, art: o.art, football: !!o.football, mood: o.joy ? 'joy' : '', hands: o.hands, armsBack: o.armsBack, gaze: o.gaze && [o.gaze[0] * (c * g < 0 ? -1 : 1), o.gaze[1]], blink: o.blink, yawn: o.yawn });
     if (o.ball && !rear) R.drawBall(ctx, { x: o.ball[0], y: FLOOR + o.ball[1] }, 0, o.skin);
     ctx.restore();
   };

@@ -15,12 +15,11 @@
     const fresh = n - mouse.at < 5, dx = fresh ? clamp((mouse.x - at.x) / 260, -1, 1) : sin(t * 0.37) * 0.35, dy = fresh ? clamp((mouse.y - at.y) / 220, -1, 1) : 0, k = 1 - exp(-dt * 7); me.gx += (dx - me.gx) * k; me.gy += (dy - me.gy) * k;
     const out = { gaze: [me.gx, me.gy], blink: t % 3.7 < 0.13 || (t % 11.3 > 6 && t % 11.3 < 6.12) };
     if (o.busy) { me.act = ''; me.next = t + 2.5; return out; }
-    if (!me.act && t > me.next) { const list = ['stretch'].concat(o.ball ? ['dribble', 'dribble'] : [], n - me.touch > 22 ? ['yawn', 'yawn', 'yawn'] : []).filter((q) => q !== me.last || q === 'dribble'); me.act = list[Math.floor(Math.random() * list.length)] || 'stretch'; me.last = me.act; me.at = t; }
+    if (!me.act && t > me.next) { const list = ['stretch'].concat(o.ball ? ['dribble', 'dribble'] : [], n - me.touch > 12 ? ['yawn', 'yawn', 'yawn'] : ['yawn']).filter((q) => q !== me.last || q === 'dribble'); me.act = list[Math.floor(Math.random() * list.length)] || 'stretch'; me.last = me.act; me.at = t; }
     if (!me.act) return out; const u = t - me.at, all = LAST[me.act]; if (u > all || u < 0) { me.act = ''; me.next = t + 3 + Math.random() * 4; return out; }
     const on = soft(clamp(min(u, all - u) / 0.45, 0, 1)), mix = (a, b) => [0, 1].map((i) => [lerp(REST[i][0], [a, b][i][0], on), lerp(REST[i][1], [a, b][i][1], on)]);
     if (me.act === 'dribble') { const h = abs(cos(u * PI * 1.75)); out.hands = mix([30, -44 - h * 9], [-22, -44]); if (on > 0.96) out.ball = [33, -10 - h * 27]; }
-    else if (me.act === 'stretch') { // solo sube el brazo de atrás: el de delante taparía la cara
-      const s = sin(u * 2.1) * 5; out.hands = mix([24, -38], [-22 + s, -116]); out.lean = s * 0.012 * on; }
+    else if (me.act === 'stretch') { const s = sin(u * 2.1) * 5; out.hands = mix([20 + s, -119], [-20 + s, -117]); out.armsBack = on > 0.25; } // los dos brazos arriba, por detrás de la cabeza
     else { out.hands = mix([33, -58 - sin(u * 2.4) * 3], [-31, -62 - sin(u * 2.4) * 3]); out.yawn = on; out.blink = on > 0.5; }
     return out;
   }
