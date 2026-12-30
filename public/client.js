@@ -709,7 +709,7 @@
   // ------------------------------------------- panel de visitas (código EST)
   const DEVICES = { movil: 'Móvil', tablet: 'Tablet', ordenador: 'Ordenador' };
   const KIND_NAMES = { duo: 'Dos en un aparato', online: 'JUGAR online', party: 'Grupo con amigos', career: 'Carrera', league: 'Liga de Copias', boss: 'Jefes finales', club: 'Mi Club', court: 'Pistas creadas', survival: 'Supervivencia', tourney: 'Torneo local', cpu: 'Contra la CPU', training: 'Entrenamiento' };
-  const STAT_TABS = { resumen: 'Resumen', juegan: 'Qué juegan', gente: 'Jugadores', visitas: 'Visitas', ideas: 'Ideas' };
+  const STAT_TABS = { resumen: 'Resumen', juegan: 'Qué juegan', gente: 'Jugadores', visitas: 'Visitas', resenas: 'Reseñas', ideas: 'Ideas' };
   function placeName(p) {
     if (!p || p === '?') return 'Sin datos';
     if (p.length === 2) { try { return String.fromCodePoint(...[...p].map((c) => 127397 + c.charCodeAt(0))) + ' ' + new Intl.DisplayNames('es', { type: 'region' }).of(p); } catch (e) { return p; } }
@@ -768,12 +768,13 @@
       html = '<div class="sv-nums">' + num(p.count, 'personas con ficha') + num(p.back, 'han vuelto') + num(p.count ? pct(p.back, p.count) + '%' : '—', 'vuelve') + '</div>' +
         '<h3>Quién juega más</h3><div class="sv-scroll"><table class="tbl sv-log"><tr><th>#</th><th>Quién</th><th>Rato total</th><th>Visitas</th><th>Partidos</th><th>Última vez</th><th>Desde</th></tr>' + (p.top.map((v, i) => '<tr><td>' + (i + 1) + '</td><td>' + who(v) + '</td><td>' + spent(v.s) + '</td><td>' + v.v + '</td><td>' + v.m + '</td><td>' + when(v.last) + '</td><td>' + esc(placeName(v.p)) + '</td></tr>').join('') || '<tr><td colspan="7">Todavía no hay datos</td></tr>') + '</table></div>' +
         '<div class="sv-two"><div><h3>De dónde son</h3>' + statList(statGroup(T, 'p:'), placeName) + '</div><div><h3>Cómo llegan</h3>' + statList(statGroup(T, 'r:'), sourceName) + '<h3>Con qué juegan</h3>' + statList(statGroup(T, 'd:'), (k) => DEVICES[k] || k) + '</div></div>';
-    } else if (tab === 'ideas') html = Plus.report(d, { num, who, when, list: statList });
+    } else if (tab === 'resenas') html = Review.report(d, { num, who, when });
+    else if (tab === 'ideas') html = Plus.report(d, { num, who, when, list: statList });
     else {
       const row = (v, on) => '<tr><td' + (on ? ' class="on">● Ahora' : '>' + when(v.at)) + '</td><td>' + who(v) + (v.f ? ' <mark>nuevo</mark>' : '') + '</td><td>' + esc(placeName(v.p)) + '</td><td>' + (DEVICES[v.d] || '') + '</td><td>' + spent(v.s) + '</td><td>' + v.m + '</td><td>' + (PLACE_NAMES[v.w] || '—') + '</td></tr>';
       html = '<div class="sv-scroll"><table class="tbl sv-log"><tr><th>Cuándo</th><th>Quién</th><th>Desde</th><th>Aparato</th><th>Rato</th><th>Partidos</th><th>Última pantalla</th></tr>' + d.online.map((v) => row(v, true)).concat(d.log.map((v) => row(v, false))).join('') + '</table></div>';
     }
-    showPanel('<div class="panel stats-panel real-emoji"><h2>Visitas a tu juego</h2><div class="sv-tabs">' + Object.entries(STAT_TABS).map(([k, n]) => '<button type="button" class="' + (k === tab ? 'on' : '') + '" data-act="stats-tab" data-tab="' + k + '">' + n + (k === 'ideas' && d.ideas && d.ideas.total ? ' (' + d.ideas.total + ')' : '') + '</button>').join('') + '</div>' + html +
+    showPanel('<div class="panel stats-panel real-emoji"><h2>Visitas a tu juego</h2><div class="sv-tabs">' + Object.entries(STAT_TABS).map(([k, n]) => '<button type="button" class="' + (k === tab ? 'on' : '') + '" data-act="stats-tab" data-tab="' + k + '">' + n + (k === 'ideas' && d.ideas && d.ideas.total ? ' (' + d.ideas.total + ')' : k === 'resenas' && d.reviews && d.reviews.total ? ' (' + d.reviews.total + ')' : '') + '</button>').join('') + '</div>' + html +
       '<div class="end-actions"><button class="btn" data-act="stats-refresh">Actualizar</button><button class="btn primary" data-act="close-modal">Cerrar</button></div></div>');
   }
   function toggleUnlockCode() {
@@ -1839,7 +1840,7 @@
   // ------------------------------------------------------------------ acciones
   function exitToMenu() {
     const wasOnline = app.mode === 'online'; Game.onLeave.forEach((f) => f()); hidePanel(); app.mode = null; app.local = null; app.match = null; app.paused = false;
-    showScreen('menu'); setTimeout(nudge, 900);
+    showScreen('menu'); setTimeout(() => { nudge(); if (window.Review) Review.ask(); }, 900);
     if (app.party) { if (wasOnline) setMenuPage('play'); renderParty(); }
   }
 

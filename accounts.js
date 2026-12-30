@@ -10,6 +10,7 @@ const { createGifts } = require('./gifts.js');
 const { createPush } = require('./push.js');
 const { createClans } = require('./clans.js');
 const { createTracks, CIRCUIT } = require('./tracks.js');
+const { createReviews } = require('./reviews.js');
 const { createIdeas } = require('./ideas.js');
 const { createLaps } = require('./laps.js');
 const { createClips, MAX_DATA, BIG } = require('./clips.js');
@@ -248,8 +249,8 @@ function createAccounts({ dataDir, leagueMinMatch, notify }) {
       let owner = fixed || await store.get('stats:owner'), claimed = false;
       if (!owner) { claimed = await store.set('stats:owner', user.username, { nx: true }); owner = claimed ? user.username : await store.get('stats:owner'); }
       need(owner === user.username, 403, 'Este panel es solo para el dueño del juego.');
-      const [seen, plus] = await Promise.all([visits.report(), ideas.report()]);
-      return Object.assign({ claimed, owner, ideas: plus }, seen);
+      const [seen, plus, stars] = await Promise.all([visits.report(), ideas.report(), reviews.report()]);
+      return Object.assign({ claimed, owner, ideas: plus, reviews: stars }, seen);
     },
     'GET me': async ({ user }) => info(user),
     'POST logout': async ({ token: t }) => { await store.del('sess:' + sha(t)); return { ok: true }; },
@@ -270,6 +271,8 @@ function createAccounts({ dataDir, leagueMinMatch, notify }) {
   Object.assign(routes, tracks.routes, circuits.routes);
   const ideas = createIdeas({ store, allow, need, identify: createIdentity(need) });
   Object.assign(routes, ideas.routes);
+  const reviews = createReviews({ store, allow, need, identify: createIdentity(need), isOwner: async (u) => (normalizeUsername(env('STATS_OWNER')) || await store.get('stats:owner')) === u.username });
+  Object.assign(routes, reviews.routes);
   Object.assign(routes, createLaps({ store, allow, need, identify: createIdentity(need), friends: (u) => friends(u) }).routes);
   Object.assign(routes, createGifts({ store, allow, need, friends: (u) => friends(u), notify, tell: (...a) => push.tell(...a) }).routes);
   const push = createPush({ store, allow, need }); Object.assign(routes, push.routes);
