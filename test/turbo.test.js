@@ -31,6 +31,9 @@ test('turbogol: contra la máquina todos los modos acaban, sin salirse ni númer
     assert.equal(g.phase, 'over', mode + ' ' + n); assert.ok(g.winner === 0 || g.winner === 1);
   }
 });
+test('turbogol: aplastar el balón contra una pared no lo saca del campo', () => {
+  for (const [bx, by, cx, cy] of [[700, 31, 700, 34], [700, T.H - 31, 700, T.H - 34], [31, 200, 34, 200], [T.W - 31, 200, T.W - 34, 200]]) { const g = start(); g.hold = 0; Object.assign(g.ball, { x: bx, y: by, vx: 0, vy: 0 }); g.players.forEach((p) => Object.assign(p, { x: cx + (cx < 700 ? 20 : cx > 700 ? -20 : 0), y: cy + (cy < 100 ? 20 : cy > 600 ? -20 : 0), vx: 0, vy: 0, gr: 0 })); T.step(g, T.DT); const b = g.ball; assert.ok(b.x >= 30 && b.x <= T.W - 30 && b.y >= 30 && b.y <= T.H - 30, [b.x, b.y].join()); }
+});
 test('turbogol: la máquina difícil gana casi siempre a la fácil', () => {
   let won = 0; for (let k = 0; k < 14; k++) { const g = T.createGame({ players: men(2), countdown: 0, duration: 60 }), ai = [T.newAI(3), T.newAI(1)]; for (let i = 0; g.phase !== 'over' && i < 30000; i++) { ai.forEach((a, j) => T.aiStep(g, j, a)); T.step(g, T.DT); g.ev = []; } won += g.winner === 0 ? 1 : 0; } assert.ok(won >= 10, won + ' de 14');
 });
