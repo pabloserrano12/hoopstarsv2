@@ -2700,4 +2700,12 @@
   'En juego…': 'In play…',
   'Rey del multiverso': 'King of the Multiverse',
   'Gana la Liga Multiuniversal con tu club': 'Win the Multiversal League with your club',
+  'Cada vez que ganas esta liga, los rivales vuelven más fuertes. Bajan los dos últimos. Los cuatro primeros juegan la Copa.': 'Every time you win this league, your rivals come back stronger. The bottom two go down. The top four play the Cup.',
+  'Más público y más dinero en casa.': 'Bigger crowds and more money at home.',
+  'Más puntos de entrenamiento por jornada.': 'More training points per matchday.',
+  'Los jugadores se cansan menos.': 'Players get less tired.',
+  'Encuentran mejores fichajes.': 'They find better signings.',
+  '# asientos': '# seats',
+  'puntos de entrenamiento': 'training points',
+  'punto de entrenamiento': 'training point',
 });
