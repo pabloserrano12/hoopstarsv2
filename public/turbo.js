@@ -1,4 +1,4 @@
-/* Turbogol: buggies de juguete que juegan al fútbol dentro de un cuarto de juegos gigante (simulación compartida cliente/servidor y dibujo).
+/* Turbogol: fútbol con coches dentro de una caja de cristal, en un estadio (simulación compartida cliente/servidor y dibujo).
    Se ve de lado. Los coches ruedan por el suelo, las paredes y el techo, saltan, hacen piruetas y vuelan con el turbo.
    `moveCar` y `moveBall` no dependen del partido: la red las usa para adelantar tu coche y el balón sin esperar al servidor. */
 (function (root, factory) {

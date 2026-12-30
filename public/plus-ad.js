@@ -3,7 +3,7 @@
    Los personajes del Plus son ejemplos: no están en la tienda ni en el pase. */
 (function () {
   'use strict';
-  const { app, $, R } = Game, TAU = Math.PI * 2, SEEN = 'hoopstars.novedades3';
+  const { app, $, R } = Game, TAU = Math.PI * 2, SEEN = 'hoopstars.novedades3', SEEN_CARS = 'hoopstars.turbogol1';
   const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const dot = (x, a, b, r, c) => { x.fillStyle = c; x.beginPath(); x.arc(a, b, r, 0, TAU); x.fill(); };
   const oval = (x, a, b, rx, ry, c, rot) => { x.fillStyle = c; x.beginPath(); x.ellipse(a, b, rx, ry, rot || 0, 0, TAU); x.fill(); };
@@ -214,11 +214,12 @@
     { scene: 'family', s: 4.8, sfx: 'open', title: 'Estas navidades…', text: 'Mientras todos comíais y abríais regalos…' },
     { scene: 'story', s: 5.6, sfx: 'whoosh', title: '…una persona trabajaba', text: 'Día y noche delante del ordenador, para mejorar el juego.' },
     { scene: 'gift', s: 2.6, sfx: 'level', title: 'Y ahora…', text: '' },
-    { live: [['dunk', 0.62, 'SALTA'], ['chase', 0.62, 'ACELERA'], ['spike', 0.62, 'REMATA'], ['goal', 0.62, 'CHUTA'], ['boss', 0.62, 'LUCHA'], ['moon', 0.62, 'VUELA'], ['logo:scene', 1.3]], hype: true, sfx: 'super_release', title: 'Esto es HoopStars', text: '' },
+    { live: [['dunk', 0.62, 'SALTA'], ['chase', 0.62, 'ACELERA'], ['spike', 0.62, 'REMATA'], ['goal', 0.62, 'CHUTA'], ['boss', 0.62, 'LUCHA'], ['turbo', 0.62, 'DESPEGA'], ['logo:scene', 1.3]], hype: true, sfx: 'super_release', title: 'Esto es HoopStars', text: '' },
     { scene: 'survival', s: 4, inc: NEW, sfx: 'slam', title: 'Supervivencia', text: 'Un rival detrás de otro, cada vez más difíciles. ¿A cuántos aguantas?' },
     { scene: 'clans', s: 4.2, inc: NEW, sfx: 'super_charge', title: 'Guerra de clanes', text: 'Crea tu clan con tus amigos y gana la guerra de la semana.' },
     { live: ['rally', 'spike'], inc: NEW, sfx: 'whistle', title: 'Voleibol', text: 'En la playa, con súper remates.' },
     { live: ['goal', 'army'], inc: NEW, sfx: 'whistle', title: 'Fútbol mejorado', text: 'Súper tiros con curva y partidos de hasta 16 contra 16.' },
+    { live: ['turbo', 'flight'], inc: NEW, sfx: 'super_release', title: 'Turbogol', text: 'Fútbol con coches que vuelan. 1 contra 1 o 2 contra 2.' },
     { live: [['grid', 1.3], ['chase', 1.8], ['air', 1.3], ['rain', 1.5]], inc: NEW, sfx: 'super_release', title: 'Carreras de coches', text: 'Nitro, lluvia y 32 coches. O tú contra el fantasma de un amigo.' },
     { scene: 'presents', s: 3.5, inc: NEW, sfx: 'coin', title: 'Regala a tus amigos', text: 'Compra algo con tus monedas y mándaselo.' },
     { live: [['boss:scene', 1.4], 'boss'], inc: NEW, sfx: 'slam', title: 'Jefes finales', text: 'Diez jefes con sus trucos. ¿Puedes con todos?' },
@@ -231,39 +232,45 @@
     { scene: 'cast', s: 3.4, sfx: 'super_release', title: 'Personajes exclusivos', text: 'Y ropa, balones y mates que no se podrán conseguir de otra forma.', names: true },
     { scene: 'end', sfx: 'win', title: '¿Cómo quieres conseguirlo?', end: true, text: 'El Hoop Pass Plus todavía está cerrado. ¿Lo abrimos con <b>gemas</b>, <b>jugando mucho</b> o de otra forma? Tú decides.' },
   ];
+  // Quien ya vio el anuncio grande solo ve esto, una vez: el deporte nuevo y nada más.
+  const MINI = [
+    { live: [['flight', 0.9, 'ACELERA'], ['turbo', 0.9, 'DESPEGA'], ['flight', 0.7, 'CHUTA']], hype: true, sfx: 'super_release', title: 'Deporte nuevo', text: '' },
+    { live: ['turbo'], tag: 'Deporte nuevo', sfx: 'goal_horn', title: 'Turbogol', text: 'Fútbol con coches que vuelan. 1 contra 1 o 2 contra 2.' },
+    { live: ['flight'], tag: 'Deporte nuevo', sfx: 'win', title: '¿Lo pruebas?', hold: true, text: 'Conduce por las paredes, salta y vuela con el turbo.' },
+  ];
   // Vídeos: cada pantalla es una lista de tomas (de ad-live.js) o de cámaras de la carrera, una detrás de otra.
   const takes = (s) => (Array.isArray(s.live) ? s.live.map((q) => (Array.isArray(q) ? { id: q[0], s: q[1], w: q[2] } : { id: q, s: AdLive.TAKES[q].s, tape: true })) : []);
-  for (const s of SLIDES) if (Array.isArray(s.live)) s.s = takes(s).reduce((a, q) => a + q.s, 0);
-  const TAPES = SLIDES.flatMap((s) => takes(s).filter((q) => q.tape || AdLive.TAKES[q.id]).map((q) => q.id)); let tick = 0, beat = 0;
+  for (const s of SLIDES.concat(MINI)) if (Array.isArray(s.live) && !s.hold) s.s = takes(s).reduce((a, q) => a + q.s, 0);
+  let list = SLIDES; const tapes = () => list.flatMap((s) => takes(s).filter((q) => q.tape || AdLive.TAKES[q.id]).map((q) => q.id)); let tick = 0, beat = 0;
   let at = -1, born = 0, before = null, timer = 0; // se puede cerrar siempre, también la primera vez
-  const now = () => performance.now() / 1000, last = () => at === SLIDES.length - 1;
-  const seen = () => { try { return !!localStorage.getItem(SEEN); } catch (e) { return true; } }; // sin memoria saldría siempre: mejor no enseñarlo
+  const now = () => performance.now() / 1000, last = () => at === list.length - 1;
+  const seen = (key) => { try { return !!localStorage.getItem(key); } catch (e) { return true; } }; // sin memoria saldría siempre: mejor no enseñarlo
   const el = () => $('#plusAd');
 
-  const remember = () => { try { localStorage.setItem(SEEN, '1'); } catch (e) { /* sin memoria en el navegador */ } };
+  const remember = () => { try { if (list === SLIDES) localStorage.setItem(SEEN, '1'); localStorage.setItem(SEEN_CARS, '1'); } catch (e) { /* sin memoria en el navegador */ } };
   function paint() {
-    const s = SLIDES[at]; born = now(); clearTimeout(timer);
+    const s = list[at]; born = now(); clearTimeout(timer);
     const head = I18n.t(s.title).split(' ').map((w, i) => '<span style="--i:' + i + '">' + w + '</span>').join(' '); // cada palabra cae por su cuenta: por eso se traduce antes de partirlo
     const figs = s.icons ? s.icons.map((b, i) => '<figure class="pa-ico" style="--i:' + i + ';--c:' + b[2] + '">' + Icons.svg(b[0]) + '<figcaption>' + b[1] + '</figcaption></figure>') : null;
-    el().innerHTML = '<div class="pa-card pa-' + (s.scene || (s.live ? 'live' : 'bits')) + (s.hype ? ' pa-hype' : '') + '"><i class="pa-wipe" aria-hidden="true"></i>' + '<button type="button" class="pa-skip" data-act="pa-close">Cerrar ✕</button>' + (s.inc ? '<span class="pa-inc">Ahora el juego incluye</span>' : '') +
+    el().innerHTML = '<div class="pa-card pa-' + (s.scene || (s.live ? 'live' : 'bits')) + (s.hype ? ' pa-hype' : '') + '"><i class="pa-wipe" aria-hidden="true"></i>' + '<button type="button" class="pa-skip" data-act="pa-close">Cerrar ✕</button>' + (s.inc || s.tag ? '<span class="pa-inc">' + (s.tag || 'Ahora el juego incluye') + '</span>' : '') +
       (figs ? '<div class="pa-grid">' + figs.join('') + '</div>' : '<div class="pa-stage"><canvas data-scene="' + (s.scene || 'live') + '" aria-hidden="true"></canvas>' + (s.names ? '<ul class="pa-names">' + CAST.map((c) => '<li style="--c:' + c.color + '">' + c.name + '</li>').join('') + '</ul>' : '') + '</div>') +
       '<div class="pa-body"><div aria-live="polite"><h2 id="paTitle" translate="no">' + head + '</h2>' + (s.text ? '<p>' + s.text + '</p>' : '') + '</div>' +
       (s.end ? '<div class="pa-ways"><button type="button" class="pa-go" data-act="pa-way" data-pick="gems">Con gemas</button><button type="button" class="pa-go" data-act="pa-way" data-pick="play">Jugando mucho</button><button type="button" class="pa-other" data-act="pa-way">Tengo otra idea</button></div><small>Todavía no está disponible y las recompensas pueden cambiar.</small>' : '') +
-      '<div class="pa-dots" aria-label="' + (at + 1) + ' / ' + SLIDES.length + '">' + SLIDES.map((q, i) => '<i class="' + (i < at ? 'done' : i === at ? 'on' : '') + '"' + (i === at ? ' style="--s:' + (q.s || 0) + 's"' : '') + '></i>').join('') + '</div>' +
-      '<nav class="pa-nav">' + (at ? '<button type="button" class="pa-prev" data-act="pa-prev" aria-label="Atrás">‹</button>' : '<span></span>') + (last() ? '<button type="button" class="pa-next" data-act="pa-close">¡A jugar!</button>' : '<button type="button" class="pa-next" data-act="pa-next">Siguiente ›</button>') + '</nav></div></div>';
-    api.song = at < 3 ? { song: 'menu', duck: false, level: 0.5 } : { song: 'race', heat: 1, duck: false, level: 0.9 }; R.sfx(s.sfx); (el().querySelector('.pa-go, .pa-next') || el()).focus({ preventScroll: true });
+      '<div class="pa-dots" aria-label="' + (at + 1) + ' / ' + list.length + '">' + list.map((q, i) => '<i class="' + (i < at ? 'done' : i === at ? 'on' : '') + '"' + (i === at ? ' style="--s:' + (q.s || 0) + 's"' : '') + '></i>').join('') + '</div>' +
+      '<nav class="pa-nav">' + (at ? '<button type="button" class="pa-prev" data-act="pa-prev" aria-label="Atrás">‹</button>' : '<span></span>') + (s.hold ? '<button type="button" class="pa-next" data-act="pa-try">Probar Turbogol</button>' : last() ? '<button type="button" class="pa-next" data-act="pa-close">¡A jugar!</button>' : '<button type="button" class="pa-next" data-act="pa-next">Siguiente ›</button>') + '</nav></div></div>';
+    api.song = at < 3 && list === SLIDES ? { song: 'menu', duck: false, level: 0.5 } : { song: 'race', heat: 1, duck: false, level: 0.9 }; R.sfx(s.sfx); (el().querySelector('.pa-go, .pa-next') || el()).focus({ preventScroll: true });
     draw(); if (now() - born > 0.25) born = now(); // si preparar el 3D ha tardado, la escena empieza a contar ahora
     if (s.s && !calm) timer = setTimeout(() => { if (at >= 0) go(1); }, s.s * 1000);
     if (calm && document.fonts) document.fonts.ready.then(() => { if (at >= 0) draw(); });
   }
   function draw() {
-    if (at < 0) return; const t = calm ? 4 : now() - born, S = SLIDES[at], dt = Math.min(0.05, Math.max(0.001, now() - tick)); let sc = S.scene, from = 0, take = null; tick = now(); if (!S.hype) beat = 0;
-    if (Array.isArray(S.live)) { const l = takes(S); take = calm ? l.find((q) => q.tape) || l[1] : l[0]; if (!calm) for (const q of l) { take = q; if (t < from + q.s) break; from += q.s; } if (/:scene$/.test(take.id)) { sc = take.id.split(':')[0]; take = null; } if (S.hype && beat !== from) { if (from) R.sfx(sc ? 'level' : 'slam'); beat = from; } }
+    if (at < 0) return; const t = calm ? 4 : now() - born, S = list[at], dt = Math.min(0.05, Math.max(0.001, now() - tick)); let sc = S.scene, from = 0, take = null; tick = now(); if (!S.hype) beat = 0;
+    if (Array.isArray(S.live)) { const l = takes(S); take = calm ? l.find((q) => q.tape) || l[1] : l[0]; if (!calm) for (const q of l) { take = q; if (t < from + q.s || S.hold) break; from += q.s; } if (S.hold && !calm) from += Math.floor((t - from) / take.s) * take.s; if (/:scene$/.test(take.id)) { sc = take.id.split(':')[0]; take = null; } if (S.hype && beat !== from) { if (from) R.sfx(sc ? 'level' : 'slam'); beat = from; } }
     let ts = S.live && sc === 'logo' ? t - from : t, half = 0; if (sc === 'family') { const cutAt = 2.3; if (t < cutAt) { sc = 'dinner'; ts = t + 0.9; } else { sc = 'gifts'; ts = t - cutAt + 0.45; } half = calm ? 0 : Math.max(0, 1 - Math.abs(t - cutAt) / 0.22); }
     el().querySelectorAll('canvas').forEach((cv) => {
       const w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return; const d = Math.min(2, window.devicePixelRatio || 1), W = Math.round(w * d), H = Math.round(h * d); if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
       if (S.live && !sc) { const u = Math.min(t - from, (take ? take.s : 9) - 0.02); if (S.hype) { if (calm || !AdLive.hit(cv, take.id, u, dt)) { if (!Race.demo(cv, take.id === 'chase' ? 'chase' : 'air', u + 0.4, dt)) parked(cv, now()); AdLive.cut(cv, u); } shout(cv, take.w, u); } else if (take.tape) AdLive.show(cv, take.id, u, dt, calm); else if (!Race.demo(cv, take.id, calm ? 1 : u, dt)) parked(cv, now()); return; }
-      const x = cv.getContext('2d'), k = Math.min(w / (sc === 'cast' || sc === 'end' ? 500 : sc === 'story' && h > w ? 520 : sc === 'dinner' && h > w * 1.2 ? 400 : sc === 'gifts' && h > w * 1.2 ? 500 : 580), h / 360); x.setTransform(d * k, 0, 0, d * k, W / 2, H / 2); x.clearRect(-w / k, -h / k, 2 * w / k, 2 * h / k); x.save(); { const low = LOW.has(sc) ? Math.max(0, h / k - 400) * 0.24 : 0; x.translate(0, low); SCENES[sc](x, w / k, h / k + low * 2, ts, SLIDES[at].s || 5); } x.restore(); if (half) { x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = 'rgba(255,255,255,' + half + ')'; x.fillRect(0, 0, W, H); }
+      const x = cv.getContext('2d'), k = Math.min(w / (sc === 'cast' || sc === 'end' ? 500 : sc === 'story' && h > w ? 520 : sc === 'dinner' && h > w * 1.2 ? 400 : sc === 'gifts' && h > w * 1.2 ? 500 : 580), h / 360); x.setTransform(d * k, 0, 0, d * k, W / 2, H / 2); x.clearRect(-w / k, -h / k, 2 * w / k, 2 * h / k); x.save(); { const low = LOW.has(sc) ? Math.max(0, h / k - 400) * 0.24 : 0; x.translate(0, low); SCENES[sc](x, w / k, h / k + low * 2, ts, list[at].s || 5); } x.restore(); if (half) { x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = 'rgba(255,255,255,' + half + ')'; x.fillRect(0, 0, W, H); }
       if (sc === 'cast') { const P = places(w / k, h / k); document.querySelectorAll('.pa-names li').forEach((li, i) => { li.style.left = w / 2 + P[i].a * k + 'px'; li.style.top = h / 2 + (P[i].y + 14) * k + 'px'; }); }
     });
   }
@@ -271,16 +278,18 @@
   function shout(cv, word, u) { const x = cv.getContext('2d'), w = cv.width, h = cv.height, s = Math.min(w * 0.2, h * 0.34), k = calm ? 1 : 1 + Math.pow(Math.max(0, 1 - u / 0.13), 2) * 1.6 + u * 0.12, j = calm ? 0 : Math.max(0, 0.3 - u) * 40; x.save(); x.setTransform(1, 0, 0, 1, w / 2 + Math.sin(u * 95) * j, h * 0.55 + Math.cos(u * 80) * j); x.scale(k, k); x.rotate(-0.06); x.textAlign = 'center'; x.lineJoin = 'round'; x.font = 'italic 800 ' + s + 'px "Barlow Condensed", "Arial Narrow", Arial, sans-serif'; x.lineWidth = s * 0.16; x.strokeStyle = '#0a0a1c'; x.strokeText(word, 0, s * 0.3); x.fillStyle = '#fff'; x.fillText(word, 0, s * 0.3); x.restore(); }
   // Sin 3D (o mientras se descarga): un coche de perfil a toda velocidad.
   function parked(cv, t) { const x = cv.getContext('2d'), k = Math.max(cv.width / 640, cv.height / 480), w = cv.width / k, h = cv.height / k; x.setTransform(k, 0, 0, k, cv.width / 2, cv.height / 2); box(x, -w / 2, -h / 2, w, h, '#ff9a5a'); dot(x, 90, -30, 60, '#ffe08a'); box(x, -w / 2, 10, w, h, '#2f3446'); for (let i = -4; i < 6; i++) box(x, i * 130 - (t * 700) % 130, 92, 70, 8, '#fff', 2); x.translate(0, 34 + Math.sin(t * 30)); x.scale(1.35, 1.35); Race.side(x, Shop.carLook(app.customization), t * 24); x.setTransform(1, 0, 0, 1, 0, 0); }
-  const loop = () => { if (at < 0) return; draw(); if (!calm) AdLive.prepare(TAPES, SLIDES[at].live ? 2 : 5); if (!calm) requestAnimationFrame(loop); };
+  const loop = () => { if (at < 0) return; draw(); if (!calm) AdLive.prepare(tapes(), list[at].live ? 2 : 5); if (!calm) requestAnimationFrame(loop); };
   const api = {};
-  const go = (d) => { at = Math.max(0, Math.min(SLIDES.length - 1, at + d)); paint(); };
-  function open() { // en cuanto se abre cuenta como visto: si te vas a mitad, no vuelve a salir
-    if (at >= 0) return; Game.hidePanel(); Race.load().catch(() => {}); remember();
+  const go = (d) => { at = Math.max(0, Math.min(list.length - 1, at + d)); paint(); };
+  function open(mini) { // en cuanto se abre cuenta como visto: si te vas a mitad, no vuelve a salir
+    if (at >= 0) return; list = mini === true ? MINI : SLIDES; Game.hidePanel(); if (list === SLIDES) Race.load().catch(() => {}); remember();
     before = document.activeElement; const d = document.createElement('div'); d.id = 'plusAd'; d.tabIndex = -1; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-labelledby', 'paTitle'); document.body.appendChild(d);
     app.introOpen = true; at = 0; paint(); requestAnimationFrame(loop); // `introOpen` para el dibujo de la portada mientras tanto
   }
   function close() { if (at < 0) return; at = -1; api.song = null; clearTimeout(timer); app.introOpen = false; AdLive.forget(); el().remove(); if (before && before.isConnected) before.focus({ preventScroll: true }); }
-  Object.assign(Game.acts, { 'plus-ad': () => open(), 'pa-close': close, 'pa-next': () => go(1), 'pa-prev': () => go(-1), 'pa-way': (b) => { close(); Plus.open(b); } });
+  // Del minianuncio al partido: deja puesto el deporte y empieza uno fácil.
+  function tryIt() { close(); if (app.party) return; const b = $('#sportPick [data-sport=turbo]'); if (b) b.click(); Game.startLocal({ kind: 'quick', diff: 1, sport: 'turbo', size: 1, time: 90 }); }
+  Object.assign(Game.acts, { 'pa-try': tryIt, 'plus-ad': () => open(), 'pa-close': close, 'pa-next': () => go(1), 'pa-prev': () => go(-1), 'pa-way': (b) => { close(); Plus.open(b); } });
   document.addEventListener('keydown', (e) => {
     if (at < 0) return;
     if (e.key === 'Escape') close(); else if (e.key === 'ArrowRight' && !last()) go(1); else if (e.key === 'ArrowLeft' && at) go(-1);
@@ -289,13 +298,13 @@
   }, true);
 
   // Sale sola una vez, nada más entrar, salvo que vengas de una invitación. Detrás va la intro de quien llega por primera vez.
-  const q = new URLSearchParams(location.search), wanted = !seen() && !app.back && (!q.has('e2e') || q.has('anuncio'));
+  const q = new URLSearchParams(location.search), mini = seen(SEEN), wanted = !(mini && seen(SEEN_CARS)) && !app.back && (!q.has('e2e') || q.has('anuncio'));
   function enter() {
     if (document.hidden) { document.addEventListener('visibilitychange', enter, { once: true }); return; } // abierta en otra pestaña: espera a que la miren
     if (wanted && Intro.fresh()) { remember(); Intro.first(); return; } // quien llega por primera vez no conoce el juego: directo a la intro, sin novedades
     if (window.Wrapped && Wrapped.enter()) return; // la primera vez de 2027 sale el Wrapped; el anuncio espera a otra visita para no juntarse
     if (!wanted || app.screen !== 'menu' || app.invited || (app.menuPage || 'play') !== 'play') { Intro.first(); return; }
-    open(); const id = setInterval(() => { if (at >= 0) return; if (app.screen !== 'menu') clearInterval(id); else if ($('#modal').classList.contains('hidden')) { clearInterval(id); Intro.first(); } }, 100);
+    open(mini); const id = setInterval(() => { if (at >= 0) return; if (app.screen !== 'menu') clearInterval(id); else if ($('#modal').classList.contains('hidden')) { clearInterval(id); Intro.first(); } }, 100);
   }
   document.addEventListener('DOMContentLoaded', enter);
   // Si alguien entra en tu grupo o empieza un partido con el anuncio abierto, se quita solo.

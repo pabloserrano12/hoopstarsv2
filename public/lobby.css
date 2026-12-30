@@ -141,11 +141,11 @@ body.live-home #lobbyCall { top: 106px; bottom: auto; }
 .lobby .sport-pick::before { content: ""; position: absolute; inset: 0; background: #fff; clip-path: polygon(50% 0, 100% 38%, 81% 100%, 19% 100%, 0 38%); } .lobby .sport-pick::after { content: ""; position: absolute; inset: 3px 4px 3px; background: #0b1a4a; clip-path: polygon(50% 0, 100% 38%, 81% 100%, 19% 100%, 0 38%); }
 .lobby .sport-pick button { position: absolute; z-index: 1; inset: 4px 5px; min-width: 0; min-height: 0; padding: 0; border-radius: 0; background: #24408f; color: #dce8ff; font-size: 27px; line-height: 1; } .lobby .sport-pick button:hover { background: #3459bd; } .lobby .sport-pick button.on, .lobby .sport-pick button.on:hover { background: #ffd34d; color: #0a2a5c; } .lobby .sport-pick button:focus-visible { background: #fff; color: #0a2a5c; outline: none; }
 .lobby .sport-pick button i { position: absolute; left: var(--x); top: var(--y); transform: translate(-50%, -50%); font-style: normal; line-height: 0; }
-.lobby .sport-pick button:nth-child(1) { clip-path: polygon(2.7% 37.5%, 48.7% 2.5%, 48.7% 54.0%); --x: 29.7%; --y: 25.9%; }
-.lobby .sport-pick button:nth-child(2) { clip-path: polygon(51.3% 2.5%, 97.3% 37.5%, 51.3% 54.0%); --x: 70.3%; --y: 25.9%; }
-.lobby .sport-pick button:nth-child(3) { clip-path: polygon(98.2% 40.1%, 80.7% 97.2%, 52.2% 56.7%); --x: 82.9%; --y: 66.6%; }
-.lobby .sport-pick button:nth-child(4) { clip-path: polygon(78.5% 98.8%, 21.5% 98.8%, 50.0% 58.3%); --x: 50.0%; --y: 91.8%; }
-.lobby .sport-pick button:nth-child(5) { clip-path: polygon(19.3% 97.2%, 1.8% 40.1%, 47.8% 56.7%); --x: 17.1%; --y: 66.6%; }
+.lobby .sport-pick button:nth-child(1) { clip-path: polygon(2.7% 37.5%, 48.7% 2.5%, 48.7% 54.0%); --x: 34%; --y: 32.6%; }
+.lobby .sport-pick button:nth-child(2) { clip-path: polygon(51.3% 2.5%, 97.3% 37.5%, 51.3% 54.0%); --x: 66%; --y: 32.6%; }
+.lobby .sport-pick button:nth-child(3) { clip-path: polygon(98.2% 40.1%, 80.7% 97.2%, 52.2% 56.7%); --x: 75.5%; --y: 64.3%; }
+.lobby .sport-pick button:nth-child(4) { clip-path: polygon(78.5% 98.8%, 21.5% 98.8%, 50.0% 58.3%); --x: 50%; --y: 83.8%; }
+.lobby .sport-pick button:nth-child(5) { clip-path: polygon(19.3% 97.2%, 1.8% 40.1%, 47.8% 56.7%); --x: 24.5%; --y: 64.3%; }
 .lobby .sport-pick.hidden { display: none; }
 @media (min-width: 901px) { .lb-turn { padding-left: 170px; } }
 @media (max-width: 900px) and (orientation: portrait) { .lb-bottom:has(.sport-pick:not(.hidden)) .lb-pass { margin-left: 118px; } .lobby .sport-pick { --pent: 110px; margin-top: -54px; } .lobby .sport-pick button { font-size: 21px; } }

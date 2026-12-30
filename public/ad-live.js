@@ -5,7 +5,7 @@
   'use strict';
   const { R } = Game, STEP = 1 / 60, TAIL = 1.15, SLOW = 0.42, AROUND = 0.2; // cámara lenta: 0,2 s antes y después del momento bueno
   const REST = AROUND * 2 * (1 / SLOW - 1), FLASH = 0.16;
-  const engineOf = (sport) => (sport === 'football' ? FootballSim : sport === 'volley' ? VolleySim : Sim);
+  const engineOf = (sport) => (sport === 'football' ? FootballSim : sport === 'volley' ? VolleySim : sport === 'turbo' ? TurboSim : Sim);
   let cast = null; // quién sale: (n) => fichas de los jugadores; lo pone el anuncio
 
   // Cada toma: deporte, cuánta gente, qué jugada se busca y cuánto dura en pantalla.
@@ -14,6 +14,8 @@
     army: { sport: 'football', n: 32, s: 2, from: 5 },
     rally: { sport: 'volley', n: 4, s: 2.6, hit: (e) => e.e === 'score' && e.hot && !e.special },
     spike: { sport: 'volley', n: 2, s: 3.2, hit: (e) => e.e === 'score' && e.special, full: true },
+    turbo: { sport: 'turbo', n: 4, s: 3.6, hit: (e) => e.e === 'score' && !e.own },
+    flight: { sport: 'turbo', n: 2, s: 2.6, close: true, hit: (e) => e.e === 'ctouch' && e.y < 330 && e.v > 420 },
     dunk: { sport: 'basketball', n: 2, s: 2.4, venue: 'beach', hit: (e) => e.e === 'score' && e.dunk },
     heads: { sport: 'basketball', n: 4, s: 1.9, venue: 'rooftop', mode: 'bighead', hit: (e) => e.e === 'score' },
     moon: { sport: 'basketball', n: 2, s: 1.9, venue: 'space', mode: 'moon', hit: (e) => e.e === 'score' },
@@ -78,7 +80,7 @@
     try {
       if (tp.T.sport === 'volley') V.win = 500; // en vertical, más cerca y más abajo: aquí no hay botones que lo tapen
       R.setView(w, h, 1); if (tp.T.sport === 'volley' && V.portrait) V.yo += V.VH * 0.12; if (!quiet) { for (let i = on.k + 1; i <= f; i++) for (const e of tp.film[i].ev) sound(tp, e); on.k = f; R.fx.stop = 0; }
-      const v = { s: tp.film[f].s, info: tp.info, you: -1, t: f * STEP, venue: tp.venue, clean: true, sport: tp.T.sport }; if (tp.T.sport === 'basketball' && w > h) { v.focus = close(tp, f); V.hd = v.focus.z; } x.save(); (tp.T.sport === 'basketball' ? R : engineOf(tp.T.sport)).drawScene(x, v, Math.max(0.001, dt)); x.restore();
+      const v = { s: tp.film[f].s, info: tp.info, you: -1, t: f * STEP, venue: tp.venue, clean: true, close: tp.T.close, sport: tp.T.sport }; if (tp.T.sport === 'basketball' && w > h) { v.focus = close(tp, f); V.hd = v.focus.z; } x.save(); (tp.T.sport === 'basketball' ? R : engineOf(tp.T.sport)).drawScene(x, v, Math.max(0.001, dt)); x.restore();
     } finally { tp.cam = { fx: V.fx, win: V.win }; Object.assign(V, { hd: 1 }, keep); R.quiet = was; x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; }
   }
   function waiting(cv, t) { // mientras no está lista la toma
