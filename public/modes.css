@@ -128,7 +128,7 @@ body.live-home .menu-nav { max-width: 880px; }
   .menu-nav, body.live-home .menu-nav { flex-wrap: nowrap; gap: 1px; padding: 4px; } .menu-nav-btn { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; padding: 7px 1px 5px; font-size: 13.500px; letter-spacing: 0; line-height: 1.1; } .menu-nav-btn .ico { margin: 0; font-size: 21px; }
   .hero { padding: 150px 0 0; } .hero .mode-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 3px; padding: 15px 4px 9px; min-height: 84px; } .hero .mode-tile strong { align-self: center; font-size: 21px; } .hero .mode-tile small { display: none; }
 }
-@media (max-height: 480px) { .xmas-garland { display: none; } .menu-header .logo, body.live-home .logo { font-size: 32px; } .menu-nav, body.live-home .menu-nav { margin: 2px 0 10px; } .menu-nav-btn { flex-direction: row; justify-content: center; padding: 7px 4px; } .hero { padding: 4px 0; } }
+@media (max-height: 480px) { .menu-header .logo, body.live-home .logo { font-size: 32px; } .menu-nav, body.live-home .menu-nav { margin: 2px 0 10px; } .menu-nav-btn { flex-direction: row; justify-content: center; padding: 7px 4px; } .hero { padding: 4px 0; } }
 @media (max-width: 720px) { .menu-nav-btn .ico-wrap { display: flex; flex-direction: column; align-items: center; gap: 3px; } .menu-nav-btn { justify-content: center; } .hint-row .btn { flex: 1; padding-inline: 6px; } }
 @media (max-height: 480px) { .menu-nav-btn .ico-wrap { flex-direction: row; gap: 5px; } .home-hint { order: 9; } .hero .hero-name { font-size: 34px; } .hero-play { padding: 8px 20px; font-size: 40px; } }
 /* ---- barrido entre menú y pista */

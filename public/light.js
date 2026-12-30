@@ -5,7 +5,7 @@
   if (typeof document === 'undefined' || !window.R) return;
   const TAU = Math.PI * 2, FLOOR = Sim.FLOOR, H = Sim.H, W = Sim.W, make = () => { const c = document.createElement('canvas'); c.width = 512; c.height = 512; return { c, x: c.getContext('2d') }; };
   // Ningún lienzo de trabajo baja de 256 de lado: los más pequeños los lleva el procesador y traerlos de la gráfica en cada fotograma lo frena todo.
-  const sets = [], b1 = make(), b2 = make(), b3 = make(), hash = (n) => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
+  const sets = [], b1 = make(), b2 = make(), b3 = make(), rays = make(), mote = make(), hash = (n) => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
   // rim: contraluz; top: luz de arriba; low: sombra de abajo; shine: cuánto refleja el suelo; bloom, warm y vig: acabado de la imagen
   const MOODS = {
     menu: { rim: '#eaf6ff', top: 'rgba(255,250,232,.2)', low: 'rgba(14,16,86,.3)', shine: 0, bloom: 0.34, warm: 0.2, vig: 0.34 },
@@ -19,6 +19,10 @@
     football: { rim: '#eaf6ff', top: 'rgba(240,250,255,.24)', low: 'rgba(4,20,60,.36)', shine: 0, bloom: 0.5, warm: 0.14, vig: 0.46 },
   };
   const api = { level: 2, auto: true, mood: MOODS.menu, use, finish, air, count: 0, was: 0, frame: 0, tick() { api.frame++; api.was = api.count; api.count = 0; api.mood = MOODS.menu; api.shine = 0; }, shine: 0 };
+  // Si este aparato no llega, se recuerda unos días para no empezar cada vez a tirones.
+  const SAVE = 'hoopstars.luz'; try { const q = JSON.parse(localStorage.getItem(SAVE) || 'null'); if (q && Date.now() - q.at < 3 * 864e5) api.level = Math.max(0, Math.min(2, q.l | 0)); } catch (e) { /* de serie */ }
+  api.drop = (l) => { api.level = l; try { localStorage.setItem(SAVE, JSON.stringify({ l, at: Date.now() })); } catch (e) { /* sin guardar */ } };
+  let lit = -1;
   function use(id, mode) { const m = MOODS[id] || MOODS.arena; api.mood = m; api.shine = mode === 'ice' ? 0.5 : m.shine; return m; }
   const fit = (o, w, h) => { if (o.c.width < w || o.c.height < h) { o.c.width = Math.max(o.c.width, w); o.c.height = Math.max(o.c.height, h); } o.x.setTransform(1, 0, 0, 1, 0, 0); o.x.globalCompositeOperation = 'source-over'; o.x.globalAlpha = 1; o.x.clearRect(0, 0, o.c.width, o.c.height); };
 
@@ -36,7 +40,7 @@
     }
     // Cada jugador tiene sus lienzos y se escribe una sola vez en cada uno: cambiar de lienzo es lo que más cuesta.
     const key = info.name + '|' + (info.number || '') + (opt.keeper || ''); let set = sets.find((q) => q.key === key && q.at !== api.frame); if (!set) { if (sets.length < 6) sets.push(set = { A: make(), B: make(), soft: make() }); else set = sets.reduce((q, r) => (r.at < q.at ? r : q)); set.key = key; set.w = 0; }
-    const { A, B, soft } = set, L = api.mood, fresh = set.w !== w || set.h !== h || set.f !== p.f || set.m !== L || api.frame - set.done > 1; set.at = api.frame; // el perfil de luz vale para dos fotogramas
+    const { A, B, soft } = set, L = api.mood, fresh = set.w !== w || set.h !== h || set.f !== p.f || set.m !== L || api.frame - set.done > (lit === api.frame ? 2 : 1); if (fresh) lit = api.frame; set.at = api.frame; // el perfil de luz vale para dos o tres fotogramas, y así no se renuevan dos jugadores a la vez
      fit(A, w, h); A.x.save(); A.x.setTransform(m.a, m.b, m.c, m.d, m.e - X, m.f - Y); paint(A.x, p, info, t, Object.assign({}, opt, { noTag: true, noShadow: true })); A.x.restore();
     const a = A.x, sh = a.createLinearGradient(0, h * 0.16, 0, h * 0.92); sh.addColorStop(0, L.top); sh.addColorStop(0.42, 'rgba(0,0,0,0)'); sh.addColorStop(1, L.low); a.setTransform(1, 0, 0, 1, 0, 0); a.globalCompositeOperation = 'source-atop'; a.fillStyle = sh; a.fillRect(0, 0, w, h);
     // Silueta en pequeño: al estirarla queda difuminada y la sombra cae suave, sin escalones.
@@ -53,8 +57,14 @@
   // Aire: haces de foco, polvo en la luz y móviles que brillan en la grada. En coordenadas de cancha.
   function air(ctx, t, venue, b, hype) {
     const L = api.mood; if (!api.level || !L.beam) return; const calm = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1; ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < 6; i++) { const x = -60 + i * 216, aim = x + (W / 2 - x) * 0.34 + Math.sin(t * 0.35 * calm + i * 1.7) * 70, g = ctx.createLinearGradient(x, b.Y0, aim, FLOOR + 30); g.addColorStop(0, 'rgba(' + L.beam + ',' + (0.2 + hype * 0.1) + ')'); g.addColorStop(0.7, 'rgba(' + L.beam + ',.05)'); g.addColorStop(1, 'rgba(' + L.beam + ',0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x - 9, b.Y0); ctx.lineTo(x + 9, b.Y0); ctx.lineTo(aim + 92, FLOOR + 30); ctx.lineTo(aim - 92, FLOOR + 30); ctx.fill(); }
-    ctx.fillStyle = 'rgba(' + L.beam + ',.5)'; if (calm) for (let i = 0; i < 26; i++) { const x = b.X0 + ((hash(i) * (b.X1 - b.X0) + t * (3 + i % 4)) % (b.X1 - b.X0)), y = 90 + ((hash(i * 3) * 330 - t * (4 + i % 5)) % 330 + 330) % 330; ctx.globalAlpha = 0.18 + 0.3 * Math.abs(Math.sin(t * 0.8 + i)); ctx.beginPath(); ctx.arc(x, y, 0.8 + hash(i * 7) * 1.1, 0, TAU); ctx.fill(); }
+    // Los haces casi no se mueven: se guardan a media nitidez y se renuevan diez veces por segundo. El polvo es siempre el mismo punto estampado.
+    const hot = Math.round(hype * 4) / 4, bw2 = b.X1 - b.X0, bh2 = FLOOR + 30 - b.Y0, key = [L.beam, b.X0, b.X1, b.Y0, hot].join(); if (rays.key !== key || t < rays.at || t - rays.at > 0.1) {
+      const q = 0.5, w = Math.ceil(bw2 * q), h = Math.ceil(bh2 * q), c = rays.c, g2 = rays.x; if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } g2.setTransform(1, 0, 0, 1, 0, 0); g2.globalCompositeOperation = 'source-over'; g2.clearRect(0, 0, w, h); g2.setTransform(q, 0, 0, q, -b.X0 * q, -b.Y0 * q); g2.globalCompositeOperation = 'lighter'; rays.key = key; rays.at = t;
+      for (let i = 0; i < 6; i++) { const x = -60 + i * 216, aim = x + (W / 2 - x) * 0.34 + Math.sin(t * 0.35 * calm + i * 1.7) * 70, g = g2.createLinearGradient(x, b.Y0, aim, FLOOR + 30); g.addColorStop(0, 'rgba(' + L.beam + ',' + (0.2 + hot * 0.1) + ')'); g.addColorStop(0.7, 'rgba(' + L.beam + ',.05)'); g.addColorStop(1, 'rgba(' + L.beam + ',0)'); g2.fillStyle = g; g2.beginPath(); g2.moveTo(x - 9, b.Y0); g2.lineTo(x + 9, b.Y0); g2.lineTo(aim + 92, FLOOR + 30); g2.lineTo(aim - 92, FLOOR + 30); g2.fill(); }
+      if (mote.key !== L.beam) { mote.key = L.beam; mote.x.clearRect(0, 0, 64, 64); mote.x.fillStyle = 'rgba(' + L.beam + ',.5)'; mote.x.beginPath(); mote.x.arc(32, 32, 28, 0, TAU); mote.x.fill(); }
+    }
+    ctx.drawImage(rays.c, b.X0, b.Y0, bw2, bh2);
+    if (calm) for (let i = 0; i < 26; i++) { const x = b.X0 + ((hash(i) * bw2 + t * (3 + i % 4)) % bw2), y = 90 + ((hash(i * 3) * 330 - t * (4 + i % 5)) % 330 + 330) % 330, r = (0.8 + hash(i * 7) * 1.1) * 32 / 28; ctx.globalAlpha = 0.18 + 0.3 * Math.abs(Math.sin(t * 0.8 + i)); ctx.drawImage(mote.c, 0, 0, 64, 64, x - r, y - r, r * 2, r * 2); }
     if (R.opts.flash && calm) for (let i = 0; i < 12; i++) { const step = Math.floor(t * 1.4 + i * 0.37), u = (t * 1.4 + i * 0.37) % 1; if (u > 0.16 || hash(step * 3 + i) > 0.3 + hype * 0.5) continue; const x = b.X0 + hash(step + i * 13) * (b.X1 - b.X0), y = 66 + hash(step * 7 + i) * 104, r = 20 * (1 - u / 0.16) + 4, g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, 'rgba(255,255,255,.95)'); g.addColorStop(0.25, 'rgba(215,232,255,.5)'); g.addColorStop(1, 'rgba(190,220,255,0)'); ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2); }
     ctx.restore();
   }

@@ -12,15 +12,17 @@
 
   function dot(ctx, x, y, r, color) { ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); }
 
-  // Copos sin estado: su posición depende solo del tiempo.
+  // Copos sin estado: su posición depende solo del tiempo. Se estampa siempre el mismo copo: 90 círculos sueltos por fotograma frenaban la gráfica.
+  let flake = null;
   function snow(ctx, t, w, h, n, alpha) {
-    ctx.save(); ctx.fillStyle = '#fff';
+    if (!flake) { flake = document.createElement('canvas'); flake.width = flake.height = 256; dot(flake.getContext('2d'), 32, 32, 28, '#fff'); }
+    ctx.save();
     for (let i = 0; i < n; i++) {
-      const depth = (i % 3) + 1, speed = 14 + depth * 11;
+      const depth = (i % 3) + 1, speed = 14 + depth * 11, r = (0.7 + depth * 0.7) * 32 / 28;
       const x = ((i * 137.508 + Math.sin(t * 0.7 + i) * 14 * depth) % w + w) % w;
       const y = (i * 71.3 + t * speed) % (h + 12) - 6;
       ctx.globalAlpha = alpha * (0.45 + depth * 0.18);
-      ctx.beginPath(); ctx.arc(x, y, 0.7 + depth * 0.7, 0, TAU); ctx.fill();
+      ctx.drawImage(flake, 0, 0, 64, 64, x - r, y - r, r * 2, r * 2);
     }
     ctx.restore();
   }
@@ -31,11 +33,10 @@
     ctx.save(); ctx.lineCap = 'round';
     for (let s = 0; s < spans; s++) {
       const ax = x0 + s * w, at = (u) => ({ x: ax + w * u, y: y + Math.sin(u * Math.PI) * sag });
-      for (let i = 0; i <= 34; i++) {
-        const p = at(i / 34);
-        ctx.strokeStyle = ['#0f5c33', '#178048', '#22a35c'][i % 3]; ctx.lineWidth = 2.4;
-        ctx.beginPath();
-        for (const [dx, dy] of [[-7, 6], [7, 6], [-5, -6], [6, -5]]) { ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + dx, p.y + dy); }
+      ctx.lineWidth = 2.4;
+      for (let c = 0; c < 3; c++) { // un trazo por color y tramo
+        ctx.strokeStyle = ['#0f5c33', '#178048', '#22a35c'][c]; ctx.beginPath();
+        for (let i = c; i <= 34; i += 3) { const p = at(i / 34); for (const [dx, dy] of [[-7, 6], [7, 6], [-5, -6], [6, -5]]) { ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + dx, p.y + dy); } }
         ctx.stroke();
       }
       for (let i = 1; i < 6; i++) {
@@ -106,6 +107,21 @@
     ctx.lineTo(w + 60, y + h); ctx.closePath(); ctx.fill();
   }
 
+  // Los adornos de la pista se guardan dibujados y se renuevan unas ocho veces por segundo: solo parpadean las luces.
+  let room = null;
+  function court(ctx, t, b, k, floor, mid) {
+    const y0 = 150, h = floor - 30 - y0, key = [b.X0, b.X1, k, floor, mid].join();
+    if (!room) room = { c: document.createElement('canvas'), at: -1 };
+    if (room.key !== key || t < room.at || t - room.at > 0.12) {
+      const c = room.c, w = Math.ceil((b.X1 - b.X0) * k), hh = Math.ceil(h * k); if (c.width !== w || c.height !== hh) { c.width = w; c.height = hh; }
+      const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, hh); g.setTransform(k, 0, 0, k, -b.X0 * k, -y0 * k); room.key = key; room.at = t;
+      tree(g, t, 250, floor - 56, 112); tree(g, t + 2, 710, floor - 56, 112); tree(g, t + 4, mid, floor - 56, 150);
+      for (const [x, s, box, rib] of [[205, 24, '#e0243d', '#ffd34d'], [293, 18, '#1b86ff', '#ffffff'], [432, 22, '#22a35c', '#ff4d5e'], [530, 28, '#e0243d', '#ffffff'], [668, 19, '#8a4bd6', '#ffd34d'], [755, 25, '#1b86ff', '#ffd34d']]) gift(g, x, floor - 52, s, box, rib);
+      garland(g, t, b.X0, b.X1, 180, 18);
+    }
+    ctx.drawImage(room.c, b.X0, y0, room.c.width / k, room.c.height / k);
+  }
+
   // ---- menú y party ----
   function initPage() {
     if (!active()) return;
@@ -119,27 +135,18 @@
       santaHat(hat.getContext('2d'), 34, 56, 27);
       logo.insertAdjacentHTML('afterend', '<div class="xmas-greeting">❄ ¡Felices fiestas! ❄</div>');
     }
-    const garlands = [];
-    for (const wrap of document.querySelectorAll('.menu-wrap')) {
-      const cv = document.createElement('canvas'); cv.className = 'xmas-garland'; cv.setAttribute('aria-hidden', 'true'); wrap.prepend(cv); garlands.push(cv);
-    }
     const sky = document.createElement('canvas'); sky.className = 'xmas-sky'; sky.setAttribute('aria-hidden', 'true'); document.body.appendChild(sky);
     const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const game = document.getElementById('game');
     const size = (cv) => { if (cv.width !== cv.clientWidth || cv.height !== cv.clientHeight) { cv.width = cv.clientWidth; cv.height = cv.clientHeight; } };
+    let shown = null;
     const frame = (ms) => {
-      const t = calm ? 0 : ms / 1000, playing = game && !game.classList.contains('hidden');
-      sky.style.display = playing ? 'none' : '';
-      if (!playing) {
+      const t = calm ? 0 : ms / 1000, home = document.body.classList.contains('live-home') && !(game && !game.classList.contains('hidden')); // la nieve, solo en la portada
+      if (home !== shown) { shown = home; sky.style.display = home ? '' : 'none'; }
+      if (home) {
         size(sky);
         const ctx = sky.getContext('2d'); ctx.clearRect(0, 0, sky.width, sky.height);
         if (!calm) snow(ctx, t, sky.width, sky.height, Math.min(90, Math.round(sky.width / 12)), 0.9);
-        for (const cv of garlands) {
-          if (!cv.offsetParent) continue;
-          size(cv);
-          const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height);
-          garland(g, t, 12, cv.width - 12, 12, 16);
-        }
       }
       requestAnimationFrame(frame);
     };
@@ -147,5 +154,5 @@
   }
   if (typeof document !== 'undefined') initPage();
 
-  return { inSeason, active, snow, garland, tree, gift, santaHat, drift };
+  return { inSeason, active, snow, garland, tree, gift, santaHat, drift, court };
 });

@@ -252,7 +252,7 @@
     if (racing() && n < 5 && window.Race) { const q = place[0], k = q.h * (n > 1 ? 0.9 : 1.24) / 240; x.save(); x.translate(q.x, q.y - q.h * 0.05 - 51 * k); x.scale(k, k); Race.side(x, Shop.carLook(app.customization), 0); x.restore(); }
     const me = place[0], glow = GLOW[season().world], pad = me.h * (n > 1 ? 0.3 : 0.42); // plataforma
     x.save(); x.translate(me.x, me.y + me.h * 0.005); x.scale(1, 0.22); x.fillStyle = 'rgba(6,14,52,.4)'; x.beginPath(); x.arc(0, 34, pad * 1.08, 0, TAU); x.fill(); x.fillStyle = '#0f3d8c'; x.beginPath(); x.arc(0, me.h * 0.07, pad, 0, Math.PI); x.lineTo(-pad, 0); x.arc(0, 0, pad, Math.PI, TAU); x.fill(); const g = x.createRadialGradient(0, 0, pad * 0.1, 0, 0, pad); g.addColorStop(0, '#ffffff'); g.addColorStop(0.25, glow); g.addColorStop(1, '#1b6fe0'); x.globalAlpha = 0.85; x.fillStyle = g; x.beginPath(); x.arc(0, 0, pad, 0, TAU); x.fill(); x.globalAlpha = 1; x.strokeStyle = '#fff'; x.lineWidth = 3; x.stroke(); x.restore();
-    if (window.Light) { Light.aura(x, me.x, me.y, me.h, season().world, calm ? 1 : t); slow = slow * 0.97 + dt * 0.03; if (Light.auto && Light.level > 1 && slow > 0.034 && !document.hidden) Light.level = 1; }
+    if (window.Light) { Light.aura(x, me.x, me.y, me.h, season().world, calm ? 1 : t); slow = slow * 0.97 + dt * 0.03; if (Light.auto && Light.level > 1 && slow > 0.034 && !document.hidden) Light.drop(1); }
     for (const q of free) ghost(x, q, t);
     budget = 3; cursor = (cursor + 3) % Math.max(1, n); spots = free.map((q) => ({ q })).concat([]);
     for (const q of place) q.flip = q.x > me.x + 4; // los de la derecha miran hacia dentro

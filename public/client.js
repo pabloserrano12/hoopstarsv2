@@ -481,10 +481,10 @@
     if (!document.hidden && (slowRun !== 1 || slowFps)) { // un tirón suelto no cuenta
       // Primero se quita el resplandor; luego se prueba con menos nitidez (si no ayuda, se devuelve) y al final se quita la luz.
       const light = window.Light && Light.auto ? Light.level : 0;
-      if (light === 2 && fps < 42) { Light.level = 1; slowRun = 0; }
+      if (light === 2 && fps < 42) { Light.drop(1); slowRun = 0; }
       else if (!slowFixed && slowFps && fps < slowFps * 1.12 && fps > 24) { quality = 1; slowFixed = true; fit(); }
       else if (!slowFixed && fps < 42 && quality > 0.5) { quality = Math.max(0.5, quality - 0.25); slowFps = fps; fit(); }
-      else { slowFps = 0; if (light && fps < 31) Light.level = 0; }
+      else { slowFps = 0; if (light && fps < 31) Light.drop(0); }
     }
     slowT = 0; slowN = 0;
   }

@@ -997,8 +997,8 @@
     return c.mirror;
   }
   // El fondo (paisaje y público) se guarda en una imagen y cada fotograma solo renueva
-  // una de sus franjas: el público se sigue moviendo y dibujarlo cuesta la cuarta parte.
-  const STRIPS = 4;
+  // una de sus franjas: el público se sigue moviendo y dibujarlo cuesta la sexta parte.
+  const STRIPS = 6;
   let court = null;
   function courtLayer(ctx, t, info, venue, mode) { // `view.hd`: más detalle, para cuando la cámara se acerca
     makeCrowd(info);
@@ -1065,9 +1065,7 @@
     window.Courts.floor(ctx, t, venue, b, mode, HOOPS);
     if (xmas) {
       // árboles y regalos al fondo de la pista, guirnalda arriba y nieve al borde
-      xmas.tree(ctx, t, 250, FLOOR - 56, 112); xmas.tree(ctx, t + 2, 710, FLOOR - 56, 112); xmas.tree(ctx, t + 4, W / 2, FLOOR - 56, 150);
-      [[205, 24, '#e0243d', '#ffd34d'], [293, 18, '#1b86ff', '#ffffff'], [432, 22, '#22a35c', '#ff4d5e'], [530, 28, '#e0243d', '#ffffff'], [668, 19, '#8a4bd6', '#ffd34d'], [755, 25, '#1b86ff', '#ffd34d']].forEach(([x, s, box, rib]) => xmas.gift(ctx, x, FLOOR - 52, s, box, rib));
-      xmas.garland(ctx, t, b.X0, b.X1, 180, 18);
+      xmas.court(ctx, t, b, view.s * view.px * (view.hd || 1), FLOOR, W / 2);
       if (b.Y1 < H + 40) { ctx.save(); ctx.translate(b.X0, 0); xmas.drift(ctx, b.X1 - b.X0, b.Y1 - 7, 10); ctx.restore(); }
     }
   };
@@ -1837,7 +1835,19 @@
 
   // ------------------------------------------------------------------ HUD
   // Marcador para los dos deportes. En vertical usa una versión compacta de 480 px de ancho.
+  // Las sombras del texto cuestan: se guarda dibujado y solo se repite cuando cambia algo, o seguido mientras late.
+  const board = { c: null, key: '', n: 0 };
   R.drawHUD = function (ctx, s, info, opt) {
+    const main = ctx.canvas; if (main.id !== 'cv' || !view.px) return paintHUD(ctx, s, info, opt);
+    const beats = (!s.tr && !s.ot && s.t <= 10 && s.t > 0) || s.ot || s.p.some((p) => p.m >= 100), h = Math.min(main.height, Math.ceil(main.width * (view.VW < 760 ? 0.36 : 0.13)));
+    const key = [main.width, main.height, view.VW, s.sc, Math.ceil(s.t), s.ot, s.ph, s.tr, opt && opt.gold, s.p.map((p) => Math.round(p.m))].join('|') + info.map((i) => i.name).join(); board.n++;
+    if (!board.c) board.c = document.createElement('canvas'); const c = board.c;
+    if (board.key !== key || board.info !== info || board.n > (beats ? 1 : 12)) {
+      if (c.width !== main.width || c.height !== h) { c.width = main.width; c.height = h; } const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, h); g.setTransform(ctx.getTransform()); paintHUD(g, s, info, opt); board.key = key; board.info = info; board.n = 0;
+    }
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.drawImage(c, 0, 0); ctx.restore();
+  };
+  function paintHUD(ctx, s, info, opt) {
     opt = opt || {};
     const second = Math.max(1, info.length / 2), compact = view.VW < 760, HW = compact ? 480 : W, k = compact ? view.VW / 480 : 1, mid = HW / 2;
     const teams = [Sim.resolveTeam(info[0]), Sim.resolveTeam(info[second])];
@@ -1892,7 +1902,7 @@
       ctx.fillStyle = '#ffe48a'; ctx.font = 'italic 800 16px ' + HF; ctx.fillText(opt.gold ? opt.gold : opt.football ? 'GOL DE ORO · EL QUE MARQUE GANA' : 'CANASTA DE ORO · EL QUE META GANA', mid, y + 17);
     }
     ctx.restore();
-  };
+  }
   // Viñeta roja que late en los últimos 10 segundos (dorada en la canasta de oro).
   R.setHype = (s) => { R.fx.hypeMin = s.ph === 'over' || (Number.isFinite(s.tm) && s.tm <= 10) ? 1 : 0; };
   R.drawTension = function (ctx, s) {

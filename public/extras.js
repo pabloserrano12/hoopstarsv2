@@ -17,7 +17,7 @@
     const out = list.map((p, i) => { const [c1, c2] = SAFE[S.cb][side(i) === mine ? 0 : 1], c = p.customization || {}; return Object.assign({}, p, { customization: Object.assign({}, c, { jersey: undefined, shorts: undefined, accent: c1, identity: Object.assign({}, c.identity, { c1, c2 }) }) }); }); seen.set(list, { me, out }); return out;
   }
   function apply(save) {
-    document.documentElement.classList.toggle('big-text', !!S.big); R.opts.big = !!S.big; R.opts.cb = S.cb; seen = new WeakMap(); if (window.Light) { Light.auto = S.gfx === 'auto'; if (S.gfx === 'high') Light.level = 2; else if (S.gfx === 'low') Light.level = 0; else if (save) Light.level = 2; }
+    document.documentElement.classList.toggle('big-text', !!S.big); R.opts.big = !!S.big; R.opts.cb = S.cb; seen = new WeakMap(); if (window.Light) { Light.auto = S.gfx === 'auto'; if (S.gfx === 'high') Light.level = 2; else if (S.gfx === 'low') Light.level = 0; else if (save) Light.drop(2); }
     $('#cbSel').value = S.cb; $('#bigChk').checked = !!S.big; $('#gfxSel').value = S.gfx; if (save) write('hoopstars.vista', JSON.stringify(S));
   }
   $('#cbSel').addEventListener('change', (e) => { S.cb = e.target.value; apply(true); }); $('#bigChk').addEventListener('change', (e) => { S.big = e.target.checked; apply(true); }); $('#gfxSel').addEventListener('change', (e) => { S.gfx = e.target.value; apply(true); });

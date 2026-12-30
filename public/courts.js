@@ -169,11 +169,20 @@
     ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = id === 'arena' ? 'rgba(160,215,255,.55)' : a[0]; ctx.fillRect(b.X0, y, w, 2); ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.fillRect(b.X0, FLOOR - 66, w, 2);
   }
-  function floor(ctx, t, id, b, mode, hoops) {
-    const th = mode === 'ice' ? ICE : theme(id), w = b.X1 - b.X0, h = b.Y1 - LINE;
+  // Las tablas, el brillo y las manchas no se mueven: en el partido se guardan dibujadas (la madera sola son casi trescientos trazos).
+  // La lava sí late, así que esa se dibuja siempre.
+  let deck = null;
+  function ground(ctx, t, id, b, mode, th) {
+    if (ctx.canvas.id !== 'cv' || th.tex === 'crack') return planks(ctx, t, b, th);
+    const m = ctx.getTransform(), k = Math.hypot(m.a, m.b), key = [id, mode, b.X0, b.X1, b.Y1].join(), w = b.X1 - b.X0, h = b.Y1 - LINE; if (!(k > 0) || !(h > 0)) return planks(ctx, t, b, th);
+    if (!deck || deck.key !== key || k > deck.k * 1.3 || k < deck.k * 0.6) { const c = (deck && deck.c) || document.createElement('canvas'); c.width = Math.ceil(w * k); c.height = Math.ceil(h * k); const g = c.getContext('2d'); g.setTransform(k, 0, 0, k, -b.X0 * k, -LINE * k); planks(g, t, b, th); deck = { c, k, key }; }
+    ctx.drawImage(deck.c, b.X0, LINE, deck.c.width / deck.k, deck.c.height / deck.k);
+  }
+  function planks(ctx, t, b, th) {
+    const w = b.X1 - b.X0, h = b.Y1 - LINE;
     ctx.fillStyle = grad(ctx, LINE, H, th.floor); ctx.fillRect(b.X0, LINE, w, h);
     // Perspectiva: a la altura de los pies todo mide lo de verdad; hacia el fondo se junta y hacia delante se abre.
-    const P = (x, y) => W / 2 + (x - W / 2) * (1 + (y - FLOOR) * 0.0021), quad = (x0, x1, ya, yb) => { ctx.beginPath(); ctx.moveTo(P(x0, ya), ya); ctx.lineTo(P(x1, ya), ya); ctx.lineTo(P(x1, yb), yb); ctx.lineTo(P(x0, yb), yb); ctx.fill(); }, stripe = (x, lw) => quad(x - lw / 2, x + lw / 2, FLOOR - 59, b.Y1), wide = 1.2;
+    const P = (x, y) => W / 2 + (x - W / 2) * (1 + (y - FLOOR) * 0.0021), quad = (x0, x1, ya, yb) => { ctx.beginPath(); ctx.moveTo(P(x0, ya), ya); ctx.lineTo(P(x1, ya), ya); ctx.lineTo(P(x1, yb), yb); ctx.lineTo(P(x0, yb), yb); ctx.fill(); }, wide = 1.2;
     if (th.tex === 'wood') for (let i = Math.floor((W / 2 + (b.X0 - W / 2) * wide) / 30), e = (W / 2 + (b.X1 - W / 2) * wide) / 30; i < e; i++) {
       const q = hash(i * 3.7); ctx.fillStyle = q > 0.5 ? 'rgba(255,226,170,' + (q - 0.5) * 0.4 + ')' : 'rgba(84,38,6,' + (0.5 - q) * 0.46 + ')'; quad(i * 30, i * 30 + 30, LINE, b.Y1); ctx.fillStyle = 'rgba(66,30,6,.3)'; quad(i * 30, i * 30 + 1.2, LINE, b.Y1);
       const y = LINE + hash(i * 9) * Math.min(h, 130); ctx.fillRect(P(i * 30, y), y, P(i * 30 + 30, y) - P(i * 30, y), 1.1); ctx.fillStyle = 'rgba(110,56,14,.13)'; for (const u of [0.3, 0.62]) quad(i * 30 + 30 * u + hash(i + u) * 4, i * 30 + 30 * u + hash(i + u) * 4 + 1.1, LINE, b.Y1);
@@ -184,6 +193,10 @@
     else for (let i = 0; i < 150; i++) { ctx.fillStyle = i % 2 ? 'rgba(255,255,255,.12)' : 'rgba(0,0,0,.12)'; ctx.fillRect(b.X0 + hash(i) * w, LINE + hash(i * 3 + 1) * h, 3 + hash(i * 7) * 4, 1.6); }
     if (th.tex === 'wood' || th.tex === 'ice') for (let i = Math.floor((b.X0 - 70) / 164); 70 + i * 164 < b.X1 + 120; i++) glow(ctx, 70 + i * 164, FLOOR + 10, 120, 'rgba(255,248,225,.26)', 'rgba(255,248,225,0)');
     ctx.fillStyle = grad(ctx, LINE, FLOOR + 30, ['rgba(255,255,255,' + th.gloss + ')', 'rgba(255,255,255,0)']); ctx.fillRect(b.X0, LINE, w, 90);
+  }
+  function floor(ctx, t, id, b, mode, hoops) {
+    const th = mode === 'ice' ? ICE : theme(id), w = b.X1 - b.X0; ground(ctx, t, id, b, mode, th);
+    const P = (x, y) => W / 2 + (x - W / 2) * (1 + (y - FLOOR) * 0.0021), quad = (x0, x1, ya, yb) => { ctx.beginPath(); ctx.moveTo(P(x0, ya), ya); ctx.lineTo(P(x1, ya), ya); ctx.lineTo(P(x1, yb), yb); ctx.lineTo(P(x0, yb), yb); ctx.fill(); }, stripe = (x, lw) => quad(x - lw / 2, x + lw / 2, FLOOR - 59, b.Y1);
     polish(ctx, t, id, b, mode); ctx.fillStyle = th.line; ctx.fillRect(b.X0, FLOOR - 61, w, 3);
     // zonas y línea de triple
     for (const hp of hoops) {
