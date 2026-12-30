@@ -838,12 +838,19 @@
     return connP;
   }
   function hello() {
-        send({ t: 'hello', zone: Intl.DateTimeFormat().resolvedOptions().timeZone, from: cameFrom, gid: app.gid, name: app.name, char: app.char, team: app.team, customBuild: app.buildMode === 'custom', build: app.build, animations: app.animations, customization: worn() });
+        send({ t: 'hello', v: BUILD, zone: Intl.DateTimeFormat().resolvedOptions().timeZone, from: cameFrom, gid: app.gid, name: app.name, char: app.char, team: app.team, customBuild: app.buildMode === 'custom', build: app.build, animations: app.animations, customization: worn() });
         sendAuth(); if (app.restored && app.accountToken && !app.account) restoreAccount(); // el servidor estaba dormido al abrir
         setStatus('Conectado'); told = ''; tellWhere();
   }
   // En qué pantalla estás, para saber dónde se va la gente que no llega a jugar.
   const whereNow = () => ($('#plusAd') ? 'anuncio' : $('#intro') ? 'intro' : app.screen === 'game' ? 'partido' : app.screen === 'race' ? 'carrera' : app.menuPage || 'play');
+  // Si se publica una versión nueva con el juego abierto, se recarga solo al estar tranquilo en la portada: nunca en un partido, en un grupo ni a medio hacer algo.
+  const BUILD = document.querySelector('meta[name="build"]').content; let newer = '', still = 0;
+  setInterval(() => {
+    if (!newer) return; let tried = ''; try { tried = sessionStorage.getItem('hoopstars.build') || ''; } catch (e) { return; }
+    const idle = tried !== newer && app.screen === 'menu' && (app.menuPage || 'play') === 'play' && !app.party && !app.looking && !app.introOpen && !app.back && $('#modal').classList.contains('hidden') && $('#askBox').classList.contains('hidden') && !(window.Chest && Chest.busy) && !/^(INPUT|SELECT|TEXTAREA)$/.test((document.activeElement || {}).tagName || '');
+    still = idle ? still + 1 : 0; if (still < 3) return; try { sessionStorage.setItem('hoopstars.build', newer); } catch (e) { return; } location.reload();
+  }, 2000);
   let told = ''; function tellWhere() { const w = whereNow(); if (w !== told && app.ws && app.ws.readyState === 1) { told = w; send({ t: 'at', w }); } }
   setInterval(tellWhere, 1000);
   // ¿Sigue ahí el servidor? En un partido llegan 30 mensajes por segundo: unos segundos de silencio son un corte.
@@ -897,7 +904,7 @@
 
   function onMsg(m) {
     switch (m.t) {
-      case 'welcome': app.fresh = { id: m.id, key: m.key }; if (!app.back) { app.seat = app.fresh; app.myId = m.id; } break;
+      case 'welcome': newer = BUILD && m.v && m.v !== BUILD ? m.v : ''; app.fresh = { id: m.id, key: m.key }; if (!app.back) { app.seat = app.fresh; app.myId = m.id; } break;
       case 'resume': onResume(m); break;
       case 'pong': if (m.n > 0) { rtt = Math.max(1, Math.round(performance.now() - m.n)); if (app.net && app.mode === 'online') app.net.pong(rtt); } break;
       case 'lobby': onLobby(m); break;

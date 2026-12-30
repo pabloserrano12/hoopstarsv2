@@ -39,9 +39,15 @@ function mark(name) {
 }
 // Enlaces directos a un deporte: es la misma página, que se abre con ese deporte elegido.
 const LINKS = { '/baloncesto': 'Baloncesto', '/futbol': 'Fútbol', '/fútbol': 'Fútbol', '/voleibol': 'Voleibol', '/voley': 'Voleibol', '/carreras': 'Carreras de coches', '/coches': 'Carreras de coches' };
+// La página con la versión de cada archivo, y una versión de todo junto para saber si alguien tiene abierta una vieja.
+function fullPage() {
+  const html = fs.readFileSync(path.join(PUBLIC, 'index.html'), 'utf8').replace(/([\w-]+\.(?:js|css))\?v=[\w-]*/g, (all, name) => { const v = mark(name); return v ? name + '?v=' + v : all; }), v = digest(html);
+  return { v, html: html.replace('<meta name="build" content="">', '<meta name="build" content="' + v + '">') };
+}
+let built = { v: '', at: 0 };
+function build() { if (Date.now() - built.at > 10000) { try { built = { v: fullPage().v, at: Date.now() }; } catch (e) { /* se queda la de antes */ } } return built.v; }
 function home(req, res, sport) {
-  let html; try { html = fs.readFileSync(path.join(PUBLIC, 'index.html'), 'utf8'); } catch (e) { res.writeHead(500); res.end('500'); return; }
-  html = html.replace(/([\w-]+\.(?:js|css))\?v=[\w-]*/g, (all, name) => { const v = mark(name); return v ? name + '?v=' + v : all; });
+  let html; try { html = fullPage().html; } catch (e) { res.writeHead(500); res.end('500'); return; }
   if (sport) html = html.replace(/(<title>|og:title" content=")/g, '$1' + sport + ' · ');
   const etag = 'W/"' + digest(html) + '"', head = { 'Content-Type': MIME['.html'], 'Cache-Control': 'no-cache', ETag: etag, 'X-HoopStars': '1' };
   if (req.headers['if-none-match'] === etag) { res.writeHead(304, head); res.end(); return; }
@@ -193,7 +199,7 @@ server.on('upgrade', (req, socket, head) => {
   socket.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ' + accept + '\r\n\r\n');
   const c = new Conn(socket);
   c.info = { ip: String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || socket.remoteAddress || '', country: req.headers['cf-ipcountry'], agent: req.headers['user-agent'] };
-  c.send({ t: 'welcome', id: c.id, key: c.key });
+  c.send({ t: 'welcome', id: c.id, key: c.key, v: build() });
   if (head && head.length) c.onData(head);
 });
 
@@ -314,6 +320,8 @@ const dailyOn = (set) => !!set.daily && set.sport !== 'crazy' && set.sport !== '
 const elimOnly = (sport) => sport === 'mix' || sport === 'race';
 const PARTY_SPORTS = [...Sports.IDS, 'mix', 'crazy'], squadMax = (sport) => (sport === 'football' ? Football.MAX_PLAYERS : sport === 'volley' ? Volley.MAX_PLAYERS : 0); // partidos por equipos
 const parties = new Map();
+// Las páginas abiertas desde antes de que el juego se actualizara solo no dicen su versión: se les avisa de vez en cuando.
+function tellOld(c) { if (!c.old || !c.alive) return; if (isFree(c)) c.send({ t: 'toast', msg: '🔄 Hay una versión nueva. Recarga la página para ver tus regalos y las novedades.' }); setTimeout(tellOld, 60000, c).unref(); }
 const isFree = (c) => !c.match && !c.spec && !c.away && c.alive && !c.lost;
 const online = (user) => [...conns.values()].filter((o) => o.user === user && o.alive);
 function sendFriends(c) {
@@ -330,7 +338,7 @@ let nextMatch = 1;
 
 function handle(c, m) {
   switch (m.t) {
-    case 'hello': c.said = true; c.gid = /^[a-z0-9]{16,40}$/i.test(m.gid) ? m.gid : ''; profile(c, m); accounts.visits.enter(c, Object.assign({ zone: m.zone, from: m.from }, c.info)); if (c.party) broadcastParty(c.party); break;
+    case 'hello': c.said = true; c.old = typeof m.v !== 'string'; if (c.old) setTimeout(tellOld, 4000, c).unref(); c.gid = /^[a-z0-9]{16,40}$/i.test(m.gid) ? m.gid : ''; profile(c, m); accounts.visits.enter(c, Object.assign({ zone: m.zone, from: m.from }, c.info)); if (c.party) broadcastParty(c.party); break;
     case 'bye': c.close(); break; // cierra la página: el aviso de la red puede tardar
     case 'played': accounts.visits.played(c, m); if (c.user) accounts.clanPlay(c.user).catch((e) => console.error('Clanes:', e.message)); break;
     case 'at': accounts.visits.at(c, m.w); break;

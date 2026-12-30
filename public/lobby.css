@@ -134,3 +134,4 @@ body.live-home #lobbyCall { top: 106px; bottom: auto; }
 .md-day.on { background: #e8203f; border-color: #ffd34d; } .md-day:disabled { cursor: default; } .md-day i { font-style: normal; font-size: 44px; line-height: 1; } .md-day b { display: block; font: italic 800 27px/1.05 "Barlow Condensed", "Arial Narrow", sans-serif; } .md-day small { font: 700 14px/1.3 Barlow, Arial, sans-serif; }
 .md-day em { padding: 7px 12px; border-radius: 12px; background: rgba(6,14,52,.4); font: 800 15px/1 Barlow, Arial, sans-serif; } .md-day.on em { background: #ffd34d; color: #0a2a5c; }
 @media (max-width: 480px) { .md-day { grid-template-columns: auto minmax(0, 1fr); padding: 12px; gap: 10px; } .md-day b { font-size: 23px; } .md-day em { grid-column: 1 / -1; text-align: center; } }
+.lb-btn.c-friends { position: relative; } .lb-btn .lb-gifts { white-space: nowrap; } .lb-btn .lb-gifts.hidden { display: none; }

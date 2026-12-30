@@ -25,13 +25,14 @@
     'gift-back': () => pick(to.user, to.name),
     'gift-send': async (el) => {
       const it = Shop.BY_KEY[el.dataset.key], n = cost(it); if (el.disabled || app.shop.coins < n) return; el.disabled = true;
-      try { await api('account/gift-send', { to: to.user, key: it.key }); app.shop.coins -= n; to = null; Game.saveProfile(); Game.renderMenu(); R.sfx('win'); Game.showPanel('<div class="panel"><h2>¡Enviado!</h2><p>' + esc(to.name) + ' lo abrirá la próxima vez que entre.</p><button class="btn primary" data-act="close-modal">Vale</button></div>'); } catch (e) { el.disabled = false; toast(e.message); }
+      try { await api('account/gift-send', { to: to.user, key: it.key }); const name = to.name; app.shop.coins -= n; to = null; Game.saveProfile(); Game.renderMenu(); R.sfx('win'); Game.showPanel('<div class="panel"><h2>¡Enviado!</h2><p>' + esc(name) + ' lo abrirá la próxima vez que entre.</p><button class="btn primary" data-act="close-modal">Vale</button></div>'); } catch (e) { el.disabled = false; toast(e.message); }
     },
     'gift-open': () => openAll(),
   });
-  async function check() { if (!app.account) return; try { got = (await api('account/gifts', {})).list || []; } catch (e) { return; } bar(); if (got.length && window.Lobby) Lobby.newAsk('gift', { name: got[0].name, n: got.length, from: 'gift' }); }
+  let again = 0;
+  async function check() { clearTimeout(again); if (!app.account) return; try { got = (await api('account/gifts', {})).list || []; } catch (e) { again = setTimeout(check, 15000); return; } bar(); if (got.length && window.Lobby) Lobby.newAsk('gift', { name: got[0].name, n: got.length, from: 'gift' }); }
   // Aviso fijo en la página de amigos mientras quede alguno por abrir.
-  function bar() { let b = $('#gfBar'); const page = document.querySelector('[data-menu-section="friends"] .page-heading'); if (!got.length) { if (b) b.remove(); return; } if (!b && page) { b = document.createElement('button'); b.id = 'gfBar'; b.type = 'button'; b.dataset.act = 'gift-open'; page.after(b); } if (b) { b.innerHTML = '🎁 <b>' + (got.length === 1 ? 'Tienes un regalo sin abrir' : 'Tienes ' + got.length + ' regalos sin abrir') + '</b><span>Abrir</span>'; if (window.Icons) Icons.sweep(b); } }
+  function bar() { const dot = $('#lbPals'); dot.classList.toggle('hidden', !got.length); dot.textContent = '🎁 ' + got.length; dot.setAttribute('aria-label', got.length + (got.length === 1 ? ' regalo sin abrir' : ' regalos sin abrir')); let b = $('#gfBar'); const page = document.querySelector('[data-menu-section="friends"] .page-heading'); if (!got.length) { if (b) b.remove(); return; } if (!b && page) { b = document.createElement('button'); b.id = 'gfBar'; b.type = 'button'; b.dataset.act = 'gift-open'; page.after(b); } if (b) { b.innerHTML = '🎁 <b>' + (got.length === 1 ? 'Tienes un regalo sin abrir' : 'Tienes ' + got.length + ' regalos sin abrir') + '</b><span>Abrir</span>'; if (window.Icons) Icons.sweep(b); } }
   let opening = false;
   async function openAll() {
     if (opening) return; opening = true; const list = got.slice(); got = []; bar();

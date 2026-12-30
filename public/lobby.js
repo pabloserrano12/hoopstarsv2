@@ -161,7 +161,7 @@
   }
   function newAsk(kind, m) {
     waiting = waiting.filter((q) => !(q.kind === kind && q.m.from === m.from)); if (waiting.length > 5) return;
-    waiting.push({ kind, m, until: Date.now() + 55000 }); if (app.screen === 'game') kind !== 'gift' && toast(m.name + (kind === 'invite' ? ' te invita a su grupo.' : kind === 'join' ? ' quiere entrar en tu grupo.' : ' quiere ser tu amigo.')); else R.sfx('ui'); asks();
+    waiting.push({ kind, m, until: kind === 'gift' ? Infinity : Date.now() + 55000 }); if (app.screen === 'game') kind !== 'gift' && toast(m.name + (kind === 'invite' ? ' te invita a su grupo.' : kind === 'join' ? ' quiere entrar en tu grupo.' : ' quiere ser tu amigo.')); else R.sfx('ui'); asks();
   }
   const answer = (yes) => () => { const q = showing; if (!q) return; waiting = waiting.filter((x) => x !== q); if (yes) ASKS[q.kind].go(q.m); else if (q.kind !== 'gift') send({ t: 'ask_no', kind: q.kind, from: q.m.from }); asks(); };
   Game.acts['ask-yes'] = answer(true); Game.acts['ask-no'] = answer(false);
