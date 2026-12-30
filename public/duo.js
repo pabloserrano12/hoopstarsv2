@@ -56,7 +56,7 @@
   }
 
   // ------------------------------------------------ teclas y barra SUPER de cada uno, debajo de la pista
-  const NAMES = { basketball: [['l', ''], ['r', 'Mover'], ['u', 'Tirar'], ['d', 'Amagar'], ['x', 'Robar'], ['z', 'SUPER']], football: [['l', ''], ['r', ''], ['u', ''], ['d', 'Mover'], ['x', 'Robar'], ['c', 'Chutar'], ['pass', 'Pasar'], ['z', 'SUPER']], volley: [['l', ''], ['r', 'Mover'], ['u', 'Saltar'], ['x', 'Colocar'], ['c', 'Rematar'], ['z', 'SUPER']] };
+  const NAMES = { basketball: [['l', ''], ['r', 'Mover'], ['u', 'Tirar'], ['d', 'Amagar'], ['x', 'Robar'], ['c', 'Alley-oop'], ['z', 'SUPER']], football: [['l', ''], ['r', ''], ['u', ''], ['d', 'Mover'], ['x', 'Robar'], ['c', 'Chutar'], ['pass', 'Pasar'], ['z', 'SUPER']], volley: [['l', ''], ['r', 'Mover'], ['u', 'Saltar'], ['x', 'Colocar'], ['c', 'Rematar'], ['z', 'SUPER']] };
   let marks = [];
   function start(L) {
     const el = $('#duoControls'); pads(true, $('#stage'), L.sport, Game.duoPush);

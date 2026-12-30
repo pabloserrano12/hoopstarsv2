@@ -1529,14 +1529,16 @@
 
   // ---------------------------------------------------------------- controles
   function resetInputs() { for (const k in held) delete held[k]; for (const k in touch) touch[k] = false; $$('#touch button').forEach((b) => b.classList.remove('on')); app.lastIn = ''; pushInput(); }
+  // La tecla de chutar y rematar es, en baloncesto, la del auto alley-oop; ahí la de pasar no hace nada.
+  const press = (s, a) => { if (activeSport() !== 'basketball') s[a] = true; else if (a === 'c') s.pass = true; else if (a !== 'pass') s[a] = true; };
   function curInput() {
     const s = { l: false, r: false, u: false, d: false, x: false, z: false, c: false, pass: false, keeperUp: false, keeperDown: false };
-    for (const c in held) { const a = act1(c); if (!a || a === 'clip') continue; if (a === 'w') s[activeSport() === 'football' ? 'keeperUp' : 'u'] = true; else if (a === 's') s[activeSport() === 'football' ? 'keeperDown' : 'd'] = true; else s[a] = true; }
+    for (const c in held) { const a = act1(c); if (!a || a === 'clip') continue; if (a === 'w') s[activeSport() === 'football' ? 'keeperUp' : 'u'] = true; else if (a === 's') s[activeSport() === 'football' ? 'keeperDown' : 'd'] = true; else press(s, a); }
     for (const k in touch) if (touch[k]) s[k] = true;
     return s;
   }
   function duoInput(p) {
-    const s = { l: false, r: false, u: false, d: false, x: false, z: false, c: false, pass: false }, T = Duo.touch[p]; for (const c in held) { const a = Controls.action('p' + (p + 1), c); if (a) s[a] = true; } for (const k in T) if (T[k]) s[k] = true; return s;
+    const s = { l: false, r: false, u: false, d: false, x: false, z: false, c: false, pass: false }, T = Duo.touch[p]; for (const c in held) { const a = Controls.action('p' + (p + 1), c); if (a) press(s, a); } for (const k in T) if (T[k]) s[k] = true; return s;
   }
   // En pareja solo se toca el mando de quien ha pulsado, para no cortarle la carrera al otro.
   function duoPush(who, dash) {
@@ -1771,7 +1773,7 @@
     const K = (...l) => Controls.kbd('ball', ...l), sport = activeSport(), run = '2× <kbd translate="no">' + Controls.first('ball', 'l') + '</kbd> / <kbd translate="no">' + Controls.first('ball', 'r') + '</kbd>', row = (k, t) => '<tr><td>' + k + '</td><td>' + t + '</td></tr>';
     const rows = sport === 'football' ? row(K('l', 'r'), 'Mover al jugador por el campo') + row(K('u', 'd'), 'Subir y bajar con el jugador') + row(K('w', 's'), 'Mover el portero arriba y abajo') + row(K('x'), 'Robar con entrada') + row(K('c'), 'Chutar a portería') + row(K('pass'), 'Pasar al compañero') + row(K('z'), 'SUPER con la barra llena: gol garantizado')
       : sport === 'volley' ? row(K('l', 'r'), 'Moverte. Si estás debajo del balón, lo recibes solo') + row(K('c'), 'Sacar y rematar: salta solo si el balón va alto') + row(K('x', 'pass'), 'Colocar: la dejas alta junto a la red') + row(K('u', 'w'), 'Saltar. Pegado a la red, bloqueas') + row(run, 'Tirarte a por un balón lejano') + row(K('z'), 'SUPER con la barra llena: tu próximo toque es un súper remate')
-        : row(K('l', 'r'), 'Moverte') + row(K('u', 'w'), 'Mantén para cargar el tiro y suelta para fijar la precisión. Sin balón: saltar para bloquear.') + row(K('d', 's'), 'Amagar (con balón). Sin balón: agacharte para defender y bloquear.') + row(K('x'), 'Robar el balón. Si lo llevas tú: cambio entre las piernas') + row(K('pass'), 'Auto alley-oop: te la pasas con el tablero y la machacas') + row(K('z'), 'Supertirada (con la barra SUPER llena)') + row(run, 'Correr (dash)');
+        : row(K('l', 'r'), 'Moverte') + row(K('u', 'w'), 'Mantén para cargar el tiro y suelta para fijar la precisión. Sin balón: saltar para bloquear.') + row(K('d', 's'), 'Amagar (con balón). Sin balón: agacharte para defender y bloquear.') + row(K('x'), 'Robar el balón. Si lo llevas tú: cambio entre las piernas') + row(K('c'), 'Auto alley-oop: te la pasas con el tablero y la machacas') + row(K('z'), 'Supertirada (con la barra SUPER llena). La de alley-oop es solo para 2 contra 2') + row(run, 'Correr (dash)');
     const more = sport === 'football' ? '' : '<p style="text-align:left">' + (sport === 'volley' ? 'Tres toques por campo como mucho. Mientras golpeas, mantén la flecha hacia el rival para mandarla al fondo o hacia atrás para dejarla corta.' : 'Canasta de 2 puntos dentro de la línea discontinua y de 3 detrás. Gana quien más puntos tenga al acabar el tiempo; si hay empate, canasta de oro: el primero que meta gana. Para bloquear, salta justo cuando el rival salta a tirar. En móvil usa los botones de pantalla (doble toque en ◀ ▶ para correr).') + '</p>';
     return '<div class="panel"><h2>' + (sport === 'football' ? 'Controles de fútbol' : sport === 'volley' ? 'Controles de voleibol' : 'Controles') + '</h2><table class="keys">' + rows +
       row('<kbd>1</kbd> – <kbd>6</kbd>', 'Emotes') + row(K('clip'), 'Guardar un clip de los últimos 10 segundos') + row('<kbd>Esc</kbd>', 'Pausa') + '</table>' + more + '<button class="btn primary" data-act="' + backAct + '">Volver</button></div>';

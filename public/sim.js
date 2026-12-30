@@ -699,7 +699,7 @@
   const SPECIAL_SAY = 2.6; // segundos que se toma el jugador para decir su frase antes de ejecutar la habilidad
   function activateSpecial(g, p) {
     if (g.special || p.special || p.skill === 'none' || !p.ball || !p.ground || p.shoot || p.meter < 100) return false;
-    const kind = p.skill;
+    const kind = p.skill === 'oop' && !g.players.some((o) => o !== p && o.side === p.side) ? 'stick' : p.skill; // el alley-oop necesita un compañero que se la ponga: en 1 contra 1 sale Palito
     const phase = kind === 'oop' ? 'oop-smash' : kind === 'bird' ? 'inhale' : kind === 'gonzalo' ? 'stepback' : kind === 'alex' ? 'spin' : kind === 'mikel' ? 'stretch' : kind === 'herrer' ? 'feint' : kind === 'guillermo' ? 'retreat' : kind === 'serrano' ? 'serrano-hop' : kind === 'nico' ? 'elbow-setup' : kind === 'antman' ? 'antman-setup' : kind === 'soccer' ? 'soccer-lift' : 'transform';
     const defender = otherPlayers(g, p).reduce((nearest, other) =>
       Math.abs(other.x - p.x) < Math.abs(nearest.x - p.x) ? other : nearest);
@@ -796,7 +796,7 @@
     return { x: mx + (cx - mx) * u, y: sky + (cy - sky) * u * u };
   }
 
-  // ---- Auto alley-oop (tecla V atacando): se la tira contra el tablero, sale corriendo y la machaca.
+  // ---- Auto alley-oop (tecla C atacando): se la tira contra el tablero, sale corriendo y la machaca.
   // Tiene riesgo: de lejos se escapa, y un defensor que salte a tiempo la caza en el aire o tapona el mate.
   const OOP_CD = 5;
   function startOop(g, p) {
