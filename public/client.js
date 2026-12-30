@@ -1123,7 +1123,7 @@
     const mode = Sim.MODES[o.mode];
     try {
       const msg = await Card.share({ win: o.win, title: o.title || (o.win ? '¡VICTORIA!' : 'DERROTA'), sc: o.sc, players: o.info, names: [cleanName(teamName(o.info, 0)), cleanName(teamName(o.info, 1))], sport: o.sport, stats: rows,
-        tag: (mode ? mode.name : Sports.LIST[o.sport].name) + (o.sport !== 'basketball' ? '' : ' · ' + Sim.VENUES[o.venue || 'arena']) });
+        tag: (mode ? mode.name : Sports.LIST[o.sport].name) + (o.sport === 'football' ? '' : ' · ' + (o.sport === 'volley' ? VolleyMaps.NAMES : Sim.VENUES)[o.venue || 'arena']) });
       if (msg) toast(msg);
     } catch (e) { console.error(e); toast('No se pudo crear la imagen.'); }
     el.disabled = false;
@@ -1222,7 +1222,7 @@
     const dayRace = Sim.MODES[o.mode] && Sim.MODES[o.mode].sport === 'race'; if (dayRace || (o.sport === 'race' && !o.mode)) return Race.local(o);
     const mode = Sim.resolveMode(o.mode), wanted = mode ? Sim.MODES[mode].sport || 'basketball' : o.sport || app.sport;
     if (app.screen === 'race') Race.stop();
-    const sport = ballSport(wanted), venue = sport !== 'basketball' ? 'arena' : Sim.resolveVenue(o.venue);
+    const sport = ballSport(wanted), venue = sport === 'football' ? 'arena' : Sim.resolveVenue(o.venue);
     const engine = ENGINES[sport];
     const size = o.size === 2 || (o.players && o.players.length === 4) ? 2 : 1;
     let info = o.players ? o.players.map((player) => Object.assign({}, player)) : [myInfo(), o.opp || randOpp(app.team)];
@@ -1498,7 +1498,7 @@
     const crazy = $('#pCrazy'), venue = $('#pVenue');
     if (document.activeElement !== crazy) crazy.value = p.settings.crazy;
     if (document.activeElement !== venue) venue.value = p.settings.venue;
-    $('#pCrazyRow').classList.toggle('hidden', SP !== 'crazy'); $('#pVenueRow').classList.toggle('hidden', ['football', 'volley', 'court'].includes(SP) || (SP === 'mix' && !p.settings.mix.includes('basketball')));
+    $('#pCrazyRow').classList.toggle('hidden', SP !== 'crazy'); $('#pVenueRow').classList.toggle('hidden', ['football', 'court'].includes(SP) || (SP === 'mix' && !p.settings.mix.includes('basketball') && !p.settings.mix.includes('volley'))); venueNames(venue, SP);
     const track = $('#pTrack'), tr0 = p.settings.track; $('#pTrackRow').classList.toggle('hidden', SP !== 'court');
     if (document.activeElement !== track) { const own = Maker.HOUSE.map((c) => [c.id, c.name]); if (tr0 && !own.some((c) => c[0] === tr0.id)) own.unshift([tr0.id, tr0.name]); track.innerHTML = own.map((c) => '<option value="' + esc(c[0]) + '">' + esc(c[1]) + '</option>').join('') + '<option value="?">Escribir un código…</option>'; if (tr0) track.value = tr0.id; }
     track.disabled = !isHost || running;
@@ -1787,6 +1787,8 @@
     if (show) call.querySelector('span').textContent = '🔔 ' + (m.name || 'Alguien') + ' busca rival ahora mismo';
   }
   // ---- selectores de modo loco y pista
+  // Las mismas pistas se llaman distinto en el voleibol, que tiene sus propios mapas.
+  function venueNames(sel, sport) { const names = sport === 'volley' ? VolleyMaps.NAMES : Sim.VENUES; if (sel.dataset.of === names.arena) return; sel.dataset.of = names.arena; for (const o of sel.options) if (names[o.value]) o.textContent = I18n.t(names[o.value]); const shown = $('#' + sel.id + 'Value'); if (shown && sel.selectedOptions[0]) shown.textContent = sel.selectedOptions[0].textContent; }
   function buildPickers() {
     const modes = '<option value="random">🎲 Sorpresa</option>' + Object.entries(Sim.MODES).filter((e) => !e[1].day).map(([id, m]) => '<option value="' + id + '">' + m.icon + ' ' + m.name + '</option>').join('');
     const venues = Object.entries(Sim.VENUES).map(([id, name]) => '<option value="' + id + '">' + name + '</option>').join('') + '<option value="random">🎲 Al azar</option>';
@@ -1794,7 +1796,7 @@
     const sync = () => {
       const sport = $('#localSport').value, crazy = $('#localCrazy').value;
       $('#localCrazyRow').classList.toggle('hidden', sport !== 'crazy'); const cup = $('#localMode').value === 'tourney', mixed = sport === 'mix', racy = sport === 'race' || (mixed && cup); $('#localMixRow').classList.toggle('hidden', !mixed); if (mixed) paintMix($('#localMix'), localMix(), false);
-      $('#localVenueRow').classList.toggle('hidden', sport === 'football' || sport === 'volley' || sport === 'race');
+      $('#localVenueRow').classList.toggle('hidden', sport === 'football' || sport === 'race'); venueNames($('#localVenue'), sport);
       for (const id of ['localPlayers', 'localCut', 'localMap', 'localLaps']) $('#' + id).closest('.local-setting-row').classList.toggle('hidden', !racy || !cup); $('#localSize').closest('.local-setting-row').classList.toggle('hidden', racy); $('#localDiff').closest('.local-setting-row').classList.toggle('hidden', sport === 'race' && !cup);
 
       $('#localModeHint').textContent = sport === 'crazy' ? (Sim.MODES[crazy] ? Sim.MODES[crazy].text : 'Un modo loco distinto y al azar cada vez.') : mixed ? (cup ? 'Cada ronda, un deporte de los que marques.' : 'Cada partido será de uno de los que marques, al azar.') : racy ? (cup ? 'Varias rondas contra la máquina. En las carreras corren todos a la vez y pasan los primeros.' : 'Ahora eliges circuito, rivales y vueltas.') : $('#localMode').value === 'tourney' ? 'Compite en un cuadro de torneo contra la CPU.' : 'Partido individual contra la CPU.';

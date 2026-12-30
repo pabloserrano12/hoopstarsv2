@@ -2106,6 +2106,7 @@
     }
     const mode = Sim.MODES[s.md]; if (mode) tags.push(mode.name.toUpperCase());
     if (v.venue && v.venue !== 'arena') tags.push(Sim.VENUES[v.venue].toUpperCase());
+    if (v.place) tags.push(I18n.t(v.place).toUpperCase());
     for (const tag of tags) { ctx.font = HF + 22 * k + 'px "Barlow Condensed",Arial'; const w = ctx.measureText(tag).width + 34 * k; ctx.fillStyle = 'rgba(6,9,30,.82)'; rr(ctx, (view.VW - w) / 2, ty, w, 34 * k, 17 * k); ctx.fill(); ctx.strokeStyle = '#ffd34d'; ctx.lineWidth = 2; ctx.stroke(); ctx.fillStyle = '#ffe48a'; ctx.textAlign = 'center'; ctx.fillText(tag, view.VW / 2, ty + 24 * k); ty += 42 * k; }
     ctx.font = '700 ' + 14 * k + 'px "Barlow Condensed",Arial'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.fillText(v.skipHint || 'Pulsa para saltar', view.VW / 2, view.VH - 14 * k);
     ctx.restore();

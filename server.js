@@ -738,7 +738,7 @@ function startMatch(a, b, o) {
   const engine = ENGINES[sport];
   const m = {
     id: nextMatch++, sport, engine, kind: o.kind, label: o.label, dur: o.dur, party: o.party || null, onEnd: o.onEnd || null,
-    mode: o.mode || '', venue: sport !== 'basketball' ? 'arena' : o.venue || 'arena', skips: new Set(), ids: conns.map(identity),
+    mode: o.mode || '', venue: sport === 'football' ? 'arena' : o.venue || 'arena', skips: new Set(), ids: conns.map(identity),
     conns, users: conns.map((c) => c.user), stats: Sim.newTally(conns.length), specs: new Set(), ended: false, endSent: false, rematch: new Set(), teamSize,
     info, at: Date.now(), bots: o.squad ? new Map() : null, // por equipos: si alguien se va, su sitio lo ocupa la CPU
   };

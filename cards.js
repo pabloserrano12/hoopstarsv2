@@ -1,0 +1,54 @@
+'use strict';
+// Cromos en el servidor: el cromo de cada persona y el álbum de cada una. Se consiguen ganando en línea, en un grupo o a su copia de la liga.
+const crypto = require('crypto');
+const Cards = require('./public/cards.js');
+const Sim = require('./public/sim.js');
+const Maker = require('./public/maker.js');
+
+const KEY = 'cards:all', OWN = 'cards:own:', DAY_CAP = 3, SHOW = 240;
+// En los partidos en línea cada uno se identifica por la cuenta o por el código de su aparato; en el resto de la web, por un resumen de ese código.
+const fromConn = (id) => (!id ? '' : id.startsWith('g:') ? 'd:' + crypto.createHash('sha256').update(id.slice(2)).digest('hex').slice(0, 24) : id);
+const nameOf = (v) => { const n = Maker.cleanName(String(v || '')).slice(0, 14); return !n || Maker.rude(n) ? 'Jugador' : n; };
+
+function createCards({ store, allow, need, identify, dayOf }) {
+  let cache = null;
+  async function all() { if (!cache || cache.exp < Date.now()) cache = { exp: Date.now() + 60000, map: new Map((await store.hvals(KEY)).map((c) => [c.id, c])) }; return cache.map; }
+  const save = async (c) => { await store.hset(KEY, c.id, c); (await all()).set(c.id, c); };
+  // Quien jugaba sin cuenta y luego se la hace sigue siendo la misma persona.
+  const follow = (map, id) => { let c = map.get(id); for (let i = 0; c && c.to && i < 3; i++) c = map.get(c.to); return c || null; };
+  function dress(c, look) {
+    const p = Sim.normalizePlayer({ name: look.name, char: look.char, team: look.team, buildMode: look.buildMode || (look.customBuild ? 'custom' : 'preset'), build: look.build, animations: look.animations, customization: look.customization });
+    return Object.assign(c, { n: nameOf(p.name), char: p.char, team: p.team, custom: p.buildMode === 'custom', build: p.build, look: p.customization });
+  }
+  const show = (c) => ({ id: c.id, n: c.n, char: c.char, team: c.team, custom: !!c.custom, build: c.build, look: c.look, st: Cards.clean(c.st) });
+
+  // `win` ha ganado a `lose`. Devuelve el cromo si se lo lleva. `look` sirve si esa persona aún no tenía cromo.
+  async function beat(win, lose, look) {
+    const map = await all(), w = (follow(map, win) || { id: win }).id; let c = follow(map, lose); if (!w || !lose || w === lose || (c && c.id === w)) return null;
+    if (!c && look) { c = dress({ id: lose, st: {}, at: Date.now() }, look); if (/^claude$/i.test(c.n) && !lose.startsWith('u:')) c.hidden = true; await save(c); } if (!c) return null;
+    if (await store.hincr('cardpair:' + dayOf(), w + '>' + c.id, 1, 2 * 86400) > DAY_CAP) return null;
+    const k = await store.hincr(OWN + w, c.id, 1); if (k === 1) await store.hincr('cards:held', c.id, 1); return Object.assign(show(c), { k });
+  }
+  // Un partido en línea terminado. `order`: puesto de cada uno en las carreras; si no, gana todo un equipo.
+  async function match(ids, info, winner, order) {
+    const who = ids.map(fromConn), out = [], over = (a, b) => (order ? order.indexOf(a) < order.indexOf(b) : info[a].side === winner && info[b].side !== winner);
+    for (let a = 0; a < who.length; a++) for (let b = 0; b < who.length; b++) if (a !== b && who[a] && who[b] && over(a, b)) { const card = await beat(who[a], who[b], info[b]); if (card) out.push({ slot: a, card }); }
+    return out;
+  }
+  const routes = {
+    // Abrir el álbum: actualiza tu cromo y devuelve los tuyos y los que te faltan.
+    'POST cards': async (ctx) => {
+      need(allow('cards:' + ctx.ip, 240, 3600), 429, 'Espera un poco.'); const { id, dev } = identify(ctx), map = await all(), body = ctx.body || {}; let me = map.get(id);
+      if (id !== dev && dev && map.get(dev) && !map.get(dev).to) { // acaba de estrenar cuenta: se lleva el álbum
+        const old = map.get(dev), had = await store.hgetall(OWN + dev); if (!me) me = Object.assign({}, old, { id }); for (const [t, n] of Object.entries(had)) if (t !== id) { const now = await store.hincr(OWN + id, t, n); if (now > n) await store.hincr('cards:held', t, -1); } await store.del(OWN + dev); await save(me); await save({ id: dev, to: id });
+      }
+      if (body.look) { const st = Cards.clean(body.st); if (me || st.m > 0) { me = dress(me || { id }, body.look); me.st = st; me.at = Date.now(); if (!ctx.user && /^claude$/i.test(me.n)) me.hidden = true; else delete me.hidden; await save(me); } }
+      const [own, held] = await Promise.all([store.hgetall(OWN + id), store.hread('cards:held', id)]), mine = new Map();
+      for (const [t, n] of Object.entries(own)) { const c = follow(map, t); if (c && c.id !== id) mine.set(c.id, (mine.get(c.id) || 0) + Number(n)); }
+      const got = [...mine].map(([t, k]) => Object.assign(show(map.get(t)), { k })), left = [...map.values()].filter((c) => !c.to && !c.hidden && c.id !== id && !mine.has(c.id) && c.look).sort((a, b) => (b.at || 0) - (a.at || 0)), clones = await store.hvals('league:clones'), can = new Set(clones.map((c) => c.id));
+      return { me: me ? show(me) : null, held: Math.max(0, Number(held) || 0), got, left: left.slice(0, SHOW).map((c) => Object.assign(show(c), { can: can.has(c.id) ? 1 : 0 })), of: got.length + left.length };
+    },
+  };
+  return { routes, beat, match };
+}
+module.exports = { createCards, fromConn };

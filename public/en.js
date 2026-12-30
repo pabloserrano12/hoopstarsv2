@@ -3409,4 +3409,5 @@
   'Tu año en HoopStars': 'Your year in HoopStars',
   'El anuncio': 'The trailer',
   'Lo último que ha llegado al juego': 'The latest additions to the game',
+  'Nieve': 'Snow',
 });
