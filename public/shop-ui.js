@@ -87,7 +87,7 @@
   function card(it, label) {
     const on = isOn(it), own = has(it), t = tryOn && tryOn.it === it, ch = it.cat === 'characters' ? CHARS[+it.id.slice(5)] : null;
     return '<button type="button" class="sh-card c-' + it.cat + (on ? ' on' : '') + (own ? '' : ' no') + (t ? ' try' : '') + (it.only && !own ? ' far' : '') + '" data-item="' + it.key + '" aria-pressed="' + on + '">' + art(it) +
-      (label ? '<small>' + Shop.CATS[it.cat].one + '</small>' : '') + '<b>' + esc(it.name) + '</b>' + (it.desc && it.cat !== 'characters' ? '<em>' + esc(it.desc) + '</em>' : '') + (it.key === 'specials:oop' ? '<em class="sh-only">Solo en 2 contra 2. En 1 contra 1 sale Palito.</em>' : '') +
+      (label ? '<small>' + Shop.CATS[it.cat].one + '</small>' : '') + '<b>' + esc(it.name) + '</b>' + (it.desc && it.cat !== 'characters' ? '<em>' + esc(it.desc) + '</em>' : '') +
       (ch ? '<em>' + ch.desc + '</em><span class="sh-stats">' + Sim.BUILD_STATS.map((k) => '<i title="' + STAT[k][0] + '"><span>' + STAT[k][0] + '</span><u style="width:' + Math.round((ch[k] - 0.8) / 0.42 * 100) + '%"></u></i>').join('') + '</span>' + (own ? '<span class="sh-tag own">' + (on ? 'Puesto' : 'Tuyo') + '</span>' : it.only ? tag(it) : '<span class="sh-tag price' + (app.shop.coins >= it.price ? ' can' : '') + '">' + coins(it.price) + '</span>') : tag(it)) + '</button>';
   }
   const grid = (list, cls, label) => '<div class="sh-grid ' + (cls || '') + '">' + list.map((it) => card(it, label)).join('') + '</div>';

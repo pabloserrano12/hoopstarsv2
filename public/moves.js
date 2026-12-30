@@ -85,8 +85,7 @@
     const im = flame(col); if (comet.length > 1 && im) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; comet.forEach((c, n) => { const k = (n + 1) / comet.length, z = 26 + 60 * k; ctx.globalAlpha = 0.55 * k; ctx.drawImage(im, c.x - z / 2, c.y - z * 0.9, z, z * 1.3); }); ctx.restore(); }
     if (alone && s.b.y < K.top(cine) + 10) { const y = K.top(cine) + 24; ctx.save(); ctx.translate(clamp(s.b.x, b.X0 + 40, b.X1 - 40), y); ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(0, -14); ctx.lineTo(12, 6); ctx.lineTo(-12, 6); ctx.fill(); ctx.restore(); }
     // La sombra de quien defiende, y el compañero que la tira.
-    const mate = sp.mt >= 0 ? s.p[sp.mt] : null, foe = sp.d >= 0 ? s.p[sp.d] : null; if (foe) R.drawPlayer(ctx, foe, v.info[sp.d], t, { noTag: true, ball: s.b, out: {}, head: v.head });
-    if (mate) { const up = ph === 'oop-run' && u < 0.45, hold = ph === 'oop-smash' && u > 0.72; R.drawPlayer(ctx, mate, v.info[sp.mt], t, { noTag: true, ball: s.b, out: {}, head: v.head, hands: up ? [[22, -122], [12, -120]] : hold ? [[18, -96], [10, -94]] : null }); }
+    const foe = sp.d >= 0 ? s.p[sp.d] : null; if (foe) R.drawPlayer(ctx, foe, v.info[sp.d], t, { noTag: true, ball: s.b, out: {}, head: v.head });
     // El protagonista: ráfaga al correr, mortal hacia delante mientras sube y todo el fuego encima.
     if (!say && ph !== 'oop-smash') burn(ctx, col, p.x, p.y + 6, 74, flying ? 150 : 96, t, 11, 0.2);
     const spin = ph === 'oop-fly' && u < 0.68 ? ease(u / 0.68) * TAU * (p.f < 0 ? -1 : 1) : 0, hand = {}; ctx.save(); if (spin && !R.opts.group) { ctx.translate(p.x, p.y - 58); ctx.rotate(spin); ctx.translate(-p.x, -(p.y - 58)); }

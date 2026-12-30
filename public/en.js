@@ -2588,8 +2588,6 @@
   'Saltar o tirar': 'Jump or shoot',
   'Robar o colocar': 'Steal or set',
   'Alley-oop, chutar o rematar': 'Alley-oop, kick or spike',
-  'Solo en # contra #. En # contra # sale Palito.': 'Only in # on #. In # on # you get Stick instead.',
-  'Supertirada (con la barra SUPER llena). La de alley-oop es solo para # contra #': 'Super shot (with the SUPER bar full). The alley-oop one is only for # on #',
   'Portero arriba': 'Keeper up',
   'Portero abajo': 'Keeper down',
   'Guardar un clip': 'Save a clip',

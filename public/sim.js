@@ -699,12 +699,11 @@
   const SPECIAL_SAY = 2.6; // segundos que se toma el jugador para decir su frase antes de ejecutar la habilidad
   function activateSpecial(g, p) {
     if (g.special || p.special || p.skill === 'none' || !p.ball || !p.ground || p.shoot || p.meter < 100) return false;
-    const kind = p.skill === 'oop' && !g.players.some((o) => o !== p && o.side === p.side) ? 'stick' : p.skill; // el alley-oop necesita un compañero que se la ponga: en 1 contra 1 sale Palito
+    const kind = p.skill;
     const phase = kind === 'oop' ? 'oop-smash' : kind === 'bird' ? 'inhale' : kind === 'gonzalo' ? 'stepback' : kind === 'alex' ? 'spin' : kind === 'mikel' ? 'stretch' : kind === 'herrer' ? 'feint' : kind === 'guillermo' ? 'retreat' : kind === 'serrano' ? 'serrano-hop' : kind === 'nico' ? 'elbow-setup' : kind === 'antman' ? 'antman-setup' : kind === 'soccer' ? 'soccer-lift' : 'transform';
     const defender = otherPlayers(g, p).reduce((nearest, other) =>
       Math.abs(other.x - p.x) < Math.abs(nearest.x - p.x) ? other : nearest);
     p.special = { kind, phase, t: 0, startX: p.x, defender: defender ? defender.i : -1 };
-    const mate = kind === 'oop' ? g.players.find((o) => o !== p && o.side === p.side) : null; if (mate) { p.special.mate = mate.i; mate.vx = 0; }
     if (defender && (kind === 'nico' || kind === 'antman')) {
       const hoop = hoopFor(p);
       defender.x = W / 2; defender.y = FLOOR; defender.vx = 0; defender.vy = 0; defender.ground = true;
@@ -712,7 +711,7 @@
       p.x = kind === 'nico' ? W / 2 + hoop.dir * 48 : W / 2 + hoop.dir * 200;
       p.y = FLOOR; p.vx = 0; p.vy = 0; p.ground = true;
     }
-    g.special = { kind, player: p.i, side: p.side, defender: defender ? defender.i : -1, phase: p.special.phase, t: 0, id: ++g.specialSeq, sayT: SPECIAL_SAY, mate: mate ? mate.i : -1 };
+    g.special = { kind, player: p.i, side: p.side, defender: defender ? defender.i : -1, phase: p.special.phase, t: 0, id: ++g.specialSeq, sayT: SPECIAL_SAY };
     p.meter = 0; p.vx = 0; p.dashT = 0; p.fakeT = 0; p.bufU = p.bufD = p.bufX = p.bufZ = 0;
     p.face = -hoopFor(p).dir;
     if (kind === 'serrano') { p.vy = -JUMP_V * 0.48; p.ground = false; }
@@ -761,7 +760,7 @@
     scored(g, p.i, true);
   }
 
-  // ---- El superpoder alley-oop: el balón sale disparado al cielo (contra el suelo o desde las manos del compañero),
+  // ---- El superpoder alley-oop: el balón sale disparado al cielo (botándolo contra el suelo, sin ayuda de nadie),
   // el jugador corre, despega, lo caza en lo más alto y lo hunde rompiendo el tablero.
   const OOP = { 'oop-smash': 0.5, 'oop-run': 0.8, 'oop-fly': 0.95, 'oop-slam': 0.17 }, OOP_NEXT = { 'oop-smash': 'oop-run', 'oop-run': 'oop-fly', 'oop-fly': 'oop-slam' };
   function oopApex(p) { const hoop = hoopFor(p), to = dunkSpot(p); return { x: clamp(hoop.cx + hoop.dir * 74, 26, W - 26), y: to.y - 78 }; }
@@ -788,7 +787,7 @@
   }
   // Dónde está el balón mientras va por el aire en ese superpoder.
   function oopSuperBall(g, p) {
-    const s = p.special, mate = g.players[s.mate], top = oopApex(p), x0 = mate ? mate.x + mate.face * 10 : (s.fromX == null ? p.x : s.fromX) - hoopFor(p).dir * 26, y0 = mate ? mate.y - PH - 10 : FLOOR - 4, sky = -140;
+    const s = p.special, top = oopApex(p), x0 = (s.fromX == null ? p.x : s.fromX) - hoopFor(p).dir * 26, y0 = FLOOR - 4, sky = -140;
     if (s.phase === 'oop-smash') { const u = clamp((s.t / OOP['oop-smash'] - 0.72) / 0.28, 0, 1), hx = p.x + p.face * 18, hy = p.y - PH - 14; if (!s.x0) { s.x0 = x0; s.y0 = y0; } return { x: hx + (x0 - hx) * u, y: hy + (y0 - hy) * u }; }
     if (s.x0 == null) { s.x0 = x0; s.y0 = y0; }
     if (s.phase === 'oop-run') { const u = s.t / OOP['oop-run'], e = 1 - (1 - u) * (1 - u); return { x: s.x0 + (top.x - s.x0) * u * 0.7, y: s.y0 + (sky - s.y0) * e }; }
@@ -1620,7 +1619,7 @@
       t: Math.round(g.time * 10) / 10, ph: g.phase, pt: Math.round(g.phaseT * 100) / 100,
       ot: g.ot ? 1 : 0, w: g.winner, tr: g.training ? 1 : 0, tp: g.tip ? 1 : 0, intro: g.intro ? 1 : 0,
       sc: g.scores.slice(), md: g.mode, rl: g.rules ? Object.assign({}, g.rules) : null, wd: g.world ? g.world.view() : null, hy: r1(HY), gt: Math.round(g.t * 100) / 100,
-      sp: g.special ? { sy: r1(g.special.sayT || 0), k: g.special.kind, p: g.special.player, d: g.special.defender, side: g.special.side, mt: g.special.mate, ph: g.special.phase, t: r1(g.special.t), id: g.special.id } : null,
+      sp: g.special ? { sy: r1(g.special.sayT || 0), k: g.special.kind, p: g.special.player, d: g.special.defender, side: g.special.side, ph: g.special.phase, t: r1(g.special.t), id: g.special.id } : null,
       p: g.players.map((p) => ({
         x: r1(p.x), y: r1(p.y), vx: Math.round(p.vx), vy: Math.round(p.vy), f: p.face, b: p.ball ? 1 : 0, gr: p.ground ? 1 : 0, iv: p.invert ? 1 : 0, sf: p.safeT > 0 ? 1 : 0,
         sh: p.shoot ? (p.shoot.sup ? 2 : 1) : 0, st: p.shoot ? Math.round(p.shoot.t * 100) / 100 : 0,
