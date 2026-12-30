@@ -3344,4 +3344,9 @@
   'Ahora mismo no caben más reseñas. Prueba otro día.': 'There’s no room for more reviews right now. Try another day.',
   'Solo puede contestar el dueño del juego.': 'Only the game’s owner can reply.',
   'Esa reseña ya no está. Actualiza la lista.': 'That review is gone. Refresh the list.',
+  'Tu opinión': 'Your opinion',
+  'Di qué te parece el juego y qué mejorarías. Puedes escribir las veces que quieras.': 'Tell us what you think of the game and what you’d improve. You can write as many times as you like.',
+  'Escribir una reseña': 'Write a review',
+  'Escribir otra': 'Write another',
+  'Tus reseñas': 'Your reviews',
 });

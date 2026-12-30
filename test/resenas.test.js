@@ -10,8 +10,10 @@ test('una reseña sin cuenta se contesta, se lee una vez y sigue ahí al iniciar
   await assert.rejects(r['POST review'](ctx({ s: 0 })), /estrella/); await assert.rejects(r['POST review'](ctx({ s: 9 })), /estrella/); await r['POST review'](ctx({ s: 4, text: ' Más\n pistas ', name: 'Leo' }));
   let d = await V.report(); assert.equal(d.total, 1); assert.equal(d.avg, 4); assert.equal(d.list[0].t, 'Más pistas'); const id = d.list[0].id;
   await assert.rejects(r['POST review-reply'](ctx({ id, text: 'hola' })), (e) => e.status === 403); await assert.rejects(r['POST review-reply'](ctx({ id, text: 'hola' }, leo)), (e) => e.status === 403); await assert.rejects(r['POST review-reply'](ctx({ id: 'd:nada', text: 'hola' }, boss)), (e) => e.status === 404);
-  await r['POST review-reply'](ctx({ id, text: '¡Hecho!' }, boss)); assert.equal((await r['POST review-mine'](ctx({}, null, dev('b')))).review, null, 'nadie más la ve');
-  let m = (await r['POST review-mine'](ctx({}, leo))).review; assert.equal(m.re, '¡Hecho!'); assert.equal(m.seen, 0); await r['POST review-seen'](ctx({ rat: m.rat }, leo)); m = (await r['POST review-mine'](ctx({}, leo))).review; assert.equal(m.seen, 1);
-  await r['POST review'](ctx({ s: 5, text: 'Ahora sí', name: 'Leo' }, leo)); d = await V.report(); assert.equal(d.total, 1, 'se cambia, no se duplica'); assert.equal(d.list[0].id, 'u:leo'); assert.equal(d.list[0].was, '¡Hecho!'); assert.ok(!d.list[0].re);
+  await r['POST review-reply'](ctx({ id, text: '¡Hecho!' }, boss)); assert.equal((await r['POST review-mine'](ctx({}, null, dev('b')))).list.length, 0, 'nadie más la ve');
+  const list = async (user) => (await r['POST review-mine'](ctx({}, user))).list; let [m] = await list(leo); assert.equal(m.re, '¡Hecho!'); assert.equal(m.seen, 0); await r['POST review-seen'](ctx({ rat: m.rat }, leo)); assert.equal((await list(leo))[0].seen, 1);
+  assert.equal((await list({ username: 'ana' })).length, 0, 'al entrar otra cuenta en el aparato no ve las de leo');
+  await r['POST review'](ctx({ s: 2, text: 'Otra cosa', name: 'Leo' }, leo)); const mine = await list(leo); assert.equal(mine.length, 2, 'se pueden dejar varias'); assert.ok(mine.some((q) => q.re === '¡Hecho!'), 'la contestada sigue ahí');
+  d = await V.report(); assert.equal(d.total, 2); assert.equal(d.people, 1); assert.ok(!d.list[0].re, 'primero las que faltan por contestar'); assert.equal(d.by.reduce((a, b) => a + b), 1, 'la nota cuenta una vez por persona');
 });
 test('las reseñas de prueba no cuentan', async () => { const V = make(); await V.routes['POST review']({ body: { s: 1, name: 'claude' }, device: dev('c'), ip: '1' }); assert.equal((await V.report()).total, 0); });

@@ -1,4 +1,4 @@
-/* Reseñas: de 1 a 5 estrellas y qué mejorar. Sale al volver a la portada tras jugar varios partidos; el dueño contesta desde sus estadísticas
+/* Reseñas: de 1 a 5 estrellas y qué mejorar. Se pueden dejar varias desde Ajustes. La ventana sale sola al volver a la portada tras jugar varios partidos; el dueño contesta desde sus estadísticas
    y la respuesta aparece al entrar. */
 (function () {
   'use strict';
@@ -9,15 +9,17 @@
   const free = () => app.screen === 'menu' && !app.party && !app.introOpen && !document.querySelector('#intro, #plusAd, #boot') && $('#modal').classList.contains('hidden');
   let score = 0, sending = false;
 
+  const item = (r) => '<li>' + stars(r.s) + (r.t ? '<p translate="no">' + esc(r.t) + '</p>' : '') + (r.re ? '<p class="rv-re"><small>Su respuesta</small><span translate="no">' + esc(r.re) + '</span></p>' : '') + '</li>';
   function open() {
-    const old = load(); score = old.sent ? old.s || 0 : 0; R.sfx('ui');
+    score = 0; R.sfx('ui');
     Game.showPanel('<div class="panel rv" role="dialog" aria-modal="true" aria-labelledby="rvTitle"><h2 id="rvTitle">¿Qué te parece HoopStars?</h2><form id="rvForm"><div class="rv-stars" role="group" aria-label="Tu nota">' + [1, 2, 3, 4, 5].map((i) => '<button type="button" data-act="rv-star" data-n="' + i + '" aria-label="' + i + ' de 5: ' + WORDS[i] + '">' + STAR + '</button>').join('') + '</div><p class="rv-word" id="rvWord" role="status"></p>' +
-      '<label for="rvText">¿Qué te gustaría que mejorásemos?</label><textarea id="rvText" rows="3" maxlength="400" placeholder="Cuéntanos lo que quieras (no hace falta)">' + esc(old.t || '') + '</textarea><p class="hint">Lo lee el creador del juego y te puede contestar aquí. No pongas datos personales.</p><div class="end-actions"><button class="btn primary" id="rvSend">Enviar</button><button type="button" class="btn ghost" data-act="close-modal">Ahora no</button></div></form></div>'); paint();
+      '<label for="rvText">¿Qué te gustaría que mejorásemos?</label><textarea id="rvText" rows="3" maxlength="400" placeholder="Cuéntanos lo que quieras (no hace falta)"></textarea><p class="hint">Lo lee el creador del juego y te puede contestar aquí. No pongas datos personales.</p><div class="end-actions"><button class="btn primary" id="rvSend">Enviar</button><button type="button" class="btn ghost" data-act="close-modal">Ahora no</button></div></form><div id="rvMine"></div></div>'); paint();
+    if (load().sent || app.account) api('account/review-mine', {}).then((d) => { const b = $('#rvMine'); if (b && d.list.length) b.innerHTML = '<h3>Tus reseñas</h3><ul class="px-ideas">' + d.list.map(item).join('') + '</ul>'; }).catch(() => {});
   }
   function paint() { document.querySelectorAll('.rv-stars button').forEach((b) => { b.classList.toggle('on', +b.dataset.n <= score); b.setAttribute('aria-pressed', +b.dataset.n === score); }); const w = $('#rvWord'); if (w) w.textContent = WORDS[score] || 'Pulsa una estrella'; const s = $('#rvSend'); if (s) s.disabled = !score; }
   async function send() {
     if (sending || !score) return; sending = true; const b = $('#rvSend'), text = $('#rvText').value.trim(); b.disabled = true;
-    try { await api('account/review', { s: score, text, name: app.name }); keep({ sent: 1, s: score, t: text }); R.sfx('win'); const p = document.querySelector('.rv'); if (p) p.innerHTML = '<h2>¡Gracias!</h2>' + stars(score) + '<p>Tu opinión ya le ha llegado al creador del juego. Si te contesta, lo verás aquí al entrar.</p><div class="end-actions"><button class="btn primary" data-act="close-modal">Seguir jugando</button></div>'; } catch (e) { toast(e.message); b.disabled = false; }
+    try { await api('account/review', { s: score, text, name: app.name }); keep({ sent: 1 }); R.sfx('win'); const p = document.querySelector('.rv'); if (p) p.innerHTML = '<h2>¡Gracias!</h2>' + stars(score) + '<p>Tu opinión ya le ha llegado al creador del juego. Si te contesta, lo verás aquí al entrar.</p><div class="end-actions"><button class="btn primary" data-act="close-modal">Seguir jugando</button></div>'; } catch (e) { toast(e.message); b.disabled = false; }
     sending = false;
   }
   document.addEventListener('submit', (e) => { if (e.target.id === 'rvForm') { e.preventDefault(); send(); } else if (e.target.classList.contains('rv-answer')) { e.preventDefault(); answer(e.target); } });
@@ -28,16 +30,16 @@
 
   // Al entrar: si el creador ha contestado, se enseña una vez, cuando no haya otra ventana delante.
   async function look() {
-    if (!load().sent && !app.account) return; let r; try { r = (await api('account/review-mine', {})).review; } catch (e) { return; } if (!r) return; keep({ sent: 1, s: r.s, t: r.t }); if (!r.re || r.seen) return;
-    const show = () => { if (!free()) return setTimeout(show, 1500); R.sfx('ui'); Game.showPanel('<div class="panel rv" role="dialog" aria-modal="true" aria-labelledby="rvTitle"><h2 id="rvTitle">El creador te ha contestado</h2>' + stars(r.s) + (r.t ? '<p class="rv-you"><small>Tu reseña</small><span translate="no">' + esc(r.t) + '</span></p>' : '') + '<p class="rv-re"><small>Su respuesta</small><span translate="no">' + esc(r.re) + '</span></p><div class="end-actions"><button class="btn primary" data-act="close-modal">¡Vale!</button><button class="btn ghost" data-act="rv-open">Cambiar mi reseña</button></div></div>'); api('account/review-seen', { rat: r.rat }).catch(() => {}); }; show();
+    if (!load().sent && !app.account) return; let l; try { l = (await api('account/review-mine', {})).list; } catch (e) { return; } if (!l.length) return; keep({ sent: 1 }); l = l.filter((r) => r.re && !r.seen); if (!l.length) return;
+    const show = () => { if (!free()) return setTimeout(show, 1500); R.sfx('ui'); Game.showPanel('<div class="panel rv" role="dialog" aria-modal="true" aria-labelledby="rvTitle"><h2 id="rvTitle">El creador te ha contestado</h2><ul class="px-ideas">' + l.map(item).join('') + '</ul><div class="end-actions"><button class="btn primary" data-act="close-modal">¡Vale!</button><button class="btn ghost" data-act="rv-open">Escribir otra</button></div></div>'); api('account/review-seen', { rat: Math.max(...l.map((r) => r.rat)) }).catch(() => {}); }; show();
   }
   setTimeout(look, 4000);
 
   // ------------------------------------------------ pestaña «Reseñas» de las estadísticas
   function report(d, tools) {
     const v = d.reviews || { total: 0, avg: 0, by: [0, 0, 0, 0, 0], list: [] }, wait = v.list.filter((r) => !r.re).length;
-    return '<div class="sv-nums">' + tools.num(v.total ? v.avg.toFixed(1).replace('.', ',') : '—', 'nota media de 5') + tools.num(v.total, v.total === 1 ? 'reseña' : 'reseñas') + tools.num(wait, 'sin contestar') + '</div>' + (v.total ? '<div class="rv-by">' + [5, 4, 3, 2, 1].map((n) => '<div><span>' + n + ' ★</span><i><u style="width:' + v.by[n - 1] / v.total * 100 + '%"></u></i><b>' + v.by[n - 1] + '</b></div>').join('') + '</div>' : '') +
-      '<ul class="px-ideas">' + (v.list.map((r) => '<li><div><b>' + tools.who(r) + '</b><small>' + tools.when(r.at) + '</small></div>' + stars(r.s) + (r.t ? '<p translate="no">' + esc(r.t) + '</p>' : '<p class="rv-none">Sin comentario</p>') + (r.was ? '<p class="rv-old"><small>Antes le contestaste</small><span translate="no">' + esc(r.was) + '</span></p>' : '') +
+    return '<div class="sv-nums">' + tools.num(v.total ? v.avg.toFixed(1).replace('.', ',') : '—', 'nota media de 5') + tools.num(v.total, v.total === 1 ? 'reseña' : 'reseñas') + tools.num(wait, 'sin contestar') + '</div>' + (v.total ? '<div class="rv-by">' + [5, 4, 3, 2, 1].map((n) => '<div><span>' + n + ' ★</span><i><u style="width:' + v.by[n - 1] / (v.people || 1) * 100 + '%"></u></i><b>' + v.by[n - 1] + '</b></div>').join('') + '</div>' : '') +
+      '<ul class="px-ideas">' + (v.list.map((r) => '<li><div><b>' + tools.who(r) + '</b><small>' + tools.when(r.at) + '</small></div>' + stars(r.s) + (r.t ? '<p translate="no">' + esc(r.t) + '</p>' : '<p class="rv-none">Sin comentario</p>') +
         '<form class="rv-answer" data-id="' + esc(r.id) + '"><textarea rows="2" maxlength="500" aria-label="Tu respuesta" placeholder="Escribe tu respuesta">' + esc(r.re || '') + '</textarea><div><small>' + (r.re ? (r.seen ? '✓ Ya la ha leído' : 'La verá cuando entre') : '') + '</small><button class="btn small primary">' + (r.re ? 'Cambiar respuesta' : 'Responder') + '</button></div></form></li>').join('') || '<li>Todavía no hay ninguna. Aparecerán aquí en cuanto alguien deje la suya.</li>') + '</ul>';
   }
   async function answer(f) {
