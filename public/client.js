@@ -703,7 +703,7 @@
   }
 
   const isOwned = (category, id) => Shop.has({ shop: app.shop, pass: app.pass, progress: app.progress }, Shop.find(category, id));
-  // ------------------------------------------- panel de visitas (código ESTADISTICAS)
+  // ------------------------------------------- panel de visitas (código EST)
   const DEVICES = { movil: 'Móvil', tablet: 'Tablet', ordenador: 'Ordenador' };
   const KIND_NAMES = { duo: 'Dos en un aparato', online: 'JUGAR online', party: 'Grupo con amigos', career: 'Carrera', league: 'Liga de Copias', boss: 'Jefes finales', club: 'Mi Club', court: 'Pistas creadas', survival: 'Supervivencia', tourney: 'Torneo local', cpu: 'Contra la CPU', training: 'Entrenamiento' };
   const STAT_TABS = { resumen: 'Resumen', juegan: 'Qué juegan', gente: 'Jugadores', visitas: 'Visitas', ideas: 'Ideas' };
@@ -785,7 +785,7 @@
       toast(app.shop.booMode ? '¡GO BOOBIE!! Las gradas están cubiertas de carteles.' : 'Carteles desactivados.');
       input.value = ''; saveProfile(); renderMenu(); return;
     }
-    if (code === 'estadisticas' || code === 'estadísticas') { input.value = ''; openStats(); return; }
+    if (code === 'est') { input.value = ''; openStats(); return; }
     if (code !== 'xxxx') { toast('Código no válido.'); return; }
     if (app.shop.unlockAll) {
       toast('Este código ya se ha canjeado.');

@@ -152,7 +152,7 @@ Diez rivales gigantes en `public/bosses.js`: vida, tus corazones, fases, ataques
 
 ## Visitas
 
-El código `estadisticas` de la tienda abre un panel con quién entra, desde qué país, cuándo, cuánto rato y con qué aparato (`visits.js`). Solo lo ve una cuenta: la primera que lo abre o la que diga la variable `STATS_OWNER`. No se guarda la IP; el detalle de cada visita se borra a los 90 días sin actividad y como mucho se guardan 300. También cuenta qué se juega, a qué horas, cómo llega la gente (invitación, otra web o directo), quién vuelve y el récord de gente a la vez. La ficha de cada persona (apodo, país, visitas, rato y partidos) no caduca. Las pruebas hechas con `?claude` en la dirección salen con el nombre "claude".
+El código `est` de la tienda abre un panel con quién entra, desde qué país, cuándo, cuánto rato y con qué aparato (`visits.js`). Solo lo ve una cuenta: la primera que lo abre o la que diga la variable `STATS_OWNER`. No se guarda la IP; el detalle de cada visita se borra a los 90 días sin actividad y como mucho se guardan 300. También cuenta qué se juega, a qué horas, cómo llega la gente (invitación, otra web o directo), quién vuelve y el récord de gente a la vez. La ficha de cada persona (apodo, país, visitas, rato y partidos) no caduca. Las pruebas hechas con `?claude` en la dirección salen con el nombre "claude".
 
 ## Cuentas (variables de entorno)
 
