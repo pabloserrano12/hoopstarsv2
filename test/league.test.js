@@ -63,6 +63,7 @@ test('servidor de la liga: retar, apuntar una sola vez y abandonar', async () =>
     assert.strictEqual(s.rival.name, 'Ana');
     assert.strictEqual((await call('league-end', Object.assign({ ticket: s.ticket, sc: [500, 0] }, look('Beto')), b)).http, 400);
     const end = await call('league-end', Object.assign({ ticket: s.ticket, sc: [20, 12] }, look('Beto')), b);
+    assert.strictEqual(end.card, undefined, 'ganar a la copia de una persona no da su cromo');
     assert.ok(end.win && end.delta > 0);
     assert.strictEqual((await call('league-end', Object.assign({ ticket: s.ticket, sc: [20, 12] }, look('Beto')), b)).http, 409);
     const again = await call('league', look('Ana'), a);

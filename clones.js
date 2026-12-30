@@ -50,7 +50,7 @@ function createLeague({ store, allow, need, weekOf, minMatch = MATCH_MIN, beat =
       await save(rival);
       await pushLog(rival.id, { n: me.name, id: me.id, sc: [sc[1], sc[0]], win: !win, d, at: Date.now() });
     }
-    const prize = win && !gaveUp ? await beat(me.id, ticket.to, rival && !rival.house ? { name: rival.name, char: rival.char, team: rival.team, customBuild: rival.custom, build: rival.build, animations: rival.animations, customization: rival.look } : null) : null;
+    const prize = win && !gaveUp && String(ticket.to).startsWith('h:') ? await beat(me.id, ticket.to) : null; // el cromo de una persona solo se gana jugando contra ella, no contra su copia
     return { card: prize || undefined, win, delta: me.r - before, r: me.r, up: League.divisionOf(me.r) - League.divisionOf(before) };
   }
 
