@@ -1052,6 +1052,8 @@
       if (c.x > x0 && c.x < x1) drawFan(ctx, c, t);
       const m = mirrored(c); if (m.x > x0 && m.x < x1) drawFan(ctx, m, t);
     }
+    // La grada se pierde en la penumbra hacia arriba.
+    if (window.Light && Light.level) { const g = ctx.createLinearGradient(0, 50, 0, 190); g.addColorStop(0, 'rgba(4,7,44,.66)'); g.addColorStop(0.6, 'rgba(4,7,44,.2)'); g.addColorStop(1, 'rgba(4,7,44,0)'); ctx.fillStyle = g; ctx.fillRect(b.X0, 56, b.X1 - b.X0, 140); }
     for (const p of crowd.banners) drawBanner(ctx, p, t);
     ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.fillRect(W / 2 - 1, 58, 2, 118);
   }
@@ -1194,7 +1196,12 @@
     if (p.ss && p.ss.k === 'guillermo' && p.ss.ph === 'turn') {
       ctx.scale(Math.cos(Math.min(1, p.ss.t / 0.16) * Math.PI * 2), 1);
     }
-    if (p.kd) { ctx.translate(0, -18); ctx.rotate(Math.PI / 2); }
+    // Caída: se desploma, rebota un poco y se levanta apoyándose; no pasa de golpe de pie a tumbado.
+    const po = opt.pose, kdt = po ? Math.max(0, Math.min(0.05, t - (po.t == null ? t : po.t))) : 0;
+    if (po) {
+      if (p.kd && !po.kd) po.kdAt = t; po.kd = !!p.kd; const u = p.kd ? Math.min(1, (t - po.kdAt) / 0.3) : 0, goal = p.kd ? u * u + Math.sin(Math.min(1, Math.max(0, t - po.kdAt - 0.3) / 0.22) * Math.PI) * -0.07 : 0;
+      po.down = p.kd ? goal : (po.down || 0) * Math.exp(-kdt * 9); if (po.down < 0.01) po.down = 0; if (po.down) { ctx.translate(-6 * po.down, -18 * po.down); ctx.rotate(-Math.PI / 2 * po.down); }
+    } else if (p.kd) { ctx.translate(0, -18); ctx.rotate(Math.PI / 2); }
     const moving = !air && Math.abs(p.vx) > 25;
     const runRate = anim.general === 'flow' ? 10 : anim.general === 'arcade' ? 16 : 13;
     const runAmp = anim.run === 'bounce' ? 1.15 : anim.run === 'glide' ? 0.55 : 0.8;
@@ -1207,13 +1214,20 @@
     }
     const ph = pose ? pose.run : t * (p.dh ? 22 : runRate) + info.char, pace = Math.min(1, Math.abs(p.vx) / 235);
     const joyful = opt.mood === 'joy' && !p.sh && !p.du && !p.ss, crushed = opt.mood === 'sad' && !p.sh && !p.du && !p.ss;
+    // Cada cual celebra o se lamenta a su manera, y no siempre igual.
+    if (pose && (joyful || crushed)) { if (!pose.moody) { pose.moody = 1; pose.style = (info.char * 3 + String(info.name || '').length + Math.floor(t)) % 4; pose.moodAt = t; } } else if (pose) pose.moody = 0;
+    const style = pose && (joyful || crushed) ? pose.style : 0;
+    // Inercia: cuánto está frenando (1 a tope), para echar el cuerpo atrás y clavar el pie.
+    let brake = 0;
+    if (pose && !p.ss) { const v = Math.abs(p.vx), drop = frameDt > 0 ? ((pose.v == null ? v : pose.v) - v) / frameDt : 0; if (frameDt > 0) pose.v = v; if (!air && drop > 520 && (pose.v0 || 0) > 120) { pose.brake = Math.min(1, (pose.brake || 0) + 0.55); if (opt.dust && pose.brake > 0.9 && !pose.skid) { pose.skid = 1; R.puff(p.x + p.f * 12, FLOOR + 5, 4, 0.6); } } pose.brake = (pose.brake || 0) * Math.exp(-frameDt * 7); if (pose.brake < 0.1) pose.skid = 0; pose.v0 = (pose.v0 || 0) + (v - (pose.v0 || 0)) * (1 - Math.exp(-frameDt * 10)); brake = air ? 0 : pose.brake; }
     if (pose) {
-      const hop = joyful && !air ? Math.abs(Math.sin(t * 9 + p.x)) * 12 : moving ? Math.abs(Math.cos(ph)) * 2.6 * pace : Math.sin(t * 2.4 + info.char) * 0.4;
+      const hop = joyful && !air ? Math.abs(Math.sin(t * (style === 3 ? 6 : 9) + p.x)) * (style === 0 ? 12 : style === 3 ? 6 : 2.5) : moving ? Math.abs(Math.cos(ph)) * 2.6 * pace : Math.sin(t * 2.4 + info.char) * 0.4;
       const rise = air && p.vy < -260 ? 0.05 : 0, q = pose.squash;
       ctx.translate(0, -hop); ctx.scale(1 + q * 0.13 - rise * 0.7, 1 - q * 0.16 + rise);
     }
     let lean = 0;
-    if (pose && !p.ss) lean = moving ? 0.11 * pace * (Math.sign(p.vx) === p.f ? 1 : -0.7) : crushed ? 0.16 : 0;
+    if (pose && !p.ss) lean = moving ? 0.11 * pace * (Math.sign(p.vx) === p.f ? 1 : -0.7) : crushed ? [0.16, 0.44, 0.1, 0.24][style] : joyful ? [0, -0.1, 0, Math.sin(t * 6 + p.x) * 0.12][style] : 0;
+    if (brake > 0.05 && !crushed) lean -= 0.24 * brake;
     if (p.ss && p.ss.k === 'serrano') {
       if (p.ss.ph === 'serrano-hop') lean = -0.08 * Math.min(1, p.ss.t / 0.24);
       else if (p.ss.ph === 'serrano-fade') lean = -0.08 - 0.62 * Math.min(1, p.ss.t / 0.24);
@@ -1249,7 +1263,7 @@
     else if (opt.cine) { a1 = opt.cine.a1; a2 = -opt.cine.a1; }
     else if (opt.apose) { a1 = 0.3; a2 = -0.3; }
     else if (opt.legs) { a1 = opt.legs[0]; a2 = opt.legs[1]; }
-    else if (moving) { a1 = Math.sin(ph) * runAmp; a2 = -a1; } else if (opt.guard) { a1 = 0.5; a2 = -0.42; } else { a1 = 0.08; a2 = -0.08; }
+    else if (moving) { a1 = Math.sin(ph) * runAmp; a2 = -a1; } else if (brake > 0.2) { a1 = 0.7 * brake; a2 = -0.34 * brake; } else if (joyful && style === 3) { a1 = Math.sin(t * 6 + p.x) * 0.5; a2 = -a1; } else if (joyful && style) { a1 = 0.34; a2 = -0.34; } else if (crushed && style === 1) { a1 = 0.3; a2 = -0.24; } else if (crushed && style === 3) { a1 = 0.1 + Math.max(0, Math.sin(t * 3.4)) * 0.6; a2 = -0.1; } else if (opt.guard) { a1 = 0.5; a2 = -0.42; } else { a1 = 0.08; a2 = -0.08; }
     if (pose && !opt.cine && !p.ss && !moving) { const q = 1 - Math.exp(-frameDt * 18); pose.a1 = pose.a1 == null ? a1 : pose.a1 + (a1 - pose.a1) * q; pose.a2 = pose.a2 == null ? a2 : pose.a2 + (a2 - pose.a2) * q; a1 = pose.a1; a2 = pose.a2; } else if (pose) { pose.a1 = a1; pose.a2 = a2; }
     // Al correr, la pierna que avanza se dobla y levanta el pie.
     const liftOf = (near) => (moving && !p.ss && !opt.cine ? Math.max(0, Math.cos(near ? ph : ph + Math.PI)) * pace * 15 : 0);
@@ -1354,9 +1368,12 @@
     else if (p.sl) { nh = [46, -64]; fh = [-14, -52]; }
     else if (bounce) { nh = [bounce.x - 3, Math.min(bounce.y - 7, -bounce.top * 0.72)]; fh = moving ? [-14 - Math.sin(ph) * 8, -50] : [-13, -48]; }
     else if (p.b && !air) { nh = [22, -46]; fh = [-8, -44]; }
+    else if (joyful && style === 1) { const pump = Math.abs(Math.sin(t * 7)); nh = [20 - pump * 4, -104 - pump * 18]; fh = [-14, -50]; }
+    else if (joyful && style === 2) { nh = [22, -88 + Math.sin(t * 5) * 2]; fh = [-22, -88 + Math.sin(t * 5) * 2]; }
+    else if (joyful && style === 3) { const s = Math.sin(t * 6 + p.x); nh = [22 + s * 8, -84 - s * 26]; fh = [-20 + s * 8, -84 + s * 26]; }
     else if (joyful) { nh = [13 + Math.sin(t * 16) * 4, -118 + Math.sin(t * 9) * 5]; fh = [-12 - Math.sin(t * 16) * 4, -114]; }
     else if (opt.mood === 'flex') { nh = [21, -86]; fh = [-21, -86]; }
-    else if (crushed) { nh = [9, -88]; fh = [-7, -88]; }
+    else if (crushed) { nh = [[9, -88], [15, -33], [7, -38], [14, -46]][style].slice(); fh = [[-7, -88], [3, -32], [-9, -38], [-13, -46]][style].slice(); }
     else if (p.sn) { nh = [8, -38]; fh = [-8, -40]; }
     else if (air) { nh = [16, -96]; fh = [-8, -90]; }
     else if (opt.guard && !moving) { nh = [25, -62 + Math.sin(t * 7) * 3]; fh = [-23, -60 - Math.sin(t * 7) * 3]; }
@@ -1681,10 +1698,16 @@
       for (let i = 0; i < 3; i++) { const a = t * 6 + i * 2.1; Icons.draw(ctx, '★', p.x + Math.cos(a) * 16, p.y - 100 + Math.sin(a) * 5, 10, '#ffe34d'); }
       ctx.restore();
     }
-    if (!opt.noTag) {
+    if (!opt.noTag) R.drawTag(ctx, p, info, opt);
+  };
+  // Nombre, título y flecha encima del jugador.
+  R.drawTag = function (ctx, p, info, opt) {
+    const customization = Sim.normalizeCustomization(info.customization);
+    {
       ctx.save();
       ctx.font = '700 13px Arial'; ctx.textAlign = 'center';
       let ty = Math.max(24, p.y - PH * (info.size || 1) - 36 - (opt.head > 1 ? 30 : 0) - (opt.tagUp || 0));
+      if (R.opts.big) { ctx.translate(p.x, ty); ctx.scale(1.4, 1.4); ctx.translate(-p.x, -ty); }
       if (window.Cosmetics && (customization.frame || customization.title || customization.ink || customization.streak > 1)) {
         ty = Math.max(customization.streak > 1 ? 53 : 36, ty); window.Cosmetics.nameTag(ctx, info.name, p.x, ty, customization);
         if (customization.title) ty -= 13; if (customization.streak > 1) ty -= 17;
@@ -2185,23 +2208,23 @@
   function drawShotMeter(ctx, p) {
     if (!p || (p.sm < 0 && !p.du)) return;
     const w = 24, h = 120, x = p.x + 28 - w / 2, y = p.y - 90 - h - 12;
-    const green = p.du ? 1 : Math.max(0, Math.min(1, p.sg || 0));
+    const good = R.opts.cb ? '#3b9dff' : '#42d879', near = R.opts.cb ? '#ffffff' : '#f4c542', green = p.du ? 1 : Math.max(0, Math.min(1, p.sg || 0));
     ctx.save();
     ctx.fillStyle = 'rgba(12,16,27,.88)'; rr(ctx, x - 4, y - 4, w + 8, h + 8, 6); ctx.fill();
     ctx.fillStyle = '#777d87'; rr(ctx, x, y, w, h, 3); ctx.fill();
     if (p.du) {
       // Mate: la barra entera en verde, sin franjas amarillas.
-      ctx.fillStyle = '#42d879'; ctx.fillRect(x + 2, y + 2, w - 4, h - 4);
+      ctx.fillStyle = good; ctx.fillRect(x + 2, y + 2, w - 4, h - 4);
     } else if (green > 0) {
       const trackH = h - 4;
       const bandH = trackH * green;
       const greenCenterY = y + 2 + trackH * (1 - 2 / 3);
       const greenY = greenCenterY - bandH / 2;
       // Amarillo arriba y abajo: ambas franjas tienen exactamente la altura del verde.
-      ctx.fillStyle = '#f4c542';
+      ctx.fillStyle = near;
       ctx.fillRect(x + 2, greenY - bandH, w - 4, bandH);
       ctx.fillRect(x + 2, greenY + bandH, w - 4, bandH);
-      ctx.fillStyle = '#42d879';
+      ctx.fillStyle = good;
       ctx.fillRect(x + 2, greenY, w - 4, bandH);
     }
     if (!p.du && p.sm >= 0) {
@@ -2619,7 +2642,7 @@
 
   R.drawScene = function (ctx, v, dt) {
     const s = v.s, f = R.fx, mode = s.rl || Sim.MODES[s.md] || {}, WA = s.wd && window.WorldArt;
-    dt = dt == null ? 0.016 : dt; setHoops(s);
+    dt = dt == null ? 0.016 : dt; setHoops(s); const Li = window.Light; if (Li) Li.use(v.venue || 'arena', s.md);
     const tense = !s.tr && !s.ot && s.t <= 10 && s.t > 0 && s.ph !== 'countdown';
     f.golden = !!s.ot && s.ph !== 'over'; f.hypeMin = tense ? 0.75 : s.ot || s.ph === 'over' ? 1 : 0;
     if (view.demo !== !!v.demo) { view.demo = !!v.demo; layoutView(); }
@@ -2692,7 +2715,7 @@
     ctx.save();
     R.cineBegin(ctx, s, dt || 0.016, v);
     if (f.shake > 0 && R.opts.shake) ctx.translate((Math.random() - 0.5) * f.shake, (Math.random() - 0.5) * f.shake);
-    courtLayer(ctx, v.t, v.info, v.venue, s.md);
+    courtLayer(ctx, v.t, v.info, v.venue, s.md); if (Li) Li.air(ctx, v.t, v.venue, bounds(), Math.max(f.hypeMin, f.joy ? 1 : 0));
     drawSpecialEnvironment(ctx, s.sp);
     R.drawHoopBack(ctx, 0, f.boardBreak && f.boardBreak.side === 0 && f.boardBreak.t < 1.05);
     R.drawHoopBack(ctx, 1, f.boardBreak && f.boardBreak.side === 1 && f.boardBreak.t < 1.05);
@@ -2724,7 +2747,7 @@
     R.drawFx(ctx);
     drawBoardShards(ctx, f.boardBreak);
     s.p.forEach((p, i) => R.drawEmote(ctx, i, p.x, Math.max(90, p.y - PH - 58), 1));
-    ctx.restore();
+    ctx.restore(); if (Li) Li.finish(ctx);
     if (v.demo || v.clean) return; // `clean`: solo la jugada, para los vídeos del anuncio
     if (v.replay) { R.replayTag(ctx, v.t); return; }
     R.drawTension(ctx, s);

@@ -59,6 +59,7 @@ const server = http.createServer((req, res) => {
   // Una URL mal formada (/%) o con un byte nulo (/%00) lanzaría una excepción y cerraría el servidor.
   if (url === null || url.includes('\0')) { res.writeHead(400); res.end('400'); return; }
   if (url === '/healthz') { res.writeHead(200, { 'Content-Type': 'text/plain' }); res.end('ok'); return; }
+  if (/^\/(privacidad|privacy)\/?$/i.test(url)) { fs.readFile(path.join(PUBLIC, 'privacidad.html'), (bad, data) => { res.writeHead(bad ? 404 : 200, { 'Content-Type': MIME['.html'], 'Cache-Control': 'no-cache' }); res.end(bad ? '404' : data); }); return; }
   if (accounts.handle(req, res, url)) return;
   const link = url.toLowerCase().normalize('NFC').replace(/(.)\/$/, '$1');
   if (link === '/' || link === '/index.html' || LINKS[link]) {
@@ -103,7 +104,7 @@ class Conn {
     this.name = 'Jugador'; this.char = 0; this.team = 0; this.animations = Sim.normalizeAnimations();
     this.customBuild = false; this.build = Sim.normalizeBuild(); this.customization = Sim.normalizeCustomization();
     this.user = ''; this.authSeq = 0; this.gid = ''; this.emoteAt = 0;
-    this.away = false; this.asks = new Set(); this.askAt = 0;
+    this.away = false; this.asks = new Set(); this.rung = new Map(); this.askAt = 0;
     this.party = null; this.match = null; this.slot = -1; this.spec = null; this.queued = null;
     this.msgCount = 0; this.msgWin = Date.now(); this.chatN = 0; this.chatAt = 0;
     this.key = crypto.randomBytes(12).toString('hex'); this.lost = false; this.timers = []; this.looksSeen = ''; this.look = null; this.said = false; this.lobbySeen = ''; this.pals = new Set(); this.knocks = new Map();
@@ -327,10 +328,11 @@ const online = (user) => [...conns.values()].filter((o) => o.user === user && o.
 function sendFriends(c) {
   if (!c.user) return c.send({ t: 'friends', list: [] });
   const user = c.user;
-  accounts.friends(user).then((mine) => {
+  accounts.friends(user).then(async (mine) => {
+    const bell = new Set(); await Promise.all(mine.filter((u) => !online(u).length).map(async (u) => { if (await accounts.canPush(u)) bell.add(u); }));
     if (c.user !== user) return;
     c.pals = new Set(mine);
-    c.send({ t: 'friends', list: mine.map((u) => { const o = online(u)[0]; return { user: u, name: o ? o.name : u, on: o ? 1 : 0, busy: o && (o.match || o.away) ? 1 : 0, here: o && c.party && o.party === c.party ? 1 : 0 }; }) });
+    c.send({ t: 'friends', list: mine.map((u) => { const o = online(u)[0]; return { user: u, name: o ? o.name : u, on: o ? 1 : 0, busy: o && (o.match || o.away) ? 1 : 0, here: o && c.party && o.party === c.party ? 1 : 0, bell: bell.has(u) ? 1 : 0 }; }) });
   }).catch((e) => console.error('Amigos:', e.message));
 }
 const matches = new Map();
@@ -511,14 +513,15 @@ function handle(c, m) {
       const user = clean(m.user, 24).toLowerCase();
       if (!c.user || c.match || c.spec || Date.now() - c.askAt < 1500) return;
       c.askAt = Date.now();
-      accounts.friends(c.user).then((mine) => {
+      accounts.friends(c.user).then(async (mine) => {
         if (!mine.includes(user)) return;
-        const there = online(user).filter((o) => !o.match && !o.lost);
-        if (!there.length) return c.send({ t: 'error', msg: 'Ahora mismo no puede: está jugando o se ha ido.' });
+        const bell = await accounts.canPush(user), there = online(user).filter((o) => !o.match && !o.lost);
+        if (!there.length && (!bell || online(user).length)) return c.send({ t: 'error', msg: 'Ahora mismo no puede: está jugando o se ha ido.' });
         if (!c.alive || c.lost || c.match || c.spec) return;
         if (!c.party) createParty(c);
         for (const o of there) o.send({ t: 'invite', from: c.id, code: c.party.code, name: c.name, n: c.party.members.size, lose: o.party && o.party.members.size > 1 ? 1 : 0 });
-        c.send({ t: 'toast', msg: 'Invitación enviada.' });
+        if (bell && (c.rung.get(user) || 0) < Date.now()) { if (c.rung.size > 50) c.rung.clear(); c.rung.set(user, Date.now() + 60000); accounts.push(user, 'invite', c.name, '/?party=' + c.party.code, 600); }
+        c.send({ t: 'toast', msg: there.length ? 'Invitación enviada.' : 'Le ha llegado un aviso. Si entra, aparecerá en tu grupo.' });
       }).catch((e) => console.error('Amigos:', e.message));
       break;
     }

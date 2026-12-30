@@ -37,7 +37,7 @@ if (typeof window !== 'undefined' && window.Game) (function () {
     const cups = list.map(({ t, n, k }) => '<li class="k' + k + '"><i>' + t.icon + '</i><b>' + t.name + '</b><small>' + (k ? METAL[k] + ' · ' + n : n + ' de ' + t.goals[0]) + '</small></li>').join('');
     const laps = Cars.MAP_IDS.filter((m) => d.laps[m]).map((m) => '<li><span>Vuelta en ' + esc(Cars.MAPS[m].name) + '</span><b>' + Cars.clock(d.laps[m]) + '</b></li>').join(''), wall = d.wall ? '<li><span>Pared de voleibol</span><b>' + d.wall + '</b></li>' : '';
     const list3 = clips3(d.clips || [], own);
-    return '<h3>Trofeos <small>' + have.length + ' de ' + TROPHIES.length + '</small></h3>' + (cups ? '<ul class="sw-cups">' + cups + '</ul>' : '<p class="sw-none">Todavía no tiene trofeos.</p>') +
+    return (window.Rank ? Rank.html(d.rank, own) : '') + '<h3>Trofeos <small>' + have.length + ' de ' + TROPHIES.length + '</small></h3>' + (cups ? '<ul class="sw-cups">' + cups + '</ul>' : '<p class="sw-none">Todavía no tiene trofeos.</p>') +
       (list3 ? '<h3>Mejores clips</h3><div class="sw-clips">' + list3 + '</div>' : '') +
       (laps || wall ? '<h3>Récords</h3><ul class="sw-recs">' + laps + wall + '</ul>' : own ? '<h3>Récords</h3><p class="sw-none">Tus mejores vueltas en las carreras y tu récord de la pared saldrán aquí.</p>' : '');
   }
@@ -49,8 +49,8 @@ if (typeof window !== 'undefined' && window.Game) (function () {
   function fill(id, d, own) { const box = document.getElementById(id); if (!box) return; open = { d, own }; box.innerHTML = html(d, own); if (window.Icons) Icons.sweep(box); }
   // La tuya sale al momento con lo de este aparato; los clips llegan de la cuenta.
   async function own(id) {
-    fill(id, Object.assign(mine(), { clips: clips || [] }), true); if (!app.account) return;
-    try { const r = await api('account/show-mine', {}); clips = r.clips; champ = r.tr.clip || 0; } catch (e) { return; } if (document.getElementById(id)) fill(id, Object.assign(mine(), { clips }), true); save();
+    fill(id, Object.assign(mine(), { clips: clips || [], rank: Rank.mine() }), true); if (!app.account) return;
+    try { const r = await api('account/show-mine', {}); clips = r.clips; champ = r.tr.clip || 0; Rank.set(r.rank); } catch (e) { return; } if (document.getElementById(id)) fill(id, Object.assign(mine(), { clips, rank: Rank.mine() }), true); save();
   }
   // Se manda a la cuenta solo cuando cambia algo.
   function save() { if (!app.account) return; const d = mine(), now = app.account.username + JSON.stringify(d); if (now === saved) return; saved = now; api('account/show-save', d).catch(() => { saved = ''; }); }

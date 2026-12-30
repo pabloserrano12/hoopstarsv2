@@ -75,7 +75,8 @@
   // Pestaña «Ideas» del panel de estadísticas.
   function report(d, tools) {
     const i = d.ideas || { total: 0, votes: {}, list: [] }, tries = d.total.plus || 0, votes = Object.entries(i.votes).filter(([k]) => WAYS[k]).sort((a, b) => b[1] - a[1]);
-    return '<div class="sv-nums">' + tools.num(i.total, i.total === 1 ? 'persona ha dado su idea' : 'personas han dado su idea') + tools.num(tries, 'veces han intentado abrirlo') + '</div><h3>Cómo quieren conseguir el Hoop Pass Plus</h3>' + tools.list(votes, (k) => WAYS[k] || k) +
+    const mail = (i.mail || []).length ? '<h3>Mensajes de contacto</h3><ul class="px-ideas">' + i.mail.map((v) => '<li><div><b translate="no">' + esc(v.n) + '</b><small>' + tools.when(v.at) + '</small></div><p>' + esc(v.t) + '</p></li>').join('') + '</ul>' : '';
+    return mail + '<div class="sv-nums">' + tools.num(i.total, i.total === 1 ? 'persona ha dado su idea' : 'personas han dado su idea') + tools.num(tries, 'veces han intentado abrirlo') + '</div><h3>Cómo quieren conseguir el Hoop Pass Plus</h3>' + tools.list(votes, (k) => WAYS[k] || k) +
       '<h3>Comentarios</h3><ul class="px-ideas">' + (i.list.map((v) => '<li><div><b>' + tools.who(v) + '</b><small>' + tools.when(v.at) + '</small></div>' + (v.t ? '<p>' + esc(v.t) + '</p>' : '') + (v.w.some((w) => WAYS[w]) ? '<span>' + v.w.filter((w) => WAYS[w]).map((w) => '<mark>' + WAYS[w] + '</mark>').join('') + '</span>' : '') + '</li>').join('') || '<li>Todavía no hay ninguno. Aparecerán aquí en cuanto alguien envíe su idea.</li>') + '</ul>';
   }
   window.Plus = { html, paint, report, open, scene, gold };

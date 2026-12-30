@@ -12,9 +12,9 @@ function clean(v) {
   for (const k of Cars.MAP_IDS) { const t = Number(sub('laps')[k]); if (t > 5 && t < 999) out.laps[k] = Math.round(t * 1000) / 1000; }
   return out;
 }
-function createShowcase({ store, allow, need, pins, wins }) {
+function createShowcase({ store, allow, need, pins, wins, rating }) {
   const key = (u) => 'show:' + u;
-  async function load(u) { const [show, clips, champ] = await Promise.all([store.get(key(u)), pins(u), wins(u)]), out = clean(show); if (champ) out.tr.clip = champ; else delete out.tr.clip; return Object.assign(out, { clips }); }
+  async function load(u) { const [show, clips, champ, rank] = await Promise.all([store.get(key(u)), pins(u), wins(u), rating ? rating(u) : 0]), out = clean(show); if (champ) out.tr.clip = champ; else delete out.tr.clip; return Object.assign(out, { clips, rank: int(rank, 9999) }); }
   const routes = {
     'POST show-save': async ({ user, body }) => { need(user, 401, 'Entra con tu cuenta.'); need(allow('show:' + user.username, 60, 3600), 429, 'Demasiadas peticiones. Espera un poco.'); await store.set(key(user.username), clean(body)); return { ok: true }; },
     'POST show-mine': async ({ user }) => { need(user, 401, 'Entra con tu cuenta.'); return load(user.username); },

@@ -125,7 +125,7 @@
   function recordShopEvent(event) {
     if (!event) return;
     recordPassEvent(event);
-    if (isTouch) { const me = app.mode === 'online' ? app.you : 0; if (event.e === 'score') vibrate(event.scorer === me ? (event.dunk ? [30, 40, 60] : 35) : 12); else if (event.p === me && (event.e === 'block' || event.e === 'steal')) vibrate(28); }
+    if (isTouch || Pad.on) { const me = app.mode === 'online' ? app.you : 0; if (event.e === 'score') vibrate(event.scorer === me ? (event.dunk ? [30, 40, 60] : 35) : 12); else if (event.p === me && (event.e === 'block' || event.e === 'steal')) vibrate(28); }
     // Solo cuentan tus jugadas, no las del rival.
     let changed = false; const mine = app.mode === 'online' ? app.you : 0;
     if ((event.e === 'score' ? event.scorer : event.e === 'dunk_block' ? event.blocker : event.p) !== mine) return;
@@ -510,7 +510,7 @@
 
   // El lienzo ocupa toda la ventana. `quality` baja si el dispositivo no llega a 45 fotogramas por segundo.
   // Si bajarla no acelera nada (hay móviles que se limitan solos a 30), se recupera la nitidez.
-  let quality = 1, slowT = 0, slowN = 0, slowFps = 0, slowFixed = false;
+  let quality = 1, slowT = 0, slowN = 0, slowFps = 0, slowFixed = false, slowRun = 0;
   function fit() {
     if (app.screen === 'race') return;
     const target = app.screen === 'game' ? cv : $('#bgCv'), w = window.innerWidth, h = window.innerHeight;
@@ -522,10 +522,14 @@
     slowT += dt; slowN++;
     if (slowT < 2.5) return;
     const fps = slowN / slowT;
-    if (!document.hidden && !slowFixed) {
-      if (slowFps && fps < slowFps * 1.12) { quality = 1; slowFixed = true; fit(); }
-      else if (fps < 45 && quality > 0.5) { quality = Math.max(0.5, quality - 0.25); slowFps = fps; fit(); }
-      else slowFps = 0;
+    slowRun = fps < 42 && !document.hidden ? slowRun + 1 : 0;
+    if (!document.hidden && (slowRun !== 1 || slowFps)) { // un tirón suelto no cuenta
+      // Primero se quita el resplandor; luego se prueba con menos nitidez (si no ayuda, se devuelve) y al final se quita la luz.
+      const light = window.Light && Light.auto ? Light.level : 0;
+      if (light === 2 && fps < 42) { Light.level = 1; slowRun = 0; }
+      else if (!slowFixed && slowFps && fps < slowFps * 1.12 && fps > 24) { quality = 1; slowFixed = true; fit(); }
+      else if (!slowFixed && fps < 42 && quality > 0.5) { quality = Math.max(0.5, quality - 0.25); slowFps = fps; fit(); }
+      else { slowFps = 0; if (light && fps < 31) Light.level = 0; }
     }
     slowT = 0; slowN = 0;
   }
@@ -1072,7 +1076,7 @@
   function statsHTML(o) {
     const rows = STAT_ROWS[o.sport], n = o.info.map((p) => esc(cleanName(p.name)));
     const value = (s) => (o.sport === 'volley' ? s.point * 4 + s.ace * 2 + s.wall * 2 + s.dig * 0.5 : o.sport === 'football' ? s.goal * 5 + s.steal + s.pass * 0.5 + s.save : s.pts + (s.block + s.steal) * 2 + s.reb + s.dunk);
-    const mvp = o.stats.reduce((b, s, i) => (value(s) > value(o.stats[b]) ? i : b), 0);
+    const mvp = o.stats.reduce((b, s, i) => (value(s) > value(o.stats[b]) ? i : b), 0); if (value(o.stats[mvp])) o.mvp = mvp;
     // En los partidos por equipos solo salen los seis mejores y tú.
     const all = o.stats.map((s, i) => [s, i]), shown = all.length <= 8 ? all : all.slice().sort((a, b) => value(b[0]) - value(a[0])).filter(([, i], at) => at < 6 || i === o.you);
     let h = '<div class="end-stats">' + (value(o.stats[mvp]) ? '<p class="mvp">⭐ Mejor jugador: <b>' + n[mvp] + '</b></p>' : '');
@@ -1092,6 +1096,7 @@
   }
   // Tarjeta de resultado: resultado, estadísticas y botones, con las repeticiones de fondo.
   function showEnd(o) {
+    Object.assign(o, { names: [0, 1].map((k) => esc(teamName(o.info, k).replace(/ \(CPU\)/g, ''))), sideOf: (i) => sideOfInfo(o.info, i), clean: cleanName, rows: STAT_ROWS[o.sport], mvp: -1 });
     app.endInfo = o; $('#emoteWheel').classList.add('hidden'); R.onSubtitle('');
     const title = o.title || (o.win ? '¡VICTORIA!' : 'DERROTA'), mode = Sim.MODES[o.mode];
     showPanel('<div class="panel end-card ' + (o.win ? 'is-win' : 'is-lose') + '">' +
@@ -1099,10 +1104,11 @@
       '<div class="end-score"><div class="end-team' + (o.you >= 0 && sideOfInfo(o.info, o.you) === 0 ? ' me' : '') + '"><span>' + esc(teamName(o.info, 0).replace(/ \(CPU\)/g, '')) + '</span><b>' + o.sc[0] + '</b></div><div class="end-vs">' + Icons.svg({ football: 'soccer', volley: 'volley' }[o.sport] || 'ball') + '</div><div class="end-team' + (o.you >= 0 && sideOfInfo(o.info, o.you) === 1 ? ' me' : '') + '"><span>' + esc(teamName(o.info, 1).replace(/ \(CPU\)/g, '')) + '</span><b>' + o.sc[1] + '</b></div></div>' +
       (o.note ? '<p class="end-note">' + o.note + '</p>' : '') + (o.quote ? '<blockquote class="end-quote">«' + o.quote[1] + '» <small>— ' + esc(o.quote[0]) + '</small></blockquote>' : '') +
       (o.reward ? '<div class="end-reward">' + Icons.svg('coin') + '<b>+' + o.reward + '</b> monedas' + (app.lastXp ? ' · <b>+' + app.lastXp + '</b> XP' : '') + '</div>' : '') + (o.reward && o.win && app.progress.streak > 1 ? '<p class="end-streak">🔥 <b>' + app.progress.streak + '</b> victorias seguidas</p>' : '') + (o.extra || '') +
-      '<p id="endH2h" class="end-h2h">' + historyHTML(o.info, o.h2h) + '</p>' + (o.stats && o.stats.length ? statsHTML(o) : '') +
+      '<p id="endH2h" class="end-h2h">' + historyHTML(o.info, o.h2h) + '</p>' + (o.stats && o.stats.length ? statsHTML(o) : '') + (app.party ? '' : Ending.graph(o)) +
       '<p id="rmInfo" class="end-note"></p><div class="end-actions">' + o.actions + (o.stats && o.stats.length ? '<button class="btn ghost" data-act="share-card">📸 Compartir</button>' : '') + '</div></div>');
     app.replay = Replay.player(Replay.finish(app.rec));
     if (app.replay) { R.resetFx(); $('#overlay').classList.add('replaying'); }
+    Ending.play(o);
   }
   async function shareCard(el) {
     const o = app.endInfo; if (!o) return;
@@ -1117,7 +1123,7 @@
     el.disabled = false;
   }
   function drawReplay(dt, t) {
-    const f = Replay.play(app.replay, dt), online = app.mode === 'online', info = online ? app.match.players : app.local.info, sport = online ? app.sport : app.local.sport;
+    const f = Replay.play(app.replay, dt), online = app.mode === 'online', info = Access.info(online ? app.match.players : app.local.info, online ? app.you : 0), sport = online ? app.sport : app.local.sport;
     R.quiet = 2;
     if (f.cut) { R.resetFx(); R.fx.flash = 1; R.fx.flashCol = '#fff'; }
     const fc = fxCtx(); for (const e of f.ev) playEvent(e, sport, fc);
@@ -1144,7 +1150,7 @@
   // ------------------------------------------------------------ durante el partido
   function beginMatch(count, what) {
     if (what) send(Object.assign({ t: 'played' }, what));
-    app.tally = Sim.newTally(count); app.rec = Replay.recorder(); app.replay = null; app.endInfo = null; app.h2h = null;
+    app.flow = [[0, 0, 0]]; app.flowT = 0; app.tally = Sim.newTally(count); app.rec = Replay.recorder(); app.replay = null; app.endInfo = null; app.h2h = null;
     app.skipEnd = false; app.skipText = ''; app.introSeen = false; app.beatT = 0; app.hintT = 0; app.emoteAt = 0;
     Game.onLeave.forEach((f) => f()); app.tracker = null; R.quiet = 0; $('#gameControls').classList.add('faded'); $('#emoteWheel').classList.add('hidden');
   }
@@ -1656,7 +1662,7 @@
   });
 
   // Mando deslizante: el pulgar no se levanta para cambiar de lado. Dos toques rápidos, a correr.
-  const vibrate = (ms) => { if (settings.vib !== false && isTouch && navigator.vibrate) try { navigator.vibrate(settings.vib === 2 ? ms * 2.5 : ms); } catch (e) { /* ignore */ } };
+  const vibrate = (ms) => { if (window.Pad && settings.vib !== false) Pad.rumble(ms); if (settings.vib !== false && isTouch && navigator.vibrate) try { navigator.vibrate(settings.vib === 2 ? ms * 2.5 : ms); } catch (e) { /* ignore */ } };
   {
     const pad = $('#pad'), knob = $('#pad .knob'); let id = null, tapDir = 0, tapAt = 0;
     const move = (e) => {
@@ -1977,17 +1983,17 @@
   function getView(t) {
     if (app.mode === 'local' && app.local) {
       const L = app.local;
-      return { s: L.engine.snapshot(L.g), info: L.info, you: 0, two: L.duo ? 1 : undefined, sport: L.sport, venue: L.venue, h2h: L.kind === 'career' ? careerRecord(L.opts.rival) : null, skipHint: SKIP, t, cdSub: L.training ? L.opts.label || 'Entrenamiento' : (L.opts.label || (L.kind === 'tourney' ? 'Torneo' : '¡Suerte!')) };
+      return { s: L.engine.snapshot(L.g), info: Access.info(L.info, 0), you: 0, two: L.duo ? 1 : undefined, sport: L.sport, venue: L.venue, h2h: L.kind === 'career' ? careerRecord(L.opts.rival) : null, skipHint: SKIP, t, cdSub: L.training ? L.opts.label || 'Entrenamiento' : (L.opts.label || (L.kind === 'tourney' ? 'Torneo' : '¡Suerte!')) };
     }
     if (app.mode === 'online' && app.disp && app.match) {
-      return { s: app.disp, info: app.match.players, you: app.you, sport: app.sport, venue: app.match.venue, h2h: app.h2h, skipHint: app.you < 0 ? ' ' : app.skipText || SKIP, t, cdSub: app.you < 0 ? 'Espectador' : app.match.label };
+      return { s: app.disp, info: Access.info(app.match.players, app.you), you: app.you, sport: app.sport, venue: app.match.venue, h2h: app.h2h, skipHint: app.you < 0 ? ' ' : app.skipText || SKIP, t, cdSub: app.you < 0 ? 'Espectador' : app.match.label };
     }
     return null;
   }
 
   function frame(ts) {
     const dt = Math.min(0.05, (ts - last) / 1000); last = ts;
-    const t = ts / 1000;
+    const t = ts / 1000; if (window.Light) Light.tick();
     if (app.screen === 'game') watchSpeed(dt);
     soundtrack();
     if (app.screen === 'game' || app.screen === 'race') showSignal(dt);
@@ -1999,6 +2005,7 @@
       else if (app.mode === 'online' && !(R.fx.stop > 0)) updateDisp(dt);
       const v = getView(t);
       if (v) {
+        if (v.s.ph === 'play') app.flowT += dt; const fl = app.flow && app.flow[app.flow.length - 1]; if (fl && v.s.sc && (v.s.sc[0] !== fl[1] || v.s.sc[1] !== fl[2]) && app.flow.length < 200) app.flow.push([app.flowT, v.s.sc[0], v.s.sc[1]]); // para la gráfica del final
         $('#touch').classList.toggle('intro-active', !!v.s.intro);
         (v.sport === 'basketball' ? R : ENGINES[v.sport]).drawScene(ctx, v, dt);
         if (app.local && app.mode === 'local' && app.local.opts.drawWorld && !v.s.sp) { R.worldIn(ctx); app.local.opts.drawWorld(ctx, t); }

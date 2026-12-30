@@ -5,7 +5,7 @@ const Shop = require('./public/shop.js');
 
 const MAX_WAIT = 30, PER_DAY = 20, SKIP = ['calls', 'builds'];
 
-function createGifts({ store, allow, need, friends, notify }) {
+function createGifts({ store, allow, need, friends, notify, tell }) {
   const box = (user) => 'gifts:' + user, jobs = new Map();
   // Los cambios de un mismo buzón, de uno en uno: abrir dos veces a la vez no lo entrega dos veces.
   const turn = (user, f) => { const r = (jobs.get(user) || Promise.resolve()).then(f, f), q = r.catch(() => {}).then(() => { if (jobs.get(user) === q) jobs.delete(user); }); jobs.set(user, q); return r; };
@@ -23,7 +23,7 @@ function createGifts({ store, allow, need, friends, notify }) {
       need(allow('gift:' + user, PER_DAY, 86400), 429, 'Ya has hecho muchos regalos hoy. Mañana más.');
       return turn(to, async () => {
         const list = await store.hvals(box(to)); need(list.length < MAX_WAIT, 409, 'Tiene demasiados regalos sin abrir.'); need(!list.some((g) => g.key === it.key) && !(await owned(to, it)), 409, 'Ya lo tiene. Elige otra cosa.');
-        const g = { id: crypto.randomBytes(6).toString('hex'), from: user, name: await nameOf(user), key: it.key, at: Date.now() }; await store.hset(box(to), g.id, g); if (notify) notify(to, { t: 'gift_new', name: g.name }); return { ok: true };
+        const g = { id: crypto.randomBytes(6).toString('hex'), from: user, name: await nameOf(user), key: it.key, at: Date.now() }; await store.hset(box(to), g.id, g); if (notify) notify(to, { t: 'gift_new', name: g.name }); if (tell) tell(to, 'gift', g.name, '/'); return { ok: true };
       });
     },
     // Lista de deseos de un amigo: solo lo que se vende, aún no tiene y nadie le ha regalado ya.

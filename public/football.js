@@ -510,6 +510,7 @@
     const s = view.s, info = view.info || [], tNow = view.t || s.t || 0;
     const RR = typeof window !== 'undefined' ? window.R : null;
     const scr = RR ? RR.view : { VW: W, VH: H, portrait: false }, VW = scr.VW, VH = scr.VH;
+    const Li = typeof window !== 'undefined' && window.Light; if (Li) Li.use('football');
     use(s.md); if (RR) { RR.setHype(s); RR.updateFx(dt || 0.016); if (s.ph === 'play' && RR.endCelebrations) RR.endCelebrations(); if (s.ph === 'countdown' && s.intro && info.length) { RR.drawIntro(ctx, { s, info, t: tNow, h2h: view.h2h, venue: view.venue, skipHint: view.skipHint }, 3); return; } RR.viewIn(ctx); }
     const colors = (i) => { const p = info[i] || {}; return RR && RR.teamColors ? RR.teamColors(p) : (teams[(p.team | 0) % teams.length] || teams[0]); };
     const cel = s.ph === 'scored' && s.lg; // cinemática de gol
@@ -540,9 +541,12 @@
     // Cielo y estadio
     const horizon = proj(0, TOP - 36).y;
     const sky = ctx.createLinearGradient(0, 0, 0, horizon);
-    sky.addColorStop(0, '#0e2a64'); sky.addColorStop(0.6, '#2f6fd0'); sky.addColorStop(1, '#8cc4f5');
+    sky.addColorStop(0, '#040a26'); sky.addColorStop(0.6, '#0e2c6e'); sky.addColorStop(1, '#2f6cc4');
     ctx.fillStyle = sky; ctx.fillRect(0, 0, VW, VH);
-    const cheer = Math.max(0, s.flash || 0);
+    const cheer = Math.max(0, s.flash || 0), roof = Li && Li.level;
+    if (roof) { // cubierta del estadio con su celosía
+      ctx.strokeStyle = 'rgba(130,170,255,.2)'; ctx.lineWidth = 2; ctx.beginPath(); for (let x = -40; x < VW + 40; x += 46 * K) { ctx.moveTo(x, horizon - 86 * K); ctx.lineTo(x + 23 * K, horizon - 108 * K); ctx.lineTo(x + 46 * K, horizon - 86 * K); } ctx.moveTo(0, horizon - 86 * K); ctx.lineTo(VW, horizon - 86 * K); ctx.moveTo(0, horizon - 108 * K); ctx.lineTo(VW, horizon - 108 * K); ctx.stroke();
+    }
     for (let row = 0, rows = scr.portrait ? 13 : 5; row < rows; row++) {
       const ry = horizon - 8 - row * 15 * K, cnt = 46;
       ctx.fillStyle = row % 2 ? '#141c3d' : '#19224a'; ctx.fillRect(0, ry - 9 * K, VW, 16 * K);
@@ -555,19 +559,25 @@
         ctx.fillStyle = '#e8c4a0'; ctx.beginPath(); ctx.arc(fx + 3.5 * K, ry - 4 * K - jump * K, 2.6 * K, 0, Math.PI * 2); ctx.fill();
       }
     }
+    const dusk = ctx.createLinearGradient(0, horizon - 90 * K, 0, horizon); dusk.addColorStop(0, 'rgba(3,6,36,.72)'); dusk.addColorStop(1, 'rgba(3,6,36,.1)'); ctx.fillStyle = dusk; ctx.fillRect(0, 0, VW, horizon);
     // Césped en perspectiva, con bandas de corte
-    const ice = s.md === 'icefoot', grass = ctx.createLinearGradient(0, horizon, 0, VH); grass.addColorStop(0, ice ? '#9fd3f0' : '#1d6f43'); grass.addColorStop(1, ice ? '#e4f6ff' : '#2a8c52');
+    const ice = s.md === 'icefoot', grass = ctx.createLinearGradient(0, horizon, 0, VH); grass.addColorStop(0, ice ? '#9fd3f0' : '#146b38'); grass.addColorStop(1, ice ? '#e4f6ff' : '#2fa253');
     ctx.fillStyle = ice ? '#6fa9cf' : '#0f3a25'; ctx.fillRect(0, horizon, VW, VH - horizon);
     poly([[-400, TOP - 40], [RIGHT + 400, TOP - 40], [RIGHT + 400, BOTTOM + 90], [-400, BOTTOM + 90]], grass);
     const stripes = 12;
     for (let i = 0; i < stripes; i++) {
       const x0 = LEFT + (RIGHT - LEFT) * i / stripes, x1 = LEFT + (RIGHT - LEFT) * (i + 1) / stripes;
-      poly([[x0, TOP], [x1, TOP], [x1, BOTTOM], [x0, BOTTOM]], i % 2 ? 'rgba(255,255,255,.05)' : 'rgba(0,0,0,.07)');
+      poly([[x0, TOP], [x1, TOP], [x1, BOTTOM], [x0, BOTTOM]], i % 2 ? 'rgba(210,255,170,.1)' : 'rgba(0,30,10,.14)');
+    }
+    // Briznas y charcos de luz de los focos
+    if (Li && Li.level) {
+      if (!ice) { ctx.lineWidth = 1.2; for (const c of ['rgba(190,255,150,.2)', 'rgba(0,40,14,.26)']) { ctx.strokeStyle = c; ctx.beginPath(); for (let i = c.length % 2; i < 520; i += 2) { const q = proj(LEFT - 60 + (i * 7919 % 1009) / 1009 * (RIGHT - LEFT + 120), TOP - 20 + (i * 104729 % 997) / 997 * (BOTTOM - TOP + 80)); if (q.x < 0 || q.x > VW) continue; ctx.moveTo(q.x, q.y); ctx.lineTo(q.x + 1.5 * q.sc, q.y - 5 * q.sc); } ctx.stroke(); } }
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; for (const [a, b, r] of [[0.22, 0.35, 230], [0.78, 0.35, 230], [0.5, 0.62, 330]]) { const q = proj(LEFT + (RIGHT - LEFT) * a, TOP + (BOTTOM - TOP) * b), g = ctx.createRadialGradient(0, 0, 10, 0, 0, r * K); g.addColorStop(0, 'rgba(210,255,190,.17)'); g.addColorStop(1, 'rgba(210,255,190,0)'); ctx.save(); ctx.translate(q.x, q.y); ctx.scale(1, 0.42); ctx.fillStyle = g; ctx.fillRect(-r * K, -r * K, 2 * r * K, 2 * r * K); ctx.restore(); } ctx.restore();
     }
     // Vallas publicitarias lejanas
     const ad0 = proj(LEFT, TOP - 4), ad1 = proj(RIGHT, TOP - 4);
-    ctx.fillStyle = '#10142b'; ctx.fillRect(ad0.x, ad0.y - 22 * K, ad1.x - ad0.x, 22 * K);
-    ctx.fillStyle = '#ffd34d'; ctx.font = '900 ' + Math.round(12 * K) + 'px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const led = ctx.createLinearGradient(0, ad0.y - 22 * K, 0, ad0.y); led.addColorStop(0, '#0a2f8c'); led.addColorStop(1, '#061542'); ctx.fillStyle = led; ctx.fillRect(ad0.x, ad0.y - 22 * K, ad1.x - ad0.x, 22 * K); ctx.fillStyle = '#7fd0ff'; ctx.fillRect(ad0.x, ad0.y - 22 * K, ad1.x - ad0.x, 1.6 * K);
+    ctx.fillStyle = '#fff3c0'; ctx.font = 'italic 800 ' + Math.round(17 * K) + 'px "Barlow Condensed",Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     for (let i = 0; i < 6; i++) { const q = proj(LEFT + (RIGHT - LEFT) * (i + 0.5) / 6, TOP - 4); ctx.fillText('HOOPSTARS', q.x, q.y - 11 * K); }
     // focos de estadio con haces de luz y destellos de cámara en la grada
     for (const fx of [70, 250, VW - 250, VW - 70]) {
@@ -583,12 +593,12 @@
     if (window.R && R.booMode) R.drawBoo(ctx, tNow, { x: 40, y: horizon - 118, w: VW - 80, h: 104 });
     // Gradas laterales: cuatro gradas escalonadas a cada lado, con público de cada equipo
     for (const side of [-1, 1]) {
-      const pal = side < 0 ? pal0 : pal1, base = '#2a4a8c';
+      const pal = side < 0 ? pal0 : pal1, base = '#0f2458';
       for (let tier = 3; tier >= 0; tier--) {
         const x = side < 0 ? LEFT - 22 - tier * 30 : RIGHT + 22 + tier * 30, rise = 10 + tier * 22;
         const a = proj(x, TOP - 30), b = proj(x, BOTTOM + 70), xo = side * 15;
         const aO = proj(x + xo * 2, TOP - 30), bO = proj(x + xo * 2, BOTTOM + 70);
-        ctx.fillStyle = tier % 2 ? '#365fae' : '#2d529c';
+        ctx.fillStyle = tier % 2 ? '#1c3a80' : '#16306e';
         ctx.beginPath(); ctx.moveTo(a.x, a.y - rise * a.sc); ctx.lineTo(b.x, b.y - rise * b.sc); ctx.lineTo(bO.x, bO.y - (rise + 14) * bO.sc); ctx.lineTo(aO.x, aO.y - (rise + 14) * aO.sc); ctx.closePath(); ctx.fill();
         ctx.fillStyle = base; ctx.beginPath(); ctx.moveTo(a.x, a.y - rise * a.sc); ctx.lineTo(b.x, b.y - rise * b.sc); ctx.lineTo(b.x, b.y - (rise - 18) * b.sc); ctx.lineTo(a.x, a.y - (rise - 18) * a.sc); ctx.closePath(); ctx.fill();
         for (let gy = TOP - 24; gy <= BOTTOM + 64; gy += 15) {
@@ -712,6 +722,7 @@
       }
       ctx.save();
       ctx.translate(o.x, o.y); ctx.scale(k, k); ctx.translate(0, -FLOOR_Y);
+      if (Li && Li.level && !many) for (const [d, al] of [[-1, 0.17], [1, 0.17], [-0.45, 0.13]]) { ctx.save(); ctx.translate(0, FLOOR_Y + 2); ctx.transform(1, 0, d * 2.2, 0.3, 0, 0); ctx.fillStyle = 'rgba(0,16,20,' + al + ')'; ctx.beginPath(); ctx.ellipse(d * 4, 30, 13, 44, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); } // una sombra por foco
       const sprite = { x: 0, y: FLOOR_Y, vx: run * face, vy: 0, f: face, ss };
       if (RR && RR.drawPlayer) RR.drawPlayer(ctx, sprite, pinfo, tNow, { noTag: true, football: true, pose: RR.poseOf(e.kind === 'keeper' ? 'k' + e.side : e.i), mood: s.ph === 'over' && e.kind === 'player' && s.w != null ? (s.w === e.p.side ? 'joy' : 'sad') : '' });
       else { ctx.fillStyle = '#fff'; ctx.fillRect(-10, FLOOR_Y - 90, 20, 90); }
@@ -778,6 +789,7 @@
     if (typeof window !== 'undefined' && window.Xmas && window.Xmas.active()) window.Xmas.snow(ctx, tNow, VW, VH, 90, 0.8);
     if (RR) RR.fx.dust.length = 0;
     (s.p || []).forEach((p, i) => { const o = screenPos[i]; if (o && RR) RR.drawEmote(ctx, i, o.x, o.y - 128 * o.sc * body, 0.5 + 0.5 * body); });
+    if (Li) Li.finish(ctx);
     if (view.clean) return; // solo la jugada, para los vídeos del anuncio
     if (view.replay) { RR.replayTag(ctx, tNow); return; }
     // Mismo marcador que el baloncesto.

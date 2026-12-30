@@ -134,9 +134,9 @@
     const p = app.party, box = $('#frGroup'); if (!box) return;
     box.innerHTML = p ? codeCard(p) + memberList(p)
       : '<h3>Crea un grupo</h3><p>Te damos un código. Tus amigos lo escriben y aparecen a tu lado en la página principal.</p><button class="btn primary" data-act="party-create">Crear grupo</button>';
-    renderPeople();
+    renderPeople(); if (Game.pushDraw) Game.pushDraw();
     $('#frList').innerHTML = !app.account ? '<p class="fr-none">Con una cuenta puedes guardar a tus amigos y ver cuándo están conectados.</p><button class="btn" data-act="account-login">Entrar o crear cuenta</button>'
-      : (friends.length ? friends.slice().sort((a, b) => b.on - a.on || a.user.localeCompare(b.user)).map((f) => '<div class="fr-pal' + (f.on ? ' on' : '') + '"><i aria-hidden="true"></i><button type="button" class="fr-name" data-act="friend-show" data-user="' + esc(f.user) + '"><b>' + esc(f.name) + '</b><small>' + (f.here ? 'En tu grupo' : f.busy ? 'Jugando' : f.on ? 'Conectado' : 'Desconectado') + '</small></button>' + (f.on && !f.here && !f.busy ? '<button class="btn small primary" data-act="friend-invite" data-user="' + esc(f.user) + '">Invitar</button>' : '') + '<button class="fr-gift" data-act="gift-pick" data-user="' + esc(f.user) + '" data-name="' + esc(f.name) + '" aria-label="Regalar algo a ' + esc(f.name) + '">🎁</button><button class="fr-del" data-act="friend-del" data-user="' + esc(f.user) + '" aria-label="Quitar a ' + esc(f.name) + '">✕</button></div>').join('') : '<p class="fr-none">Aún no tienes amigos guardados. Escribe el nombre de su cuenta cuando esté conectado.</p>') +
+      : (friends.length ? friends.slice().sort((a, b) => b.on - a.on || a.user.localeCompare(b.user)).map((f) => '<div class="fr-pal' + (f.on ? ' on' : '') + '"><i aria-hidden="true"></i><button type="button" class="fr-name" data-act="friend-show" data-user="' + esc(f.user) + '"><b>' + esc(f.name) + '</b><small>' + (f.here ? 'En tu grupo' : f.busy ? 'Jugando' : f.on ? 'Conectado' : 'Desconectado') + '</small></button>' + (f.on && !f.here && !f.busy ? '<button class="btn small primary" data-act="friend-invite" data-user="' + esc(f.user) + '">Invitar</button>' : !f.on && f.bell ? '<button class="btn small" data-act="friend-invite" data-user="' + esc(f.user) + '">🔔 Avisar</button>' : '') + '<button class="fr-gift" data-act="gift-pick" data-user="' + esc(f.user) + '" data-name="' + esc(f.name) + '" aria-label="Regalar algo a ' + esc(f.name) + '">🎁</button><button class="fr-del" data-act="friend-del" data-user="' + esc(f.user) + '" aria-label="Quitar a ' + esc(f.name) + '">✕</button></div>').join('') : '<p class="fr-none">Aún no tienes amigos guardados. Escribe el nombre de su cuenta cuando esté conectado.</p>') +
         '<form id="frForm" class="fr-row"><input id="frUser" maxlength="24" placeholder="Nombre de su cuenta" autocomplete="off" autocapitalize="none" aria-label="Nombre de la cuenta de tu amigo"><button class="btn">Añadir</button></form>';
   }
   document.addEventListener('submit', (e) => { if (e.target.id !== 'frForm') return; e.preventDefault(); const v = $('#frUser').value.trim(); if (v) { send({ t: 'friend_ask', user: v }); $('#frUser').value = ''; } });
@@ -197,7 +197,7 @@
 
   // ------------------------------------------------ la sala
   const cv = $('#lbStage'), cx = cv.getContext('2d'), sky = { key: '', at: 0 }, people = new Map(), says = new Map(), HOME = 0.34;
-  let feet = 0, spots = [], taken = [], held = null, budget = 0, cursor = 0;
+  let slow = 0.016, feet = 0, spots = [], taken = [], held = null, budget = 0, cursor = 0;
   // Fondo en tres capas: el paisaje de la temporada (se mueve), la pista (se dibuja una vez y se guarda) y las bombillas.
   const court = document.createElement('canvas');
   function paintSky(t, back) {
@@ -205,8 +205,8 @@
     const floor = cv.offsetTop + feet, horizon = Math.round(Math.min(floor - cv.clientHeight * 0.25, cv.offsetTop + back - 16)), key = [w, h, floor, horizon, s, sport()].join('|');
     if (sky.key === key && (calm || t - sky.at < (people.size > 9 ? 0.12 : 0.05))) return; const k = Math.min(Math.max(1.25, window.devicePixelRatio || 1), Math.sqrt(3e6 / (w * h))), W = Math.round(w * k), H = Math.round(h * k);
     if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } const x = c.getContext('2d'), fresh = sky.court !== key + k, o = { w, h, floor, horizon, world: s, football: football(), race: racing(), volley: sport() === 'volley', tall: cv.clientHeight, crowded: floor - horizon > cv.clientHeight * 0.3, bulbs: cv.offsetTop - 2 };
-    if (fresh) { court.width = W; court.height = H; const v = court.getContext('2d'); v.setTransform(k, 0, 0, k, 0, 0); Venue.paint(v, o); sky.court = key + k; }
-    sky.key = key; sky.at = t; const land = horizon * 1.06, z = land / 400; x.setTransform(k * z, 0, 0, k * z, 0, 0); Worlds.paint(x, w / z, 400, s, Pass.level(app.pass) / Pass.LEVELS, calm ? 1 : t);
+    if (fresh) { court.width = W; court.height = H; const v = court.getContext('2d'); v.setTransform(k, 0, 0, k, 0, 0); Venue.paint(v, o); if (window.Light) Light.stage(v, o, k); sky.court = key + k; }
+    sky.key = key; sky.at = t; const land = horizon * 1.06, z = land / 400; x.setTransform(k * z, 0, 0, k * z, 0, 0); Worlds.paint(x, w / z, 400, s, Pass.level(app.pass) / Pass.LEVELS, calm ? 1 : t); if (window.Light) { x.setTransform(k, 0, 0, k, 0, 0); Light.sky(x, w, horizon, s, calm ? 1 : t); }
     x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(court, 0, 0); x.setTransform(k, 0, 0, k, 0, 0); Venue.lights(x, o, calm ? 1 : t);
   }
   const state = (id) => { let s = people.get(id); if (!s) people.set(id, s = { yaw: HOME, spin: 0, idle: 9, at: -9, came: app.party ? performance.now() / 1000 : -9, key: '', cv: null }); return s; };
@@ -252,13 +252,14 @@
     if (racing() && n < 5 && window.Race) { const q = place[0], k = q.h * (n > 1 ? 0.9 : 1.24) / 240; x.save(); x.translate(q.x, q.y - q.h * 0.05 - 51 * k); x.scale(k, k); Race.side(x, Shop.carLook(app.customization), 0); x.restore(); }
     const me = place[0], glow = GLOW[season().world], pad = me.h * (n > 1 ? 0.3 : 0.42); // plataforma
     x.save(); x.translate(me.x, me.y + me.h * 0.005); x.scale(1, 0.22); x.fillStyle = 'rgba(6,14,52,.4)'; x.beginPath(); x.arc(0, 34, pad * 1.08, 0, TAU); x.fill(); x.fillStyle = '#0f3d8c'; x.beginPath(); x.arc(0, me.h * 0.07, pad, 0, Math.PI); x.lineTo(-pad, 0); x.arc(0, 0, pad, Math.PI, TAU); x.fill(); const g = x.createRadialGradient(0, 0, pad * 0.1, 0, 0, pad); g.addColorStop(0, '#ffffff'); g.addColorStop(0.25, glow); g.addColorStop(1, '#1b6fe0'); x.globalAlpha = 0.85; x.fillStyle = g; x.beginPath(); x.arc(0, 0, pad, 0, TAU); x.fill(); x.globalAlpha = 1; x.strokeStyle = '#fff'; x.lineWidth = 3; x.stroke(); x.restore();
+    if (window.Light) { Light.aura(x, me.x, me.y, me.h, season().world, calm ? 1 : t); slow = slow * 0.97 + dt * 0.03; if (Light.auto && Light.level > 1 && slow > 0.034 && !document.hidden) Light.level = 1; }
     for (const q of free) ghost(x, q, t);
     budget = 3; cursor = (cursor + 3) % Math.max(1, n); spots = free.map((q) => ({ q })).concat([]);
     for (const q of place) q.flip = q.x > me.x + 4; // los de la derecha miran hacia dentro
     for (const m of list) { const s = state(m.id); if (!(held && held.s === s)) { s.yaw += s.spin * dt; s.spin *= Math.exp(-dt * 2.6); if (Math.abs(s.spin) < 0.05) s.spin = 0; s.idle += dt; if (!s.spin && s.idle > 5) { const goal = HOME + Math.round((s.yaw - HOME) / TAU) * TAU; s.yaw += (goal - s.yaw) * (1 - Math.exp(-dt * 2)); } } }
     for (let i = 1; i < n; i++) { const j = 1 + (i + cursor) % (n - 1 || 1); sprite(list[j], state(list[j].id), place[j], now, dpr); }
     for (let i = n - 1; i >= 0; i--) {
-      const m = list[i], q = place[i], s = state(m.id); if (!i) R.drawFigure(x, q.x, q.y, q.h, s.yaw, m, calm ? 1 : t, { football: football() });
+      const m = list[i], q = place[i], s = state(m.id); if (!i && window.Light && !racing()) Light.shine = 0.3; if (!i) R.drawFigure(x, q.x, q.y, q.h, s.yaw, m, calm ? 1 : t, { football: football() });
       else if (s.cv) { x.globalAlpha = m.busy ? 0.5 : 1; x.drawImage(s.cv, Math.round(q.x * dpr - s.cv.width / 2) / dpr, Math.round((q.y - q.h * 1.32) * dpr) / dpr, s.cv.width / dpr, s.cv.height / dpr); // a píxel entero: nítido
       x.globalAlpha = 1; }
       spots.push({ q, m, s });

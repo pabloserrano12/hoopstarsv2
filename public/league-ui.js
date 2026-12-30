@@ -13,11 +13,12 @@
     const d = League.DIVISIONS[div], stars = Array.from({ length: div + 1 }, (_, i) => { const n = div + 1, x = 32 + (i - (n - 1) / 2) * 8; return '<path transform="translate(' + x + ' 47) scale(.36)" d="M0-10 3-3 10-3 4.500 2 6.500 9 0 5-6.500 9-4.500 2-10-3-3-3z" fill="#fff"/>'; }).join('');
     return '<svg class="lg-badge" width="' + size + '" height="' + size + '" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 3 57 11v21c0 15-11 24-25 29C18 56 7 47 7 32V11z" fill="#0a1f4d"/><path d="M32 7 53 14v18c0 13-9 20-21 25C20 52 11 45 11 32V14z" fill="' + d.color + '"/><path d="M32 7 53 14v18c0 3-.500 6-1.600 8.500L11 18v-4z" fill="#fff" opacity=".28"/><circle cx="32" cy="27" r="10.500" fill="#0a1f4d"/><path d="M21.500 27h21M32 16.500v21M25 19c4 4.500 4 11.500 0 16M39 19c-4 4.500-4 11.500 0 16" stroke="' + d.color + '" stroke-width="1.600" fill="none"/>' + stars + '</svg>';
   }
+  Game.rankBadge = badge;
   const traits = (style) => '<ul class="lg-traits">' + League.describe(style).map((x) => '<li><i class="real-emoji">' + x[0] + '</i>' + x[1] + '</li>').join('') + '</ul>';
 
   async function load() {
     state = 'loading'; if (!data) render();
-    try { data = await api('account/league', body()); state = 'ok'; } catch (e) { state = 'error'; data = null; }
+    try { data = await api('account/league', body()); state = 'ok'; if (window.Rank) Rank.set(data.me.r); } catch (e) { state = 'error'; data = null; }
     render();
   }
   function render() {
@@ -67,6 +68,7 @@
     const send = async (left) => {
       try {
         const r = await api('account/league-end', { look: lookOf(), style: app.progress.style, ticket: s.ticket, sc: o.sc }), box = $('#lgResult'), div = League.divisionOf(r.r);
+        if (window.Rank) Rank.set(r.r);
         if (r.up > 0) { R.sfx('win'); toast('¡Subes a ' + League.DIVISIONS[div].name + '!'); }
         if (box) box.innerHTML = badge(div, 64) + '<div><b class="' + (r.delta >= 0 ? 'up' : 'down') + '">' + (r.delta >= 0 ? '+' : '') + r.delta + ' puntos</b><small>' + (r.up > 0 ? '¡Asciendes a ' + League.DIVISIONS[div].name + '!' : r.up < 0 ? 'Bajas a ' + League.DIVISIONS[div].name : League.DIVISIONS[div].name + ' · ' + r.r) + '</small></div>';
       } catch (e) {

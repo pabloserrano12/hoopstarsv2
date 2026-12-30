@@ -359,5 +359,5 @@
     g3.size(round(cv.width * sharp), round(cv.height * sharp)); g3.render({ cam: { p, t: [o.x + sin(V.camYaw) * ahead, o.y + 1, o.z + cos(V.camYaw) * ahead], fov: close ? 0.95 : 1.12, vel: [o.vx, 0, o.vz] }, cars: list.filter((q) => q === V.me || hypot(q.x - p[0], q.z - p[2]) > 4), me: V.me, t: performance.now() / 1000, dt: max(0.001, dt), speed: o.boost ? 0.5 : 0.15, plane: o.y, lens: 0 });
     const x = cv.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.imageSmoothingQuality = 'high'; x.drawImage(glCv, 0, 0, cv.width, cv.height); return true;
   }
-  window.Race = { getTimes, palsOf, load, outline, demo, film, local, online, snap, end, stop, frame, setup, studio, side, can, song: () => ({ song: 'race', heat: S && S.you >= 0 && S.g.laps > 1 && S.g.cars[S.you].lap === S.g.laps - 1 ? 1 : 0, duck: false, level: S && (app.paused || S.over) ? 0.35 : 0.55 }), get state() { return S; }, get engine() { return G; } };
+  window.Race = { two: () => !!(S && S.two), getTimes, palsOf, load, outline, demo, film, local, online, snap, end, stop, frame, setup, studio, side, can, song: () => ({ song: 'race', heat: S && S.you >= 0 && S.g.laps > 1 && S.g.cars[S.you].lap === S.g.laps - 1 ? 1 : 0, duck: false, level: S && (app.paused || S.over) ? 0.35 : 0.55 }), get state() { return S; }, get engine() { return G; } };
 })();

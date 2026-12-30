@@ -35,6 +35,19 @@ self.addEventListener('fetch', (e) => {
   const req = e.request, url = new URL(req.url); if (req.method !== 'GET') return;
   if (/^fonts\.(googleapis|gstatic)\.com$/.test(url.hostname)) return e.respondWith(font(req));
   if (url.origin !== self.location.origin || url.pathname.startsWith('/api/') || url.pathname === '/healthz') return;
-  if (req.mode === 'navigate') { if (/^\/([a-zúÚ%0-9]*)$/i.test(url.pathname)) e.respondWith(page(e)); return; }
+  if (req.mode === 'navigate') { if (!/^\/privac/.test(url.pathname) && /^\/([a-zúÚ%0-9]*)$/i.test(url.pathname)) e.respondWith(page(e)); return; }
   if (/[?&]v=/.test(url.search) || EXTRA.includes(url.pathname)) e.respondWith(file(req));
+});
+
+// Avisos: solo se enseñan si el juego no está delante (dentro ya sale su propio cartel).
+self.addEventListener('push', (e) => {
+  let d = {}; try { d = e.data.json(); } catch (_) { /* aviso vacío */ }
+  e.waitUntil((async () => {
+    const open = await self.clients.matchAll({ type: 'window', includeUncontrolled: true }); if (open.some((c) => c.focused)) return;
+    await self.registration.showNotification(String(d.title || 'HoopStars'), { body: String(d.body || ''), icon: '/icon-192.png', badge: '/icon-192.png', tag: d.tag || 'aviso', renotify: true, vibrate: [80, 40, 80], data: { url: d.url } });
+  })());
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close(); let to = new URL('/', self.location.origin); try { const u = new URL((e.notification.data || {}).url || '/', self.location.origin); if (u.origin === self.location.origin) to = u; } catch (_) { /* a la portada */ }
+  e.waitUntil((async () => { const open = await self.clients.matchAll({ type: 'window', includeUncontrolled: true }), c = open[0]; if (!c) return self.clients.openWindow(to.href); await c.focus(); c.postMessage({ t: 'aviso', url: to.pathname + to.search }); })());
 });

@@ -19,10 +19,15 @@ function createIdeas({ store, allow, need, identify }) {
       return { ok: true, changed: !!old };
     },
   };
+  // Formulario de la página de privacidad. Lo lee el dueño en sus estadísticas, en «Ideas».
+  routes['POST contact'] = async (ctx) => {
+    const text = clean(ctx.body.text, 600); need(text.length >= 3, 400, 'Escribe tu mensaje.'); need(allow('contact:' + ctx.ip, 5, 3600), 429, 'Has enviado muchos mensajes. Prueba más tarde.');
+    await store.push('contact:box', { n: clean(ctx.body.who, 80) || 'Sin nombre', t: text, at: Date.now() }, 200, 400 * 86400); return { ok: true };
+  };
   async function report() {
     const all = (await store.hvals(KEY)).filter((i) => !isTester(i.n, i.u)).sort((a, b) => b.at - a.at), votes = {};
     for (const i of all) for (const w of i.w) votes[w] = (votes[w] || 0) + 1;
-    return { total: all.length, votes, list: all.slice(0, 200) };
+    return { total: all.length, votes, list: all.slice(0, 200), mail: await store.list('contact:box', 100) };
   }
   return { routes, report };
 }
