@@ -376,11 +376,40 @@
     game.ev = game.ev.slice(-24);
   }
 
-  function newAI(difficulty) { const value = Number(difficulty); return { difficulty: Number.isFinite(value) ? clamp(value, 0, 3) : 2, think: 0 }; }
+  function newAI(difficulty, style) { const value = Number(difficulty); return { difficulty: Number.isFinite(value) ? clamp(value, 0, 3) : 2, think: 0, sharp: (style && style.sharp) || 0 }; }
+  // Rival listo (Supervivencia). `sharp` de 0 a 1: cuánto tarda en decidir, si regatea, si apunta lejos del portero y si mueve a su portero.
+  function sharpStep(game, p, ai, dt) {
+    const q = ai.sharp, ball = game.ball, owner = ball.owner >= 0 ? game.players[ball.owner] : null, dir = p.side === 0 ? 1 : -1, goalX = p.side === 0 ? RIGHT - 38 : LEFT + 38, mine = p.side === 0 ? LEFT : RIGHT;
+    const foe = game.players.filter((o) => o.side !== p.side).reduce((a, o) => (!a || len(o.x - p.x, o.y - p.y) < len(a.x - p.x, a.y - p.y) ? o : a), null), keeper = game.keepers[1 - p.side], own = game.keepers[p.side];
+    const inp = Object.assign({}, ai.last); inp.keeperUp = inp.keeperDown = false; ai.think -= dt;
+    if (ai.think <= 0) {
+      ai.think = 0.24 * (1 - q); for (const k of ['l', 'r', 'u', 'd', 'x', 'z', 'c']) inp[k] = false; inp.dash = 0;
+      const move = (x, y) => { if (Math.abs(x - p.x) > 8) inp[x < p.x ? 'l' : 'r'] = true; if (Math.abs(y - p.y) > 8) inp[y < p.y ? 'u' : 'd'] = true; };
+      const tap = (k) => { inp[k] = !p.prev[k]; };
+      if (owner === p) {
+        const far = Math.abs(goalX - p.x), gap = foe ? len(foe.x - p.x, foe.y - p.y) : 999;
+        if (ai.lane == null || Math.random() < 0.02) ai.lane = Math.random() < 0.5 ? goalA + 12 : goalB - 12;
+        // Con alguien encima, se va por el lado libre; si no, directo a la esquina de la portería.
+        let y = ai.lane; if (foe && gap < 150 && (foe.x - p.x) * dir > -30 && Math.random() < 0.3 + q) y = p.y + (foe.y > p.y ? -120 : 120); if (y < TOP + 26) y = foe.y + 120; if (y > BOTTOM - 26) y = foe.y - 120;
+        move(goalX, y); inp.dash = dir;
+        // Chuta cuando el balón va a entrar donde no llega el portero.
+        const aim = p.y < CENTER_Y ? goalA + 18 : goalB - 18, v = 510 * p.stats.shoot, t = far / v, vy = clamp((aim - p.y - 12) * 1.55, -320, 320), at = p.y + 12 + vy * t * 0.8, clean = at > goalA + 5 && at < goalB - 5 && Math.abs(at - keeper.y) > 21;
+        if (p.meter >= 100) tap('z'); else if (far < 210 + 170 * q && clean && Math.random() < 0.25 + q * 0.75) tap('c'); else if (gap < 62 && far < 420 && Math.random() < 0.25 * q) tap('c'); else if (far < 60) tap('c');
+      } else {
+        ai.lane = null; const lead = 0.22 * q, tx = ball.x + ball.vx * lead, ty = ball.y + ball.vy * lead; move(owner ? tx + (mine - tx) * 0.05 * q : tx, ty); inp.dash = Math.sign(tx - p.x) || dir;
+        if (owner && owner.side !== p.side ? len(owner.x - p.x, owner.y - p.y) < 66 : len(ball.x - p.x, ball.y - p.y) < 50) { if (p.stealCd <= 0) tap('x'); }
+      }
+      ai.last = Object.assign({}, inp);
+    }
+    // Su portero sigue el balón en vez de quedarse en el centro.
+    if (q > 0.7) { const coming = ball.owner < 0 && ball.vx * dir < 0, t = coming ? Math.abs((own.x - ball.x) / (ball.vx || 1)) : 0, y = clamp(coming ? ball.y + ball.vy * Math.min(1, t) * 0.85 : CENTER_Y + (ball.y - CENTER_Y) * 0.35, goalA + 14, goalB - 14), slack = 4 + 40 * (1 - q); if (Math.abs(y - own.y) > slack) inp[y < own.y ? 'keeperUp' : 'keeperDown'] = true; }
+    setInput(p.inp, inp);
+  }
   function aiStep(game, index, ai, dt) {
     use(game.mode); const p = game.players[index];
     if (!p || !ai) return;
     if (ai.difficulty === 0) { setInput(p.inp, {}); return; }
+    if (ai.sharp) { sharpStep(game, p, ai, dt || DT); return; }
     ai.think -= dt;
     const ball = game.ball, owner = ball.owner >= 0 ? game.players[ball.owner] : null;
     const goalX = p.side === 0 ? RIGHT - 38 : LEFT + 38;

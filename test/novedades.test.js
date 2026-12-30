@@ -59,3 +59,14 @@ test('fantasma de un amigo: solo entre amigos y solo si ha corrido ese circuito'
   const x = await r['POST ghost'](as('ana', { map: 'city', user: 'leo' })); assert.equal(x.n, 'Leo'); assert.equal(x.p.length, lap.p.length); assert.equal(x.look.body, 'gt'); await assert.rejects(r['POST ghost'](as('eva', { map: 'city', user: 'leo' })), /amigos/); await assert.rejects(r['POST ghost'](as('ana', { map: 'alps', user: 'leo' })), /todavía no/); await assert.rejects(r['POST ghost'](as('', { map: 'city', user: 'leo' })), /cuenta/);
   Circuit.use({}, 'AJENO1'); await assert.rejects(r['POST lap'](as('ana', Object.assign({}, lap, { map: 'AJENO1' }))), /no existe/);
 });
+test('Supervivencia: cada rival falla la mitad, siguen mejorando y los especiales son más duros', () => {
+  const Level = require('../public/survival-level.js'); assert.equal(Level.hard(2).miss, Level.hard(1).miss / 2); assert.equal(Level.hard(4).miss, Level.hard(3).miss / 2);
+  assert.ok(Level.hard(5).rank > Level.hard(6).rank); assert.ok(Level.hard(31).charge > Level.hard(21).charge, 'no hay tope');
+  // El último gana de largo al primero en los tres deportes.
+  for (const [name, E] of [['basketball', Sim], ['football', require('../public/football.js')], ['volley', require('../public/volley.js')]]) {
+    const total = [0, 0]; for (let k = 0; k < 6; k++) {
+      const g = E.createGame({ duration: 45, players: [{ name: 'a', char: 0, team: 0 }, { name: 'b', char: 0, team: 1 }], countdown: 0.1, noCine: true }), hs = [Level.hard(1), Level.hard(9)], ai = hs.map((h, i) => { Level.apply(g, i, h); return E.newAI(h.diff, h.style); });
+      for (let i = 0; i < 60 * 200 && g.phase !== 'over'; i++) { ai.forEach((a, j) => { E.aiStep(g, j, a, 1 / 60); Level.tick(g, j, hs[j], 1 / 60); }); E.step(g, 1 / 60); } g.scores.forEach((n, i) => { total[i] += n; });
+    } assert.ok(total[1] > total[0] * 1.5, name + ' ' + total);
+  }
+});

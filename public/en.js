@@ -3176,4 +3176,7 @@
   'Ya estás en otro clan. Para entrar en este, sal primero del tuyo.': 'You are already in another clan. To join this one, leave yours first.',
   'Para los clanes hace falta una cuenta. Es gratis y no pide correo.': 'You need an account for clans. It is free and does not ask for an email.',
   'Esa invitación ya no vale.': 'That invitation is no longer valid.',
+  'Un rival detrás de otro, y cada uno falla la mitad que el anterior. ¿Hasta dónde llegas?': 'One rival after another, and each one makes half the mistakes of the last. How far can you go?',
+  'Cuanto más lejos, más monedas. Cada cinco rivales sale uno especial, mucho más difícil. {}': 'The further you go, the more coins. Every fifth rival is a special one, much tougher. {}',
+  'Cuanto más lejos, más monedas. Cada cinco rivales sale uno especial, mucho más difícil.': 'The further you go, the more coins. Every fifth rival is a special one, much tougher.',
 });

@@ -168,9 +168,13 @@
 
   // ---------------------------------------------------------------- máquina
   const LEVEL = [null, { err: 58, wait: 0.36, set: 0.35, wall: 0, dive: 0, slow: 0.8 }, { err: 30, wait: 0.2, set: 0.65, wall: 0.4, dive: 0.4, slow: 1 }, { err: 11, wait: 0.07, set: 0.85, wall: 0.75, dive: 0.9, slow: 1 }];
-  function newAI(v) { const n = Number(v); return { difficulty: Number.isFinite(n) ? clamp(Math.round(n), 0, 3) : 2, seen: '', wait: 0, off: 0 }; }
+  function newAI(v, style) {
+    const n = Number(v), ai = { difficulty: Number.isFinite(n) ? clamp(Math.round(n), 0, 3) : 2, seen: '', wait: 0, off: 0 }, q = style && style.sharp;
+    if (q) { const u = 1 - q; ai.sharp = q; ai.L = { err: 26 * u, wait: 0.16 * u, set: 1 - 0.3 * u, wall: 1 - 0.6 * u, dive: 1 - 0.4 * u, slow: 1 }; } // rival listo (Supervivencia)
+    return ai;
+  }
   function aiStep(g, i, ai) {
-    use(g.mode); const p = g.players[i]; if (!p || !ai) return; const L = LEVEL[ai.difficulty], q = {}; if (!L || (g.phase !== 'play' && g.phase !== 'scored')) { setInput(p.inp, {}); return; } const b = g.ball, h = home(g.players.length, i), go = (x, slack) => { if (abs(x - p.x) > (slack || 9)) { if (x < p.x) q.l = 1; else q.r = 1; } };
+    use(g.mode); const p = g.players[i]; if (!p || !ai) return; const L = ai.L || LEVEL[ai.difficulty], q = {}; if (!L || (g.phase !== 'play' && g.phase !== 'scored')) { setInput(p.inp, {}); return; } const b = g.ball, h = home(g.players.length, i), go = (x, slack) => { if (abs(x - p.x) > (slack || 9)) { if (x < p.x) q.l = 1; else q.r = 1; } };
     if (g.serve) { if (g.serve.i === i) { if (ai.wait <= 0) ai.wait = 0.7 + rnd() * 0.7; if (g.serve.t > ai.wait) { q.c = !p.prev.c; if (rnd() < 0.5) q[rnd() < 0.5 ? 'l' : 'r'] = 1; } } else go(h.x); setInput(p.inp, q); return; }
     const key = b.last + ':' + g.hits; if (ai.seen !== key) { ai.seen = key; ai.wait = b.last === i ? 0.05 : (L.wait + max(0, g.rally - 8) * 0.012) * (0.7 + rnd() * 0.6); ai.off = (rnd() * 2 - 1) * L.err * (b.hot ? 1.9 : 1) * (1 + max(0, g.rally - 6) * 0.07); ai.set = rnd() < L.set; ai.wall = rnd() < L.wall; ai.dive = rnd() < L.dive; ai.aim = rnd(); }
     ai.wait -= DT; if (ai.wait > 0 || b.sp) { if (!b.sp) go(h.x, 60); setInput(p.inp, q); return; }
@@ -179,7 +183,7 @@
     const chaser = mine && mates.filter((o) => mates.length === 1 || o.i !== last || !n).reduce((a, o) => (!a || abs(o.x - low.x) < abs(a.x - low.x) ? o : a), null);
     if (chaser === p) {
       const high = reach(b, 238), strike = n >= 1 && high && abs(high.x - NET) < 250 && sideOf(high.x) === p.side && (n >= 2 || !ai.set || abs(high.x - NET) < 80);
-      if (strike) { const x = high.x - p.f * 12 + ai.off * 0.5; go(x, 7); if (p.gr && high.t < 0.27 && high.t > 0.05) { q.c = !p.prev.c; if (p.m >= 100 && !p.charged) q.z = !p.prev.z; } else if (!p.gr) { q.l = q.r = 0; if (ai.aim < 0.35) q[p.side ? 'l' : 'r'] = 1; else if (ai.aim < 0.6) q[p.side ? 'r' : 'l'] = 1; } }
+      if (strike) { const x = high.x - p.f * 12 + ai.off * 0.5; go(x, 7); if (p.gr && high.t < 0.27 && high.t > 0.05) { q.c = !p.prev.c; if (p.m >= 100 && !p.charged) q.z = !p.prev.z; } else if (!p.gr) { q.l = q.r = 0; if (ai.sharp && ai.aim < ai.sharp) { const foe = g.players.find((o) => o.side !== p.side); q[(abs(foe.x - NET) > 240) === !p.side ? 'l' : 'r'] = 1; } else if (ai.aim < 0.35) q[p.side ? 'l' : 'r'] = 1; else if (ai.aim < 0.6) q[p.side ? 'r' : 'l'] = 1; } }
       else {
         go(low.x + ai.off * 0.55, 8); const near = abs(low.x - p.x), run = 250 * p.stats.speed * low.t;
         if (ai.dive && p.gr && low.t < 0.45 && near > run + 24 && near < run + 170) { q.dash = low.x > p.x ? 1 : -1; ai.dive = false; }

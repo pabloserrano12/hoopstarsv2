@@ -6,8 +6,7 @@
   const ELITE = ['La Muralla', 'Torbellino', 'Sombra', 'El Imbatible', 'Titán', 'Leyenda'], TIME = 45;
   let sport = SPORTS.includes(app.sport) ? app.sport : 'basketball', run = null;
   const best = (s) => app.progress.survival[s] || 0, few = (n) => n + (n === 1 ? ' rival' : ' rivales');
-  // Nivel de la máquina y cuánto mejores son sus habilidades en la ronda `n`.
-  function hard(n) { return n < 3 ? { diff: 1, k: 0.94 + n * 0.04 } : n < 6 ? { diff: 2, k: 0.9 + (n - 3) * 0.05 } : { diff: 3, k: Math.min(1.45, 0.96 + (n - 6) * 0.035) }; }
+  const hard = SurvivalLevel.hard;
   const coins = (n) => Math.min(200, 15 * n);
   function rival(n) {
     const o = Game.randOpp(app.team); if (n % 5) return o;
@@ -18,7 +17,7 @@
   function next() {
     const n = run.n, h = hard(n); Game.hidePanel();
     Game.startLocal({ kind: 'survival', sport: run.sport, size: 1, diff: h.diff, opp: rival(n), time: TIME, brisk: n > 1, countdown: n > 1 ? 3 : 0, label: 'Rival ' + n, leaveNote: 'Si sales ahora, tu racha termina aquí.',
-      setup: (g) => { const s = g.players[1].stats; g.players[1].stats = Object.fromEntries(Object.entries(s).map(([k, v]) => [k, typeof v === 'number' ? v * h.k : v])); },
+      style: h.style, setup: (g) => SurvivalLevel.apply(g, 1, h), onStep: (L, dt) => SurvivalLevel.tick(L.g, 1, h, dt),
       onEnd: (o) => finish(o, n) });
   }
   function finish(o, n) {
@@ -35,9 +34,9 @@
   }
   function render() {
     const box = $('#survivalBody'); if (!box) return; const top = best(sport);
-    box.innerHTML = '<section class="su-hero"><canvas id="suCv" width="620" height="420" aria-hidden="true"></canvas><div class="su-info"><h2>Supervivencia</h2><p>Un rival detrás de otro, y cada uno juega mejor que el anterior. ¿Hasta dónde llegas?</p>' +
+    box.innerHTML = '<section class="su-hero"><canvas id="suCv" width="620" height="420" aria-hidden="true"></canvas><div class="su-info"><h2>Supervivencia</h2><p>Un rival detrás de otro, y cada uno falla la mitad que el anterior. ¿Hasta dónde llegas?</p>' +
       '<div class="su-sports" role="group" aria-label="Deporte">' + SPORTS.map((s) => '<button type="button" data-act="sv-sport" data-sport="' + s + '" class="' + (s === sport ? 'on' : '') + '" aria-pressed="' + (s === sport) + '"><i>' + ICON[s] + '</i><b>' + Sports.LIST[s].name + '</b><small>' + (best(s) ? 'Récord: ' + best(s) : 'Sin récord') + '</small></button>').join('') + '</div>' +
-      '<button type="button" class="btn primary bs-go" data-act="sv-go">¡EMPEZAR!</button><p class="su-tip">Cuanto más lejos, más monedas. Cada cinco rivales sale uno especial.' + (top < 10 ? ' Llega a 10 y te llevas el título «Superviviente».' : top < 20 ? ' Llega a 20 y te llevas el título «Inmortal».' : '') + '</p></div></section>';
+      '<button type="button" class="btn primary bs-go" data-act="sv-go">¡EMPEZAR!</button><p class="su-tip">Cuanto más lejos, más monedas. Cada cinco rivales sale uno especial, mucho más difícil.' + (top < 10 ? ' Llega a 10 y te llevas el título «Superviviente».' : top < 20 ? ' Llega a 20 y te llevas el título «Inmortal».' : '') + '</p></div></section>';
     if (window.Icons) Icons.sweep(box);
   }
   // Una fila de rivales que se pierde en la oscuridad, y tú delante.
