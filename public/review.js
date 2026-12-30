@@ -6,7 +6,7 @@
   const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.0 2.8L14.7 9.1L21.5 9.7L16.4 14.2L17.9 20.9L12.0 17.4L6.1 20.9L7.6 14.2L2.5 9.7L9.3 9.1z"/></svg>';
   const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }, keep = (o) => { try { localStorage.setItem(KEY, JSON.stringify(Object.assign(load(), o))); } catch (e) { /* sin guardar */ } };
   const matches = () => app.shop.stats.matches || 0, stars = (n) => '<span class="rv-mini" role="img" aria-label="' + n + ' de 5 estrellas">' + [1, 2, 3, 4, 5].map((i) => '<i class="' + (i <= n ? 'on' : '') + '">' + STAR + '</i>').join('') + '</span>';
-  const free = () => app.screen === 'menu' && !app.party && !app.introOpen && !document.querySelector('#intro, #plusAd, #boot') && $('#modal').classList.contains('hidden');
+  const free = () => app.screen === 'menu' && !app.party && !app.introOpen && !document.querySelector('#intro, #plusAd, #wrapped, #boot') && $('#modal').classList.contains('hidden');
   let score = 0, sending = false;
 
   const item = (r) => '<li>' + stars(r.s) + (r.t ? '<p translate="no">' + esc(r.t) + '</p>' : '') + (r.re ? '<p class="rv-re"><small>Su respuesta</small><span translate="no">' + esc(r.re) + '</span></p>' : '') + '</li>';

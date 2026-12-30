@@ -293,6 +293,7 @@
   function enter() {
     if (document.hidden) { document.addEventListener('visibilitychange', enter, { once: true }); return; } // abierta en otra pestaña: espera a que la miren
     if (wanted && Intro.fresh()) { remember(); Intro.first(); return; } // quien llega por primera vez no conoce el juego: directo a la intro, sin novedades
+    if (window.Wrapped && Wrapped.enter()) return; // la primera vez de 2027 sale el Wrapped; el anuncio espera a otra visita para no juntarse
     if (!wanted || app.screen !== 'menu' || app.invited || (app.menuPage || 'play') !== 'play') { Intro.first(); return; }
     open(); const id = setInterval(() => { if (at >= 0) return; if (app.screen !== 'menu') clearInterval(id); else if ($('#modal').classList.contains('hidden')) { clearInterval(id); Intro.first(); } }, 100);
   }

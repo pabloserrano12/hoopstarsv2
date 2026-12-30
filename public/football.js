@@ -59,7 +59,7 @@
         i, name: String(raw.name || ('Jugador ' + (i + 1))), char: raw.char | 0,
         team: raw.team | 0, side, x: start.x, y: start.y, vx: 0, vy: 0,
         face: side === 0 ? 1 : -1, inp: {}, prev: {}, stats: playerStats(raw),
-        meter: 0, stealCd: 0, tackleCd: 0, skillT: 0, special: raw.customization && raw.customization.special || 'soccer',
+        meter: 0, stealCd: 0, tackleCd: 0, skillT: 0, special: raw.customization && raw.customization.special !== 'oop' && raw.customization.special || 'soccer',
         customization: raw.customization || {}, dashT: 0,
       };
     });

@@ -34,7 +34,7 @@ test('el anuncio de las novedades y del Hoop Pass Plus: sus botones existen, est
   assert.deepEqual(ways.sort(), [...require('../ideas.js').WAYS].sort());
   for (const m of ad.matchAll(/data-pick="(\w+)"/g)) assert.ok(ways.includes(m[1]), m[1]);
   for (const m of ad.matchAll(/data-act="([\w-]+)"/g)) assert.ok(ad.includes("'" + m[1] + "':"), 'nadie atiende ' + m[1]);
-  assert.ok(!plus.includes('plus-ad') && html.includes('data-act="plus-ad"'), 'se vuelve a ver desde la portada, no desde el Plus');
+  assert.ok(!plus.includes('plus-ad') && html.includes('data-act="news"'), 'se vuelve a ver desde la portada, no desde el Plus');
   for (const f of [ad, plus, en]) assert.ok(!/Pagando con|Paying with/.test(f), 'ya no se habla de pagar');
   for (const m of ad.matchAll(/\['(\w+)', '([^']+)', '#/g)) assert.ok(en.includes("'" + m[2] + "':"), 'sin inglés: ' + m[2]);
   assert.ok(!/\.(jpg|png|mp4|webm)/.test(ad), 'sin fotos ni archivos de vídeo: todo se dibuja en el momento'); assert.ok(html.indexOf('"ad-live.js') > html.indexOf('"volley.js') && html.indexOf('"ad-live.js') < html.indexOf('"plus-ad.js'));

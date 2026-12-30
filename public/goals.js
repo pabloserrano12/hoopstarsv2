@@ -10,6 +10,8 @@
     v = fresh ? {} : v;
     const stats = v.stats && typeof v.stats === 'object' ? v.stats : {};
     const out = { stats: {}, done: [], career: Career.normalize(v.career), style: League.normalizeStyle(v.style), tuto: v.tuto ? 1 : 0, intro: v.intro ? 1 : 0, bosses: Bosses.normalize(v.bosses), club: Club.normalize(v.club), survival: {}, streak: Math.min(9999, int(v.streak)), topStreak: Math.min(9999, int(v.topStreak)) };
+    out.oop = v.oop ? 1 : 0; // ya se le puso el superpoder alley-oop a quien llevaba el de serie
+    if (v.wrap && typeof v.wrap === 'object') { out.wrap = { y: int(v.wrap.y) }; for (const k of ['m', 'w', 't', 'd', 'b', 'lv', 'own', 'car', 'boss', 'sur', 'st', 'club']) out.wrap[k] = int(v.wrap[k]); } // foto del año para el Wrapped
     for (const k of ['basketball', 'football', 'volley']) out.survival[k] = Math.min(999, int(v.survival && v.survival[k]));
     for (const k of STATS) out.stats[k] = int(stats[k]);
     if (fresh && seed) out.stats.wins = int(seed.wins);

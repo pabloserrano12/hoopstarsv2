@@ -125,9 +125,9 @@ test('shop catalog starts with basic items and covers every customization catego
   for (const category of ['uniforms', 'shorts', 'colors', 'characters', 'shoes', 'calls', 'hair', 'faces', 'skin', 'crowd', 'specials']) {
     assert.ok(Sim.SHOP_CATALOG[category].length >= 3, category);
   }
-  assert.deepEqual(Sim.SHOP_CATALOG.specials.map((skill) => skill.id), ['stick', 'bird', 'catapult-bomb', 'guillermo', 'gonzalo', 'serrano', 'mikel', 'herrer', 'alex', 'nico', 'antman', 'soccer']);
-  assert.deepEqual(Sim.SHOP_CATALOG.specials.map((skill) => skill.name), ['stick', 'bird', 'catapult', '180º jump', 'stepback', 'fadeaway', 'jiraffe', 'kyrie irving', 'round and round', 'elbow push', 'antman', 'soccer']);
-  assert.deepEqual(Sim.SHOP_CATALOG.specials.map((skill) => skill.desc), ['PALITO', 'ANDRÉS', 'JOSE', 'GUILLERMO', 'GONZALO', 'SERRANO', 'MIKEL', 'HERRER', 'ALEX', 'NICO', 'GONZALÍN', 'HUGI']);
+  assert.deepEqual(Sim.SHOP_CATALOG.specials.map((skill) => skill.id), ['oop', 'stick', 'bird', 'catapult-bomb', 'guillermo', 'gonzalo', 'serrano', 'mikel', 'herrer', 'alex', 'nico', 'antman', 'soccer']);
+  assert.deepEqual(Sim.SHOP_CATALOG.specials.map((skill) => skill.name), ['alley-oop', 'stick', 'bird', 'catapult', '180º jump', 'stepback', 'fadeaway', 'jiraffe', 'kyrie irving', 'round and round', 'elbow push', 'antman', 'soccer']);
+  assert.deepEqual(Sim.SHOP_CATALOG.specials.map((skill) => skill.desc), ['ALLEY-OOP', 'PALITO', 'ANDRÉS', 'JOSE', 'GUILLERMO', 'GONZALO', 'SERRANO', 'MIKEL', 'HERRER', 'ALEX', 'NICO', 'GONZALÍN', 'HUGI']);
   assert.equal(Sim.normalizeCustomization({ special: 'bird' }).special, 'bird');
   assert.equal(Sim.normalizeCustomization({ special: 'not-a-skill' }).special, Sim.DEFAULT_CUSTOMIZATION.special);
   assert.equal(new Set(Sim.SHOP_CATALOG.calls.map((item) => item.id)).size, Sim.SHOP_CATALOG.calls.length);

@@ -177,6 +177,7 @@
       app.progress = Goals.normalize(p.progress, app.shop.stats);
       if (app.buildMode === 'custom' && !isOwned('builds', 'my-build')) app.buildMode = 'preset';
     } catch (e) { /* ignore */ }
+    newSuper();
     if (!app.name) app.name = 'Jugador' + (100 + Math.floor(Math.random() * 900));
     // Las pruebas de Claude entran con ?claude y salen con ese nombre en el panel de visitas.
     if (new URLSearchParams(location.search).has('claude')) app.name = 'claude';
@@ -184,6 +185,8 @@
     // Código secreto de este dispositivo: permite llevar el historial entre amigos sin cuenta.
     try { app.gid = localStorage.getItem('hoopstars.gid') || ''; if (!app.gid) { app.gid = [...crypto.getRandomValues(new Uint8Array(16))].map((n) => n.toString(16).padStart(2, '0')).join(''); localStorage.setItem('hoopstars.gid', app.gid); } } catch (e) { /* sin almacenamiento no hay historial */ }
   }
+  // El alley-oop es el superpoder de serie: quien nunca lo había cambiado pasa a llevarlo, una sola vez.
+  function newSuper() { if (app.progress.oop) return; app.progress.oop = 1; if (app.customization.special === 'stick') app.customization.special = 'oop'; }
   function saveProfile() {
     const customBuild = app.buildMode === 'custom';
     try { localStorage.setItem('hoopstars.profile', JSON.stringify({ name: app.name, char: app.char, team: app.team, sport: app.sport, buildMode: app.buildMode, build: app.build, animations: app.animations, muted: app.muted, shop: app.shop, customization: app.customization, saved: app.saved, slot: app.slot, pass: app.pass, progress: app.progress })); } catch (e) { /* ignore */ }
@@ -228,10 +231,11 @@
     // Cuentas antiguas sin ranuras: se conservan las de este dispositivo.
     if (profile.saved) { app.saved = Sim.normalizeSavedPlayers(profile.saved); app.slot = validSlot(profile.slot); }
     if (profile.pass) { app.pass = Pass.normalize(profile.pass); giveBack(); }
-    app.progress = Goals.normalize(profile.progress, app.shop.stats);
+    const seenYear = window.Wrapped && Wrapped.now().at >= 0 && app.progress.wrap; // si el Wrapped está en pantalla, la cuenta también lo da por visto
+    app.progress = Goals.normalize(profile.progress, app.shop.stats); if (seenYear && !app.progress.wrap) app.progress.wrap = seenYear;
     dropUnowned();
     if (app.buildMode === 'custom' && !isOwned('builds', 'my-build')) app.buildMode = 'preset';
-    app.customization = Sim.normalizeCustomization(profile.customization); dropUnowned();
+    app.customization = Sim.normalizeCustomization(profile.customization); dropUnowned(); newSuper();
     R.setMuted(app.muted);
     try { localStorage.setItem('hoopstars.profile', JSON.stringify(accountProfileData())); } catch (e) { /* ignore */ }
   }
@@ -592,6 +596,7 @@
   function powerArt(item) {
     const color = /^#[\da-f]{6}$/i.test(item.accent) ? item.accent : '#9fb2da';
     const svg = (art) => '<svg class="shop-art" viewBox="0 0 100 76" aria-hidden="true">' + art + '</svg>';
+    if (item.id === 'oop') return svg('<path d="M10 66C22 22 44 8 66 20" fill="none" stroke="' + color + '" stroke-width="5" stroke-linecap="round" stroke-dasharray="2 10"/><path d="M62 38h30M66 38l5 24h14l5-24" fill="none" stroke="#fff" stroke-width="4" stroke-linejoin="round"/><path d="M74 4c4 8 13 9 12 19a12 12 0 0 1-24 0c0-6 4-8 5-13 2 2 3 3 4 5 2-3 3-7 3-11z" fill="' + color + '"/><circle cx="74" cy="24" r="7" fill="#fff"/>');
     if (item.id === 'stick') return svg(
       '<path d="M50 67 43 12m4 37L24 25m25 14 24-22M47 48 30 63m18-15 20 15" fill="none" stroke="' + color + '" stroke-width="8" stroke-linecap="round"/>' +
       '<path d="M23 23c-9-10 2-17 11-10m36-1c9-8 18 2 10 10M42 8c0-11 16-11 16 0" fill="none" stroke="#adffb5" stroke-width="5" stroke-linecap="round"/>' +
@@ -848,7 +853,7 @@
         setStatus('Conectado'); told = ''; tellWhere();
   }
   // En qué pantalla estás, para saber dónde se va la gente que no llega a jugar.
-  const whereNow = () => ($('#plusAd') ? 'anuncio' : $('#intro') ? 'intro' : app.screen === 'game' ? 'partido' : app.screen === 'race' ? 'carrera' : app.menuPage || 'play');
+  const whereNow = () => ($('#plusAd, #wrapped') ? 'anuncio' : $('#intro') ? 'intro' : app.screen === 'game' ? 'partido' : app.screen === 'race' ? 'carrera' : app.menuPage || 'play');
   // Si se publica una versión nueva con el juego abierto, se recarga solo al estar tranquilo en la portada: nunca en un partido, en un grupo ni a medio hacer algo.
   const BUILD = document.querySelector('meta[name="build"]').content; let newer = '', still = 0;
   setInterval(() => {
@@ -1007,7 +1012,7 @@
     const info = currentInfo();
     const profile = (player) => info[player];
     const packFor = (player) => Sim.animationPack(profile(player) && profile(player).animations && profile(player).animations.pack);
-    return { hoopStyle: (player) => packFor(player).hoopStyle, color: (side) => {
+    return { mine: (player) => (duo() ? player < 2 : app.mode === 'local' ? player === 0 : player === app.you), hoopStyle: (player) => packFor(player).hoopStyle, color: (side) => {
       const index = side * Math.max(1, info.length / 2);
       return Sim.resolveTeam(info[index]).c1;
     }, animation: (player, kind, index) => {
@@ -1665,9 +1670,10 @@
   // Mando deslizante: el pulgar no se levanta para cambiar de lado. Dos toques rápidos, a correr.
   const vibrate = (ms) => { if (window.Pad && settings.vib !== false) Pad.rumble(ms); if (settings.vib !== false && isTouch && navigator.vibrate) try { navigator.vibrate(settings.vib === 2 ? ms * 2.5 : ms); } catch (e) { /* ignore */ } };
   {
-    const pad = $('#pad'), knob = $('#pad .knob'); let id = null, tapDir = 0, tapAt = 0;
+    const pad = $('#pad'), knob = $('#pad .knob'); let id = null, tapDir = 0, tapAt = 0, flick = '';
     const move = (e) => {
       const r = pad.getBoundingClientRect(), x = e.clientX - r.left - r.width / 2, y = e.clientY - r.top - r.height / 2, m = r.width * 0.32, football = activeSport() === 'football';
+      if (activeSport() === 'basketball' && !flick && Math.abs(y) > r.height * 0.36 && Math.abs(y) > Math.abs(x) * 1.6) { flick = y < 0 ? 'pass' : 'x'; const g = lastView && lastView.s.p[lastView.you]; if (g && g.b) { touch[flick] = true; vibrate(14); setTimeout(() => { touch.pass = touch.x = false; pushInput(); }, 80); } }
       const was = touch.l ? -1 : touch.r ? 1 : 0, dead = was ? 6 : 10, dir = Math.abs(x) > dead ? Math.sign(x) : 0;
       touch.l = dir < 0; touch.r = dir > 0; touch.u2 = false;
       if (football) { touch.l = x < -18; touch.r = x > 18; touch.u = y < -18; touch.d = y > 18; }
@@ -1681,7 +1687,7 @@
       pushInput(dash);
     });
     pad.addEventListener('pointermove', (e) => { if (e.pointerId === id) { move(e); pushInput(); } });
-    const end = (e) => { if (e.pointerId !== id) return; id = null; pad.classList.remove('on'); knob.style.transform = ''; touch.l = touch.r = false; if (activeSport() === 'football') touch.u = touch.d = false; pushInput(); };
+    const end = (e) => { if (e.pointerId !== id) return; id = null; flick = ''; pad.classList.remove('on'); knob.style.transform = ''; touch.l = touch.r = false; if (activeSport() === 'football') touch.u = touch.d = false; pushInput(); };
     for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEventListener(n, end);
     pad.addEventListener('contextmenu', (e) => e.preventDefault());
   }
@@ -1722,6 +1728,7 @@
   function referee(s) { const was = foot.ph; foot.ph = s.ph; if (was && was !== s.ph && !app.paused) { if (s.ph === 'play') R.sfx('whistle'); else if (s.ph === 'over') R.sfx('whistle', { end: 1 }); } }
   function soundtrack() {
     let want = { song: 'menu', duck: false, level: 1 };
+    if (window.Wrapped && Wrapped.song) return Music.update(Wrapped.song);
     if (window.PlusAd && PlusAd.song) return Music.update(PlusAd.song);
     if (app.screen === 'race') return Music.update(Race.song());
     if (app.screen === 'game') {
@@ -1810,7 +1817,7 @@
     const K = (...l) => Controls.kbd('ball', ...l), sport = activeSport(), run = '2× <kbd translate="no">' + Controls.first('ball', 'l') + '</kbd> / <kbd translate="no">' + Controls.first('ball', 'r') + '</kbd>', row = (k, t) => '<tr><td>' + k + '</td><td>' + t + '</td></tr>';
     const rows = sport === 'football' ? row(K('l', 'r'), 'Mover al jugador por el campo') + row(K('u', 'd'), 'Subir y bajar con el jugador') + row(K('w', 's'), 'Mover el portero arriba y abajo') + row(K('x'), 'Robar con entrada') + row(K('c'), 'Chutar a portería') + row(K('pass'), 'Pasar al compañero') + row(K('z'), 'SUPER con la barra llena: gol garantizado')
       : sport === 'volley' ? row(K('l', 'r'), 'Moverte. Si estás debajo del balón, lo recibes solo') + row(K('c'), 'Sacar y rematar: salta solo si el balón va alto') + row(K('x', 'pass'), 'Colocar: la dejas alta junto a la red') + row(K('u', 'w'), 'Saltar. Pegado a la red, bloqueas') + row(run, 'Tirarte a por un balón lejano') + row(K('z'), 'SUPER con la barra llena: tu próximo toque es un súper remate')
-        : row(K('l', 'r'), 'Moverte') + row(K('u', 'w'), 'Mantén para cargar el tiro y suelta para fijar la precisión. Sin balón: saltar para bloquear.') + row(K('d', 's'), 'Amagar (con balón). Sin balón: agacharte para defender y bloquear.') + row(K('x'), 'Robar el balón') + row(K('z'), 'Supertirada (con la barra SUPER llena)') + row(run, 'Correr (dash)');
+        : row(K('l', 'r'), 'Moverte') + row(K('u', 'w'), 'Mantén para cargar el tiro y suelta para fijar la precisión. Sin balón: saltar para bloquear.') + row(K('d', 's'), 'Amagar (con balón). Sin balón: agacharte para defender y bloquear.') + row(K('x'), 'Robar el balón. Si lo llevas tú: cambio entre las piernas') + row(K('pass'), 'Auto alley-oop: te la pasas con el tablero y la machacas') + row(K('z'), 'Supertirada (con la barra SUPER llena)') + row(run, 'Correr (dash)');
     const more = sport === 'football' ? '' : '<p style="text-align:left">' + (sport === 'volley' ? 'Tres toques por campo como mucho. Mientras golpeas, mantén la flecha hacia el rival para mandarla al fondo o hacia atrás para dejarla corta.' : 'Canasta de 2 puntos dentro de la línea discontinua y de 3 detrás. Gana quien más puntos tenga al acabar el tiempo; si hay empate, canasta de oro: el primero que meta gana. Para bloquear, salta justo cuando el rival salta a tirar. En móvil usa los botones de pantalla (doble toque en ◀ ▶ para correr).') + '</p>';
     return '<div class="panel"><h2>' + (sport === 'football' ? 'Controles de fútbol' : sport === 'volley' ? 'Controles de voleibol' : 'Controles') + '</h2><table class="keys">' + rows +
       row('<kbd>1</kbd> – <kbd>6</kbd>', 'Emotes') + row(K('clip'), 'Guardar un clip de los últimos 10 segundos') + row('<kbd>Esc</kbd>', 'Pausa') + '</table>' + more + '<button class="btn primary" data-act="' + backAct + '">Volver</button></div>';

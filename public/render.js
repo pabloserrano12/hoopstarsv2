@@ -678,6 +678,7 @@
   R.onEvent = (e, ctx) => {
     const f = R.fx;
     if (R.commentate) R.commentate(e, ctx);
+    if (window.Moves) Moves.onEvent(e, ctx, ctx.mine && ctx.mine(e.p));
     switch (e.e) {
       case 'score': {
         const kind = e.dunk ? 'dunk' : e.three ? 'three' : 'two';
@@ -704,9 +705,9 @@
       case 'steal': R.sfx('steal'); R.addText(e.x, e.y, '¡ROBO!', '#5dd6ff', 30); break;
       case 'super': R.sfx('super'); R.addText(e.x, e.y, '¡SUPERTIRADA!', '#ffb02e', 32); f.flash = 0.25; f.flashCol = '#ffb02e'; break;
       case 'special_start': {
-        const labels = R.POWER_LABELS = { stick: 'PALITO', bird: 'ANDRÉS', 'catapult-bomb': 'JOSE', guillermo: 'GUILLERMO', gonzalo: 'GONZALO', serrano: 'SERRANO', mikel: 'MIKEL', herrer: 'HERRER', alex: 'ALEX', nico: 'NICO', antman: 'GONZALÍN', soccer: 'HUGI' };
+        const labels = R.POWER_LABELS = { oop: 'ALLEY-OOP', stick: 'PALITO', bird: 'ANDRÉS', 'catapult-bomb': 'JOSE', guillermo: 'GUILLERMO', gonzalo: 'GONZALO', serrano: 'SERRANO', mikel: 'MIKEL', herrer: 'HERRER', alex: 'ALEX', nico: 'NICO', antman: 'GONZALÍN', soccer: 'HUGI' };
         const colors = { stick: '#8bff91', bird: '#8cf5ff', 'catapult-bomb': '#ff9b48', guillermo: '#c7d0d8', gonzalo: '#ffcf70', serrano: '#c69cff', mikel: '#79e6c1', herrer: '#ff83aa', alex: '#9aaeff', soccer: '#62e8a4' };
-        const color = colors[e.kind] || '#fff';
+        const color = (e.kind === 'oop' && ctx.accent && ctx.accent(e.p)) || colors[e.kind] || '#fff';
         R.sfx('super_charge', { release: Sim.SPECIAL_SAY }); R.addText(e.x, e.y - 20, labels[e.kind] || 'SUPER', color, 34);
         f.flash = 0.3; f.flashCol = color; f.shake = 9;
         const label = labels[e.kind] || 'SUPER', phrase = POWER_PHRASES[Math.floor(Math.random() * POWER_PHRASES.length)].replace('{N}', label);
@@ -717,7 +718,7 @@
       case 'board_break':
         f.boardBreak = makeBoardBreak(e);
         f.shake = 22; f.flash = 0.32; f.flashCol = '#baf7ff'; f.stop = 0.14; R.sfx('slam');
-        R.sfx('board'); R.addText(e.x, e.y - 56, 'TABLERO ROTO', '#baf7ff', 30);
+        R.sfx('board'); if (!e.oop) R.addText(e.x, e.y - 56, 'TABLERO ROTO', '#baf7ff', 30);
         break;
       case 'bounce': R.sfx('bounce', e.v); break;
       case 'rim': f.touched = true; R.sfx('rim_clank'); R.hitRim(e.x > W / 2 ? 0 : 1, 3.4); break;
@@ -1227,6 +1228,7 @@
     }
     // Postura de defensa: baja el culo, abre las piernas y echa el pecho adelante mientras se mantiene la tecla de abajo.
     const low = p.gd && !air && !p.ss && !p.kd && !p.sn && !joyful && !crushed ? 1 : 0; let squat = low; if (pose) { pose.low = (pose.low || 0) + (low - (pose.low || 0)) * (1 - Math.exp(-frameDt * 18)); if (pose.low < 0.01) pose.low = 0; squat = air || p.ss ? 0 : pose.low; }
+    if (p.cr && p.b && !air && !p.ss) squat = Math.max(squat, 0.55 * Math.min(1, Math.min(p.cr, 1 - p.cr) * 6));
     let lean = 0;
     if (pose && !p.ss) lean = moving ? 0.11 * pace * (Math.sign(p.vx) === p.f ? 1 : -0.7) : crushed ? [0.16, 0.44, 0.1, 0.24][style] : joyful ? [0, -0.1, 0, Math.sin(t * 6 + p.x) * 0.12][style] : 0;
     if (brake > 0.05 && !crushed) lean -= 0.24 * brake;
@@ -1245,8 +1247,8 @@
     const boss = info.boss && window.BossArt, Gear = window.Gear, hero = !boss && (opt.art || (chBase.form && window.HeroArt)); if (boss) boss.back(ctx, info.boss, t, p);
     else { if (hero) hero.back(ctx, chBase.form, t); if (Gear && customization.back && !opt.rear) Gear.back(ctx, customization.back, t, p); }
     // piernas
-    let a1, a2;
-    if (p.ss && (p.ss.k === 'antman-victim' || p.ss.k === 'nico-victim')) { a1 = -0.82; a2 = 0.82; }
+    let a1, a2; const act = window.Moves && (p.ao || (p.ss && p.ss.k === 'oop')) ? Moves.pose(p) : null, cross = window.Moves && p.cr && p.b && !air && !p.ss ? Moves.crossPose(p) : null;
+    if (act) { a1 = act.a1; a2 = act.a2; } else if (p.ss && (p.ss.k === 'antman-victim' || p.ss.k === 'nico-victim')) { a1 = -0.82; a2 = 0.82; }
     else if (p.ss && p.ss.k === 'alex-victim') {
       a1 = Math.sin(t * 19 + p.x * 0.03) * 1.18;
       a2 = Math.cos(t * 16 + p.y * 0.02) * 1.02;
@@ -1268,6 +1270,7 @@
     else if (opt.legs) { a1 = opt.legs[0]; a2 = opt.legs[1]; }
     else if (moving) { a1 = Math.sin(ph) * runAmp; a2 = -a1; } else if (brake > 0.2) { a1 = 0.7 * brake; a2 = -0.34 * brake; } else if (joyful && style === 3) { a1 = Math.sin(t * 6 + p.x) * 0.5; a2 = -a1; } else if (joyful && style) { a1 = 0.34; a2 = -0.34; } else if (crushed && style === 1) { a1 = 0.3; a2 = -0.24; } else if (crushed && style === 3) { a1 = 0.1 + Math.max(0, Math.sin(t * 3.4)) * 0.6; a2 = -0.1; } else if (opt.guard) { a1 = 0.5; a2 = -0.42; } else { a1 = 0.08; a2 = -0.08; }
     if (pose && !opt.cine && !p.ss && !moving) { const q = 1 - Math.exp(-frameDt * 18); pose.a1 = pose.a1 == null ? a1 : pose.a1 + (a1 - pose.a1) * q; pose.a2 = pose.a2 == null ? a2 : pose.a2 + (a2 - pose.a2) * q; a1 = pose.a1; a2 = pose.a2; } else if (pose) { pose.a1 = a1; pose.a2 = a2; }
+    if (cross) { a1 += (0.92 - a1) * cross.open; a2 += (-0.8 - a2) * cross.open; }
     if (squat) { const step = moving ? Math.sin(ph) * 0.28 : 0; a1 += (0.78 + step - a1) * squat; a2 += (-0.62 + step - a2) * squat; }
     // Al correr, la pierna que avanza se dobla y levanta el pie.
     const liftOf = (near) => (moving && !p.ss && !opt.cine ? Math.max(0, Math.cos(near ? ph : ph + Math.PI)) * pace * 15 * (1 - squat * 0.7) : 0);
@@ -1334,8 +1337,11 @@
     if (p.b && !air && !p.sh && !p.du && !p.fk && !p.ss) {
       const high = opt.ball ? Math.max(0, Math.min(1, (p.y - 26 - opt.ball.y) / 20)) : 0.5, top = anim.dribble === 'low' ? 32 : 46;
       bounce = { x: 25 + pace * 5, y: -9 - (top - 9) * (1 - Math.pow(1 - high, 1.6)), top };
+      if (cross) { bounce.x = cross.x; bounce.y = cross.y; }
     }
-    if (opt.cine) { nh = opt.cine.nh; fh = opt.cine.fh; }
+    if (act) { nh = act.nh.slice(); fh = act.fh.slice(); }
+    else if (cross) { const at = [bounce.x, Math.min(bounce.y - 6, -34)]; nh = cross.x > 0 ? at : [20, -58]; fh = cross.x > 0 ? [-20, -56] : at; }
+    else if (opt.cine) { nh = opt.cine.nh; fh = opt.cine.fh; }
     else if (opt.hands) { nh = opt.hands[0]; fh = opt.hands[1]; }
     else if (opt.apose) { nh = [27, -40]; fh = [-27, -40]; }
     else if (p.ss && p.ss.k === 'nico') {
@@ -1748,6 +1754,7 @@
     if (trailPts.length > 1) window.Cosmetics.trail(ctx, look.trail, trailPts, 1);
     R.drawBall(ctx, b, t, look.ball);
   }
+  let lastHot = -1;
   const poses = {};
   const poseOf = R.poseOf = (i) => poses[i] || (poses[i] = {});
   R.drawShotMeter = drawShotMeter;
@@ -2664,7 +2671,8 @@
       R.drawHUD(ctx, s, v.info, { t: v.t });
       return;
     }
-    if (s.sp) {
+    if (s.sp && s.sp.k === 'oop' && window.Moves && s.p[s.sp.p] && Moves.scene(ctx, v, dt, { camTo, shards: drawBoardShards, bounds, power: R.powerCam(s.sp), top: (c) => c.cy - H / 2 / c.z, bars: (x, k) => { cam.bars = k * 0.8; R.cineBars(x); } })) return;
+    if (s.sp && s.sp.k !== 'oop') {
       const attackerIndex = s.sp.p, defenderIndex = Number.isInteger(s.sp.d) ? s.sp.d : -1;
       const attacker = s.p[attackerIndex], hoop = HOOPS[s.sp.side];
       if (attacker && hoop) {
@@ -2722,7 +2730,7 @@
     R.cineBegin(ctx, s, dt || 0.016, v);
     if (f.shake > 0 && R.opts.shake) ctx.translate((Math.random() - 0.5) * f.shake, (Math.random() - 0.5) * f.shake);
     courtLayer(ctx, v.t, v.info, v.venue, s.md); if (Li) Li.air(ctx, v.t, v.venue, bounds(), Math.max(f.hypeMin, f.joy ? 1 : 0));
-    drawSpecialEnvironment(ctx, s.sp);
+    if (!s.sp || s.sp.k !== 'oop') drawSpecialEnvironment(ctx, s.sp);
     R.drawHoopBack(ctx, 0, f.boardBreak && f.boardBreak.side === 0 && f.boardBreak.t < 1.05);
     R.drawHoopBack(ctx, 1, f.boardBreak && f.boardBreak.side === 1 && f.boardBreak.t < 1.05);
     if (WA) WA.under(ctx, s, v.t);
@@ -2733,8 +2741,10 @@
       const mood = f.joy ? (f.joy.side === sideOf(i) ? 'joy' : 'sad') : s.ph === 'over' && s.w != null ? (s.w === sideOf(i) ? 'joy' : 'sad') : '';
       const guard = carrier >= 0 && sideOf(carrier) !== sideOf(i) && Math.abs(s.p[carrier].x - me.x) < 190 && me.y >= FLOOR - 1;
       if (c && c.defender === i && c.t < 0.72 && (c.moment === 'magic' || c.moment === 'eject')) continue;
+      const Mv = window.Moves; if (Mv) Mv.hotBack(ctx, me, v.info[i], v.t);
       const C = window.Cosmetics, moved = C && C.celebrationBefore(ctx, i, s.p[i].x, s.p[i].y, 1);
       R.drawPlayer(ctx, s.p[i], v.info[i], v.t, { you: v.replay || v.demo ? 0 : v.you === i ? 1 : v.two === i ? 2 : 0, ball: s.b, out: handOut, noTag: !!moved || !!(v.info[i] && v.info[i].boss) || !!v.replay || !!v.demo || !!v.clean, tagUp: tagUp(s, i, v.you, v.info), pose: poseOf(i), mood, guard, head: v.head, dust: true });
+      if (Mv) Mv.hotFront(ctx, me, v.info[i], v.t);
       if (C) C.celebrationAfter(ctx, i, s.p[i].x, s.p[i].y, 1, moved);
       if (!v.replay && !v.demo && !v.clean) drawShotMeter(ctx, s.p[i]);
     }
@@ -2744,7 +2754,9 @@
       const side = i < s.p.length / 2 ? 0 : 1, mate = s.p.length === 4 ? i % 2 : 0;
       window.Cosmetics.pet(ctx, look.pet, side ? W - 46 - mate * 52 : 46 + mate * 52, H - 20, v.t + i, side ? -1 : 1, 1.15);
     });
-    passBall(ctx, heldAtHand(s.b, handOut), v.t, v.info);
+    { const at = heldAtHand(s.b, handOut), Mv = window.Moves, who = s.b.h >= 0 ? s.b.h : lastHot; if (s.b.h >= 0) lastHot = s.b.h; const p = s.p[who];
+      if (Mv) { Mv.crossTrail(ctx, at, s.b.h >= 0 && p && p.cr > 0, p ? Mv.colorOf(v.info[who]) : '#fff'); Mv.hotBall(ctx, at, p && (p.ho || p.ao) && (s.b.h >= 0 || s.b.fl) ? Mv.colorOf(v.info[who]) : '', v.t); }
+      passBall(ctx, at, v.t, v.info); }
     R.drawHoopFront(ctx, 0, f.netT[0]); R.drawHoopFront(ctx, 1, f.netT[1]);
     if (WA) WA.over(ctx, s, v.t);
     if (window.Xmas && window.Xmas.active()) { const b = bounds(); ctx.save(); ctx.translate(b.X0, b.Y0); window.Xmas.snow(ctx, v.t, b.X1 - b.X0, b.Y1 - b.Y0, 90, 0.7); ctx.restore(); }

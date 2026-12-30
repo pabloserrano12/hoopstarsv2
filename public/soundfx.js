@@ -65,6 +65,7 @@
     shot: (k, t, F) => { k.noise(t, { type: 'bandpass', cut: 1500, cutTo: 3000, q: 1, v: 0.075 * F, a: 0.02, d: 0.13 }); k.tone(t, { f: 390, to: 560, v: 0.035 * F, d: 0.09 }); },
     fake: (k, t, F) => { k.noise(t, { type: 'bandpass', cut: 1800, cutTo: 900, q: 1, v: 0.07 * F, d: 0.09 }); }, pick: (k, t, F) => { k.tone(t, { f: 190, to: 130, v: 0.09 * F, d: 0.06 }); k.noise(t, { type: 'lowpass', cut: 1400, v: 0.04 * F, d: 0.02 }); },
     whoosh: (k, t, F) => k.noise(t, { type: 'bandpass', cut: 500, cutTo: 2400, q: 0.9, v: 0.26 * F, a: 0.08, d: 0.3 }),
+    fire: (k, t, F) => { k.noise(t, { type: 'lowpass', cut: 300, cutTo: 2600, v: 0.4 * F, a: 0.16, d: 0.55, room: 0.3 }); for (let i = 0; i < 7; i++) crackle(k, t + 0.12 + i * rnd(0.04, 0.08), F, 0.13); k.tone(t, { f: 92, to: 240, in: 0.4, v: 0.16 * F, d: 0.5 }); },
     // ---- marcador y avisos
     'score-two': (k, t, F) => { k.noise(t, { type: 'bandpass', cut: 5200, cutTo: 2200, q: 0.9, v: 0.12 * F, a: 0.01, d: 0.22 }); k.tone(t, { f: 120, to: 52, v: 0.24 * F, d: 0.22 }); run(k, t + 0.03, [523, 784], 0.085, { wave: 'triangle', v: 0.11 * F, d: 0.26, room: 0.4 }); },
     'score-three': (k, t, F) => { k.noise(t, { type: 'bandpass', cut: 6000, cutTo: 2400, q: 0.9, v: 0.14 * F, a: 0.01, d: 0.24 }); k.tone(t, { f: 130, to: 48, v: 0.28 * F, d: 0.26 }); run(k, t + 0.02, [659, 784, 988, 1319], 0.07, { wave: 'triangle', v: 0.1 * F, d: 0.3, room: 0.5 }); },

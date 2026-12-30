@@ -38,7 +38,7 @@
     if (list.length === 1 && list[0].cat === 'hair') c.hat = ''; // al probar un peinado se quita el gorro, para verlo entero
     return { char, cust: c, pack };
   }
-  const trying = () => (!tryOn ? [] : tryOn.bundle ? tryOn.bundle.keys.map((k) => Shop.BY_KEY[k]) : [tryOn.it]);
+  const trying = () => (!tryOn || tryOn.back ? [] : tryOn.bundle ? tryOn.bundle.keys.map((k) => Shop.BY_KEY[k]) : [tryOn.it]);
   const previewLook = () => lookWith(trying());
   const done = (sfx) => { R.sfx(sfx || 'ui'); Game.saveProfile(); Game.renderMenu(); };
 
@@ -156,8 +156,12 @@
     const note = { characters: 'Cada personaje juega distinto. Los de temporada salen en el Hoop Pass y traen su propia cara.', specials: 'Llena la barra SUPER en el partido y lánzalo. Todos son gratis.', title: 'Sale encima de tu nombre en los partidos.', court: 'Lo ven todos en la pista cuando juegas tú.', effects: 'Sale en el aro cuando metes una canasta.', pet: 'Te acompaña al borde de la pista.', carBody: 'Solo cambia el aspecto: todos los coches corren lo mismo.', carGlow: 'Luz de neón debajo del coche. De noche se ve muchísimo.' }[cat];
     return '<div class="hub-panel sh-panel">' + chips + (note ? '<p class="hint">' + note + '</p>' : '') + (s.id === 'garage' ? '<button type="button" class="btn small ghost" data-shuffle>🔀 Mezclar con lo que tengo</button>' : '') + (cat === 'form:team' ? teamHTML() : cat === 'form:stands' ? standsHTML() : cat === 'calls' ? callsHTML() : cat === 'builds' ? buildHTML() : fx + catalog(cat)) + '</div>';
   }
+  // Lo último que se ha comprado se puede devolver un rato: el botón de comprar pasa a ser el de devolver, en el mismo sitio.
+  const BACK = 5 * 60000; let last = null;
+  const canBack = (it) => (last && Date.now() < last.until && last.list.every((x) => app.shop.owned.includes(x.key)) && (!it || last.list.includes(it)) ? last : null);
   function barHTML() {
     if (!tryOn) return '';
+    if (tryOn.back) { const b = canBack(); if (!b) return ''; return '<div><small>Recién comprado</small><b>' + esc(b.name) + '</b></div><button type="button" class="btn ghost" data-back>Devolver · +' + coins(b.paid) + '</button><button type="button" class="sh-x" data-cancel aria-label="Quedármelo">✕</button>'; }
     const d = day(), c = app.shop.coins, X = '<button type="button" class="sh-x" data-cancel aria-label="Dejar de probar">✕</button>', buy = (p, full) => '<button type="button" class="btn primary" data-buy' + (c < p ? ' disabled' : '') + '>' + (c < p ? 'Te faltan ' + coins(p - c) : 'Comprar · ' + (p < full ? '<s>' + full + '</s> ' : '') + coins(p)) + '</button>';
     if (tryOn.bundle) { const x = Shop.bundle(me(), tryOn.bundle, d); return '<div><small>Conjunto</small><b>' + tryOn.bundle.name + '</b></div>' + (x.miss.length ? buy(x.price, x.full) : '<button type="button" class="btn primary" data-wearset>Ponérmelo entero</button>') + X; }
     const it = tryOn.it, wish = Shop.wishes(app.shop).includes(it.key), name = '<div><small>' + Shop.CATS[it.cat].one + '</small><b>' + esc(it.name) + '</b></div>';
@@ -220,14 +224,24 @@
   function pick(it) {
     if (it.cat === 'builds' && has(it)) return;
     if (!has(it)) { tryOn = tryOn && tryOn.it === it ? null : { it }; R.sfx('ui'); render(); return; }
+    if (!(tryOn && tryOn.back) && canBack(it) && isOn(it)) { tryOn = { back: true }; R.sfx('ui'); render(); return; }
     tryOn = null; const c = look(), was = Shop.CATS[it.cat].off && isOn(it); wear(it); done(was ? 'ui' : 'coin'); void c;
   }
   function buyNow() {
-    const c = me(), d = day(); let e;
+    const c = me(), d = day(), was = { coins: app.shop.coins, owned: app.shop.owned.slice(), look: JSON.stringify(look()), char: app.char, animations: app.animations, buildMode: app.buildMode }; let e;
     if (tryOn.bundle) { e = Shop.buyBundle(c, tryOn.bundle, d); if (!e) tryOn.bundle.keys.map((k) => Shop.BY_KEY[k]).forEach((it) => { if (!isOn(it)) wear(it); }); }
     else { e = Shop.buy(c, tryOn.it, d); if (!e && !isOn(tryOn.it)) wear(tryOn.it); }
     if (e) return toast(e);
-    toast('¡Tuyo! Ya llevas: ' + (tryOn.bundle ? 'conjunto ' + tryOn.bundle.name : Shop.CATS[tryOn.it.cat].one.toLowerCase() + ' «' + tryOn.it.name + '»')); tryOn = null; done('win');
+    toast('¡Tuyo! Ya llevas: ' + (tryOn.bundle ? 'conjunto ' + tryOn.bundle.name : Shop.CATS[tryOn.it.cat].one.toLowerCase() + ' «' + tryOn.it.name + '»'));
+    last = { until: Date.now() + BACK, paid: was.coins - app.shop.coins, list: app.shop.owned.filter((k) => !was.owned.includes(k)).map((k) => Shop.BY_KEY[k]), name: (tryOn.bundle || tryOn.it).name, was, now: JSON.stringify(look()) }; tryOn = { back: true }; done('win');
+  }
+  function giveBack() {
+    const b = canBack(); tryOn = null; last = null; if (!b) { toast('Ya ha pasado el rato para devolverlo.'); return render(); }
+    const keys = b.list.map((x) => x.key); app.shop.owned = app.shop.owned.filter((k) => !keys.includes(k)); app.shop.coins += b.paid;
+    // Si no se ha cambiado nada más, vuelve lo que llevaba; si no, solo se quita lo devuelto.
+    if (JSON.stringify(look()) === b.now) { const c = look(), old = JSON.parse(b.was.look); for (const k of Object.keys(c)) delete c[k]; Object.assign(c, old); app.char = b.was.char; app.animations = b.was.animations; app.buildMode = b.was.buildMode; }
+    else for (const it of b.list) if (isOn(it)) { const K = Shop.CATS[it.cat], free = Shop.items(it.cat).find((x) => has(x) && x !== it); if (K.off || it.cat === 'calls') wear(it); else if (free) wear(free); }
+    toast('Devuelto. Tienes otra vez tus monedas.'); done('coin');
   }
   function shuffle() {
     const c = look(), any = (l) => l[Math.floor(Math.random() * l.length)];
@@ -242,7 +256,7 @@
     if ((el = q('[data-cat]'))) { cat = el.dataset.cat; tryOn = null; return render(); }
     if ((el = q('[data-item]'))) return pick(Shop.BY_KEY[el.dataset.item]);
     if ((el = q('[data-set]'))) { const b = Shop.BUNDLES.find((x) => x.id === el.dataset.set); tryOn = tryOn && tryOn.bundle === b ? null : { bundle: b }; R.sfx('ui'); return render(); }
-    if (q('[data-buy]')) return buyNow();
+    if (q('[data-buy]')) return buyNow(); if (q('[data-back]')) return giveBack();
     if (q('[data-wearset]')) { tryOn.bundle.keys.map((k) => Shop.BY_KEY[k]).forEach((it) => { if (!isOn(it)) wear(it); }); tryOn = null; return done('coin'); }
     if (q('[data-cancel]')) { tryOn = null; return render(); }
     if (q('[data-wish]')) { const on = Shop.toggleWish(app.shop, tryOn.it.key); toast(on === null ? 'Tu lista está llena. Quita algo primero.' : on ? 'En tu lista. Tus amigos la verán, y te avisaremos cuando tengas las monedas.' : 'Quitado de tu lista.'); return done(); }

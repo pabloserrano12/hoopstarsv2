@@ -1,0 +1,16 @@
+/* HoopStars 2026 Wrapped y las dos opciones de Novedades. */
+#wrapped { position: fixed; inset: 0; z-index: 95; overflow: hidden; background: #12103a; }
+#wrapped canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.wr-say { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.wr-bars { position: absolute; z-index: 2; top: calc(10px + env(safe-area-inset-top)); left: 12px; right: 12px; display: flex; gap: 5px; pointer-events: none; }
+.wr-bars i { flex: 1; height: 5px; border-radius: 3px; overflow: hidden; background: rgba(255,255,255,.3); } .wr-bars i::after { content: ''; display: block; height: 100%; width: 0; background: #fff; } .wr-bars .done::after { width: 100%; } .wr-bars .on::after { width: 100%; animation: wrBar var(--s) linear; }
+@keyframes wrBar { from { width: 0; } }
+.wr-prev, .wr-next { position: absolute; z-index: 1; top: 0; bottom: 0; border: 0; background: none; color: #fff; cursor: pointer; } .wr-prev { left: 0; width: 30%; text-align: left; } .wr-next { right: 0; width: 70%; text-align: right; }
+.wr-prev span, .wr-next span { display: inline-grid; place-items: center; width: 48px; height: 48px; margin: 0 14px; border-radius: 12px; background: rgba(0,0,0,.32); font: 700 34px/1 Barlow, Arial, sans-serif; } .wr-prev:focus-visible, .wr-next:focus-visible { outline: none; } .wr-prev:focus-visible span, .wr-next:focus-visible span { outline: 3px solid #fff; }
+.wr-x { position: absolute; z-index: 3; top: calc(24px + env(safe-area-inset-top)); right: 12px; min-height: 44px; padding: 8px 16px; border: 0; border-radius: 11px; background: rgba(0,0,0,.45); color: #fff; font: 700 16px/1 Barlow, Arial, sans-serif; cursor: pointer; }
+.wr-end { position: absolute; z-index: 3; left: 0; right: 0; bottom: calc(22px + env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; padding: 0 16px; } .wr-end .btn { width: auto; flex: 0 1 280px; margin: 0; } .wr-end.hidden, .wr-prev.hidden, .wr-next.hidden { display: none; }
+.wr-pick { display: grid; gap: 14px; width: min(460px, 100%); } .wr-card { display: grid; gap: 4px; min-height: 104px; align-content: center; padding: 16px 22px; border: 0; border-radius: 16px 4px 16px 4px; color: #fff; text-align: left; cursor: pointer; } .wr-card b { font: italic 800 34px/1 "Barlow Condensed", "Arial Narrow", sans-serif; } .wr-card small { font: 500 16px/1.3 Barlow, Arial, sans-serif; }
+.wr-card.w { background: linear-gradient(115deg, #3a1fb5 55%, #ff4f8b 55.5% 72%, #ffd34d 72.5%); } .wr-card.a { background: linear-gradient(115deg, #a3231f 60%, #e23b4e 60.5% 78%, #ffb52e 78.5%); } .wr-card:hover { filter: brightness(1.08); } .wr-card:focus-visible { outline: 3px solid #1b6fe0; outline-offset: 3px; }
+@media (max-width: 720px) and (orientation: portrait) { .wr-prev, .wr-next { display: flex; align-items: flex-end; padding: 0 0 22px; } .wr-next { justify-content: flex-end; } .wr-prev.hidden, .wr-next.hidden { display: none; } .wr-next.hidden ~ .wr-end, .wr-end { flex-direction: column; } .wr-end .btn { flex: none; } }
+@media (max-height: 500px) { .wr-end { bottom: 8px; } }
+@media (prefers-reduced-motion: reduce) { .wr-bars .on::after { animation: none; } }

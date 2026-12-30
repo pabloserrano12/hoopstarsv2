@@ -4,7 +4,7 @@
   const { app, $, toast } = Game, KEY = 'hoopstars.mando', DEAD = 0.42; let on = true; try { on = localStorage.getItem(KEY) !== 'no'; } catch (e) { /* sin guardar */ }
   // Botón (orden estándar) -> acción. 0 abajo, 1 derecha, 2 izquierda, 3 arriba, 4/5 L1 R1, 6/7 L2 R2, 8 seleccionar, 11 palanca derecha
   const MAP = {
-    basketball: { 0: 'u', 1: 'd', 2: 'x', 3: 'z', 4: 'run', 5: 'run', 7: 'run', 8: 'clip', 12: 'u', 13: 'd' },
+    basketball: { 0: 'u', 1: 'd', 2: 'x', 3: 'z', 4: 'run', 5: 'run', 6: 'pass', 7: 'run', 8: 'clip', 12: 'u', 13: 'd' },
     football: { 0: 'pass', 1: 'c', 2: 'x', 3: 'z', 7: 'c', 8: 'clip', 12: 'u', 13: 'd' },
     volley: { 0: 'u', 1: 'x', 2: 'c', 3: 'z', 5: 'run', 7: 'c', 8: 'clip', 12: 'u' },
     race: { 0: 'gas', 7: 'gas', 1: 'brake', 6: 'brake', 2: 'drift', 5: 'drift', 3: 'nitro', 4: 'back', 8: 'cam', 11: 'reset' },
@@ -53,7 +53,7 @@
   window.addEventListener('gamepaddisconnected', () => { release(); if (on && app.screen !== 'menu' && !pads().length && playing()) fire('keydown', 'Escape'); if (on) toast('🎮 Mando desconectado'); paint(); });
 
   // ---------------------------------------------- Ajustes
-  const HOW = { basketball: ['🏀 Baloncesto', [['✕ / A', 'Saltar o tirar'], ['○ / B', 'Amagar o defender'], ['□ / X', 'Robar'], ['△ / Y', 'Superpoder'], ['R1 / RB', 'Correr']]], football: ['⚽ Fútbol', [['✕ / A', 'Pasar'], ['○ / B', 'Chutar'], ['□ / X', 'Robar'], ['△ / Y', 'Superpoder'], ['Palanca derecha', 'Mover al portero']]], volley: ['🏐 Voleibol', [['✕ / A', 'Saltar'], ['□ / X', 'Rematar o sacar'], ['○ / B', 'Colocar'], ['△ / Y', 'Superpoder']]], race: ['🏎️ Carreras', [['R2 / RT', 'Acelerar'], ['L2 / LT', 'Frenar'], ['□ / X', 'Derrapar'], ['△ / Y', 'Nitro'], ['L1 / LB', 'Mirar atrás']]] };
+  const HOW = { basketball: ['🏀 Baloncesto', [['✕ / A', 'Saltar o tirar'], ['○ / B', 'Amagar o defender'], ['□ / X', 'Robar o cambio de mano'], ['△ / Y', 'Superpoder'], ['L2 / LT', 'Auto alley-oop'], ['R1 / RB', 'Correr']]], football: ['⚽ Fútbol', [['✕ / A', 'Pasar'], ['○ / B', 'Chutar'], ['□ / X', 'Robar'], ['△ / Y', 'Superpoder'], ['Palanca derecha', 'Mover al portero']]], volley: ['🏐 Voleibol', [['✕ / A', 'Saltar'], ['□ / X', 'Rematar o sacar'], ['○ / B', 'Colocar'], ['△ / Y', 'Superpoder']]], race: ['🏎️ Carreras', [['R2 / RT', 'Acelerar'], ['L2 / LT', 'Frenar'], ['□ / X', 'Derrapar'], ['△ / Y', 'Nitro'], ['L1 / LB', 'Mirar atrás']]] };
   function paint() { const s = $('#padNow'); if (!s) return; const n = pads().length; s.textContent = n ? (n > 1 ? 'Hay dos mandos conectados: podéis jugar los dos.' : 'Mando conectado y listo.') : 'Conecta el mando por cable o Bluetooth y pulsa un botón.'; s.classList.toggle('ok', n > 0); }
   Game.acts['pad-open'] = () => {
     Game.showPanel('<div class="panel pad-panel"><h2>Jugar con mando</h2><p id="padNow" class="pad-now"></p><label class="switch-row"><span>Usar el mando</span><input type="checkbox" id="padChk"' + (on ? ' checked' : '') + '><i></i></label><div class="pad-list">' + Object.values(HOW).map(([n, l]) => '<section><h3>' + n + '</h3><ul>' + l.map(([b, a]) => '<li><kbd translate="no">' + b.replace('Palanca derecha', 'R3') + '</kbd><span>' + a + '</span></li>').join('') + '</ul></section>').join('') + '</div><p class="hint">Se mueve con la palanca izquierda o la cruceta. El botón de pausa abre el menú. También sirve para moverte por todo el juego.</p><div class="end-actions"><button class="btn primary" data-act="close-modal">Listo</button></div></div>'); paint(); if (window.Icons) Icons.sweep($('#modal'));

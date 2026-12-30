@@ -29,7 +29,7 @@
     // ---- mi jugador
     const mod = (s) => s.rl || Sim.MODES[s.md || mode] || {};
     // ¿Se puede mover por su cuenta ahora mismo? En las jugadas especiales, golpes y saques manda solo el servidor.
-    const free = (s) => { const p = s.p[you]; return s.ph === 'play' && !s.hold && p && !s.sp && !s.su && !s.cn && !p.ss && !p.du && !p.sn && !p.kd && !p.dv && !(sport === 'volley' && s.sv === you); };
+    const free = (s) => { const p = s.p[you]; return s.ph === 'play' && !s.hold && p && !s.sp && !s.su && !s.cn && !p.ss && !p.du && !p.ao && !p.sn && !p.kd && !p.dv && !(sport === 'volley' && s.sv === you); };
     function correct(s, now) {
       const p = s.p[you]; if (!p || !free(s) || !hist.length) return; const t = now - rtt - 0.012; let k = hist.length - 1; while (k > 0 && hist[k].t > t) k--; const a = hist[k], b = hist[k + 1], u = b ? clamp((t - a.t) / (b.t - a.t || 1), 0, 1) : 0, ex = p.x - (b ? a.x + (b.x - a.x) * u : a.x), ey = sport === 'football' ? p.y - (b ? a.y + (b.y - a.y) * u : a.y) : 0;
       const far = abs(ex) > 110 || abs(ey) > 110, f = far ? 1 : 0.22; if (far) { me.vx = p.vx || 0; me.vy = sport === 'football' ? p.vy || 0 : me.vy; }
