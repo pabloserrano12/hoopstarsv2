@@ -20,7 +20,7 @@
     const on = soft(clamp(min(u, all - u) / 0.45, 0, 1)), mix = (a, b) => [0, 1].map((i) => [lerp(REST[i][0], [a, b][i][0], on), lerp(REST[i][1], [a, b][i][1], on)]);
     if (me.act === 'dribble') { const h = abs(cos(u * PI * 1.75)); out.hands = mix([30, -44 - h * 9], [-22, -44]); if (on > 0.96) out.ball = [33, -10 - h * 27]; }
     else if (me.act === 'stretch') { const s = sin(u * 2.1) * 5; out.hands = mix([27 + s, -113], [-21 + s, -115]); out.lean = s * 0.012 * on; }
-    else { out.hands = mix([13, -78], [-26, -42]); out.yawn = on; out.blink = on > 0.5; }
+    else { out.hands = mix([33, -58 - sin(u * 2.4) * 3], [-31, -62 - sin(u * 2.4) * 3]); out.yawn = on; out.blink = on > 0.5; }
     return out;
   }
 

@@ -1601,7 +1601,7 @@
     if (opt.expression === 'shocked') {
       ctx.fillStyle = '#501527'; ctx.beginPath(); ctx.ellipse(7, -76, 3.8, 5.3, 0, 0, TAU); ctx.fill();
     } else if (opt.yawn > 0.2) {
-      ctx.fillStyle = '#501527'; ctx.beginPath(); ctx.ellipse(7, -75.4, 2.6, 3.4 * opt.yawn, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#501527'; ctx.beginPath(); ctx.ellipse(7, -75, 3.5, 4.6 * opt.yawn, 0, 0, TAU); ctx.fill(); ctx.fillStyle = '#e8707a'; ctx.beginPath(); ctx.ellipse(7, -75 + 2.6 * opt.yawn, 2.1, 1.4 * opt.yawn, 0, 0, TAU); ctx.fill();
     } else if (opt.expression === 'smug') {
       ctx.strokeStyle = '#552b23'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(5, -77); ctx.quadraticCurveTo(10, -73, 15, -78); ctx.stroke();
     }
