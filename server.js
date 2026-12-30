@@ -783,6 +783,8 @@ function endMatch(m, winSlot, forfeit) {
     const played = m.info.map((p, i) => ({ user: m.users[i], side: p.side, threes: m.stats.p[i].three, dunks: m.stats.p[i].dunk, blocks: m.stats.p[i].block }));
     accounts.recordMatch(played, winSlot).catch((e) => console.error('Ranking:', e.message));
   }
+  // Quien gana se lleva el cromo de la persona a la que ha ganado.
+  if (!forfeit) accounts.cards(m.ids, m.info, winSlot, m.sport === 'race' ? Cars.order(m.g) : null).then((l) => { for (const q of l) { const c = m.conns[q.slot]; if (c && c.alive) c.send({ t: 'card', card: q.card }); } }).catch((e) => console.error('Cromos:', e.message));
   const msg = { t: 'match_end', mid: m.id, winner: winSlot, sc, forfeit: !!forfeit, kind: m.kind, label: m.label, sport: m.sport, mode: m.mode, players: m.info, stats: m.stats.p };
   m.endSent = true;
   if (m.sport === 'race') { m.order = Cars.order(m.g); msg.winner = m.order[0]; msg.order = m.order; msg.times = m.g.cars.map((x) => [x.fin, x.best, x.gone ? 1 : 0]); }

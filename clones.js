@@ -17,7 +17,7 @@ function createIdentity(need) {
   };
 }
 
-function createLeague({ store, allow, need, weekOf, minMatch = MATCH_MIN }) {
+function createLeague({ store, allow, need, weekOf, minMatch = MATCH_MIN, beat = async () => null }) {
   let cache = null;
   async function all() {
     if (!cache || cache.exp < Date.now()) cache = { exp: Date.now() + 15000, map: new Map((await store.hvals(KEY)).map((c) => [c.id, c])) };
@@ -50,7 +50,8 @@ function createLeague({ store, allow, need, weekOf, minMatch = MATCH_MIN }) {
       await save(rival);
       await pushLog(rival.id, { n: me.name, id: me.id, sc: [sc[1], sc[0]], win: !win, d, at: Date.now() });
     }
-    return { win, delta: me.r - before, r: me.r, up: League.divisionOf(me.r) - League.divisionOf(before) };
+    const prize = win && !gaveUp ? await beat(me.id, ticket.to, rival && !rival.house ? { name: rival.name, char: rival.char, team: rival.team, customBuild: rival.custom, build: rival.build, animations: rival.animations, customization: rival.look } : null) : null;
+    return { card: prize || undefined, win, delta: me.r - before, r: me.r, up: League.divisionOf(me.r) - League.divisionOf(before) };
   }
 
   // Al crear cuenta se conserva lo jugado sin ella.

@@ -34,6 +34,8 @@
 <link rel="stylesheet" href="adventure.css?v=2">
 <link rel="stylesheet" href="pro.css?v=1">
 <link rel="stylesheet" href="wrapped.css?v=1">
+<link rel="stylesheet" href="cards.css?v=1">
+<link rel="stylesheet" href="hq.css?v=1">
 <style>#boot{position:fixed;inset:0;z-index:200;display:grid;place-content:center;justify-items:center;background:radial-gradient(circle at 50% 42%,#2f7df0,#0d2a78 62%,#071443);transition:opacity .45s,transform .45s;animation:bootGone .4s 15s both}#boot.off{opacity:0;transform:scale(1.12);pointer-events:none}#boot b{font:italic 800 clamp(46px,11vw,92px) "Barlow Condensed","Arial Narrow",Arial,sans-serif;color:#fff;text-shadow:0 5px 0 rgba(0,10,50,.45)}#boot b span{color:#ffb02e}#boot i{width:54px;height:54px;border-radius:50%;background:radial-gradient(circle at 34% 30%,#ffc27a,#f58220 48%,#a9480a);animation:bootBall .52s infinite alternate cubic-bezier(.4,0,.9,.6)}#boot u{width:52px;height:8px;margin:6px 0 14px;border-radius:50%;background:rgba(0,6,40,.5);animation:bootShade .52s infinite alternate cubic-bezier(.4,0,.9,.6)}@keyframes bootBall{from{transform:translateY(-62px) rotate(-30deg)}to{transform:scale(1.1,.9)}}@keyframes bootShade{from{transform:scale(.5);opacity:.4}}@keyframes bootGone{to{opacity:0;visibility:hidden}}@media(prefers-reduced-motion:reduce){#boot i,#boot u{animation:none}}</style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,800;1,800&family=Barlow:wght@500;700&display=swap">
 </head>
@@ -118,6 +120,8 @@
 
       <section class="menu-page hidden" data-menu-section="clans"><div id="clanBody"></div></section>
 
+      <section class="menu-page hidden" data-menu-section="hq"><div id="hqBody"></div></section>
+
       <section class="menu-page hidden" data-menu-section="friends">
         <div class="page-heading"><h2>Amigos</h2></div>
         <div class="push-ask hidden" id="pushAsk"></div>
@@ -125,10 +129,13 @@
           <article class="card fr-wide"><h3>Gente conectada <span id="ppCount"></span></h3><div id="ppList"></div></article>
           <article class="card" id="frGroup"></article>
           <article class="card"><h3>Entra en un grupo</h3><p>Escribe el código de cuatro letras de tu amigo.</p><div class="fr-row"><input id="codeIn" maxlength="4" placeholder="CÓDIGO" autocomplete="off" autocapitalize="characters" aria-label="Código del grupo"><button class="btn primary" data-act="party-join">Entrar</button></div><div class="status" id="netStatus"></div></article>
+          <button type="button" class="fr-wide ck-door" data-menu-page="cards"><canvas id="ckDoor" width="520" height="220" aria-hidden="true"></canvas><span><b>Cromos</b><small id="ckDoorText">Gana a alguien y quédate con su cromo</small></span></button>
           <article class="card fr-wide"><h3>Tus amigos</h3><div id="frList"></div></article>
           <div class="fr-wide" id="rankBody"></div>
         </div>
       </section>
+
+      <section class="menu-page hidden" data-menu-section="cards"><div id="cardsBody"></div></section>
 
       <section class="menu-page hidden" data-menu-section="group">
         <div class="page-heading"><h2>Ajustes del grupo</h2></div>
@@ -386,6 +393,10 @@
 <script src="vote-ui.js?v=1"></script>
 <script src="lobby.js?v=9x"></script>
 <script src="gift-ui.js?v=1x"></script>
+<script src="hq.js?v=1"></script>
+<script src="hq-ui.js?v=1"></script>
+<script src="cards.js?v=1"></script>
+<script src="cards-ui.js?v=1"></script>
 <script src="wrapped.js?v=1"></script>
 <script src="clan-ui.js?v=2"></script>
 <script src="survival-level.js?v=2"></script>

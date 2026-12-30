@@ -9,6 +9,7 @@ const { createLeague, createIdentity } = require('./clones.js');
 const { createGifts } = require('./gifts.js');
 const { createPush } = require('./push.js');
 const { createClans } = require('./clans.js');
+const { createCards } = require('./cards.js');
 const { createTracks, CIRCUIT } = require('./tracks.js');
 const { createReviews } = require('./reviews.js');
 const { createIdeas } = require('./ideas.js');
@@ -265,7 +266,8 @@ function createAccounts({ dataDir, leagueMinMatch, notify }) {
       return { token: await session(user) };
     },
   };
-  Object.assign(routes, createLeague({ store, allow, need, weekOf, minMatch: leagueMinMatch }));
+  const cards = createCards({ store, allow, need, identify: createIdentity(need), dayOf: madridDay });
+  Object.assign(routes, cards.routes, createLeague({ store, allow, need, weekOf, minMatch: leagueMinMatch, beat: cards.beat }));
   const tracks = createTracks({ store, allow, need, identify: createIdentity(need) });
   const circuits = createTracks({ store, allow, need, identify: createIdentity(need) }, CIRCUIT);
   Object.assign(routes, tracks.routes, circuits.routes);
@@ -276,7 +278,7 @@ function createAccounts({ dataDir, leagueMinMatch, notify }) {
   Object.assign(routes, createLaps({ store, allow, need, identify: createIdentity(need), friends: (u) => friends(u) }).routes);
   Object.assign(routes, createGifts({ store, allow, need, friends: (u) => friends(u), notify, tell: (...a) => push.tell(...a) }).routes);
   const push = createPush({ store, allow, need }); Object.assign(routes, push.routes);
-  const clans = createClans({ store, allow, need, weekOf }); Object.assign(routes, clans.routes);
+  const clans = createClans({ store, allow, need, weekOf, dayOf: madridDay }); Object.assign(routes, clans.routes);
   const clips = createClips({ store, allow, need, friends: (u) => friends(u), notify, weekOf, isOwner: async (u) => u === (normalizeUsername(env('STATS_OWNER')) || await store.get('stats:owner')) }), show = createShowcase({ store, allow, need, pins: clips.pins, wins: clips.wins, rating: async (u) => { const c = await store.hread('league:clones', 'u:' + u); return (c && c.r) || 0; } });
   Object.assign(routes, clips.routes, show.routes);
   const PRIVATE = new Set(['GET profile', 'PUT profile', 'GET me', 'POST logout', 'POST logout-all', 'POST password', 'POST ranking-prize', 'GET stats']);
@@ -327,7 +329,7 @@ function createAccounts({ dataDir, leagueMinMatch, notify }) {
     const job = async () => { for (const [x, y] of [[a, b], [b, a]]) { const list = (await friends(x)).filter((u) => u !== y); if (on) list.push(y); await store.set('friends:' + x, list.slice(-100)); } };
     friendJob = friendJob.then(job, job); return friendJob;
   }
-  return { push: push.tell, canPush: push.has, clanPlay: clans.played, friends, befriend, handle, userOfToken, recordMatch, ranking, history, addHistory, visits, track: tracks.load, circuit: circuits.load, showcase: show.load };
+  return { push: push.tell, canPush: push.has, clanPlay: clans.played, friends, befriend, handle, userOfToken, recordMatch, ranking, history, addHistory, visits, track: tracks.load, circuit: circuits.load, showcase: show.load, cards: cards.match };
 }
 
 module.exports = { createAccounts, weekOf };

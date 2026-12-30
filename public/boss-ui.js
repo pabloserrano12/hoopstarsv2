@@ -23,6 +23,7 @@
     c.translate(cv.width / 2, cv.height * 0.93); c.scale(-k / f.size, k / f.size); c.translate(0, -Sim.FLOOR); if (!ok) c.filter = 'brightness(0)';
     R.drawPlayer(c, { x: 0, y: Sim.FLOOR, vx: 0, vy: 0, f: 1, b: 0, sh: 0, st: 0, du: 0, fk: 0, dh: 0, sl: 0, sn: 0, sa: 0, m: 0 }, f, t, { noTag: true, apose: true }); c.restore();
   }
+  Game.bossArt = drawBoss;
   function draw(t) {
     const cv = $('#bossCv'); if (cv && cv.offsetParent) drawBoss(cv, Bosses.LIST[pick], t, Bosses.unlocked(save(), pick));
     document.querySelectorAll('.bs-mini').forEach((m, i) => { if (!m.done || i === pick) { drawBoss(m, Bosses.LIST[i], i === pick ? t : 1, Bosses.unlocked(save(), i), 1.22); m.done = 1; } });

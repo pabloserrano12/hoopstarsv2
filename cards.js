@@ -22,12 +22,14 @@ function createCards({ store, allow, need, identify, dayOf }) {
   }
   const show = (c) => ({ id: c.id, n: c.n, char: c.char, team: c.team, custom: !!c.custom, build: c.build, look: c.look, st: Cards.clean(c.st) });
 
+  let clones = null; async function rivals() { if (!clones || clones.exp < Date.now()) clones = { exp: Date.now() + 300000, set: new Set((await store.hvals('league:clones')).filter((c) => c.look).map((c) => c.id)) }; return clones.set; }
   // `win` ha ganado a `lose`. Devuelve el cromo si se lo lleva. `look` sirve si esa persona aún no tenía cromo.
   async function beat(win, lose, look) {
+    if (String(lose).startsWith('h:')) { const w = win && (follow(await all(), win) || { id: win }).id; if (!w || await store.hincr('cardpair:' + dayOf(), w + '>' + lose, 1, 2 * 86400) > DAY_CAP) return null; return { id: lose, k: await store.hincr(OWN + w, lose, 1) }; } // copias de la casa: su cromo lo pone el navegador
     const map = await all(), w = (follow(map, win) || { id: win }).id; let c = follow(map, lose); if (!w || !lose || w === lose || (c && c.id === w)) return null;
     if (!c && look) { c = dress({ id: lose, st: {}, at: Date.now() }, look); if (/^claude$/i.test(c.n) && !lose.startsWith('u:')) c.hidden = true; await save(c); } if (!c) return null;
     if (await store.hincr('cardpair:' + dayOf(), w + '>' + c.id, 1, 2 * 86400) > DAY_CAP) return null;
-    const k = await store.hincr(OWN + w, c.id, 1); if (k === 1) await store.hincr('cards:held', c.id, 1); return Object.assign(show(c), { k });
+    const k = await store.hincr(OWN + w, c.id, 1); if (k === 1) await store.hincr('cards:held:' + c.id, 'n', 1); return Object.assign(show(c), { k });
   }
   // Un partido en línea terminado. `order`: puesto de cada uno en las carreras; si no, gana todo un equipo.
   async function match(ids, info, winner, order) {
@@ -40,13 +42,13 @@ function createCards({ store, allow, need, identify, dayOf }) {
     'POST cards': async (ctx) => {
       need(allow('cards:' + ctx.ip, 240, 3600), 429, 'Espera un poco.'); const { id, dev } = identify(ctx), map = await all(), body = ctx.body || {}; let me = map.get(id);
       if (id !== dev && dev && map.get(dev) && !map.get(dev).to) { // acaba de estrenar cuenta: se lleva el álbum
-        const old = map.get(dev), had = await store.hgetall(OWN + dev); if (!me) me = Object.assign({}, old, { id }); for (const [t, n] of Object.entries(had)) if (t !== id) { const now = await store.hincr(OWN + id, t, n); if (now > n) await store.hincr('cards:held', t, -1); } await store.del(OWN + dev); await save(me); await save({ id: dev, to: id });
+        const old = map.get(dev), had = await store.hgetall(OWN + dev); if (!me) me = Object.assign({}, old, { id }); for (const [t, n] of Object.entries(had)) if (t !== id) { const now = await store.hincr(OWN + id, t, n); await store.hdel(OWN + dev, t); if (now > n && !t.startsWith('h:')) await store.hincr('cards:held:' + t, 'n', -1); } const hd = await store.hgetall('cards:held:' + dev); if (hd.n) { await store.hincr('cards:held:' + id, 'n', Number(hd.n)); await store.hdel('cards:held:' + dev, 'n'); } await save(me); await save({ id: dev, to: id });
       }
       if (body.look) { const st = Cards.clean(body.st); if (me || st.m > 0) { me = dress(me || { id }, body.look); me.st = st; me.at = Date.now(); if (!ctx.user && /^claude$/i.test(me.n)) me.hidden = true; else delete me.hidden; await save(me); } }
-      const [own, held] = await Promise.all([store.hgetall(OWN + id), store.hread('cards:held', id)]), mine = new Map();
-      for (const [t, n] of Object.entries(own)) { const c = follow(map, t); if (c && c.id !== id) mine.set(c.id, (mine.get(c.id) || 0) + Number(n)); }
-      const got = [...mine].map(([t, k]) => Object.assign(show(map.get(t)), { k })), left = [...map.values()].filter((c) => !c.to && !c.hidden && c.id !== id && !mine.has(c.id) && c.look).sort((a, b) => (b.at || 0) - (a.at || 0)), clones = await store.hvals('league:clones'), can = new Set(clones.map((c) => c.id));
-      return { me: me ? show(me) : null, held: Math.max(0, Number(held) || 0), got, left: left.slice(0, SHOW).map((c) => Object.assign(show(c), { can: can.has(c.id) ? 1 : 0 })), of: got.length + left.length };
+      const [own, held] = await Promise.all([store.hgetall(OWN + id), store.hgetall('cards:held:' + id)]), mine = new Map(), house = {};
+      for (const [t, n] of Object.entries(own)) { if (t.startsWith('h:')) { house[t] = Number(n); continue; } const c = follow(map, t); if (c && c.id !== id) mine.set(c.id, (mine.get(c.id) || 0) + Number(n)); }
+      const got = [...mine].map(([t, k]) => Object.assign(show(map.get(t)), { k })), left = [...map.values()].filter((c) => !c.to && !c.hidden && c.id !== id && !mine.has(c.id) && c.look).sort((a, b) => (b.at || 0) - (a.at || 0)), can = await rivals();
+      return { me: me ? show(me) : null, held: Math.max(0, Number(held.n) || 0), got, house, left: left.slice(0, SHOW).map((c) => Object.assign(show(c), { can: can.has(c.id) ? 1 : 0 })), dare: got.filter((c) => can.has(c.id)).map((c) => c.id), of: got.length + left.length };
     },
   };
   return { routes, beat, match };

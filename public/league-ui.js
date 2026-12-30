@@ -68,7 +68,7 @@
     const send = async (left) => {
       try {
         const r = await api('account/league-end', { look: lookOf(), style: app.progress.style, ticket: s.ticket, sc: o.sc }), box = $('#lgResult'), div = League.divisionOf(r.r);
-        if (window.Rank) Rank.set(r.r);
+        if (window.Rank) Rank.set(r.r); if (r.card) Cards.won(r.card);
         if (r.up > 0) { R.sfx('win'); toast('¡Subes a ' + League.DIVISIONS[div].name + '!'); }
         if (box) box.innerHTML = badge(div, 64) + '<div><b class="' + (r.delta >= 0 ? 'up' : 'down') + '">' + (r.delta >= 0 ? '+' : '') + r.delta + ' puntos</b><small>' + (r.up > 0 ? '¡Asciendes a ' + League.DIVISIONS[div].name + '!' : r.up < 0 ? 'Bajas a ' + League.DIVISIONS[div].name : League.DIVISIONS[div].name + ' · ' + r.r) + '</small></div>';
       } catch (e) {
@@ -84,5 +84,5 @@
     'league-prize': async () => { try { const p = await api('account/league-prize', body()); app.shop.coins += p.coins; Game.saveProfile(); R.sfx('win'); toast('🎁 +' + p.coins + ' monedas'); load(); } catch (e) { toast(e.message); } },
   });
   Game.pages.league = { render: load, draw };
-  Game.badge = badge;
+  Game.badge = badge; Game.dare = play;
 })();

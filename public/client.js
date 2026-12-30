@@ -141,7 +141,7 @@
     const titles = Shop.earned({ shop: app.shop, pass: app.pass, progress: app.progress });
     app.shop.stats.matches++;
     if (won) app.shop.stats.wins++;
-    app.shop.coins += won ? 120 : 45;
+    const perk = (app.account && app.perks) || {}, paid = Math.round((won ? 120 : 45) * (1 + (perk.coins || 0))); app.shop.coins += paid; // la oficina de la sede del clan paga un poco más
     const pr = app.progress; if (won) { pr.streak++; pr.topStreak = Math.max(pr.topStreak, pr.streak); } else if (!close) pr.streak = 0;
     const mine = { shop: app.shop, pass: app.pass, progress: app.progress }, day = today(), short = Shop.wishes(app.shop).map((k) => Shop.BY_KEY[k]).filter((it) => app.shop.coins < Shop.price(it, day));
     const L = app.mode === 'local' ? app.local : null;
@@ -149,13 +149,13 @@
     rollSeason();
     const gained = Pass.applyMatch(app.pass, { win: won, sport: app.sport === 'race' ? 'race' : ballSport(activeSport()), stats: app.matchStats, crazy: !!(L ? L.opts.mode : app.match && app.match.mode), career: !!L && L.kind === 'career', online: app.mode === 'online' }, today());
     if (gained.bonus) { app.shop.coins += gained.bonus.coins; setTimeout(() => toast('🎯 ¡Las 3 misiones de hoy completadas! +' + gained.bonus.coins + ' monedas y +' + gained.bonus.xp + ' XP'), 3400); }
-    app.matchStats = Pass.emptyStats(); app.lastXp = gained.xp;
+    if (perk.xp) { const plus = Math.round(gained.xp * perk.xp); app.pass.xp += plus; gained.xp += plus; } app.matchStats = Pass.emptyStats(); app.lastXp = gained.xp;
     if (gained.done.length || gained.firstWin) toast((gained.firstWin ? '¡Primera victoria del día: XP doble! ' : '') + (gained.done.length ? '✅ Misión: ' + gained.done.join(' · ') : ''));
     const news = Shop.earned(mine).filter((id) => !titles.includes(id));
     if (news.length) setTimeout(() => toast('👑 Título nuevo: ' + news.map(Shop.titleName).join(' · ') + '. Póntelo en la Tienda.'), 4600);
     else { const wish = short.find((it) => app.shop.coins >= Shop.price(it, day)); if (wish) setTimeout(() => toast('🛍️ Ya tienes monedas para: ' + wish.name), 4600); }
     saveProfile();
-    return won ? 120 : 45;
+    return paid;
   }
 
   function loadProfile() {
@@ -1961,7 +1961,7 @@
     if (menu) menu.scrollTop = 0;
   }
   // Cada apartado es su propia pantalla. «Volver» lleva a la que lo contiene; las demás salen de la portada.
-  const PARENT = { career: 'adventures', bosses: 'adventures', league: 'adventures', club: 'adventures', survival: 'adventures', clans: 'adventures', courts: 'adventures', circuits: 'adventures', local: 'modes' };
+  const PARENT = { hq: 'clans', cards: 'friends', career: 'adventures', bosses: 'adventures', league: 'adventures', club: 'adventures', survival: 'adventures', clans: 'adventures', courts: 'adventures', circuits: 'adventures', local: 'modes' };
   function setMenuPage(page) {
     if (!document.querySelector('[data-menu-section="' + page + '"]')) return;
     document.querySelectorAll('[data-menu-section]').forEach((section) => {

@@ -1,0 +1,73 @@
+/* Álbum de cromos: el tuyo, los que has ganado y los que te faltan. Las personas las guarda el servidor; los personajes del juego salen de lo que ya has superado. */
+(function () {
+  'use strict';
+  const { app, $, esc, toast, api, R } = Game, C = Cards;
+  let data = null, state = 'idle', tab = 'people', sent = '';
+  const clamp = (v) => Math.max(40, Math.min(99, Math.round(v)));
+  const lookOf = () => Sim.normalizePlayer({ name: app.name, char: app.char, team: app.team, buildMode: app.buildMode, build: app.build, animations: app.animations, customization: app.customization });
+  const myStats = () => { const s = app.shop.stats; return { m: s.matches, w: s.wins, t: s.threes, d: s.dunks, b: s.blocks, lv: Pass.level(app.pass) }; };
+  const infoOf = (c) => ({ name: c.n, char: c.char, team: c.team, customBuild: c.custom, build: c.build, animations: Sim.normalizeAnimations(), customization: Sim.normalizeCustomization(c.look) });
+  // ------------------------------------------------ personajes del juego
+  // Otros ficheros pueden añadir los suyos: { group, list: () => [{ id, n, tag, rate, color, k, how, draw(cv) }] }
+  const SETS = [
+    { name: 'Copias de la casa', list: () => League.HOUSE.map((h) => { const s = h.style, q = (h.r - 860) / 1000; return { id: h.id, n: h.name, tag: 'Liga de Copias', rate: { shot: clamp(48 + s.acc * 45 + q * 10), dunk: clamp(46 + s.dunk * 50), wall: clamp(46 + s.block * 44 + q * 6), avg: clamp(50 + q * 42) }, info: infoOf({ n: h.name, char: h.char, team: h.team, look: h.look }), team: h.team, k: (data && data.house && data.house[h.id]) || 0, how: 'Gana a su copia en la Liga de Copias.', dare: h.id }; }) },
+    { name: 'Jefes', list: () => Bosses.LIST.map((b, i) => ({ id: 'b:' + b.id, n: b.name, tag: 'Jefe ' + (i + 1), rate: { shot: clamp(60 + b.ai.acc * 70), dunk: clamp(58 + b.size * 16 + b.ai.dunk * 20), wall: clamp(64 + i * 3), avg: clamp(66 + i * 3.4) }, color: b.color, boss: b, k: [0, 1, 3, 8][app.progress.bosses[b.id] || 0], how: 'Vence a este jefe. Con 2 estrellas pasa a Brillante y con 3, a Leyenda.', page: 'bosses' })) },
+  ];
+  const cast = () => SETS.map((s) => ({ name: s.name, list: s.list() }));
+
+  // ------------------------------------------------ el cromo
+  const wrap = (c, extra) => Object.assign({ id: c.id, n: c.n, rate: C.rate(c.st), info: infoOf(c), team: c.team, k: c.k || 0 }, extra);
+  function html(c, big, off) {
+    const t = C.tierOf(c.rate.avg), f = C.finishOf(c.k), col = c.color || Sim.TEAMS[c.team || 0].c1, tag = big ? 'div' : 'button';
+    return '<' + tag + (big ? '' : ' type="button" data-act="ck-open" data-id="' + esc(c.id) + '" aria-label="' + esc(c.n) + ', ' + t.name + ' ' + c.rate.avg + (off ? '. Te falta' : '') + '"') + ' class="ck ck-' + t.id + (big ? ' big' : '') + (off ? ' off' : '') + (f > 0 ? ' f' + f : '') + '" style="--tc:' + col + '"><span class="ck-in"><canvas data-card="' + esc(c.id) + '" width="' + (big ? 440 : 280) + '" height="' + (big ? 420 : 268) + '"></canvas><i class="ck-avg">' + c.rate.avg + '<small>' + t.name + '</small></i>' + (f > 0 ? '<u class="ck-fin">' + C.FINISH[f].name + '</u>' : '') + '<b class="ck-name" translate="no">' + esc(c.n) + '</b><span class="ck-st"><span><em>' + c.rate.shot + '</em>Tiro</span><span><em>' + c.rate.dunk + '</em>Mate</span><span><em>' + c.rate.wall + '</em>Defensa</span></span></span></' + tag + '>';
+  }
+  function draw(cv, c, off) { // se dibuja una vez y ya está: un álbum lleno no puede ir lento
+    const x = cv.getContext('2d'), w = cv.width, h = cv.height; x.clearRect(0, 0, w, h); if (off) x.filter = 'brightness(0) opacity(.42)'; if (c.boss) Game.bossArt(cv, c.boss, 1, !off, 1.16); else R.drawFigure(x, w * 0.56, h * 1.3, h * 1.18, 0.32, c.info, 1.2, {}); x.filter = 'none';
+  }
+  let index = new Map(), queue = [];
+  function sweep(box) { queue = [...box.querySelectorAll('canvas[data-card]')]; pump(); }
+  function pump() { const end = performance.now() + 9; while (queue.length && performance.now() < end) { const cv = queue.shift(), c = index.get(cv.dataset.card); if (c && cv.isConnected) draw(cv, c, !!cv.closest('.off')); } if (queue.length) requestAnimationFrame(pump); }
+  const keep = (c) => { index.set(c.id, c); return c; };
+
+  // ------------------------------------------------ pantalla
+  function mine() { return Object.assign(wrap({ id: 'me', n: app.name, char: app.char, team: app.team, custom: app.buildMode === 'custom', build: app.build, look: app.customization, st: myStats() })); }
+  async function load() {
+    state = 'loading'; try { const st = myStats(); data = await api('account/cards', { look: lookOf(), st }); sent = JSON.stringify(st); state = 'ok'; } catch (e) { state = 'bad'; } if (app.menuPage === 'cards') render(); door();
+  }
+  const people = () => (data ? data.got.map((c) => keep(wrap(c, { dare: data.dare.includes(c.id) ? c.id : '', person: true }))).sort((a, b) => b.rate.avg - a.rate.avg) : []), missing = () => (data ? data.left.map((c) => keep(wrap(c, { dare: c.can ? c.id : '', person: true }))) : []);
+  function render() {
+    const box = $('#cardsBody'); if (!box) return; index = new Map(); const me = keep(mine()), got = people(), left = missing(), sets = cast(); sets.forEach((s) => s.list.forEach(keep)); const special = sets.flatMap((s) => s.list), have = got.length + special.filter((c) => c.k).length, all = got.length + left.length + special.length;
+    const grid = (l, off) => '<div class="ck-grid">' + l.map((c) => html(c, false, off || !c.k)).join('') + '</div>';
+    box.innerHTML = '<section class="ck-top"><div class="ck-me">' + html(me, true) + '</div><div class="ck-intro"><h2>Cromos</h2><p>Gana a alguien y te llevas su cromo: en línea, en un grupo o venciendo a su copia.</p><div class="ck-count"><b>' + have + '</b><span>de ' + all + ' cromos</span></div><div class="ck-bar"><i style="width:' + (all ? Math.max(2, have / all * 100) : 0) + '%"></i></div>' + (data && data.held ? '<p class="ck-held">' + (data.held === 1 ? '1 persona tiene tu cromo' : data.held + ' personas tienen tu cromo') + '</p>' : '') + '<p class="ck-tip">Tu cromo mejora solo: cuenta tus triples, mates, tapones, victorias y nivel.</p></div></section>' +
+      '<div class="ck-tabs" role="tablist"><button type="button" role="tab" aria-selected="' + (tab === 'people') + '" data-act="ck-tab" data-tab="people">Personas <small>' + got.length + ' / ' + (got.length + left.length) + '</small></button><button type="button" role="tab" aria-selected="' + (tab !== 'people') + '" data-act="ck-tab" data-tab="cast">Personajes <small>' + (have - got.length) + ' / ' + special.length + '</small></button></div>' +
+      (tab === 'people' ? (state === 'bad' ? '<div class="hub-panel"><p>No se ha podido abrir el álbum.</p><button class="btn primary" data-act="ck-load">Reintentar</button></div>' : !data ? '<div class="hub-panel"><div class="spinner"></div></div>' : (got.length ? grid(got) : '<p class="ck-none">Todavía no tienes ninguno. Elige a alguien de abajo y reta a su copia: vale aunque no esté conectado.</p>') + (left.length ? '<h3 class="ck-h">Te faltan <small>Toca uno para ver cómo conseguirlo</small></h3>' + grid(left, true) : '')) : sets.map((s) => '<h3 class="ck-h">' + s.name + ' <small>' + s.list.filter((c) => c.k).length + ' de ' + s.list.length + '</small></h3>' + grid(s.list)).join(''));
+    sweep(box);
+  }
+  function open(id) {
+    const c = index.get(id); if (!c) return; const me = index.get('me'), nx = C.nextOf(c.k), row = (name, k) => { const a = c.rate[k], b = me.rate[k]; return '<li><span>' + name + '</span><b>' + a + '</b><small class="' + (b >= a ? 'up' : 'down') + '">tú ' + b + '</small></li>'; };
+    Game.showPanel('<div class="panel ck-panel"><div>' + html(c, true, !c.k) + '</div><div class="ck-side"><h2 translate="no">' + esc(c.n) + '</h2>' + (c.tag ? '<p class="ck-tag">' + c.tag + '</p>' : '') + '<ul class="ck-vs">' + row('Tiro', 'shot') + row('Mate', 'dunk') + row('Defensa', 'wall') + row('Media', 'avg') + '</ul><p>' + (c.k ? (c.boss ? '' : (c.k === 1 ? 'Le has ganado 1 vez.' : 'Le has ganado ' + c.k + ' veces.')) + (nx && !c.boss ? ' ' + (nx.n - c.k === 1 ? 'Te falta 1 victoria' : 'Te faltan ' + (nx.n - c.k) + ' victorias') + ' para que sea ' + nx.name + '.' : nx ? c.how : ' Es de los mejores que hay.') : c.person ? (c.dare ? 'Gana a su copia, o a esta persona en línea o en un grupo.' : 'Gánale en línea o en un grupo.') : c.how) + '</p><div class="end-actions">' + (c.dare ? '<button class="btn primary" data-act="ck-dare" data-id="' + esc(c.dare) + '">' + (c.k ? 'Revancha contra su copia' : 'Retar a su copia') + '</button>' : c.page ? '<button class="btn primary" data-act="ck-go" data-page="' + c.page + '">Ir a los jefes</button>' : '') + '<button class="btn" data-act="close-modal">Cerrar</button></div></div></div>');
+    draw(document.querySelector('.ck-panel canvas'), c, !c.k); R.sfx('ui');
+  }
+  // ------------------------------------------------ ganar uno
+  let hide = 0;
+  function won(card) {
+    if (!card) return; const house = String(card.id).startsWith('h:'); if (data) { if (house) data.house[card.id] = card.k; else { data.got = data.got.filter((c) => c.id !== card.id).concat(card); data.left = data.left.filter((c) => c.id !== card.id); } }
+    const c = house ? Object.assign(SETS[0].list().find((q) => q.id === card.id) || {}, { k: card.k }) : wrap(card), f = C.FINISH.findIndex((q) => q.n === card.k); if (!c.n || f < 0) return; // repetir solo se anuncia cuando el cromo mejora
+    if (card.k === 1) { app.shop.coins += C.PRIZE; Game.saveProfile(); if (app.screen === 'menu') Lobby.render(); } const text = f ? 'Tu cromo de ' + c.n + ' ahora es ' + C.FINISH[f].name : '¡Cromo de ' + c.n + '! +' + C.PRIZE + ' 🪙'; if (app.party) return toast(text);
+    let el = $('#ckWon'); if (el) el.remove(); el = document.createElement('div'); el.id = 'ckWon'; el.setAttribute('role', 'status'); el.innerHTML = html(c, true) + '<p>' + (f ? '¡Ahora es ' + C.FINISH[f].name + '!' : '¡Cromo nuevo!') + (f ? '' : '<small>+' + C.PRIZE + ' 🪙</small>') + '</p>'; document.body.appendChild(el); draw(el.querySelector('canvas'), c); if (window.Icons) Icons.sweep(el); R.sfx('level');
+    clearTimeout(hide); hide = setTimeout(() => { el.classList.add('bye'); setTimeout(() => el.remove(), 400); }, 3800); el.addEventListener('click', () => { clearTimeout(hide); el.remove(); });
+  }
+  // La puerta en Amigos: tres cromos en abanico.
+  function door() {
+    const cv = $('#ckDoor'); if (!cv) return; const x = cv.getContext('2d'), list = [wrap({ id: 'me', n: app.name, char: app.char, team: app.team, look: app.customization, custom: app.buildMode === 'custom', build: app.build, st: myStats() })].concat(people(), SETS[0].list().slice(3, 6)).slice(0, 3), order = [list[2], list[1], list[0]]; x.clearRect(0, 0, cv.width, cv.height);
+    order.forEach((c, i) => { if (!c) return; x.save(); x.translate([395, 125, 260][i], 128); x.rotate([0.16, -0.16, 0][i]); const t = Sim.TEAMS[c.team || 0], g = x.createLinearGradient(0, -110, 0, 110); g.addColorStop(0, '#fff'); g.addColorStop(1, t.c1); x.fillStyle = 'rgba(0,0,0,.3)'; x.beginPath(); x.roundRect(-70, -104, 146, 226, 14); x.fill(); x.fillStyle = ['#d98a4a', '#cfd9e8', '#ffd34d'][i]; x.beginPath(); x.roundRect(-74, -110, 148, 226, 14); x.fill(); x.fillStyle = g; x.beginPath(); x.roundRect(-66, -102, 132, 210, 9); x.fill(); x.save(); x.clip(); R.drawFigure(x, 8, 168, 226, 0.32, c.info, 1.2, {}); x.restore(); x.fillStyle = '#10204d'; x.font = 'italic 800 38px "Barlow Condensed",Arial'; x.fillText(c.rate.avg, -60, -66); x.restore(); });
+    if (data) $('#ckDoorText').textContent = data.got.length ? 'Tienes ' + data.got.length + ' de ' + data.of + (data.held ? ' · Tu cromo lo tienen ' + data.held : '') : 'Gana a alguien y quédate con su cromo';
+  }
+  Object.assign(Game.acts, { 'ck-open': (el) => open(el.dataset.id), 'ck-tab': (el) => { tab = el.dataset.tab; render(); }, 'ck-load': load, 'ck-dare': (el) => { Game.hidePanel(); Game.dare(el.dataset.id); }, 'ck-go': (el) => { Game.hidePanel(); Game.setMenuPage(el.dataset.page); } });
+  Game.pages.cards = { render() { render(); load(); } };
+  // Al rato de entrar se manda tu cromo una vez, para que los demás puedan ganarlo aunque nunca abras el álbum.
+  const push = () => { if (app.shop.stats.matches && app.screen === 'menu' && !document.hidden && JSON.stringify(myStats()) !== sent) load(); };
+  setTimeout(push, 15000); Game.onLeave.push(() => setTimeout(push, 4000)); Game.onSign.push(() => { data = null; sent = ''; setTimeout(push, 3000); });
+  Object.assign(Cards, { won, SETS, html, door, load, infoOf, keep, album: () => data });
+
+})();
