@@ -16,7 +16,7 @@
   }
   function next() {
     const n = run.n, h = hard(n); Game.hidePanel();
-    Game.startLocal({ kind: 'survival', sport: run.sport, size: 1, diff: h.diff, opp: rival(n), time: TIME, brisk: n > 1, countdown: n > 1 ? 3 : 0, label: 'Rival ' + n, leaveNote: 'Si sales ahora, tu racha termina aquí.',
+    Game.startLocal({ kind: 'survival', sport: run.sport, size: 1, diff: h.diff, opp: Object.assign(rival(n), run.sport === 'basketball' ? { size: h.size } : {}), time: TIME, brisk: n > 1, countdown: n > 1 ? 3 : 0, label: 'Rival ' + n, leaveNote: 'Si sales ahora, tu racha termina aquí.',
       style: h.style, setup: (g) => SurvivalLevel.apply(g, 1, h), onStep: (L, dt) => SurvivalLevel.tick(L.g, 1, h, dt),
       onEnd: (o) => finish(o, n) });
   }

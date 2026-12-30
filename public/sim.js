@@ -538,6 +538,7 @@
   function restart(g, conceder) {
     placeStart(g);
     g.tip = false;
+    if (g.press && conceder === 0) { g.players[1].x = g.players[0].x + g.press; g.players[1].stealCd = 0.6; } // presión: te espera encima al sacar, pero te deja un momento antes de robar
     giveBall(g, conceder);
     g.phase = 'countdown';
     g.phaseT = 0.5;
@@ -679,7 +680,7 @@
         return;
       }
     }
-    p.stunT = Math.max(p.stunT, 0.3);
+    p.stunT = Math.max(p.stunT, p.wall ? 0.12 * (1 - p.wall) : 0.3); // los altos se recuperan antes de fallar un robo
   }
 
   function startShot(p) {
@@ -922,11 +923,12 @@
     // Los tiros perfectos y las habilidades especiales no se pueden taponar.
     const guaranteedSpecial = !!special;
     const airborne = defenders.some((o) => o.y < FLOOR - 16);
-    for (const o of (guaranteedSpecial || perfectAim ? [] : defenders)) {
+    // Los rivales altos de Supervivencia (`wall`: de 0 a 1) sí llegan a veces al tiro perfecto si están encima.
+    for (const o of (guaranteedSpecial ? [] : perfectAim ? defenders.filter((d) => d.wall && rnd() < d.wall) : defenders)) {
       const bonus = o.stanceT > 0 ? 1.25 : 1;
-      const reach = (sh.sup ? 42 : 62) * (0.9 + 0.1 * o.stats.block) * bonus * (MOD.reach || 1) * (o.size > 1 ? 1.1 : 1);
-      const handY = o.y - PH - 22 * o.stats.block - (o.stanceT > 0 ? 18 : 0);
-      const front = (o.x - p.x) * p.face > -14;
+      const reach = (sh.sup ? 42 : 62) * (0.9 + 0.1 * o.stats.block) * bonus * (MOD.reach || 1) * (o.wall ? 1.1 * o.size : o.size > 1 ? 1.1 : 1);
+      const handY = o.y - PH - 22 * o.stats.block - (o.stanceT > 0 ? 18 : 0) - (o.wall ? PH * (o.size - 1) : 0);
+      const front = (o.x - p.x) * p.face > (o.wall ? -60 : -14); // con esos brazos llegan también desde atrás
       if (o.stunT <= 0 && o.y < FLOOR - 16 && Math.abs(o.x - rx) < reach && front && handY <= ry + tall + 16) {
         p.shoot = null; p.ball = false;
         b.held = -1; b.x = rx; b.y = ry; b.py = ry;
@@ -1619,6 +1621,10 @@
       return;
     }
     ai.aim = null;
+    // Pendiente de tu tiro: `watch` es la probabilidad de saltar en el mismo instante en que tiras.
+    if (P.watch && ai.timer < 0.3 && holder && holder.side !== p.side && holder.shoot && !holder.shoot.rel && ai.eye !== holder.shoot) {
+      ai.eye = holder.shoot; if (p.ground && Math.abs(holder.x - p.x) < 135 && rnd() < P.watch) { ai.timer = 0.1; setInput(p.inp, {}); setInput(p.inp, { u: true, d: true }); return; }
+    }
     ai.timer -= dt;
     if (ai.timer > 0) return;
     ai.timer = P.react * (0.7 + rnd() * 0.6);
@@ -1649,7 +1655,10 @@
       const front = their.cx > holder.x ? 1 : -1;
       go(o.x + front * 55);
       const d = Math.abs(holder.x - p.x);
+      // Picar en el amago: salta y tarda en recuperarse. Es la forma de quitarse de encima a un buen defensor.
+      if (P.bite && holder.fakeT > 0 && ai.fake !== holder) { ai.fake = holder; if (d < 130 && p.ground && rnd() < P.bite) { setInput(p.inp, { u: true }); ai.timer = 0.85; return; } } else if (!(holder.fakeT > 0)) ai.fake = null;
       if (d < 75 && p.stealCd <= 0 && rnd() < P.pS * 0.35) s.x = true;
+      if (P.watch && d > 125 && p.dashCd <= 0 && p.ground && rnd() < P.watch * 0.6) s.dash = holder.x > p.x ? 1 : -1; // no te deja alejarte para tirar
       if (holder.shoot && !holder.shoot.rel && holder.shoot.t < 0.2 && d < 120 && p.ground && rnd() < P.pB) { s.u = true; s.d = true; }
     } else {
       const b = g.ball;

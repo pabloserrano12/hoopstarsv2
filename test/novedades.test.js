@@ -70,3 +70,13 @@ test('Supervivencia: cada rival falla la mitad, siguen mejorando y los especiale
     } assert.ok(total[1] > total[0] * 1.5, name + ' ' + total);
   }
 });
+test('Supervivencia: tirar siempre de tres deja de valer, porque el rival alto tapona hasta el tiro perfecto', () => {
+  const Level = require('../public/survival-level.js'); assert.equal(Level.hard(1).size, 1); assert.ok(Level.hard(2).size >= 1.3); const sum = [0, 0]; let blocks = 0;
+  for (let k = 0; k < 8; k++) {
+    const h = Level.hard(5), g = Sim.createGame({ duration: 45, players: [{ name: 'a' }, { name: 'b', size: h.size }], countdown: 0.1, noCine: true }), foe = Sim.newAI(h.diff, h.style), me = Sim.newAI(3, { acc: 1 }), p = g.players[0]; Level.apply(g, 1, h);
+    for (let i = 0; i < 60 * 200 && g.phase !== 'over'; i++) {
+      if (p.ball && !p.special) Sim.setInput(p.inp, { u: p.shoot ? (p.shoot.aim || 0) < 0.655 : !p.inp.u }); else Sim.aiStep(g, 0, me, 1 / 60);
+      Sim.aiStep(g, 1, foe, 1 / 60); Sim.step(g, 1 / 60); blocks += g.ev.filter((e) => e.e === 'block' && e.p === 1).length; g.ev = [];
+    } g.scores.forEach((n, i) => { sum[i] += n; });
+  } assert.ok(blocks > 20, 'tapones ' + blocks); assert.ok(sum[1] > sum[0] * 2, String(sum));
+});
