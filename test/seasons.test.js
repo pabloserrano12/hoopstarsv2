@@ -19,10 +19,31 @@ test('las temporadas van seguidas, sin huecos y sin repetir premios', () => {
 
 test('cien niveles: quien pasó del 30 recupera de golpe lo que ya había ganado', () => {
   assert.equal(Pass.LEVELS, 100);
-  for (const s of Pass.SEASONS) { assert.equal(s.track.length, 100); assert.equal(s.track[99], 'ball:hundred' + ['one', 'two', 'three', 'four', 'five', 'six'][s.n - 1]); assert.equal(s.track.slice(30).filter((r) => typeof r === 'string').length, 5); assert.ok(s.track.every((r) => typeof r === 'string' ? Pass.BY_KEY[r] : r.coins > 0)); }
-  const p = Pass.normalize({ season: 's1', xp: 19635, claimed: Array.from({ length: 30 }, (_, i) => i + 1) });
-  assert.equal(Pass.level(p), 49); assert.deepEqual(Pass.claimable(p), Array.from({ length: 19 }, (_, i) => i + 31)); assert.equal(Pass.claimLevel(p, 40).item.key, 'title:icebreaker'); assert.equal(Pass.claimLevel(p, 50), null);
-  p.xp = 9e6; assert.equal(Pass.level(p), 100); for (const n of Pass.claimable(p)) Pass.claimLevel(p, n); assert.equal(Pass.normalize(JSON.parse(JSON.stringify(p))).claimed.length, 100); assert.ok(p.owned.includes('ball:hundredone'));
+  const SLOTS = new Set();
+  for (const s of Pass.SEASONS) {
+    const top = s.track.slice(30), own = top.filter((r) => typeof r === 'string'); assert.equal(s.track.length, 100); assert.match(s.track[99], /^ball:hundred/); assert.equal(own.length, 35); own.forEach((k) => { assert.ok(Pass.BY_KEY[k], k); SLOTS.add(k.split(':')[0]); });
+    assert.ok(new Set(own.map((k) => k.split(':')[0])).size >= 18, 'variados'); assert.ok(top.filter((r) => r.coins).length <= 12, 'pocas monedas'); assert.ok(top.every((r) => typeof r === 'string' || r.coins || r.box || r.boost));
+    for (let i = 1; i < 70; i++) { const a = top[i - 1], b = top[i]; assert.notEqual(typeof a, typeof b); }
+  }
+  const p = Pass.normalize({ layout: 2, season: 's1', xp: 19635, claimed: Array.from({ length: 30 }, (_, i) => i + 1) });
+  assert.equal(Pass.level(p), 49); assert.deepEqual(Pass.claimable(p), Array.from({ length: 19 }, (_, i) => i + 31)); assert.equal(Pass.claimLevel(p, 40).item.key, 'uniforms:epicwinter'); assert.equal(Pass.claimLevel(p, 50), null);
+  p.xp = 9e6; assert.equal(Pass.level(p), 100); for (const n of Pass.claimable(p)) Pass.claimLevel(p, n); assert.deepEqual(Pass.normalize(JSON.parse(JSON.stringify(p))), p); assert.ok(p.owned.includes('ball:hundredone') && p.boost > 40);
+});
+
+test('quien ya había recogido los primeros premios del 31 en adelante los devuelve y tiene los nuevos sin recoger, una sola vez', () => {
+  const old = { season: 's1', xp: 19635, claimed: Array.from({ length: 49 }, (_, i) => i + 1), owned: ['title:icebreaker', 'ball:gold', 'title:sniper'] }, p = Pass.normalize(old);
+  assert.equal(p.back, 4950); assert.equal(p.xp, 19635); assert.deepEqual(Pass.claimable(p), Array.from({ length: 19 }, (_, i) => i + 31)); assert.ok(!p.owned.includes('title:icebreaker')); assert.ok(p.owned.includes('ball:gold') && p.owned.includes('title:sniper')); assert.equal(p.claimed.length, 30);
+  delete p.back; for (const n of Pass.claimable(p)) Pass.claimLevel(p, n); const q = Pass.normalize(JSON.parse(JSON.stringify(p))); assert.deepEqual(q, p); assert.ok(q.owned.includes('uniforms:epicwinter'));
+  assert.ok(!Pass.normalize({ season: 's1', xp: 800, claimed: [1, 2] }).back);
+});
+
+test('XP doble y cofres', () => {
+  const p = Pass.normalize({ layout: 2, boost: 2, firstWin: '2027-01-05' }), m = { win: true, stats: { baskets: 2 } }, xs = [0, 1, 2].map(() => Pass.applyMatch(p, m, '2027-01-05'));
+  assert.deepEqual(xs.map((x) => x.boosted), [true, true, false]); assert.equal(xs[1].xp, xs[2].xp * 2); assert.equal(p.boost, 0);
+  const c = { shop: { coins: 0, owned: [], stats: {}, unlockAll: false, wish: '' }, pass: { owned: [] }, progress: {} }; let n = 0, r;
+  for (const size of [1, 2]) { while ((r = Shop.openBox(c, size)).item) { n++; assert.ok(!r.item.only && r.item.price >= 100); assert.ok(n < 400); } assert.ok(r.coins >= 600 * size); }
+  assert.ok(n > 120); assert.equal(new Set(c.shop.owned).size, n);
+  for (let i = 0; i < 300; i++) for (const [k, id] of Object.entries(Shop.botCar('bot' + i))) assert.ok(!id || !Shop.find(k, id).only, 'los bots no enseñan premios del pase');
 });
 
 test('cada temporada entra el día que toca', () => {

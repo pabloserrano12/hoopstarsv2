@@ -173,7 +173,7 @@
       app.shop = normalizeShop(p.shop);
       app.saved = Sim.normalizeSavedPlayers(p.saved);
       app.slot = validSlot(p.slot);
-      app.pass = Pass.normalize(p.pass); dropUnowned();
+      app.pass = Pass.normalize(p.pass); giveBack(); dropUnowned();
       app.progress = Goals.normalize(p.progress, app.shop.stats);
       if (app.buildMode === 'custom' && !isOwned('builds', 'my-build')) app.buildMode = 'preset';
     } catch (e) { /* ignore */ }
@@ -227,11 +227,11 @@
     app.shop = normalizeShop(profile.shop);
     // Cuentas antiguas sin ranuras: se conservan las de este dispositivo.
     if (profile.saved) { app.saved = Sim.normalizeSavedPlayers(profile.saved); app.slot = validSlot(profile.slot); }
-    if (profile.pass) app.pass = Pass.normalize(profile.pass);
+    if (profile.pass) { app.pass = Pass.normalize(profile.pass); giveBack(); }
     app.progress = Goals.normalize(profile.progress, app.shop.stats);
     dropUnowned();
     if (app.buildMode === 'custom' && !isOwned('builds', 'my-build')) app.buildMode = 'preset';
-    app.customization = Sim.normalizeCustomization(profile.customization);
+    app.customization = Sim.normalizeCustomization(profile.customization); dropUnowned();
     R.setMuted(app.muted);
     try { localStorage.setItem('hoopstars.profile', JSON.stringify(accountProfileData())); } catch (e) { /* ignore */ }
   }
@@ -623,6 +623,11 @@
   document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-pvsport]'); if (!b) return; pv.football = b.dataset.pvsport === 'football'; $$('[data-pvsport]').forEach((x) => x.classList.toggle('on', x === b)); });
   // ======================================================================= HOOP PASS
   const today = () => Pass.dayKey(new Date());
+  // Los premios del 31 al 100 cambiaron: se descuentan las monedas de los antiguos y se avisa de que hay que recoger los nuevos.
+  function giveBack() {
+    const n = app.pass.back; if (!n) return; delete app.pass.back; app.shop.coins = Math.max(0, app.shop.coins - n);
+    setTimeout(() => toast('🎁 Los premios del Hoop Pass desde el nivel 31 son nuevos y mejores. ¡Recógelos!'), 1500);
+  }
   function dropUnowned() {
     for (const key of Sim.PASS_KEYS) if (app.customization[key] && !isOwned(key, app.customization[key])) app.customization[key] = '';
     if (CHARS[app.char].form && !isOwned('characters', 'char-' + app.char)) app.char = 0;

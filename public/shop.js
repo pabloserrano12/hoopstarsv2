@@ -104,14 +104,14 @@
     for (const x of base) add(cat, { id: x.id, name: x.name, price: cat === 'skin' ? 0 : x.price, accent: x.accent, desc: x.desc || '', value: x.value, callKind: x.callKind, callIndex: x.callIndex, need: cat === 'builds' ? ['wins', 60, 'Gana 60 partidos'] : null, both: cat === 'builds' });
     if (cat === 'title') for (const x of TITLES) add(cat, Object.assign({ accent: '#ffd34d' }, x));
     for (const x of NEW[cat] || []) add(cat, { id: x[0], name: x[1], price: x[2], accent: x[3], need: null });
-    if (PASS_CATS.includes(cat)) for (const x of Pass.ITEMS) if (x.slot === cat && !BY_KEY[x.key]) add(cat, { id: x.id, name: x.name, price: 0, accent: '#ff9d2e', only: GONE.includes(x.key) ? 'Ya no se consigue' : Pass.seasonOf(x.key) ? 'Hoop Pass' : Pass.CHEST.includes(x.key) ? 'Cofre del día 7' : 'Premio especial', need: null });
+    if (PASS_CATS.includes(cat)) for (const x of Pass.ITEMS) if (x.slot === cat && !BY_KEY[x.key]) add(cat, { id: x.id, name: x.name, price: 0, accent: x.accent || '#ff9d2e', only: GONE.includes(x.key) ? 'Ya no se consigue' : Pass.seasonOf(x.key) ? 'Hoop Pass' : Pass.CHEST.includes(x.key) ? 'Cofre del día 7' : 'Premio especial', need: null });
   }
   const find = (cat, id) => BY_KEY[cat + ':' + id] || null;
   const items = (cat) => LISTS[cat] || [];
   // Lo que necesita el motor 3D para pintar un coche, y coches inventados para los bots (siempre el mismo para el mismo nombre).
   const tint = (cat, id, or) => (BY_KEY[cat + ':' + id] || BY_KEY[cat + ':' + or] || { accent: '' }).accent;
   function carLook(c) { c = c || {}; const ok = (cat, or) => (BY_KEY[cat + ':' + c[cat]] ? c[cat] : or); return { body: ok('carBody', 'gt'), paint: tint('carPaint', c.carPaint, 'red'), paint2: tint('carTrim', c.carTrim, 'white'), finish: ok('carFinish', 'gloss'), rims: ok('carWheels', 'five'), rimColor: tint('carRim', c.carRim, 'silver'), decal: ok('carDecal', 'none'), wing: ok('carWing', 'none'), glow: c.carGlow ? tint('carGlow', c.carGlow, '') : '' }; }
-  function botCar(name) { let h = 7; for (const ch of String(name)) h = Math.imul(h, 31) + ch.charCodeAt(0) | 0; const out = {}; Object.keys(CATS).filter((k) => k.startsWith('car')).forEach((k) => { h = Math.imul(h ^ (h >>> 13), 1274126177) + 77 | 0; const l = LISTS[k], i = (h >>> 5) % (l.length + (CATS[k].off ? 2 : 0)); out[k] = l[i] ? l[i].id : ''; }); return out; }
+  function botCar(name) { let h = 7; for (const ch of String(name)) h = Math.imul(h, 31) + ch.charCodeAt(0) | 0; const out = {}; Object.keys(CATS).filter((k) => k.startsWith('car')).forEach((k) => { h = Math.imul(h ^ (h >>> 13), 1274126177) + 77 | 0; const l = LISTS[k].filter((x) => !x.only), i = (h >>> 5) % (l.length + (CATS[k].off ? 2 : 0)); out[k] = l[i] ? l[i].id : ''; }); return out; }
   const titleName = (id) => (BY_KEY['title:' + id] || {}).name || '';
 
   // c = { shop, pass, progress }: el jugador.
@@ -168,8 +168,16 @@
     c.shop.coins -= x.price; for (const it of x.miss) { c.shop.owned.push(it.key); if (c.shop.wish === it.key) c.shop.wish = ''; }
     return '';
   }
+  // Cofres del Hoop Pass: algo de la tienda que no tengas (1: hasta 700 monedas; 2: de 500 en adelante). Si ya lo tienes todo, monedas.
+  const NOBOX = ['calls', 'builds', 'characters', 'specials', 'skin'];
+  function openBox(c, size, rnd) {
+    rnd = rnd || Math.random;
+    const list = Object.values(BY_KEY).filter((it) => sellable(it) && !it.need && !NOBOX.includes(it.cat) && !has(c, it) && (size > 1 ? it.price >= 500 && it.price <= 2000 : it.price >= 100 && it.price <= 700));
+    if (list.length) { const it = list[Math.floor(rnd() * list.length)]; c.shop.owned.push(it.key); if (c.shop.wish === it.key) c.shop.wish = ''; return { item: it }; }
+    const n = [600, 800, 1000, 2500][Math.floor(rnd() * 4)] * size; c.shop.coins += n; return { coins: n };
+  }
   // Títulos que se han ganado jugando: sirve para avisar de los nuevos después de un partido.
   const earned = (c) => LISTS.title.filter((it) => it.need && met(c, it)).map((it) => it.id);
   const progress = (c, cat) => { const l = items(cat).filter((it) => !it.only || has(c, it)); return [l.filter((it) => has(c, it)).length, l.length]; };
-  return { carLook, botCar, CATS, SECTIONS, FORMS, BUNDLES, BY_KEY, OFF, items, find, titleName, count, met, has, sellable, deals, price, buy, bundle, buyBundle, earned, bought, progress };
+  return { carLook, botCar, CATS, SECTIONS, FORMS, BUNDLES, BY_KEY, OFF, items, find, titleName, count, met, has, sellable, deals, price, buy, bundle, buyBundle, openBox, earned, bought, progress };
 });
