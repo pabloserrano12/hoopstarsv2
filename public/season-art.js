@@ -173,6 +173,13 @@
   });
 
   // ------------------------------------------------ se añaden a los que ya había
+  // El balón del nivel 100: dos colores de la temporada, borde de oro y su número.
+  [['#2a62c9', '#bdf3ff'], ['#3a1160', PK], ['#1d6b3c', '#ffc83d'], ['#07477e', '#7ff0e0'], ['#1d2460', '#ff9bdf'], ['#371a5c', '#ff9f3d']].forEach(([a, b], i) => {
+    BALLS['hundred' + ['one', 'two', 'three', 'four', 'five', 'six'][i]] = (x, r, t) => {
+      dot(x, 0, 0, r * 1.3, 'rgba(255,211,77,' + (0.2 + 0.1 * Math.sin(t * 3)) + ')'); dot(x, 0, 0, r, a); seams(x, r, b, r * 0.12); arc(x, 0, 0, r * 0.92, 0, TAU, '#ffd34d', r * 0.16); dot(x, 0, 0, r * 0.6, '#ffd34d'); dot(x, 0, 0, r * 0.52, a);
+      x.fillStyle = '#fff'; x.font = '900 ' + r * 0.56 + 'px Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('100', 0, r * 0.03);
+    };
+  });
   const old = { ball: C.ball, trail: C.trail, hat: C.hat, pet: C.pet, court: C.court };
   C.ball = (x, id, r, t) => { const f = BALLS[id]; if (!f) return old.ball(x, id, r, t); x.save(); const flat = f(x, r, t); x.restore(); if (!flat) { const g = x.createRadialGradient(-r * 0.4, -r * 0.45, r * 0.1, 0, 0, r); g.addColorStop(0, 'rgba(255,255,255,.5)'); g.addColorStop(0.5, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(0,0,30,.38)'); dot(x, 0, 0, r, g); } x.strokeStyle = 'rgba(0,0,0,.5)'; x.lineWidth = 1; x.beginPath(); x.arc(0, 0, r, 0, TAU); x.stroke(); return true; };
   C.trail = (x, id, pts, k) => { const f = TRAILS[id]; if (!f) return old.trail(x, id, pts, k); x.save(); f(x, pts, k); x.restore(); };
@@ -181,9 +188,17 @@
   C.court = (x, id, t, W, y0, y1) => { const f = COURTS[id]; if (!f) return old.court(x, id, t, W, y0, y1); x.save(); x.beginPath(); x.rect(0, y0, W, y1 - y0); x.clip(); f(x, t, W, y0, y1); x.restore(); };
   Object.assign(G.CEL_MOVE, MOVES); Object.assign(G.CEL_DRAW, DRAWS);
   Object.assign(G.FRAMES, { laser: [CY, PK], temple: ['#ffe27a', '#6b7a4a'], coral: ['#ffd9c9', '#ff6a5c'], orbit: ['#e8edff', '#6a7bd8'], web: ['#efe8ff', '#5b3a8f'] });
+  Object.assign(G.FRAMES, { summit: ['#ffffff', '#4f8fe0'], avenue: ['#ffe14d', '#ff3dce'], vines: ['#d6ff8a', '#1f7a3f'], waves: ['#e6fcff', '#1390c8'], stars: ['#fff3b0', '#3b3f9e'], bones: ['#ffffff', '#6a5a86'] });
+  Object.assign(G.STOPS, { aurora: ['#7ef3c8', '#8fd0ff', '#c9a6ff'], arcade: ['#ffe14d', PK, CY], sunset: ['#ffe27a', '#ff9d3a', '#ff6a8a'], lagoon: ['#7ff0c0', '#36c9ff', '#b9c8ff'], supernova: ['#ffffff', '#ffe14d', '#ff7a5c'], pumpkin: ['#ffd34d', '#ff8a1a', '#b48bff'] });
   Object.assign(G.STOPS, { neon: [CY, '#ffffff', PK], jungle: ['#d6ff8a', '#4bdc6b', '#ffe14d'], ocean: ['#d8fbff', '#36c9ff', '#7ff0c0'], nebula: ['#ff9bdf', '#a98bff', '#7ef3ff'], spectral: ['#8dff7a', '#ffffff', '#c9a6ff'] });
   // Remates de los marcos nuevos. (e, m) = centro del lado; d = −1 izquierda, 1 derecha.
   Object.assign(G.CORNERS, {
+    summit: (x, e, m, d, h, k) => { for (const [a, q, c] of [[5, 0.75, '#4f8fe0'], [10, 0.5, '#8fbdf2']]) { x.fillStyle = c; x.beginPath(); x.moveTo(e + d * (a - 6) * k, m + h / 2); x.lineTo(e + d * a * k, m - h * q); x.lineTo(e + d * (a + 6) * k, m + h / 2); x.fill(); } dot(x, e + d * 5 * k, m - h * 0.66, 2 * k, '#fff'); },
+    avenue: (x, e, m, d, h, k) => { for (const [i, c] of [[-1, '#ff4b5f'], [0, '#ffe14d'], [1, '#4be07a']]) { dot(x, e + d * 5 * k, m + i * 6 * k, 3.4 * k, '#0d0a24'); dot(x, e + d * 5 * k, m + i * 6 * k, 2.3 * k, c); } },
+    vines: (x, e, m, d, h, k) => { line(x, [[e + d * 2 * k, m - h * 0.7], [e + d * 5 * k, m], [e + d * 2 * k, m + h * 0.8]], '#1f7a3f', 2.4 * k); for (const v of [-0.5, 0, 0.5]) dot(x, e + d * (v ? 6 : 9) * k, m + v * h, 2.8 * k, v ? '#4bdc6b' : '#ffc83d'); },
+    waves: (x, e, m, d, h, k) => { for (const [q, c] of [[0, '#1390c8'], [5, '#7ff0e0']]) arc(x, e + d * (3 + q) * k, m, 5.5 * k, d < 0 ? Math.PI * 0.5 : -Math.PI * 0.5, d < 0 ? Math.PI * 1.5 : Math.PI * 0.5, c, 2.4 * k); },
+    stars: (x, e, m, d, h, k) => { for (const [a, b, r] of [[5, -5, 4.4], [10, 4, 3], [3, 8, 2.2]]) { x.fillStyle = '#ffe14d'; x.beginPath(); for (let i = 0; i < 8; i++) { const q = i * Math.PI / 4, z = (i % 2 ? 0.35 : 1) * r * k; x.lineTo(e + d * a * k + Math.cos(q) * z, m + b * k + Math.sin(q) * z); } x.fill(); } },
+    bones: (x, e, m, d, h, k) => { line(x, [[e + d * 5 * k, m - h * 0.4], [e + d * 5 * k, m + h * 0.4]], '#fff', 3 * k); for (const v of [-0.5, 0.5]) for (const o of [-2.2, 2.2]) dot(x, e + (d * 5 + o) * k, m + v * h, 2.5 * k, '#fff'); },
     laser: (x, e, m, d, h, k) => { line(x, [[e + d * 4 * k, m - h * 0.7], [e + d * 9 * k, m], [e + d * 4 * k, m + h * 0.7]], CY, 2.4 * k); line(x, [[e + d * 9 * k, m - h * 0.5], [e + d * 13 * k, m], [e + d * 9 * k, m + h * 0.5]], PK, 1.8 * k); },
     temple: (x, e, m, d, h, k) => { for (let i = 0; i < 3; i++) box(x, d < 0 ? e - (9 - i * 3) * k : e, m - h / 2 - 2 * k + i * h / 3.2, (9 - i * 3) * k, h / 3.2, i % 2 ? '#8a9a62' : '#6b7a4a'); dot(x, e + d * 3 * k, m - h * 0.2, 1.8 * k, '#4be0c0'); },
     orbit: (x, e, m, d, h, k) => { x.strokeStyle = '#b9c4ff'; x.lineWidth = 1.4 * k; x.beginPath(); x.ellipse(e, m, 10 * k, 4 * k, d * 0.5, 0, TAU); x.stroke(); dot(x, e, m, 4.6 * k, d < 0 ? '#ff7a4d' : '#36a2ff'); dot(x, e + d * 8 * k, m + 4 * k, 1.8 * k, '#fff'); },

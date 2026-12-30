@@ -4,7 +4,7 @@
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.Pass = factory();
 })(this, function () {
-  // Las temporadas entran solas el día que toca. Para añadir otra: una entrada más aquí, con sus 30 premios,
+  // Las temporadas entran solas el día que toca. Para añadir otra: una entrada más aquí, con sus 30 premios y los cinco de los niveles altos (LONG),
   // sus dibujos en season-art.js y su mundo en worlds.js. No puede haber huecos entre fechas.
   // Cada una estrena un personaje (`hero`, su número en Sim.CHARS) en el nivel 10. Lo que viene es secreto:
   // al jugador solo se le enseñan las pistas (`hints`), de menos a más según se acerca el día.
@@ -16,7 +16,7 @@
     { id: 's5', n: 5, world: 'space', name: 'Última órbita', start: '2027-08-01', end: '2027-09-30', text: 'Aquí arriba nadie oye el pitido final', zones: ['El hangar', 'En órbita', 'El planeta rojo'], hero: 12, hints: ['Cinco, cuatro, tres…', 'Ha venido de muy lejos solo para jugar.'] },
     { id: 's6', n: 6, world: 'haunted', name: 'Mansión encantada', start: '2027-10-01', end: '2027-11-30', text: 'Entra si te atreves. Salir es otra cosa', zones: ['El cementerio', 'La mansión', 'La torre'], hero: 13, hints: ['No abras esa puerta…', 'Perdió la cabeza y se puso otra.'] },
   ];
-  const LEVELS = 30, LEVEL_XP = 400;
+  const LEVELS = 100, LEVEL_XP = 400;
   const SLOTS = { ball: 'Balones', trail: 'Estelas', celebration: 'Celebraciones', pet: 'Mascotas', hat: 'Accesorios', title: 'Títulos', frame: 'Marcos', characters: 'Personajes', ink: 'Colores del nombre', court: 'Pistas' };
   const item = (slot, id, name) => ({ slot, id, name, key: slot + ':' + id });
   const ITEMS = [
@@ -74,6 +74,13 @@
     item('title', 'nightmarelord', 'Señor del miedo'), item('title', 'legendsix', 'Leyenda T6'), item('frame', 'web', 'Marco de telaraña'), item('ink', 'spectral', 'Espectral'), item('court', 'fullmoon', 'Pista de medianoche'),
     // El personaje de cada temporada.
     item('characters', 'char-8', 'Yeti'), item('characters', 'char-9', 'Voltio'), item('characters', 'char-10', 'Balam'), item('characters', 'char-11', 'Colmillo'), item('characters', 'char-12', 'Zyx'), item('characters', 'char-13', 'Calabazo'),
+    // Niveles altos (40, 50, 60, 75 y 100) de cada temporada.
+    item('title', 'icebreaker', 'Rompehielos'), item('ink', 'aurora', 'Aurora'), item('frame', 'summit', 'Marco de la cima'), item('title', 'northbeast', 'Bestia del norte'), item('ball', 'hundredone', 'Balón del 100: Invierno'),
+    item('title', 'sleepless', 'Sin dormir'), item('ink', 'arcade', 'Luces de arcade'), item('frame', 'avenue', 'Marco de la avenida'), item('title', 'highvoltage', 'Alto voltaje'), item('ball', 'hundredtwo', 'Balón del 100: Neón'),
+    item('title', 'wildsoul', 'Alma salvaje'), item('ink', 'sunset', 'Atardecer'), item('frame', 'vines', 'Marco de lianas'), item('title', 'templeguard', 'Guardián del templo'), item('ball', 'hundredthree', 'Balón del 100: Selva'),
+    item('title', 'upstream', 'Contra corriente'), item('ink', 'lagoon', 'Laguna'), item('frame', 'waves', 'Marco de olas'), item('title', 'seamonster', 'Monstruo marino'), item('ball', 'hundredfour', 'Balón del 100: Mar'),
+    item('title', 'weightless', 'Sin gravedad'), item('ink', 'supernova', 'Supernova'), item('frame', 'stars', 'Marco de estrellas'), item('title', 'outoforbit', 'Fuera de órbita'), item('ball', 'hundredfive', 'Balón del 100: Espacio'),
+    item('title', 'fearless', 'Sin miedo'), item('ink', 'pumpkin', 'Calabaza'), item('frame', 'bones', 'Marco de huesos'), item('title', 'walkingfear', 'Pesadilla andante'), item('ball', 'hundredsix', 'Balón del 100: Terror'),
   ];
   const BY_KEY = Object.fromEntries(ITEMS.map((i) => [i.key, i]));
   const CHEST = ['ball:eight', 'hat:antlers', 'title:early', 'trail:hearts', 'pet:snowman'];
@@ -91,6 +98,12 @@
   SEASONS[3].track = path(11, ['beach', 'shell', 'puffer', 'pearl'], ['splash', 'starfish', 'fishes'], ['surf', 'geyser'], ['crab', 'turtle', 'shark'], ['snorkel', 'sharkcap', 'neptune'], ['sealord', 'legendfour', 'ocean', 'coral', 'abyss']);
   SEASONS[4].track = path(12, ['meteor', 'goo', 'satellite', 'blackhole'], ['thruster', 'stardust', 'wormhole'], ['zerog', 'abduct'], ['rover', 'stardog', 'martian'], ['antennae', 'helmet', 'orbit'], ['stargazer', 'legendfive', 'nebula', 'orbit', 'station']);
   SEASONS[5].track = path(13, ['web', 'potion', 'skull', 'crystal'], ['candy', 'bats', 'souls'], ['coffin', 'broom'], ['bat', 'blackcat', 'mummy'], ['bolts', 'witch', 'candles'], ['nightmarelord', 'legendsix', 'spectral', 'web', 'fullmoon']);
+  // Del 31 al 100: monedas (más cuanto más arriba) y cinco objetos exclusivos.
+  const LONG = [['icebreaker', 'aurora', 'summit', 'northbeast'], ['sleepless', 'arcade', 'avenue', 'highvoltage'], ['wildsoul', 'sunset', 'vines', 'templeguard'], ['upstream', 'lagoon', 'waves', 'seamonster'], ['weightless', 'supernova', 'stars', 'outoforbit'], ['fearless', 'pumpkin', 'bones', 'walkingfear']];
+  SEASONS.forEach((s, i) => {
+    const [t, ink, frame, t2] = LONG[i], top = { 40: 'title:' + t, 50: 'ink:' + ink, 60: 'frame:' + frame, 75: 'title:' + t2, 100: 'ball:hundred' + ['one', 'two', 'three', 'four', 'five', 'six'][i] };
+    for (let n = 31; n <= LEVELS; n++) s.track.push(top[n] || coins(n % 10 ? 100 + Math.floor(n / 10) * 50 : 1000));
+  });
   const BY_ID = Object.fromEntries(SEASONS.map((s) => [s.id, s]));
   // Temporada en la que sale cada objeto (los de jefes, logros y cofre no tienen).
   const seasonOf = (key) => SEASONS.find((s) => s.track.includes(key)) || null;

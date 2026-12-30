@@ -17,6 +17,14 @@ test('las temporadas van seguidas, sin huecos y sin repetir premios', () => {
   assert.equal(Pass.ITEMS.length, new Set(Pass.ITEMS.map((x) => x.key)).size);
 });
 
+test('cien niveles: quien pasó del 30 recupera de golpe lo que ya había ganado', () => {
+  assert.equal(Pass.LEVELS, 100);
+  for (const s of Pass.SEASONS) { assert.equal(s.track.length, 100); assert.equal(s.track[99], 'ball:hundred' + ['one', 'two', 'three', 'four', 'five', 'six'][s.n - 1]); assert.equal(s.track.slice(30).filter((r) => typeof r === 'string').length, 5); assert.ok(s.track.every((r) => typeof r === 'string' ? Pass.BY_KEY[r] : r.coins > 0)); }
+  const p = Pass.normalize({ season: 's1', xp: 19635, claimed: Array.from({ length: 30 }, (_, i) => i + 1) });
+  assert.equal(Pass.level(p), 49); assert.deepEqual(Pass.claimable(p), Array.from({ length: 19 }, (_, i) => i + 31)); assert.equal(Pass.claimLevel(p, 40).item.key, 'title:icebreaker'); assert.equal(Pass.claimLevel(p, 50), null);
+  p.xp = 9e6; assert.equal(Pass.level(p), 100); for (const n of Pass.claimable(p)) Pass.claimLevel(p, n); assert.equal(Pass.normalize(JSON.parse(JSON.stringify(p))).claimed.length, 100); assert.ok(p.owned.includes('ball:hundredone'));
+});
+
 test('cada temporada entra el día que toca', () => {
   const id = (d) => Pass.seasonAt(d).id;
   assert.equal(id('2020-01-01'), 's1'); assert.equal(id('2027-01-31'), 's1'); assert.equal(id('2027-02-01'), 's2');
