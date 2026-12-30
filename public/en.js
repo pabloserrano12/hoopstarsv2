@@ -3789,7 +3789,7 @@
   'En el aire: pirueta hacia ese lado. Golpea mucho más fuerte': 'In the air: flip that way. Hits much harder',
   'Turbo: empuja hacia donde mira el morro. Se recarga al rodar': 'Boost: pushes where the nose points. Refills while driving',
   'Controles de Turbogol': 'Turbogol controls',
-  'Para volar: salta, apunta hacia arriba y mantén el turbo. Con el tiempo a cero se sigue jugando hasta que el balón toque el suelo; si hay empate, gol de oro.': 'To fly: jump, point up and hold the boost. When time runs out, play goes on until the ball touches the floor; if it\'s a tie, golden goal.',
+  'Para volar: salta, balancea el coche hasta que el morro mire hacia arriba y mantén el turbo. Con el tiempo a cero se sigue jugando hasta que el balón toque el suelo; si hay empate, gol de oro.': 'To fly: jump, tilt the car until its nose points up and hold the boost. When time runs out, play goes on until the ball touches the floor; if it\'s a tie, golden goal.',
   'TURBO': 'BOOST',
   'Mover y girar': 'Drive and turn',
   'Turbo': 'Boost',
@@ -3929,4 +3929,8 @@
   'Probar Turbogol': 'Try Turbogol',
   'A TODO GAS': 'FULL THROTTLE',
   'VUELA · CHUTA': 'FLY · SHOOT',
+  'Conducir. Mantén la flecha para subir por las paredes y el techo': 'Drive. Hold the arrow to climb the walls and the ceiling',
+  'En el aire: balancear el coche hacia delante o hacia atrás': 'In the air: tilt the car forwards or backwards',
+  'Mover y balancear': 'Move and tilt',
+  'Superpoder o turbo': 'Superpower or boost',
 });

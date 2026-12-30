@@ -7,7 +7,7 @@
     basketball: { 0: 'u', 1: 'd', 2: 'x', 3: 'z', 4: 'run', 5: 'run', 6: 'pass', 7: 'run', 8: 'clip', 12: 'u', 13: 'd' },
     football: { 0: 'pass', 1: 'c', 2: 'x', 3: 'z', 7: 'c', 8: 'clip', 12: 'u', 13: 'd' },
     volley: { 0: 'u', 1: 'x', 2: 'c', 3: 'z', 5: 'run', 7: 'c', 8: 'clip', 12: 'u' },
-    turbo: { 0: 'c', 1: 'x', 2: 'x', 3: 'c', 5: 'x', 7: 'x', 8: 'clip', 12: 'u', 13: 'd' },
+    turbo: { 0: 'c', 1: 'x', 2: 'x', 3: 'c', 5: 'x', 7: 'x', 8: 'clip', 12: 'u' },
     race: { 0: 'gas', 7: 'gas', 1: 'brake', 6: 'brake', 2: 'drift', 5: 'drift', 3: 'nitro', 4: 'back', 8: 'cam', 11: 'reset' },
   };
   const pads = () => (navigator.getGamepads ? [...navigator.getGamepads()].filter((g) => g && g.connected && g.buttons.length > 9) : []), down = [new Map(), new Map()], was = [{}, {}];
@@ -41,7 +41,7 @@
     const l = now.x < -DEAD || now.b[14], r = now.x > DEAD || now.b[15];
     if (playing()) {
       const m = MAP[sport()] || MAP.basketball, race = app.screen === 'race', ph = app.mode === 'local' && app.local ? app.local.g.phase : app.snap && app.snap.ph; if (hit(0) && (race || ph === 'countdown' || ph === 'over')) { fire('keydown', 'Space'); fire('keyup', 'Space'); }
-      hold(i, 'l', race ? 'left' : 'l', l); hold(i, 'r', race ? 'right' : 'r', r); if (sport() === 'football' || sport() === 'turbo') { hold(i, 'su', 'u', now.y < -DEAD); hold(i, 'sd', 'd', now.y > DEAD); if (!two() && sport() === 'football') { hold(i, 'ku', 'w', now.ry < -DEAD); hold(i, 'kd', 's', now.ry > DEAD); } }
+      hold(i, 'l', race ? 'left' : 'l', l); hold(i, 'r', race ? 'right' : 'r', r); if (sport() === 'football') { hold(i, 'su', 'u', now.y < -DEAD); hold(i, 'sd', 'd', now.y > DEAD); if (!two()) { hold(i, 'ku', 'w', now.ry < -DEAD); hold(i, 'kd', 's', now.ry > DEAD); } }
       for (const n in m) { if (m[n] !== 'run') { hold(i, 'b' + n, m[n], now.b[n]); continue; } if (hit(+n)) { const me = app.local && app.mode === 'local' ? app.local.g.players[two() && setOf(i) === 'p2' ? 1 : 0] : app.disp && app.disp.p[app.you], a = l ? 'l' : r ? 'r' : me && me.f < 0 ? 'l' : 'r', c = codeOf(i, a); if (c) { for (let q = 0; q < 2; q++) { fire('keyup', c); fire('keydown', c); } if (!down[i].has(a)) fire('keyup', c); } } }
       return;
     }

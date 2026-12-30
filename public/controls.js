@@ -10,7 +10,7 @@
   const SETS = {
     ball: {
       l: ['Izquierda', ['ArrowLeft', 'KeyA']], r: ['Derecha', ['ArrowRight', 'KeyD']], u: ['Saltar o tirar', ['ArrowUp']], d: ['Amagar o defender', ['ArrowDown']],
-      x: ['Robar, cambio de mano o colocar', ['KeyX']], z: ['Superpoder', ['KeyZ', 'KeyK']], c: ['Alley-oop, chutar o rematar', ['KeyC']], pass: ['Pasar', ['KeyV']],
+      x: ['Robar, cambio de mano o colocar', ['KeyX']], z: ['Superpoder o turbo', ['KeyZ', 'KeyK']], c: ['Alley-oop, chutar o rematar', ['KeyC']], pass: ['Pasar', ['KeyV']],
       w: ['Portero arriba', ['KeyW']], s: ['Portero abajo', ['KeyS']], clip: ['Guardar un clip', ['KeyG']],
     },
     race: {
@@ -18,8 +18,8 @@
       drift: ['Derrapar', ['Space']], nitro: ['Nitro', ['KeyZ', 'KeyX', 'ShiftLeft', 'ShiftRight']], back: ['Mirar atrás', ['KeyB']], cam: ['Cambiar cámara', ['KeyC']], reset: ['Volver a la pista', ['KeyR']], clip: ['Guardar un clip', ['KeyG']],
     },
     // Dos personas con el mismo teclado: una a cada lado.
-    p1: { l: ['Izquierda', ['KeyA']], r: ['Derecha', ['KeyD']], u: ['Saltar o tirar', ['KeyW']], d: ['Amagar o defender', ['KeyS']], x: ['Robar, cambio de mano o colocar', ['KeyF']], c: ['Alley-oop, chutar o rematar', ['KeyR']], pass: ['Pasar', ['KeyE']], z: ['Superpoder', ['KeyQ']] },
-    p2: { l: ['Izquierda', ['ArrowLeft']], r: ['Derecha', ['ArrowRight']], u: ['Saltar o tirar', ['ArrowUp']], d: ['Amagar o defender', ['ArrowDown']], x: ['Robar, cambio de mano o colocar', ['KeyK']], c: ['Alley-oop, chutar o rematar', ['KeyL']], pass: ['Pasar', ['KeyO']], z: ['Superpoder', ['KeyP']] },
+    p1: { l: ['Izquierda', ['KeyA']], r: ['Derecha', ['KeyD']], u: ['Saltar o tirar', ['KeyW']], d: ['Amagar o defender', ['KeyS']], x: ['Robar, cambio de mano o colocar', ['KeyF']], c: ['Alley-oop, chutar o rematar', ['KeyR']], pass: ['Pasar', ['KeyE']], z: ['Superpoder o turbo', ['KeyQ']] },
+    p2: { l: ['Izquierda', ['ArrowLeft']], r: ['Derecha', ['ArrowRight']], u: ['Saltar o tirar', ['ArrowUp']], d: ['Amagar o defender', ['ArrowDown']], x: ['Robar, cambio de mano o colocar', ['KeyK']], c: ['Alley-oop, chutar o rematar', ['KeyL']], pass: ['Pasar', ['KeyO']], z: ['Superpoder o turbo', ['KeyP']] },
   };
   const FAMILY = { ball: ['ball'], race: ['race'], p1: ['p1', 'p2'], p2: ['p1', 'p2'] }; // los que se usan a la vez no pueden repetir tecla
   // Teclas que hacen siempre lo mismo.

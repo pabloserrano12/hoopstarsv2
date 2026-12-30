@@ -9,11 +9,15 @@ const run = (g, n) => { for (let i = 0; i < n; i++) T.step(g, T.DT); };
 
 test('turbogol: el coche sube por la pared, vuela con el turbo y aterriza de pie', () => {
   const g = start({ training: true }), p = g.players[0]; g.ball.y = 100; g.ball.x = 720; T.setInput(p.inp, { l: true, x: true }); let top = p.y; for (let i = 0; i < 240; i++) { T.step(g, T.DT); top = Math.min(top, p.y); } assert.ok(top < 300, 'sube por la pared: ' + top);
-  Object.assign(p, { x: 700, y: T.H - T.REST, vx: 0, vy: 0, a: 0, gr: 1, m: 100, pj: 0 }); T.setInput(p.inp, { c: true, u: true, x: true }); T.step(g, T.DT); T.setInput(p.inp, { u: true, x: true }); run(g, 45); assert.ok(p.y < T.H - 200, 'vuela'); assert.ok(p.m < 80); T.setInput(p.inp, {}); run(g, 240); assert.equal(p.gr, 1); assert.ok(Math.abs(Math.sin(p.a)) < 0.1, 'de pie'); assert.equal(p.m, 100, 'el turbo se recarga');
+  Object.assign(p, { x: 700, y: T.H - T.REST, vx: 0, vy: 0, a: 0, gr: 1, m: 100, pj: 0 }); T.setInput(p.inp, { u: true }); T.step(g, T.DT); T.setInput(p.inp, { l: true }); run(g, 18); assert.ok(Math.sin(p.a) < -0.7, 'con ← levanta el morro'); T.setInput(p.inp, { z: true }); run(g, 42); assert.ok(p.y < T.H - 200, 'vuela'); assert.ok(p.m < 80); T.setInput(p.inp, {}); run(g, 240); assert.equal(p.gr, 1); assert.ok(Math.abs(Math.sin(p.a)) < 0.1, 'de pie'); assert.equal(p.m, 100, 'el turbo se recarga');
 });
 test('turbogol: el segundo salto en el aire es una pirueta y pega más fuerte', () => {
   const hit = (flip) => { const c = { x: 0, y: 0, vx: 400, vy: 0, a: 0, fl: flip ? 0.4 : 0, gr: 0 }, b = { x: 62, y: 0, vx: 0, vy: 0 }; T.touch(c, b); return b.vx; }; assert.ok(hit(true) > hit(false) + 150);
-  const g = start(), p = g.players[0]; T.setInput(p.inp, { c: true }); T.step(g, T.DT); T.setInput(p.inp, {}); run(g, 8); g.ev = []; T.setInput(p.inp, { c: true, r: true }); T.step(g, T.DT); assert.ok(g.ev.some((e) => e.e === 'cflip')); assert.ok(p.fl > 0);
+  const g = start(), p = g.players[0]; T.setInput(p.inp, { u: true }); T.step(g, T.DT); T.setInput(p.inp, {}); run(g, 8); g.ev = []; T.setInput(p.inp, { u: true, r: true }); T.step(g, T.DT); assert.ok(g.ev.some((e) => e.e === 'cflip')); assert.ok(p.fl > 0);
+});
+test('turbogol: solo con ← y → se da la vuelta entera, y en el techo cada flecha va hacia su lado', () => {
+  const g = start({ training: true, mode: 'fulltank' }), p = g.players[0]; g.ball.y = 300; T.setInput(p.inp, { r: true, z: true }); const seen = new Set(); for (let i = 0; i < 500; i++) { g.ball.x = 720; g.ball.y = 300; g.ball.vx = g.ball.vy = 0; T.step(g, T.DT); if (p.gr) { const s = T.surf(p.x, p.y); if (Math.abs(s.nx) > 0.9 || Math.abs(s.ny) > 0.9) seen.add(Math.round(s.nx) + ',' + Math.round(s.ny)); } } assert.equal(seen.size, 4, 'suelo, paredes y techo: ' + [...seen]);
+  Object.assign(p, { x: 500, y: T.REST, vx: 0, vy: 0, a: 0, f: -1, gr: 1, ks: 0 }); T.setInput(p.inp, { r: true }); run(g, 12); assert.ok(p.x > 505, 'en el techo, → va a la derecha');
 });
 test('turbogol: gol, última jugada y gol de oro', () => {
   const g = start(); Object.assign(g.ball, { x: T.W - 60, y: 480, vx: 900, vy: 0, last: 0 }); g.touches[0] = 0; run(g, 20); assert.deepEqual(g.scores, [1, 0]); assert.equal(g.last.own, 0); assert.equal(g.phase, 'scored'); run(g, 240); assert.equal(g.phase, 'play');

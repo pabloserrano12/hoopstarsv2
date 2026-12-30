@@ -63,7 +63,7 @@
 .du-side { display: flex; align-items: flex-end; justify-content: space-between; width: 48.5%; }
 .du-pad { position: relative; flex: none; width: clamp(80px, 14vw, 150px); height: clamp(58px, 8.4vw, 86px); border: 3px solid #ffd34d; border-radius: 50px; background: rgba(8,24,62,.45); pointer-events: auto; touch-action: none; }
 .du-side + .du-side .du-pad { border-color: #5dc8ff; }
-.s-football .du-pad, .s-turbo .du-pad { height: clamp(80px, 14vw, 150px); border-radius: 50%; }
+.s-football .du-pad { height: clamp(80px, 14vw, 150px); border-radius: 50%; }
 .du-pad b { position: absolute; left: 50%; top: 50%; width: 46%; aspect-ratio: 1; max-height: 90%; translate: -50% -50%; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, #b9d4f7); }
 .du-pad i { position: absolute; top: calc(50% - 8px); left: 5px; border: 8px solid transparent; border-right-color: #fff; }
 .du-pad i + i { left: auto; right: 5px; border-color: transparent; border-left-color: #fff; }
