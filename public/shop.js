@@ -73,7 +73,7 @@
     T('striker', 'Goleador', ['goals', 15, 'Marca 15 goles en fútbol']), T('tenshirt', 'El diez', ['goals', 80, 'Marca 80 goles en fútbol']),
     T('rival', 'Rival digno', ['online', 3, 'Gana 3 partidos online']), T('feared', 'El temido', ['online', 25, 'Gana 25 partidos online']), T('brave', 'Valiente', ['hard', 5, 'Gana 5 partidos en difícil']),
     T('slayer', 'Matagigantes', ['bosses', 3, 'Vence a 3 jefes']), T('nightmare', 'Pesadilla de jefes', ['bosses', 7, 'Vence a 7 jefes']),
-    T('president', 'Presidente', ['club', 1, 'Funda tu club']), T('cupwinner', 'Copa en mano', ['cups', 1, 'Gana una copa con tu club']), T('dynasty', 'Dinastía', ['leagues', 3, 'Gana 3 ligas con tu club']),
+    T('president', 'Presidente', ['club', 1, 'Funda tu club']), T('cupwinner', 'Copa en mano', ['cups', 1, 'Gana una copa con tu club']), T('dynasty', 'Dinastía', ['leagues', 3, 'Gana 3 ligas con tu club']), T('multiverse', 'Rey del multiverso', ['myth', 1, 'Gana la Liga Multiuniversal con tu club']),
     T('collector', 'Coleccionista', ['items', 25, 'Compra 25 objetos']), T('fashion', 'Icono de moda', ['items', 75, 'Compra 75 objetos']), T('museum', 'Museo andante', ['items', 150, 'Compra 150 objetos']),
     T('crack', 'Crack', 0, 100), T('beast', 'Fiera', 0, 100), T('chill', 'Modo tranquilo', 0, 100), T('nobrakes', 'Sin frenos', 0, 120), T('fridge', 'La Nevera', 0, 120), T('springs', 'Patas de muelle', 0, 150),
     T('butter', 'Manos de mantequilla', 0, 150), T('luck', 'Pura suerte', 0, 150), T('nap', 'Rey de la siesta', 0, 180), T('onion', 'Con cebolla', 0, 200), T('noonion', 'Sin cebolla', 0, 200), T('croquette', 'Doctor Croqueta', 0, 200),
@@ -122,7 +122,7 @@
     if (stat === 'items') return bought(c);
     if (stat === 'bosses') return Object.values(p.bosses || {}).filter(Boolean).length;
     if (stat === 'club') return club ? 1 : 0;
-    if (stat === 'cups' || stat === 'leagues') return club ? club[stat] || 0 : 0;
+    if (stat === 'cups' || stat === 'leagues' || stat === 'myth') return club ? club[stat] || 0 : 0;
     return (p.stats || {})[stat] || 0;
   }
   const met = (c, it) => !it.need || count(c, it.need[0]) >= it.need[1];
