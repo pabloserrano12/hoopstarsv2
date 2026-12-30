@@ -1198,7 +1198,7 @@
     }
     // Caída: se desploma, rebota un poco y se levanta apoyándose; no pasa de golpe de pie a tumbado.
     const po = opt.pose, kdt = po ? Math.max(0, Math.min(0.05, t - (po.t == null ? t : po.t))) : 0;
-    if (po) {
+    if (po && !R.opts.group) {
       if (p.kd && !po.kd) po.kdAt = t; po.kd = !!p.kd; const u = p.kd ? Math.min(1, (t - po.kdAt) / 0.3) : 0, goal = p.kd ? u * u + Math.sin(Math.min(1, Math.max(0, t - po.kdAt - 0.3) / 0.22) * Math.PI) * -0.07 : 0;
       po.down = p.kd ? goal : (po.down || 0) * Math.exp(-kdt * 9); if (po.down < 0.01) po.down = 0; if (po.down) { ctx.translate(-6 * po.down, -18 * po.down); ctx.rotate(-Math.PI / 2 * po.down); }
     } else if (p.kd) { ctx.translate(0, -18); ctx.rotate(Math.PI / 2); }
@@ -1216,10 +1216,10 @@
     const joyful = opt.mood === 'joy' && !p.sh && !p.du && !p.ss, crushed = opt.mood === 'sad' && !p.sh && !p.du && !p.ss;
     // Cada cual celebra o se lamenta a su manera, y no siempre igual.
     if (pose && (joyful || crushed)) { if (!pose.moody) { pose.moody = 1; pose.style = (info.char * 3 + String(info.name || '').length + Math.floor(t)) % 4; pose.moodAt = t; } } else if (pose) pose.moody = 0;
-    const style = pose && (joyful || crushed) ? pose.style : 0;
+    const style = pose && !R.opts.group && (joyful || crushed) ? pose.style : 0; // en los grupos, los gestos cortos de siempre
     // Inercia: cuánto está frenando (1 a tope), para echar el cuerpo atrás y clavar el pie.
     let brake = 0;
-    if (pose && !p.ss) { const v = Math.abs(p.vx), drop = frameDt > 0 ? ((pose.v == null ? v : pose.v) - v) / frameDt : 0; if (frameDt > 0) pose.v = v; if (!air && drop > 520 && (pose.v0 || 0) > 120) { pose.brake = Math.min(1, (pose.brake || 0) + 0.55); if (opt.dust && pose.brake > 0.9 && !pose.skid) { pose.skid = 1; R.puff(p.x + p.f * 12, FLOOR + 5, 4, 0.6); } } pose.brake = (pose.brake || 0) * Math.exp(-frameDt * 7); if (pose.brake < 0.1) pose.skid = 0; pose.v0 = (pose.v0 || 0) + (v - (pose.v0 || 0)) * (1 - Math.exp(-frameDt * 10)); brake = air ? 0 : pose.brake; }
+    if (pose && !p.ss && !R.opts.group) { const v = Math.abs(p.vx), drop = frameDt > 0 ? ((pose.v == null ? v : pose.v) - v) / frameDt : 0; if (frameDt > 0) pose.v = v; if (!air && drop > 520 && (pose.v0 || 0) > 120) { pose.brake = Math.min(1, (pose.brake || 0) + 0.55); if (opt.dust && pose.brake > 0.9 && !pose.skid) { pose.skid = 1; R.puff(p.x + p.f * 12, FLOOR + 5, 4, 0.6); } } pose.brake = (pose.brake || 0) * Math.exp(-frameDt * 7); if (pose.brake < 0.1) pose.skid = 0; pose.v0 = (pose.v0 || 0) + (v - (pose.v0 || 0)) * (1 - Math.exp(-frameDt * 10)); brake = air ? 0 : pose.brake; }
     if (pose) {
       const hop = joyful && !air ? Math.abs(Math.sin(t * (style === 3 ? 6 : 9) + p.x)) * (style === 0 ? 12 : style === 3 ? 6 : 2.5) : moving ? Math.abs(Math.cos(ph)) * 2.6 * pace : Math.sin(t * 2.4 + info.char) * 0.4;
       const rise = air && p.vy < -260 ? 0.05 : 0, q = pose.squash;

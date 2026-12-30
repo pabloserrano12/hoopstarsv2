@@ -1993,7 +1993,7 @@
 
   function frame(ts) {
     const dt = Math.min(0.05, (ts - last) / 1000); last = ts;
-    const t = ts / 1000; if (window.Light) Light.tick();
+    const t = ts / 1000; if (window.Light) Light.tick(); R.opts.group = !!app.party;
     if (app.screen === 'game') watchSpeed(dt);
     soundtrack();
     if (app.screen === 'game' || app.screen === 'race') showSignal(dt);
