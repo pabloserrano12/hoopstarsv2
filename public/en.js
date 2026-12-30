@@ -3168,4 +3168,12 @@
   '# carrera': '# race',
   '# carreras': '# races',
   'Cuanto más lejos, más monedas. Cada cinco rivales sale uno especial. {}': 'The further you go, the more coins. Every fifth rival is a special one. {}',
+  '🔗 Invitar con un enlace': '🔗 Invite with a link',
+  '¡Clan creado! Invita a tus amigos con un enlace.': 'Clan created! Invite your friends with a link.',
+  'Únete a mi clan «{}» en HoopStars': 'Join my clan “{}” on HoopStars',
+  'Ya estás en este clan.': 'You are already in this clan.',
+  'Te invitan al clan': 'You are invited to the clan',
+  'Ya estás en otro clan. Para entrar en este, sal primero del tuyo.': 'You are already in another clan. To join this one, leave yours first.',
+  'Para los clanes hace falta una cuenta. Es gratis y no pide correo.': 'You need an account for clans. It is free and does not ask for an email.',
+  'Esa invitación ya no vale.': 'That invitation is no longer valid.',
 });

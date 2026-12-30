@@ -71,6 +71,11 @@ function createClans({ store, allow, need, weekOf }) {
   const naming = (v, map, id) => { const n = Maker.cleanName(v).slice(0, 18); need(n.length >= 3, 400, 'Ponle un nombre de al menos 3 letras.'); need(!Maker.rude(n), 400, 'Ese nombre no se puede usar. Prueba con otro.'); need(![...map.values()].some((c) => c.id !== id && c.n.toLowerCase() === n.toLowerCase()), 409, 'Ya hay un clan con ese nombre.'); return n; };
   const routes = {
     'POST clans': async (ctx) => { need(allow('clans:' + ctx.ip, 200, 600), 429, 'Espera un poco.'); return view(ctx.user ? ctx.user.username : ''); },
+    // Lo que ve quien abre un enlace de invitación, tenga cuenta o no.
+    'POST clan-peek': async (ctx) => {
+      need(allow('clanpeek:' + ctx.ip, 40, 600), 429, 'Espera un poco.'); const key = String(ctx.body.key || '').trim().toUpperCase(), c = [...(await all()).values()].find((x) => x.key === key); need(c, 404, 'Esa invitación ya no vale.');
+      const mine = ctx.user && await ofUser(ctx.user.username); return { n: c.n, c: c.c, m: c.members.length, max: MAX, mine: mine ? (mine.id === c.id ? 'same' : 'other') : '' };
+    },
     'POST clan-create': (ctx) => { const user = me(ctx); return turn(async () => {
       const map = await all(); need(!(await ofUser(user)), 409, 'Ya estás en un clan.'); need(map.size < 2000, 409, 'No caben más clanes ahora mismo.'); const n = naming(ctx.body.name, map);
       need(allow('clannew:' + user, 4, 86400), 429, 'Has creado demasiados clanes hoy.'); let id = code(6), key = code(6); while (map.has(id)) id = code(6); while ([...map.values()].some((c) => c.key === key)) key = code(6);

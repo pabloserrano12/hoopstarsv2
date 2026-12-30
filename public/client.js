@@ -266,7 +266,7 @@
     setToken(data.token);
     setMe(data);
     applyAccountProfile(data.profile);
-    renderMenu(); renderAccount(); refreshRanking();
+    renderMenu(); renderAccount(); refreshRanking(); for (const f of Game.onSign) f();
   }
   async function restoreAccount() {
     try { app.server = await api('account/status'); } catch (e) { /* ignore */ }
@@ -811,7 +811,7 @@
   // -------------------------------------------------------------------- red
   let connP = null, pingT = null, backT = 0, tries = 0, heard = 0;
   // Cómo ha llegado: invitación, otra web (solo su nombre) o directo.
-  const cameFrom = (() => { try { return /[?&]party=/.test(location.search) ? 'invitacion' : document.referrer && new URL(document.referrer).host !== location.host ? new URL(document.referrer).hostname : ''; } catch (e) { return ''; } })();
+  const cameFrom = (() => { try { return /[?&](party|clan)=/.test(location.search) ? 'invitacion' : document.referrer && new URL(document.referrer).host !== location.host ? new URL(document.referrer).hostname : ''; } catch (e) { return ''; } })();
   function send(o) { if (app.ws && app.ws.readyState === 1) app.ws.send(JSON.stringify(o)); }
   function setStatus(t) { $('#netStatus').textContent = t || ''; }
 
@@ -2032,7 +2032,7 @@
   });
   document.addEventListener('pointerup', endDrag); document.addEventListener('pointercancel', endDrag);
   // Puente para las pantallas que viven en su propio archivo (liga, jefes, club, creador...).
-  const Game = window.Game = { askAccount, onLeave: [() => { Courts.floorText = ''; }], app, $, esc, toast, api, send, R, showScreen, showPanel, hidePanel, pv, powerArt, slots: { html: savedSlotsHTML, bar: slotBarHTML, draw: drawSavedSlots, store: storeSlot, action: slotAction }, startLocal, exitToMenu, setMenuPage, setMenuSubpage, isNew, saveProfile, renderMenu, myInfo, rewardMatch, duoPush, duo, tourney: () => app.lt, ltAfterRace, firstMatch, playEvent, giveGoalReward, randOpp, acts: {}, pages: {} };
+  const Game = window.Game = { askAccount, onSign: [], onLeave: [() => { Courts.floorText = ''; }], app, $, esc, toast, api, send, R, showScreen, showPanel, hidePanel, pv, powerArt, slots: { html: savedSlotsHTML, bar: slotBarHTML, draw: drawSavedSlots, store: storeSlot, action: slotAction }, startLocal, exitToMenu, setMenuPage, setMenuSubpage, isNew, saveProfile, renderMenu, myInfo, rewardMatch, duoPush, duo, tourney: () => app.lt, ltAfterRace, firstMatch, playEvent, giveGoalReward, randOpp, acts: {}, pages: {} };
   // ------------------------------------------------------------------- inicio
   loadProfile();
   if (linkSport) { app.sport = linkSport; history.replaceState(null, '', '/' + location.search); }
