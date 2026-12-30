@@ -29,7 +29,7 @@ jobs:
           node --check clones.js
           node --check public/league.js
           node --check public/league-ui.js
-          for f in lineup venue lobby season-art epic-art worlds pass-ui plus ad-live plus-ad scenes intro shop shop-ui gear club club-ui maker maker-ui world bosses boss-art hero-art world-art boss-ui cars race-mesh race-gl race-ui clips clips-ui controls controls-ui netcode duo showcase survival survival-level circuit circuit-ui chest gift-ui clan-ui app sw i18n en; do node --check public/$f.js; done
+          for f in lineup venue lobby vote-ui season-art epic-art worlds pass-ui plus ad-live plus-ad scenes intro shop shop-ui gear club club-ui maker maker-ui world bosses boss-art hero-art world-art boss-ui cars race-mesh race-gl race-ui clips clips-ui controls controls-ui netcode duo showcase survival survival-level circuit circuit-ui chest gift-ui clan-ui app sw i18n en; do node --check public/$f.js; done
           node --check tracks.js
           node --check clips.js
           node --check showcase.js
@@ -37,6 +37,7 @@ jobs:
           node --check laps.js
           node --check clans.js
           node --check gifts.js
+          node --check vote.js
           node --check public/audio.js
           node --check public/soundfx.js
           node --check public/tutorial.js

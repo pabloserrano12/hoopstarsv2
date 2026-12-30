@@ -8,6 +8,7 @@ const Sim = require('./public/sim.js');
 const Football = require('./public/football.js');
 const Volley = require('./public/volley.js');
 const Sports = require('./public/sports.js');
+const { createVotes } = require('./vote.js');
 const ENGINES = { basketball: Sim, football: Football, volley: Volley }; // las carreras van aparte (startRace)
 const Cars = require('./public/cars.js');
 const World = require('./public/world.js');
@@ -263,6 +264,38 @@ setInterval(() => {
 // Identidad para el historial: la cuenta o, sin ella, el código secreto del dispositivo.
 const identity = (c) => (c.user ? 'u:' + c.user : c.gid ? 'g:' + c.gid : '');
 // Deporte y modo de un partido: 'crazy' usa el modo loco elegido (o uno al azar).
+// Votación del deporte del grupo. `vote`: se vota; si no, el anfitrión ha elegido modos locos o una pista creada.
+const votes = createVotes({ free: (c) => isFree(c), changed: (p) => broadcastParty(p), ms: +process.env.VOTE_MS || 0 });
+// Vota quien vaya a jugar o esté libre en el grupo; al acabar se juega lo que salga.
+function decide(p, c, who, kind, go) {
+  if (p.vote) return c.send({ t: 'error', msg: 'Ya hay una votación en marcha.' });
+  if (!p.settings.vote) return go();
+  const units = p.settings.mode === 2 ? who.length >> 1 : who.length, max = kind === 'tourney' ? new Set(Cars.plan(units, Sports.IDS, p.settings.cut).map((r) => r.s)).size : Sports.IDS.length;
+  votes.start(p, { who: who.map((x) => x.id), kind, by: c.id, max, done: (list) => { if (list.length > 1) { p.settings.sport = 'mix'; p.settings.mix = list; } else p.settings.sport = list[0]; go(); } });
+}
+// Partido suelto del grupo. Si ha salido mixto, los mismos jugadores juegan un partido de cada deporte, uno detrás de otro.
+function playGroup(p, c, kind, pair) {
+  const mix = p.settings.sport === 'mix' && p.settings.vote, rules = mix ? null : rulesOf(p.settings), race = rules && rules.sport === 'race';
+  const need = kind === 'doubles' && !race ? 4 : 2, free = pair || [...p.members.values()], ready = free.filter((x) => p.members.has(x.id) && isFree(x));
+  if (ready.length < need) return c.send({ t: 'error', msg: pair ? 'Ese reto ya no vale. Pídele otro.' : 'Hacen falta ' + need + ' jugadores libres.' });
+  if (race && !pair) return startMatch(shuffle(ready), null, Object.assign({ kind: 'friendly', label: 'Carrera', party: p }, rules)); // corre todo el que esté libre
+  const conns = pair ? ready : shuffle(ready).slice(0, need), label = 'Partido amistoso' + (need === 4 ? ' 2v2' : '');
+  if (!mix) return startMatch(conns, null, Object.assign({ kind: 'friendly', label, dur: durOf(p.settings.dur), party: p }, rules));
+  p.series = { ids: conns.map((x) => x.id), names: [0, 1].map((s) => conns.filter((_, i) => (i < need / 2 ? 0 : 1) === s).map((x) => x.name).join(' / ')), list: p.settings.mix.slice(), i: 0, wins: [0, 0], nextAt: 0, timer: null }; playSeries(p);
+}
+const seriesBusy = (p) => !!p.series;
+function stopSeries(p, why) { if (!p.series) return; clearTimeout(p.series.timer); p.series = null; if (why) sys(p, why); }
+function playSeries(p) {
+  const s = p.series, conns = s.ids.map((id) => p.members.get(id)), sport = s.list[s.i]; s.nextAt = 0;
+  if (conns.some((c) => !c || !isFree(c))) { stopSeries(p, 'El mixto se para: falta algún jugador.'); return broadcastParty(p); }
+  startMatch(conns, null, Object.assign({ kind: 'friendly', dur: durOf(p.settings.dur), party: p, label: 'Mixto ' + (s.i + 1) + ' de ' + s.list.length + ' · ' + Sports.LIST[sport].name, onEnd: (win, sc, m) => {
+    if (p.series !== s) return; if (m.forfeit) return stopSeries(p, 'El mixto se para: alguien ha dejado el partido.');
+    s.wins[m.sport === 'race' ? (m.order[0] < conns.length / 2 ? 0 : 1) : win]++; s.i++;
+    if (s.i >= s.list.length) { const [a, b] = s.wins, text = a === b ? 'Mixto terminado: empate a ' + a + '.' : 'Mixto terminado: gana ' + s.names[a > b ? 0 : 1] + ' por ' + Math.max(a, b) + ' a ' + Math.min(a, b) + '.'; stopSeries(p, text); for (const c of p.members.values()) c.send({ t: 'toast', msg: '🏆 ' + text }); return broadcastParty(p); }
+    s.nextAt = Date.now() + SERIES_MS; s.timer = setTimeout(() => { if (p.series !== s) return; try { playSeries(p); } catch (e) { console.error('Mixto:', e); stopSeries(p, 'El mixto se para.'); broadcastParty(p); } }, SERIES_MS); broadcastParty(p);
+  } }, rulesOf(Object.assign({}, p.settings, { sport }))));
+}
+const SERIES_MS = +process.env.SERIES_MS || 8000;
 function rulesOf(set) {
   const mode = set.sport === 'crazy' ? Sim.resolveMode(set.crazy) || Sim.resolveMode('random') : set.daily && ENGINES[set.sport] ? Sim.modeOfDay(set.sport) : '';
   const sport = mode ? Sim.MODES[mode].sport || 'basketball' : set.sport;
@@ -411,12 +444,14 @@ function handle(c, m) {
       const p = c.party;
       if (!p || p.host !== c.id || (p.t && p.t.status === 'running')) return;
       if (m.kind === 'tourney') return handle(c, { t: 'party_tourney' });
-      const rules = rulesOf(p.settings), need = m.kind === 'doubles' && rules.sport !== 'race' ? 4 : 2, free = [...p.members.values()].filter(isFree);
-      if (free.length < need) return c.send({ t: 'error', msg: 'Hacen falta ' + need + ' jugadores libres.' });
-      if (rules.sport === 'race') startMatch(shuffle(free), null, Object.assign({ kind: 'friendly', label: 'Carrera', party: p }, rules)); // corre todo el que esté libre
-      else startMatch(shuffle(free).slice(0, need), null, Object.assign({ kind: 'friendly', label: 'Partido amistoso' + (need === 4 ? ' 2v2' : ''), dur: durOf(p.settings.dur), party: p }, rules));
+      const need = m.kind === 'doubles' ? 4 : 2, free = [...p.members.values()].filter(isFree), kind = need === 4 ? 'doubles' : 'duel';
+      if (seriesBusy(p)) return c.send({ t: 'error', msg: 'El mixto sigue en unos segundos.' });
+      if (free.length < (p.settings.sport === 'race' && !p.settings.vote ? 2 : need)) return c.send({ t: 'error', msg: 'Hacen falta ' + need + ' jugadores libres.' });
+      decide(p, c, free, kind, () => playGroup(p, c, kind));
       break;
     }
+    case 'vote': if (c.party) votes.cast(c.party, c, m.step, m.v); break;
+    case 'vote_stop': if (c.party && c.party.vote && c.party.vote.step !== 'done' && (c.party.host === c.id || c.party.vote.by === c.id)) { votes.stop(c.party); broadcastParty(c.party); } break;
     case 'party_kick': {
       const p = c.party, who = p && p.members.get(m.id | 0);
       if (!who || p.host !== c.id || who === c) return;
@@ -484,6 +519,7 @@ function handle(c, m) {
     case 'party_set': {
       const p = c.party;
       if (!p || p.host !== c.id || (p.t && p.t.status === 'running')) return;
+      if (p.vote && typeof m.open !== 'boolean') return c.send({ t: 'error', msg: 'Espera a que acabe la votación.' });
       if (typeof m.open === 'boolean') p.settings.open = m.open;
       if (typeof m.daily === 'boolean') p.settings.daily = m.daily;
       if (DURS.includes(m.dur | 0)) p.settings.dur = m.dur | 0;
@@ -491,14 +527,15 @@ function handle(c, m) {
       if (m.foot === 'duel' || m.foot === 'teams') p.settings.foot = m.foot;
       if (m.mode === 1 || m.mode === 2) p.settings.mode = m.mode;
       if (Sports.mix(m.mix)) p.settings.mix = Sports.mix(m.mix);
-      if (typeof m.sport === 'string' && Object.prototype.hasOwnProperty.call(Sports.OLD, m.sport)) { p.settings.sport = 'mix'; p.settings.mix = Sports.OLD[m.sport].slice(); } // páginas abiertas desde antes
-      else if (PARTY_SPORTS.includes(m.sport)) p.settings.sport = m.sport;
+      if (typeof m.sport === 'string' && Object.prototype.hasOwnProperty.call(Sports.OLD, m.sport)) { p.settings.vote = false; p.settings.sport = 'mix'; p.settings.mix = Sports.OLD[m.sport].slice(); } // páginas abiertas desde antes
+      else if (m.sport === 'vote') { p.settings.vote = true; if (!Sports.IDS.includes(p.settings.sport)) p.settings.sport = 'basketball'; }
+      else if (PARTY_SPORTS.includes(m.sport)) { p.settings.vote = false; p.settings.sport = m.sport; }
       if (m.map === 'random' || Cars.MAP_IDS.includes(m.map)) p.settings.map = m.map;
       if (typeof m.circuit === 'string') { // correr en el circuito de un jugador
         accounts.circuit(m.circuit.trim().toUpperCase().slice(0, 8)).then((ci) => {
           if (!ci) return c.send({ t: 'error', msg: 'No hay ningún circuito con ese código.' });
           if (p.t && p.t.status === 'running') return;
-          p.settings.circuit = ci; p.settings.map = ci.id; p.settings.sport = 'race'; p.settings.fmt = 'elim'; broadcastParty(p);
+          p.settings.circuit = ci; p.settings.map = ci.id; if (!p.settings.vote) { p.settings.sport = 'race'; p.settings.fmt = 'elim'; } broadcastParty(p);
         }).catch((e) => console.error('Circuito:', e.message));
         return;
       }
@@ -510,23 +547,20 @@ function handle(c, m) {
         accounts.track(m.track.trim().toUpperCase().slice(0, 8)).then((tr) => {
           if (!tr) return c.send({ t: 'error', msg: 'No hay ninguna pista con ese código.' });
           if (p.t && p.t.status === 'running') return;
-          p.settings.track = tr; p.settings.sport = 'court'; broadcastParty(p);
+          p.settings.track = tr; p.settings.vote = false; p.settings.sport = 'court'; broadcastParty(p);
         }).catch((e) => console.error('Pista:', e.message));
         return;
       }
       if (m.crazy === 'random' || (Sim.resolveMode(m.crazy) && !Sim.MODES[m.crazy].day)) p.settings.crazy = m.crazy;
       if (m.venue === 'random' || Object.prototype.hasOwnProperty.call(Sim.VENUES, m.venue)) p.settings.venue = m.venue;
-      if (elimOnly(p.settings.sport)) p.settings.fmt = 'elim';
+      if (!p.settings.vote && elimOnly(p.settings.sport)) p.settings.fmt = 'elim';
       broadcastParty(p);
       break;
     }
     case 'party_match': {
       const p = c.party;
       if (!p || (p.t && p.t.status === 'running')) return;
-      const available = [...p.members.values()].filter(isFree);
-      if (available.length < 4) return c.send({ t: 'error', msg: 'Hacen falta 4 jugadores disponibles para el 2v2.' });
-      const players = shuffle(available).slice(0, 4);
-      startMatch(players, null, Object.assign({ kind: 'friendly', label: 'Partido amistoso 2v2', dur: durOf(p.settings.dur), party: p }, rulesOf(p.settings)));
+      if (p.host === c.id) handle(c, { t: 'party_go', kind: 'doubles' });
       break;
     }
     case 'party_challenge': {
@@ -535,7 +569,7 @@ function handle(c, m) {
       const to = p.members.get(m.to | 0);
       if (!to || to === c || !isFree(to)) return c.send({ t: 'error', msg: 'Ese jugador no está disponible.' });
       p.chals.set(to.id, { from: c.id, exp: Date.now() + 20000 });
-      to.send({ t: 'challenge', from: c.id, name: c.name, dur: durOf(p.settings.dur), sport: p.settings.sport, mix: p.settings.sport === 'mix' ? p.settings.mix : undefined, crazy: p.settings.crazy, track: p.settings.sport === 'court' && p.settings.track ? p.settings.track.name : '', daily: dailyOn(p.settings) ? 1 : 0 });
+      to.send({ t: 'challenge', vote: p.settings.vote ? 1 : 0, from: c.id, name: c.name, dur: durOf(p.settings.dur), sport: p.settings.sport, mix: p.settings.sport === 'mix' ? p.settings.mix : undefined, crazy: p.settings.crazy, track: p.settings.sport === 'court' && p.settings.track ? p.settings.track.name : '', daily: dailyOn(p.settings) ? 1 : 0 });
       c.send({ t: 'toast', msg: 'Reto enviado a ' + to.name + '.' });
       break;
     }
@@ -548,7 +582,8 @@ function handle(c, m) {
       if (!from) return c.send({ t: 'error', msg: 'Quien te retaba ya no está.' });
       if (!m.ok) return from.send({ t: 'toast', msg: c.name + ' ha rechazado el reto.' });
       if (Date.now() > chal.exp || !isFree(from) || !isFree(c) || (p.t && p.t.status === 'running')) return c.send({ t: 'error', msg: 'Ese reto ya no vale. Pídele otro.' });
-      startMatch(from, c, Object.assign({ kind: 'friendly', label: 'Partido amistoso', dur: durOf(p.settings.dur), party: p }, rulesOf(p.settings)));
+      if (seriesBusy(p)) return c.send({ t: 'error', msg: 'Hay un mixto en marcha. Espera a que termine.' });
+      decide(p, c, [from, c], 'challenge', () => playGroup(p, c, 'duel', [from, c]));
       break;
     }
     case 'party_tourney': {
@@ -556,7 +591,10 @@ function handle(c, m) {
       if (!p || p.host !== c.id || (p.t && p.t.status === 'running')) return;
       if (p.members.size < (p.settings.mode === 2 ? 4 : 2)) return c.send({ t: 'error', msg: p.settings.mode === 2 ? 'Hacen falta al menos 4 jugadores para el torneo 2v2.' : 'Hacen falta al menos 2 jugadores.' });
       for (const mem of p.members.values()) if (!isFree(mem)) return c.send({ t: 'error', msg: mem.name + (mem.lost ? ' ha perdido la conexión. Espera un momento.' : ' está en una partida. Espera a que termine.') });
-      startTourney(p);
+      if (seriesBusy(p)) return c.send({ t: 'error', msg: 'El mixto sigue en unos segundos.' });
+      decide(p, c, [...p.members.values()], 'tourney', () => { // en la votación alguien ha podido irse o ponerse a jugar
+        const all = [...p.members.values()]; if (all.length < (p.settings.mode === 2 ? 4 : 2) || !all.every(isFree)) return c.send({ t: 'error', msg: 'Falta gente para empezar el torneo.' }); startTourney(p);
+      });
       break;
     }
     case 'party_tourney_stop': {
@@ -727,7 +765,7 @@ function startRace(conns, o) {
 
 function endMatch(m, winSlot, forfeit) {
   if (m.ended) return;
-  m.ended = true;
+  m.ended = true; m.forfeit = !!forfeit;
   const sc = m.g.scores.slice();
   // Ranking semanal: solo partidos online terminados (sin abandonos) entre cuentas distintas.
   if (!forfeit && m.sport !== 'race') {
@@ -864,7 +902,7 @@ function genCode() {
 }
 
 function createParty(c) {
-  const p = { code: genCode(), host: c.id, members: new Map(), settings: { dur: 60, fmt: 'elim', mode: 1, foot: 'duel', sport: 'basketball', mix: Sports.IDS.slice(), crazy: 'random', venue: 'arena', map: 'random', laps: 3, sky: 'random', cut: 'half', open: false, daily: false }, t: null, chals: new Map(), asks: new Map(), timers: [], looks: 0, dirty: null, tick: '' };
+  const p = { code: genCode(), host: c.id, members: new Map(), settings: { dur: 60, fmt: 'elim', mode: 1, foot: 'duel', sport: 'basketball', vote: true, mix: Sports.IDS.slice(), crazy: 'random', venue: 'arena', map: 'random', laps: 3, sky: 'random', cut: 'half', open: false, daily: false }, t: null, chals: new Map(), asks: new Map(), timers: [], looks: 0, dirty: null, tick: '', vote: null, series: null };
   p.members.set(c.id, c); c.party = p;
   parties.set(p.code, p);
   broadcastParty(p);
@@ -882,7 +920,7 @@ function leaveParty(c) {
   c.party = null; c.looksSeen = '';
   if (p.members.size === 0) {
     for (const t of p.timers) clearTimeout(t);
-    clearTimeout(p.dirty);
+    clearTimeout(p.dirty); votes.stop(p); stopSeries(p);
     for (const m of [...matches.values()]) if (m.party === p) { m.onEnd = null; m.party = null; for (const x of m.conns) if (x.match === m) { x.match = null; x.slot = -1; } m.ended = true; matches.delete(m.id); }
     parties.delete(p.code);
     return;
@@ -924,7 +962,7 @@ function partyState(p) {
   return {
     t: 'party', code: p.code, host: p.host, settings: p.settings,
     members: [...p.members.values()].map((x) => ({ id: x.id, name: x.name, busy: x.lost ? 2 : x.match || x.away ? 1 : 0, acc: x.user ? 1 : 0 })),
-    tourney: tr, live,
+    tourney: tr, live, vote: votes.state(p), series: p.series ? { i: p.series.i, list: p.series.list, names: p.series.names, wins: p.series.wins, wait: p.series.nextAt ? 1 : 0 } : null,
   };
 }
 
@@ -947,6 +985,7 @@ function broadcastParty(p) {
 setInterval(() => {
   for (const p of parties.values()) {
     let any = false;
+    if (p.vote) votes.check(p);
     for (const m of matches.values()) if (m.party === p && !m.ended) { any = true; break; }
     if ((any || (p.t && p.t.nextAt)) && JSON.stringify(partyState(p)) !== p.tick) broadcastParty(p);
   }
@@ -1017,7 +1056,7 @@ function startTourney(p) {
   }
   t.totalRounds = t.plan ? t.plan.length : t.fmt === 'elim' ? Math.ceil(Math.log2(Math.max(2, entries.length))) : t.rounds.length;
   if (t.fmt === 'elim') t.rounds.push(roundOf(t, 0, entries));
-  p.settings.fmt = t.fmt;
+  if (!p.settings.vote) p.settings.fmt = t.fmt; // votando se respeta lo que eligió el anfitrión para la próxima
   p.t = t;
   t.rules = { sport: selectedSport, crazy: p.settings.crazy, venue: p.settings.venue, track: p.settings.track, map: p.settings.map, circuit: p.settings.circuit, laps: p.settings.laps, sky: p.settings.sky, daily: p.settings.daily };
   if (t.plan) sys(p, '¡Empieza el torneo ' + (t.sport === 'race' ? 'de carreras' : 'mixto de ' + Sports.names(mix)) + '! (' + (t.plan.length === 1 ? (t.sport === 'race' ? 'una sola carrera' : 'una sola ronda') : t.plan.length + ' rondas') + ')');

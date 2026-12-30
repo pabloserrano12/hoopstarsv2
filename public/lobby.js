@@ -10,7 +10,9 @@
 
   // ------------------------------------------------ modo de hoy: uno distinto cada día para cada deporte, el mismo para todos
   const eventOf = (id) => Sim.modeOfDay(id || sport()), event = (id) => Sim.MODES[eventOf(id)];
-  const racing = () => (group() ? group().settings.sport : app.sport) === 'race', sport = () => { const s = group() ? group().settings.sport : app.sport; return Sports.IDS.includes(s) ? s : Sports.of(app.sport); }, football = () => sport() === 'football';
+  // Con la votación el deporte del grupo no se sabe hasta que se vota: los textos no hablan de ninguno.
+  const voting = () => !!group() && !!group().settings.vote;
+  const racing = () => !voting() && (group() ? group().settings.sport : app.sport) === 'race', sport = () => { const s = group() ? group().settings.sport : app.sport; return Sports.IDS.includes(s) ? s : Sports.of(app.sport); }, football = () => sport() === 'football';
 
   // ------------------------------------------------ modos de juego: lo que hace el botón JUGAR
   const SOLO = {
@@ -40,6 +42,7 @@
       const live = watching();
       if (live) send({ t: 'spectate', mid: live.mid });
       else if (cup()) toast(p.tourney.nextIn ? 'La siguiente ronda empieza en ' + p.tourney.nextIn + ' s.' : 'El torneo está en marcha.');
+      else if (p.series) toast('El mixto sigue en unos segundos.');
       else if (!boss()) toast('Empieza el anfitrión: ' + (p.members.find((m) => m.id === p.host) || {}).name + '.');
       else send({ t: 'party_go', kind: teamMode() });
       return true;
@@ -47,17 +50,17 @@
     const m = SOLO[soloMode()]; if (!m.go) return false; m.go(); return true;
   }
   // El modo de hoy en grupo es un interruptor: vale para el uno contra uno, el dos contra dos y los torneos.
-  const canDaily = (p) => !['crazy', 'court'].includes(p.settings.sport), dailyOn = (p) => !!p.settings.daily && canDaily(p), dailyName = (p) => (p.settings.sport === 'mix' ? 'el de cada deporte' : event(p.settings.sport).name);
-  const dailyTile = (p) => { const on = dailyOn(p), mix = p.settings.sport === 'mix'; return !canDaily(p) ? '' : '<section class="md-group"><h3>Modo de hoy</h3><button type="button" class="md-day' + (on ? ' on' : '') + '" data-act="lobby-daily" aria-pressed="' + on + '"' + (boss() ? '' : ' disabled') + '><i>🔥</i><span><b>' + (mix ? 'En cada ronda, el de su deporte' : esc(event(p.settings.sport).name)) + '</b><small>' + (mix ? 'Reglas especiales que cambian cada día.' : esc(event(p.settings.sport).text)) + '</small></span><em>' + (on ? 'Activado' : 'Desactivado') + '</em></button></section>'; };
+  const mixed = (p) => !!p.settings.vote || p.settings.sport === 'mix', canDaily = (p) => !!p.settings.vote || !['crazy', 'court'].includes(p.settings.sport), dailyOn = (p) => !!p.settings.daily && canDaily(p), dailyName = (p) => (mixed(p) ? 'el de cada deporte' : event(p.settings.sport).name);
+  const dailyTile = (p) => { const on = dailyOn(p), mix = mixed(p); return !canDaily(p) ? '' : '<section class="md-group"><h3>Modo de hoy</h3><button type="button" class="md-day' + (on ? ' on' : '') + '" data-act="lobby-daily" aria-pressed="' + on + '"' + (boss() ? '' : ' disabled') + '><i>🔥</i><span><b>' + (mix ? 'El del deporte que toque' : esc(event(p.settings.sport).name)) + '</b><small>' + (mix ? 'Reglas especiales que cambian cada día.' : esc(event(p.settings.sport).text)) + '</small></span><em>' + (on ? 'Activado' : 'Desactivado') + '</em></button></section>'; };
   Game.acts['lobby-daily'] = () => { const p = group(); if (p && boss()) send({ t: 'party_set', daily: !p.settings.daily }); };
   // El deporte del grupo lo elige el anfitrión.
-  function pickSport(id) { if (!group()) return false; if (boss()) send({ t: 'party_set', sport: id }); else toast('El deporte lo elige el anfitrión.'); return true; }
+  function pickSport(id) { if (!group()) return false; if (boss()) send({ t: 'party_set', sport: id }); else toast('Los ajustes los elige el anfitrión.'); return true; }
 
   const card = (attr, icon, color, name, sub, on) => '<button type="button" class="md-tile' + (on ? ' on' : '') + '" style="--c:' + color + '" ' + attr + '><i>' + icon + '</i><b>' + esc(name) + '</b><small>' + esc(sub) + '</small></button>';
   Game.pages.modes = { render() {
     const p = group(), box = $('#modesBody'); if (!box) return;
     const list = (all, now) => Object.entries(all).map(([id, m]) => card('data-act="lobby-mode" data-id="' + id + '" aria-pressed="' + (id === now) + '"', m.icon, m.color, m.name, m.sub(), id === now)).join('');
-    box.innerHTML = '<div class="page-heading"><h2>¿A qué jugamos?</h2><p>' + (p ? (boss() ? 'Elige qué jugáis. Luego pulsa JUGAR.' : 'Lo elige el anfitrión del grupo.') : 'Elige uno. Luego pulsa JUGAR.') + '</p></div>' +
+    box.innerHTML = '<div class="page-heading"><h2>¿A qué jugamos?</h2><p>' + (p ? (boss() ? (voting() ? 'Elige cómo jugáis. El deporte se vota al pulsar JUGAR.' : 'Elige qué jugáis. Luego pulsa JUGAR.') : 'Lo elige el anfitrión del grupo.') : 'Elige uno. Luego pulsa JUGAR.') + '</p></div>' +
       (p ? '<section class="md-group"><h3>Con tu grupo</h3><div class="md-list">' + list(modesOf(TEAM), teamMode()) + '</div></section>' + dailyTile(p) : '<section class="md-group"><div class="md-list md-five">' + list(modesOf(SOLO), soloMode()) + '</div></section>') +
       '<section class="md-group"><h3>Más cosas</h3><div class="md-list">' + card('data-menu-subpage="local"', '⚙️', '#ff8a1a', racing() ? 'Torneo contra la máquina' : 'Partido a medida', racing() ? 'Hasta 32 coches, o mezclado con otro deporte' : 'Dificultad, reglas, 2 contra 2 y torneo') + (racing() ? card('data-act="garage"', '🏎️', '#1f2f6b', 'Mi coche', 'Cámbiale el color, las llantas y todo') : card('data-menu-page="courts"', '🎨', '#1b86ff', 'Pistas', 'Dibuja la tuya o juega en las de otros') + card('data-act="tuto-start"', '🎓', '#16a65a', 'Tutorial', 'Aprende a jugar en dos minutos')) + '</div></section>';
     if (window.Icons && Icons.sweep) Icons.sweep(box);
@@ -182,8 +185,9 @@
     // Botón de modo y JUGAR: solo o en grupo.
     const live = watching(), now = p ? modesOf(TEAM)[teamMode()] : modesOf(SOLO)[soloMode()], set = p && p.settings.sport;
     put('lbMode', now.name); put('playWord', live ? (live.sport === 'race' ? 'VER CARRERA' : 'VER PARTIDO') : p && !boss() ? 'ESPERA' : 'JUGAR');
-    put('playSub', live ? (live.sport === 'race' ? 'Carrera de ' + live.race + ', va primero ' + live.a : live.a + ' contra ' + live.b) : cup() ? 'Siguiente ronda en unos segundos' : p ? (dailyOn(p) ? 'Modo de hoy: ' + dailyName(p) : boss() ? p.members.length + ' en el grupo' : 'Empieza el anfitrión') : fresh ? 'Tu primer partido, contra un rival fácil' : now.sub());
+    put('playSub', live ? (live.sport === 'race' ? 'Carrera de ' + live.race + ', va primero ' + live.a : live.a + ' contra ' + live.b) : cup() ? 'Siguiente ronda en unos segundos' : p && p.series ? 'Mixto: ahora toca ' + Sports.LIST[p.series.list[p.series.i]].low : p ? (dailyOn(p) ? 'Modo de hoy: ' + dailyName(p) : boss() ? (voting() ? 'Votáis el deporte y a jugar' : p.members.length + ' en el grupo') : 'Empieza el anfitrión') : fresh ? 'Tu primer partido, contra un rival fácil' : now.sub());
     $('.hero-play').classList.toggle('long', !!live);
+    $('#sportPick').classList.toggle('hidden', !!p);
     if (p) for (const b of document.querySelectorAll('#sportPick button')) { const on = b.dataset.sport === set; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
     const pill = $('#lbGroup'); pill.innerHTML = app.party ? '<b>' + app.party.code + '</b><span>' + few(app.party.members.length, 'persona') + '</span>' : '<b>＋</b><span>Invitar amigos</span>'; if (window.Icons) Icons.sweep(pill);
     pill.setAttribute('aria-label', app.party ? 'Tu grupo, código ' + app.party.code : 'Invitar amigos');

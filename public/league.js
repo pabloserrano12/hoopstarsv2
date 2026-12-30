@@ -18,11 +18,13 @@
 
   // -------------------------------------------------------------- estilo
   // Todo son costumbres, no marcas: distancia de tiro, cuánto mata, roba, tapona, amaga, corre y acierta.
+  // `t` y `m`: tiros y canastas de sus últimos partidos; `acc` es su porcentaje de verdad.
   const BASE = { n: 0, dist: 250, spread: 70, dunk: 0.15, steal: 0.3, block: 0.4, fake: 0.1, dash: 0.3, acc: 0.4 };
   function normalizeStyle(v) {
     v = v && typeof v === 'object' ? v : {};
-    return { n: Math.floor(num(v.n, 0, 9999, 0)), dist: num(v.dist, 90, 520, BASE.dist), spread: num(v.spread, 15, 160, BASE.spread), dunk: num(v.dunk, 0, 1, BASE.dunk), steal: num(v.steal, 0, 1, BASE.steal),
-      block: num(v.block, 0, 1, BASE.block), fake: num(v.fake, 0, 1, BASE.fake), dash: num(v.dash, 0, 1, BASE.dash), acc: num(v.acc, 0, 1, BASE.acc) };
+    const n = Math.floor(num(v.n, 0, 9999, 0)), acc0 = num(v.acc, 0, 1, BASE.acc), t = num(v.t, 0, 400, Math.min(n, 6) * 8), m = num(v.m, 0, t, acc0 * t); // perfiles de antes: se parte de lo que ya se sabía
+    return { n, t, m, dist: num(v.dist, 90, 520, BASE.dist), spread: num(v.spread, 15, 160, BASE.spread), dunk: num(v.dunk, 0, 1, BASE.dunk), steal: num(v.steal, 0, 1, BASE.steal),
+      block: num(v.block, 0, 1, BASE.block), fake: num(v.fake, 0, 1, BASE.fake), dash: num(v.dash, 0, 1, BASE.dash), acc: t > 0 ? m / t : acc0 };
   }
   // Apunta lo que hace tu jugador durante un partido.
   function tracker(you) {
@@ -50,7 +52,8 @@
       s.dist = clamp(mix(s.dist, mean), 90, 520); s.spread = clamp(mix(s.spread, dev), 15, 160);
     }
     s.dunk = clamp(mix(s.dunk, t.dunks / t.tries), 0, 1);
-    s.acc = clamp(mix(s.acc, t.made / t.tries), 0, 1);
+    s.t += t.tries; s.m += Math.min(t.made, t.tries); if (s.t > 300) { s.m *= 300 / s.t; s.t = 300; } // cuentan sobre todo los últimos 300 tiros
+    s.acc = s.m / s.t;
     s.steal = clamp(mix(s.steal, t.steals / Math.max(5, t.foeHas) * 1.6), 0, 1);
     s.block = clamp(mix(s.block, 0.25 + t.blocks / Math.max(2, t.foeShots) * 1.5), 0, 1);
     s.fake = clamp(mix(s.fake, t.fakes / t.tries * 0.6), 0, 1);
@@ -69,14 +72,15 @@
     if (s.acc > 0.6) out.push(['❄️', 'Casi no falla']);
     return out.slice(0, 3);
   }
-  // La copia juega con las costumbres de su dueño y con el nivel de su división.
-  function aiOf(style, rating) {
+  // La copia juega con las costumbres de su dueño y con el nivel de su división. Con `exact` mete el mismo porcentaje que su dueño.
+  const percent = (style) => { const s = normalizeStyle(style); return s.t >= 3 ? Math.round(s.acc * 100) : null; };
+  function aiOf(style, rating, exact) {
     const s = normalizeStyle(style), k = clamp((rating - FLOOR) / 1000, 0, 1.15), lo = clamp(s.dist - s.spread, 95, 500), hi = clamp(s.dist + s.spread, lo + 20, 540);
     // Los tiros de dos valen menos: quien juega cerca del aro acierta más, para que la división diga lo que cuesta ganarle.
     const near = clamp((300 - lo) / (hi - lo), 0, 1);
     return {
       style: { react: Math.max(0.03, 0.15 - 0.11 * k), range: [lo, hi], dunk: s.dunk * 0.5, pS: 0.4 + s.steal * 1.6 + k * 0.7, pB: clamp(0.2 + s.block * 0.5 + k * 0.3, 0, 1), pF: s.fake * 0.45, dash: s.dash,
-        acc: clamp((0.17 + s.acc * 0.08 + k * 0.34) * (0.82 + 0.95 * near), 0.1, 0.95) },
+        ...(exact && percent(s) !== null ? { exact: true, acc: s.acc } : { acc: clamp((0.17 + s.acc * 0.08 + k * 0.34) * (0.82 + 0.95 * near), 0.1, 0.95) }) },
       boost: 0.95 + 0.13 * k + s.dunk * 0.06,
     };
   }
@@ -121,5 +125,5 @@
       used.add(best.c.id); return best.c;
     }).filter(Boolean).sort((a, b) => a.r - b.r);
   }
-  return { START, DIVISIONS, divisionOf, normalizeStyle, tracker, learn, describe, aiOf, change, expected, bound, HOUSE, pickRivals };
+  return { START, DIVISIONS, divisionOf, normalizeStyle, tracker, learn, describe, percent, aiOf, change, expected, bound, HOUSE, pickRivals };
 });

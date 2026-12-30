@@ -11,7 +11,7 @@ async function server(t) {
 }
 async function group(port, n) {
   const all = await Promise.all(Array.from({ length: n }, () => client(port)));
-  all.forEach((c, i) => c.send({ t: 'hello', name: 'J' + i })); all[0].send({ t: 'party_create' });
+  all.forEach((c, i) => c.send({ t: 'hello', name: 'J' + i })); all[0].send({ t: 'party_create' }); all[0].send({ t: 'party_set', sport: 'basketball' });
   const { code } = await all[0].wait((m) => m.t === 'party');
   for (const c of all.slice(1)) { c.send({ t: 'party_join', code }); c.me = (await c.wait((m) => m.t === 'party')).you; }
   await all[0].wait((m) => m.t === 'party' && m.members.length === n); return { all, code, host: all[0] };

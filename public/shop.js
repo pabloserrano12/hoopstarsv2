@@ -136,6 +136,11 @@
     if (it.need && !it.both) return met(c, it) || c.pass.owned.includes(it.key);
     return it.price === 0 || !!c.shop.unlockAll;
   }
+  // Lista de deseos: hasta 12 cosas que se venden. La primera es para la que se está ahorrando.
+  const WISHES = 12, wishable = (it) => !!it && sellable(it) && !it.need && !['calls', 'builds'].includes(it.cat);
+  const wishes = (shop) => [...new Set([].concat(Array.isArray(shop.wishes) ? shop.wishes : [], shop.wish || []))].filter((k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(BY_KEY, k) && wishable(BY_KEY[k])).slice(0, WISHES);
+  function toggleWish(shop, key) { const l = wishes(shop), on = l.includes(key); if (!on && (l.length >= WISHES || !wishable(BY_KEY[key]))) return null; shop.wishes = on ? l.filter((k) => k !== key) : [...l, key]; shop.wish = shop.wishes[0] || ''; return !on; }
+  function dropWish(shop, key) { if (wishes(shop).includes(key)) toggleWish(shop, key); }
   const sellable = (it) => !it.only && it.price > 0;
   const mix = (n) => { n = Math.imul(n ^ (n >>> 15), 2246822519) >>> 0; n = Math.imul(n ^ (n >>> 13), 3266489917) >>> 0; return (n ^ (n >>> 16)) >>> 0; };
   const OFF = 0.3, SALE = Object.keys(CATS).filter((k) => !['calls', 'builds', 'characters', 'specials', 'skin'].includes(k)).map((k) => LISTS[k].filter((x) => sellable(x) && x.price >= 100)).filter((l) => l.length);
@@ -156,7 +161,7 @@
     const p = price(it, day);
     if (c.shop.coins < p) return 'Te faltan ' + (p - c.shop.coins) + ' monedas.';
     c.shop.coins -= p; c.shop.owned.push(it.key);
-    if (c.shop.wish === it.key) c.shop.wish = '';
+    dropWish(c.shop, it.key);
     return '';
   }
   // Un conjunto cuesta un 25 % menos y solo cobra lo que te falta.
@@ -168,7 +173,7 @@
     const x = bundle(c, b, day);
     if (!x.miss.length) return 'Ya tienes el conjunto.';
     if (c.shop.coins < x.price) return 'Te faltan ' + (x.price - c.shop.coins) + ' monedas.';
-    c.shop.coins -= x.price; for (const it of x.miss) { c.shop.owned.push(it.key); if (c.shop.wish === it.key) c.shop.wish = ''; }
+    c.shop.coins -= x.price; for (const it of x.miss) { c.shop.owned.push(it.key); dropWish(c.shop, it.key); }
     return '';
   }
   // Cofres del Hoop Pass: algo de la tienda que no tengas (1: hasta 700 monedas; 2: de 500 en adelante). Si ya lo tienes todo, monedas.
@@ -176,11 +181,11 @@
   function openBox(c, size, rnd) {
     rnd = rnd || Math.random;
     const list = Object.values(BY_KEY).filter((it) => sellable(it) && !it.need && !NOBOX.includes(it.cat) && !has(c, it) && (size > 1 ? it.price >= 500 && it.price <= 2000 : it.price >= 100 && it.price <= 700));
-    if (list.length) { const it = list[Math.floor(rnd() * list.length)]; c.shop.owned.push(it.key); if (c.shop.wish === it.key) c.shop.wish = ''; return { item: it }; }
+    if (list.length) { const it = list[Math.floor(rnd() * list.length)]; c.shop.owned.push(it.key); dropWish(c.shop, it.key); return { item: it }; }
     const n = [600, 800, 1000, 2500][Math.floor(rnd() * 4)] * size; c.shop.coins += n; return { coins: n };
   }
   // Títulos que se han ganado jugando: sirve para avisar de los nuevos después de un partido.
   const earned = (c) => LISTS.title.filter((it) => it.need && met(c, it)).map((it) => it.id);
   const progress = (c, cat) => { const l = items(cat).filter((it) => !it.only || has(c, it)); return [l.filter((it) => has(c, it)).length, l.length]; };
-  return { carLook, botCar, CATS, SECTIONS, FORMS, BUNDLES, BY_KEY, OFF, items, find, titleName, count, met, has, sellable, deals, price, buy, bundle, buyBundle, openBox, earned, bought, progress };
+  return { carLook, botCar, CATS, SECTIONS, FORMS, BUNDLES, BY_KEY, OFF, items, find, titleName, count, met, has, sellable, wishable, wishes, toggleWish, dropWish, WISHES, deals, price, buy, bundle, buyBundle, openBox, earned, bought, progress };
 });

@@ -17,7 +17,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="HoopStars">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="en-src" content="en.js?v=epic-1">
+<meta name="en-src" content="en.js?v=epic-1x">
 <script src="i18n.js?v=1"></script>
 <link rel="stylesheet" href="style.css?v=doble-1">
 <link rel="stylesheet" href="modes.css?v=7">
@@ -26,6 +26,7 @@
 <link rel="stylesheet" href="scenes.css?v=2">
 <link rel="stylesheet" href="pass.css?v=4">
 <link rel="stylesheet" href="lobby.css?v=9">
+<link rel="stylesheet" href="vote.css?v=1">
 <link rel="stylesheet" href="race.css?v=2">
 <link rel="stylesheet" href="clips.css?v=3">
 <link rel="stylesheet" href="controls.css?v=1">
@@ -130,17 +131,20 @@
       <div class="card">
         <h3>Ajustes de los partidos</h3>
         <label class="setrow">Deporte
-          <select id="pSport"><option value="basketball">🏀 Baloncesto</option><option value="football">⚽ Fútbol</option><option value="volley">🏐 Voleibol</option><option value="race">🏎️ Carreras</option><option value="mix">🔀 Varios deportes</option><option value="crazy">🤪 Modos locos</option><option value="court">🛠️ Pista creada</option></select>
+          <select id="pSport"><option value="vote">🗳️ Lo votáis entre todos</option><option value="crazy">🤪 Modos locos</option><option value="court">🛠️ Pista creada</option></select>
         </label>
+        <p class="hint" id="pCrazyHint"></p>
         <div class="hidden" id="pMixRow"><span class="mix-title">Marca los deportes que queréis jugar</span><div class="sport-mix" id="pMix" role="group" aria-label="Deportes elegidos"></div></div>
         <label class="setrow hidden" id="pCrazyRow">Modo loco<select id="pCrazy"></select></label>
         <label class="setrow hidden" id="pTrackRow">Pista<select id="pTrack"></select></label>
+        <h4 class="set-h hidden">Si salen carreras</h4>
         <label class="setrow hidden">Pasan de cada carrera<select id="pCut"><option value="half">La mitad</option><option value="0">Una sola carrera, todos a la vez</option><option value="2">Los 2 primeros</option><option value="4">Los 4 primeros</option><option value="8">Los 8 primeros</option><option value="16">Los 16 primeros</option></select></label>
-        <p class="hint" id="pCrazyHint"></p>
         <label class="setrow hidden">Circuito<select id="pMap"><option value="random">🎲 Al azar</option><option value="city">Ciudad de neón</option><option value="coast">Costa del Sol</option><option value="alps">Bosque alpino</option></select></label>
         <label class="setrow hidden">Vueltas<select id="pLaps"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="5">5</option></select></label>
         <label class="setrow hidden">Tiempo<select id="pSky"><option value="random">Al azar</option><option value="dry">Seco</option><option value="rain">Lluvia</option></select></label>
+        <h4 class="set-h hidden">Si sale baloncesto</h4>
         <label class="setrow" id="pVenueRow">Pista<select id="pVenue"></select></label>
+        <h4 class="set-h hidden">En todos los partidos</h4>
         <label class="setrow">Duración de cada partido
           <select id="pDur"><option value="30">30 s</option><option value="60">60 s</option><option value="90">90 s</option><option value="120">120 s</option></select>
         </label>
@@ -315,7 +319,7 @@
 <div id="toast" class="hidden"></div>
 
 <script src="sports.js?v=1"></script>
-<script src="sim.js?v=dia-1b"></script>
+<script src="sim.js?v=dia-1bx"></script>
 <script src="cars.js?v=3"></script>
 <script src="football.js?v=dia-2"></script>
 <script src="volley.js?v=4"></script>
@@ -328,29 +332,29 @@
 <script src="maker.js?v=1"></script>
 <script src="circuit.js?v=1"></script>
 <script src="club.js?v=2"></script>
-<script src="league.js?v=1"></script>
+<script src="league.js?v=1x"></script>
 <script src="goals.js?v=9"></script>
 <script src="replay.js?v=1"></script>
 <script src="cosmetics.js?v=epic-1"></script>
-<script src="shop.js?v=epic-1"></script>
+<script src="shop.js?v=epic-1x"></script>
 <script src="gear.js?v=epic-1"></script>
 <script src="season-art.js?v=3"></script>
 <script src="epic-art.js?v=1"></script>
 <script src="worlds.js?v=2"></script>
 <script src="courts.js?v=2"></script>
-<script src="render.js?v=dia-1"></script>
+<script src="render.js?v=dia-1x"></script>
 <script src="xmas.js?v=2"></script>
 <script src="icons.js?v=doble-1"></script>
 <script src="card.js?v=1"></script>
 <script src="clips.js?v=1"></script>
 <script src="controls.js?v=1"></script>
 <script src="netcode.js?v=2"></script>
-<script src="client.js?v=epic-1d"></script>
+<script src="client.js?v=epic-1dx"></script>
 <script src="scenes.js?v=3"></script>
-<script src="shop-ui.js?v=7"></script>
+<script src="shop-ui.js?v=7x"></script>
 <script src="pass-ui.js?v=epic-1"></script>
 <script src="plus.js?v=1"></script>
-<script src="league-ui.js?v=3"></script>
+<script src="league-ui.js?v=3x"></script>
 <script src="tutorial.js?v=2"></script>
 <script src="boss-art.js?v=1"></script>
 <script src="hero-art.js?v=1"></script>
@@ -365,12 +369,13 @@
 <script src="venue.js?v=carreras-1"></script>
 <script src="race-ui.js?v=4"></script>
 <script src="chest.js?v=1"></script>
-<script src="lobby.js?v=9"></script>
-<script src="gift-ui.js?v=1"></script>
+<script src="vote-ui.js?v=1"></script>
+<script src="lobby.js?v=9x"></script>
+<script src="gift-ui.js?v=1x"></script>
 <script src="clan-ui.js?v=2"></script>
 <script src="survival-level.js?v=2"></script>
 <script src="survival.js?v=3"></script>
-<script src="circuit-ui.js?v=1"></script>
+<script src="circuit-ui.js?v=1x"></script>
 <script src="clips-ui.js?v=4"></script>
 <script src="showcase.js?v=1"></script>
 <script src="controls-ui.js?v=1"></script>

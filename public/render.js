@@ -2058,10 +2058,18 @@
       ctx.font = HF + 38 * k + 'px "Barlow Condensed",Arial'; ctx.fillText(String(p.name).replace(/\s*\(CPU\)/, '').toUpperCase(), tx, y + 38 * k, w - 46 * k);
       ctx.font = '700 ' + 16 * k + 'px "Barlow Condensed",Arial'; const hot = p.customization && p.customization.streak > 1 ? p.customization.streak + ' victorias seguidas' : ''; ctx.fillText((p.tagline || hot || String(tm.name)).toUpperCase(), tx, y + 69 * k, w - 46 * k); ctx.shadowBlur = 0;
     }
-    const tags = []; if (v.h2h && v.h2h.a + v.h2h.b > 0) tags.push('HISTORIAL  ' + v.h2h.a + ' – ' + v.h2h.b);
+    const tags = [], duel = v.h2h && info.length === 2, first = duel && v.h2h.a + v.h2h.b === 0; if (first) tags.push('PRIMER DUELO');
+    let ty = (port ? 90 : 26) * k;
+    // Las victorias de cada uno contra el otro, en grande, con sus colores
+    if (duel && !first) {
+      const w = Math.min(view.VW - 24 * k, 430 * k), h = 62 * k, x = (view.VW - w) / 2, mid = view.VW / 2; ctx.save(); rr(ctx, x, ty, w, h, 14 * k); ctx.fillStyle = 'rgba(6,9,30,.9)'; ctx.fill(); ctx.strokeStyle = '#ffd34d'; ctx.lineWidth = 2; ctx.stroke(); ctx.clip();
+      ctx.fillStyle = c0; ctx.fillRect(x, ty, 9 * k, h); ctx.fillStyle = c1; ctx.fillRect(x + w - 9 * k, ty, 9 * k, h);
+      ctx.textAlign = 'center'; ctx.fillStyle = '#ffe48a'; ctx.font = '700 ' + 13 * k + 'px "Barlow Condensed",Arial'; ctx.fillText('VICTORIAS ENTRE VOSOTROS', mid, ty + 16 * k);
+      ctx.font = HF + 38 * k + 'px "Barlow Condensed",Arial'; ctx.fillStyle = '#fff'; ctx.fillText('–', mid, ty + 50 * k); ctx.textAlign = 'right'; ctx.fillStyle = v.h2h.a >= v.h2h.b ? '#ffd34d' : '#fff'; ctx.fillText(String(v.h2h.a), mid - 14 * k, ty + 51 * k); ctx.textAlign = 'left'; ctx.fillStyle = v.h2h.b >= v.h2h.a ? '#ffd34d' : '#fff'; ctx.fillText(String(v.h2h.b), mid + 14 * k, ty + 51 * k);
+      ctx.font = HF + 20 * k + 'px "Barlow Condensed",Arial'; ctx.fillStyle = '#fff'; const nm = (i) => String(info[i].name).replace(/\s*\(CPU\)/, '').toUpperCase(), room = w / 2 - 88 * k; ctx.fillText(nm(0), x + 18 * k, ty + 45 * k, room); ctx.textAlign = 'right'; ctx.fillText(nm(1), x + w - 18 * k, ty + 45 * k, room); ctx.restore(); ty += h + 8 * k;
+    }
     const mode = Sim.MODES[s.md]; if (mode) tags.push(mode.name.toUpperCase());
     if (v.venue && v.venue !== 'arena') tags.push(Sim.VENUES[v.venue].toUpperCase());
-    let ty = (port ? 90 : 26) * k;
     for (const tag of tags) { ctx.font = HF + 22 * k + 'px "Barlow Condensed",Arial'; const w = ctx.measureText(tag).width + 34 * k; ctx.fillStyle = 'rgba(6,9,30,.82)'; rr(ctx, (view.VW - w) / 2, ty, w, 34 * k, 17 * k); ctx.fill(); ctx.strokeStyle = '#ffd34d'; ctx.lineWidth = 2; ctx.stroke(); ctx.fillStyle = '#ffe48a'; ctx.textAlign = 'center'; ctx.fillText(tag, view.VW / 2, ty + 24 * k); ty += 42 * k; }
     ctx.font = '700 ' + 14 * k + 'px "Barlow Condensed",Arial'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.fillText(v.skipHint || 'Pulsa para saltar', view.VW / 2, view.VH - 14 * k);
     ctx.restore();

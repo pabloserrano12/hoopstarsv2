@@ -102,7 +102,7 @@
     for (const key of keys) normalizedStats[key] = Math.max(0, Math.floor(Number(stats[key]) || 0));
     const owned = Array.isArray(value.owned) ? value.owned.filter((id) => typeof id === 'string').slice(0, 1200) : [];
     for (const basic of ['uniforms:classic', 'colors:team', 'shoes:court', 'characters:char-0', 'hair:fade', 'faces:clean', 'skin:skin-light', 'crowd:colors', 'shorts:classic', 'calls:two-0', 'calls:three-0', 'calls:dunk-0', 'calls:block-0', 'specials:stick', 'specials:bird', 'specials:catapult-bomb']) if (!owned.includes(basic)) owned.push(basic);
-    return { coins: Math.max(0, Math.floor(Number(value.coins) || 0)), owned, stats: normalizedStats, unlockAll: value.unlockAll === true, wish: Shop.BY_KEY[value.wish] ? value.wish : '', booMode: value.booMode === true };
+    return { coins: Math.max(0, Math.floor(Number(value.coins) || 0)), owned, stats: normalizedStats, unlockAll: value.unlockAll === true, wishes: Shop.wishes(value), wish: Shop.wishes(value)[0] || '', booMode: value.booMode === true };
   }
   function recordPassEvent(event) {
     const online = app.mode === 'online', L = app.local;
@@ -143,8 +143,7 @@
     if (won) app.shop.stats.wins++;
     app.shop.coins += won ? 120 : 45;
     const pr = app.progress; if (won) { pr.streak++; pr.topStreak = Math.max(pr.topStreak, pr.streak); } else if (!close) pr.streak = 0;
-    const mine = { shop: app.shop, pass: app.pass, progress: app.progress }, wish = Shop.BY_KEY[app.shop.wish], day = today();
-    const rich = wish && app.shop.coins >= Shop.price(wish, day);
+    const mine = { shop: app.shop, pass: app.pass, progress: app.progress }, day = today(), short = Shop.wishes(app.shop).map((k) => Shop.BY_KEY[k]).filter((it) => app.shop.coins < Shop.price(it, day));
     const L = app.mode === 'local' ? app.local : null;
     Goals.applyMatch(app.progress, { win: won, sport: (L ? L.sport : app.sport), stats: app.matchStats, hard: !!(L && L.diff >= 3), online: app.mode === 'online' });
     rollSeason();
@@ -154,7 +153,7 @@
     if (gained.done.length || gained.firstWin) toast((gained.firstWin ? '¡Primera victoria del día: XP doble! ' : '') + (gained.done.length ? '✅ Misión: ' + gained.done.join(' · ') : ''));
     const news = Shop.earned(mine).filter((id) => !titles.includes(id));
     if (news.length) setTimeout(() => toast('👑 Título nuevo: ' + news.map(Shop.titleName).join(' · ') + '. Póntelo en la Tienda.'), 4600);
-    else if (wish && !rich && app.shop.coins >= Shop.price(wish, day)) setTimeout(() => toast('🛍️ Ya tienes monedas para: ' + wish.name), 4600);
+    else { const wish = short.find((it) => app.shop.coins >= Shop.price(it, day)); if (wish) setTimeout(() => toast('🛍️ Ya tienes monedas para: ' + wish.name), 4600); }
     saveProfile();
     return won ? 120 : 45;
   }
@@ -922,12 +921,12 @@
         { const fresh = !app.party || app.party.code !== m.code, had = new Map(app.party ? app.party.members.map((x) => [x.id, x]) : []);
           m.members = m.members.map((x) => (x.customization ? x : Object.assign({}, had.get(x.id), x))); app.party = m; // el aspecto solo llega cuando cambia
            app.myId = m.you; if (fresh) $('#chatLog').textContent = '';
-          if (app.screen === 'menu') { if (fresh && m.members.length > 1) { hidePanel(); setMenuPage('play'); } renderParty(); } }
+          if (app.screen === 'menu') { if (fresh && m.members.length > 1) { hidePanel(); setMenuPage('play'); } renderParty(); } VoteUI.sync(); }
         break;
-      case 'party_left': app.party = null; if (app.menuPage === 'group') setMenuPage('play'); if (app.mode === 'online' && app.you < 0) exitToMenu(); if (m.msg) toast(m.msg); if (window.Lobby) Lobby.render(); break;
+      case 'party_left': app.party = null; VoteUI.sync(); if (app.menuPage === 'group') setMenuPage('play'); if (app.mode === 'online' && app.you < 0) exitToMenu(); if (m.msg) toast(m.msg); if (window.Lobby) Lobby.render(); break;
       case 'chat': addChat(m.name, m.text); if (m.name && window.Lobby) Lobby.say(m.id, m.text); break;
       case 'challenge':
-        showPanel('<div class="panel"><h2>¡Reto!</h2><p><b>' + esc(m.name) + '</b> te reta a un 1v1 ' + (m.sport === 'court' ? 'en la pista «' + esc(m.track) + '»' : 'de ' + (m.sport === 'crazy' ? 'modo loco: ' + (Sim.MODES[m.crazy] ? Sim.MODES[m.crazy].name.toLowerCase() : 'sorpresa') : m.sport === 'mix' && m.mix ? 'uno de estos deportes, al azar: ' + Sports.names(m.mix) : m.sport === 'race' ? 'una carrera' : Sports.LIST[Sports.of(m.sport)].low)) + (m.daily ? ' con el modo de hoy' : '') + (m.sport === 'race' || m.sport === 'mix' ? '.' : ', ' + m.dur + ' s.') + '</p>' +
+        showPanel('<div class="panel"><h2>¡Reto!</h2><p><b>' + esc(m.name) + '</b> te reta a un 1v1 ' + (m.vote ? '. El deporte lo votáis entre los dos' : m.sport === 'court' ? 'en la pista «' + esc(m.track) + '»' : 'de ' + (m.sport === 'crazy' ? 'modo loco: ' + (Sim.MODES[m.crazy] ? Sim.MODES[m.crazy].name.toLowerCase() : 'sorpresa') : m.sport === 'mix' && m.mix ? 'uno de estos deportes, al azar: ' + Sports.names(m.mix) : m.sport === 'race' ? 'una carrera' : Sports.LIST[Sports.of(m.sport)].low)) + (m.daily ? ' con el modo de hoy' : '') + (m.sport === 'race' || m.sport === 'mix' ? '.' : ', ' + m.dur + ' s.') + '</p>' +
           '<button class="btn primary" data-act="chal-yes" data-id="' + m.from + '">Aceptar</button><button class="btn" data-act="chal-no" data-id="' + m.from + '">Rechazar</button></div>');
         break;
       case 'rematch_req': { const el = $('#rmInfo'); if (el) el.textContent = 'Tu rival quiere la revancha.'; else toast('Tu rival quiere la revancha.'); break; }
@@ -1474,24 +1473,26 @@
     if (document.activeElement !== dur) dur.value = String(p.settings.dur);
     if (document.activeElement !== fmt) fmt.value = p.settings.fmt;
     if (document.activeElement !== mode) mode.value = String(p.settings.mode || 1);
-    if (document.activeElement !== sport) sport.value = p.settings.sport || 'basketball';
+    const voted = !!p.settings.vote, SP = voted ? '' : p.settings.sport; // votando valen los ajustes de todos los deportes
+    if (document.activeElement !== sport) sport.value = voted ? 'vote' : SP || 'basketball';
+    for (const h of $$('#groupBox .set-h')) h.classList.toggle('hidden', !voted);
     const crazy = $('#pCrazy'), venue = $('#pVenue');
     if (document.activeElement !== crazy) crazy.value = p.settings.crazy;
     if (document.activeElement !== venue) venue.value = p.settings.venue;
-    $('#pCrazyRow').classList.toggle('hidden', p.settings.sport !== 'crazy'); $('#pVenueRow').classList.toggle('hidden', ['football', 'volley', 'court'].includes(p.settings.sport) || (p.settings.sport === 'mix' && !p.settings.mix.includes('basketball')));
-    const track = $('#pTrack'), tr0 = p.settings.track; $('#pTrackRow').classList.toggle('hidden', p.settings.sport !== 'court');
+    $('#pCrazyRow').classList.toggle('hidden', SP !== 'crazy'); $('#pVenueRow').classList.toggle('hidden', ['football', 'volley', 'court'].includes(SP) || (SP === 'mix' && !p.settings.mix.includes('basketball')));
+    const track = $('#pTrack'), tr0 = p.settings.track; $('#pTrackRow').classList.toggle('hidden', SP !== 'court');
     if (document.activeElement !== track) { const own = Maker.HOUSE.map((c) => [c.id, c.name]); if (tr0 && !own.some((c) => c[0] === tr0.id)) own.unshift([tr0.id, tr0.name]); track.innerHTML = own.map((c) => '<option value="' + esc(c[0]) + '">' + esc(c[1]) + '</option>').join('') + '<option value="?">Escribir un código…</option>'; if (tr0) track.value = tr0.id; }
     track.disabled = !isHost || running;
-    $('#pCrazyHint').textContent = p.settings.sport === 'crazy' ? (Sim.MODES[p.settings.crazy] ? Sim.MODES[p.settings.crazy].text : 'Un modo distinto y al azar en cada partido.') : p.settings.sport === 'court' && p.settings.track ? Maker.tags(p.settings.track).join(' · ') : '';
+    $('#pCrazyHint').textContent = voted ? 'Al pulsar JUGAR vota todo el grupo. Si sale mixto, votáis cuántos deportes y cuáles.' : SP === 'crazy' ? (Sim.MODES[p.settings.crazy] ? Sim.MODES[p.settings.crazy].text : 'Un modo distinto y al azar en cada partido.') : SP === 'court' && p.settings.track ? Maker.tags(p.settings.track).join(' · ') : '';
     crazy.disabled = venue.disabled = !isHost || running;
     dur.disabled = mode.disabled = sport.disabled = !isHost || running;
-    const mix = p.settings.sport === 'mix' ? p.settings.mix : null, racy = p.settings.sport === 'race' || (!!mix && mix.includes('race')); fmt.disabled = !isHost || running || racy || !!mix;
+    const mix = SP === 'mix' ? p.settings.mix : null, racy = SP === 'race' || (!!mix && mix.includes('race')); fmt.disabled = !isHost || running || racy || !!mix;
     $('#pMixRow').classList.toggle('hidden', !mix); if (mix) paintMix($('#pMix'), mix, !isHost || running);
     { const own = p.settings.circuit, sel = $('#pMap'); let op = sel.querySelector('[data-own]'); if (own && !op) { op = document.createElement('option'); op.dataset.own = 1; op.translate = false; sel.append(op); } if (own) { op.value = own.id; op.textContent = own.name; } else if (op) op.remove(); }
-    for (const [id, k] of [['pMap', 'map'], ['pLaps', 'laps'], ['pCut', 'cut'], ['pSky', 'sky']]) { const el = $('#' + id); el.closest('.setrow').classList.toggle('hidden', !racy); if (document.activeElement !== el) el.value = String(p.settings[k]); el.disabled = !isHost || running; }
-    for (const el of [dur, fmt]) el.closest('.setrow').classList.toggle('hidden', p.settings.sport === 'race' || ((racy || mix) && el === fmt)); if (p.settings.sport === 'race') $('#pVenueRow').classList.add('hidden');
-    if ((racy || mix) && !running) $('#pCrazyHint').textContent = planText(Cars.plan(Math.max(2, mode.value === '2' ? Math.floor(p.members.length / 2) : p.members.length), mix || p.settings.sport, p.settings.cut));
-    const foot = $('#pFoot'), squads = (mix || [p.settings.sport]).filter((s) => s === 'football' || s === 'volley'), kicks = squads.length > 0 && p.settings.fmt === 'elim', which = Sports.names(squads); foot.closest('.setrow').classList.toggle('hidden', !kicks); if (kicks) $('#pFootName').textContent = 'Rondas de ' + which;
+    for (const [id, k] of [['pMap', 'map'], ['pLaps', 'laps'], ['pCut', 'cut'], ['pSky', 'sky']]) { const el = $('#' + id); el.closest('.setrow').classList.toggle('hidden', !racy && !voted); if (document.activeElement !== el) el.value = String(p.settings[k]); el.disabled = !isHost || running; }
+    for (const el of [dur, fmt]) el.closest('.setrow').classList.toggle('hidden', SP === 'race' || ((racy || mix) && el === fmt)); if (SP === 'race') $('#pVenueRow').classList.add('hidden');
+    if ((racy || mix) && !running) $('#pCrazyHint').textContent = planText(Cars.plan(Math.max(2, mode.value === '2' ? Math.floor(p.members.length / 2) : p.members.length), mix || SP, p.settings.cut));
+    const foot = $('#pFoot'), squads = (voted ? SPORTS : mix || [SP]).filter((s) => s === 'football' || s === 'volley'), kicks = squads.length > 0 && p.settings.fmt === 'elim', which = Sports.names(squads); foot.closest('.setrow').classList.toggle('hidden', !kicks); if (kicks) $('#pFootName').textContent = 'Rondas de ' + which;
     if (document.activeElement !== foot) foot.value = p.settings.foot; foot.disabled = !isHost || running;
     const units = mode.value === '2' ? Math.floor(p.members.length / 2) : p.members.length, half = units / 2 * (mode.value === '2' ? 2 : 1);
     $('#pFootHint').textContent = !kicks || p.settings.foot !== 'teams' ? (kicks ? 'En las rondas de ' + which + ' se juega uno contra uno y pasa la mitad.' : '') : units >= 4 && units % 2 === 0 ? 'En las rondas de ' + which + ' se juega un solo partido y pasa el equipo que gane entero. Con los que sois ahora: ' + half + ' contra ' + half + '.' + (squads.includes('volley') && half * 2 > VolleySim.MAX_PLAYERS ? ' En voleibol caben 6 contra 6: si sois más, esa ronda es uno contra uno.' : '') : 'Para hacer dos equipos hay que ser pares y al menos 4. Si no, esa ronda se juega uno contra uno.';

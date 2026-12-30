@@ -966,7 +966,7 @@
     }
     // Verde: canasta limpia garantizada. Franjas contiguas: probabilidad.
     // Gris: fallo garantizado, incluso con tiro superior.
-    const made = !!special || perfectAim || (softAim && rnd() < (sh.sup ? 0.72 : 0.48));
+    const made = !!special || perfectAim || (softAim && !p.exact && rnd() < (sh.sup ? 0.72 : 0.48));
 
     let tx, ty, T, gravityScale = 1;
     if (special === 'catapult-bomb') {
@@ -979,6 +979,7 @@
     } else {
       tx = hoop.cx + (special === 'alex' ? 0 : (special ? 0 : (rnd() - 0.5) * 8));
       if (!made) tx = hoop.cx + (rnd() < 0.5 ? -1 : 1) * (MOD.ring ? 26 * MOD.ring * (0.6 + rnd()) : 28 + rnd() * 14);
+      if (!made && p.exact) tx = hoop.cx + hoop.dir * (30 + rnd() * 9); // corto, contra la parte de delante del aro: así no entra de rebote
       ty = HY;
       if (special === 'stick') {
         T = Math.max(0.55, dist / 820);
@@ -1043,7 +1044,7 @@
         activateSpecial(g, p);
       } else if (p.bufU > 0 && (p.ground || (p.airT > 0 && p.ball)) && !p.shoot) {
         if (p.ball) {
-          if (!startDunk(p)) startShot(p);
+          if (p.dud || !startDunk(p)) startShot(p); // `dud`: a la copia le toca fallar, así que no machaca
         }
         else { p.vy = -JUMP_V * S.jump * (MOD.jump || 1); p.ground = false; g.ev.push({ e: 'jump', p: p.i }); }
         p.bufU = 0;
@@ -1601,7 +1602,7 @@
   // `style` retoca el nivel para que un rival juegue a su manera (tirador, ladrón, matador...).
   function newAI(level, style) {
     const lv = LEVELS[level] != null ? level : 2;
-    return { lvl: lv, P: Object.assign({ dash: 0.3, dunk: 0.18 }, LEVELS[lv], style), timer: 0, range: null };
+    return { lvl: lv, P: Object.assign({ dash: 0.3, dunk: 0.18 }, LEVELS[lv], style), timer: 0, range: null, plan: null, owe: 0 };
   }
 
   function aiStep(g, i, ai, dt) {
@@ -1614,9 +1615,20 @@
       ? holder
       : g.players.filter((other) => other.side !== p.side).reduce((nearest, other) =>
         Math.abs(other.x - p.x) < Math.abs(nearest.x - p.x) ? other : nearest);
+    // Puntería calcada (`exact`): antes de cada tiro ya sabe si entrará, así su porcentaje es `acc` tire desde donde tire.
+    // Lo que le taponan no cuenta como tiro: guarda el mismo plan para el siguiente. Un mate taponado sí es un fallo, y lo compensa.
+    if (P.exact) {
+      p.exact = true; const b = g.ball;
+      if (ai.dunk && p.dunkT <= 0) { ai.dunk = false; if (b.shotBy === i || p.score > ai.had) ai.plan = null; else if (!p.ball) { ai.plan = null; ai.owe++; } }
+      if (p.dunkT > 0 && !p.special && !ai.dunk) { ai.dunk = true; ai.had = p.score; }
+      if (ai.up && !(p.shoot && !p.shoot.rel)) { ai.up = false; if (b.shotBy === i && !p.ball) ai.plan = null; }
+      if (p.shoot && !p.shoot.rel && !p.shoot.special) ai.up = true;
+      if (p.ball && ai.plan == null) { ai.plan = rnd() < P.acc; if (!ai.plan && ai.owe > 0) { ai.owe--; ai.plan = true; } ai.range = null; }
+      p.dud = ai.plan === false;
+    }
     // Puntería: con `acc` la CPU mantiene el tiro hasta soltarlo donde quería.
     if (P.acc !== undefined && p.shoot && !p.shoot.rel && !p.shoot.special) {
-      if (ai.aim == null) ai.aim = rnd() < P.acc ? 0.655 : 0.8 + rnd() * 0.19;
+      if (ai.aim == null) ai.aim = (P.exact ? ai.plan : rnd() < P.acc) ? 0.655 : 0.8 + rnd() * 0.19;
       setInput(p.inp, { u: !((p.shoot.aim || 0) >= ai.aim) && p.shoot.t < 0.6 });
       return;
     }
@@ -1634,6 +1646,7 @@
 
     if (p.ball) {
       if (!ai.range) ai.range = rnd() < P.dunk ? 110 : P.range[0] + rnd() * (P.range[1] - P.range[0]);
+      if (P.exact && !ai.plan) ai.range = Math.max(ai.range, 165); // un mate no se falla solo: si toca fallar, tira
       const tx = my.cx + my.dir * ai.range, dx = tx - p.x;
       if (Math.abs(dx) > 25) {
         go(tx);

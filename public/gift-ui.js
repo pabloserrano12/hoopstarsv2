@@ -2,10 +2,13 @@
 (function () {
   'use strict';
   const { app, $, esc, toast, api, R } = Game, SKIP = ['calls', 'builds'], CATS = Object.keys(Shop.CATS).filter((k) => !SKIP.includes(k) && Shop.items(k).some((it) => Shop.sellable(it) && it.price >= 50)), today = () => Pass.dayKey(new Date());
-  let to = null, cat = 'hat', got = [], asked = '';
-  const list = () => Shop.items(cat).filter((it) => Shop.sellable(it) && it.price > 0 && !it.need).sort((a, b) => a.price - b.price), cost = (it) => Shop.price(it, today());
-  function pick(user, name) {
-    to = { user, name }; Game.showPanel('<div class="panel gf-pick"><h2>Un regalo para ' + esc(name) + '</h2><div class="gf-top"><label>Qué le regalas <select id="gfCat">' + CATS.map((k) => '<option value="' + k + '"' + (k === cat ? ' selected' : '') + '>' + Shop.CATS[k].name + '</option>').join('') + '</select></label><span class="lb-coins">🪙 <b>' + app.shop.coins + '</b></span></div><div class="gf-list" id="gfList"></div><button class="btn ghost" data-act="close-modal">Cancelar</button></div>');
+  let to = null, cat = 'hat', got = [], asked = '', wants = [];
+  const list = () => cat === 'wish' ? wants.map((k) => Shop.BY_KEY[k]) : Shop.items(cat).filter((it) => Shop.sellable(it) && it.price > 0 && !it.need).sort((a, b) => a.price - b.price), cost = (it) => Shop.price(it, today());
+  async function pick(user, name) {
+    const same = to && to.user === user; to = { user, name }; if (!same) { wants = []; if (cat === 'wish') cat = 'hat'; }
+    try { const l = (await api('account/gift-wishes', { user })).list.filter((k) => Shop.BY_KEY[k]); if (to.user !== user) return; if (!same && l.length) cat = 'wish'; wants = l; } catch (e) { /* sin lista se elige igual */ }
+    if (cat === 'wish' && !wants.length) cat = 'hat';
+    Game.showPanel('<div class="panel gf-pick"><h2>Un regalo para ' + esc(name) + '</h2><div class="gf-top"><label>Qué le regalas <select id="gfCat">' + (wants.length ? '<option value="wish"' + (cat === 'wish' ? ' selected' : '') + '>💙 Su lista de deseos (' + wants.length + ')</option>' : '') + CATS.map((k) => '<option value="' + k + '"' + (k === cat ? ' selected' : '') + '>' + Shop.CATS[k].name + '</option>').join('') + '</select></label><span class="lb-coins">🪙 <b>' + app.shop.coins + '</b></span></div><div class="gf-list" id="gfList"></div><button class="btn ghost" data-act="close-modal">Cancelar</button></div>');
     $('#gfCat').addEventListener('change', (e) => { cat = e.target.value; fill(); }); fill();
   }
   function fill() {
@@ -22,7 +25,7 @@
     'gift-back': () => pick(to.user, to.name),
     'gift-send': async (el) => {
       const it = Shop.BY_KEY[el.dataset.key], n = cost(it); if (el.disabled || app.shop.coins < n) return; el.disabled = true;
-      try { await api('account/gift-send', { to: to.user, key: it.key }); app.shop.coins -= n; Game.saveProfile(); Game.renderMenu(); R.sfx('win'); Game.showPanel('<div class="panel"><h2>¡Enviado!</h2><p>' + esc(to.name) + ' lo abrirá la próxima vez que entre.</p><button class="btn primary" data-act="close-modal">Vale</button></div>'); } catch (e) { el.disabled = false; toast(e.message); }
+      try { await api('account/gift-send', { to: to.user, key: it.key }); app.shop.coins -= n; to = null; Game.saveProfile(); Game.renderMenu(); R.sfx('win'); Game.showPanel('<div class="panel"><h2>¡Enviado!</h2><p>' + esc(to.name) + ' lo abrirá la próxima vez que entre.</p><button class="btn primary" data-act="close-modal">Vale</button></div>'); } catch (e) { el.disabled = false; toast(e.message); }
     },
     'gift-open': () => openAll(),
   });
@@ -36,7 +39,7 @@
       try { await api('account/gift-open', { id: g.id }); } catch (e) { toast(e.message); if (!/abierto/.test(e.message)) got.push(g); continue; }
       const it = Shop.BY_KEY[g.key]; if (!it) continue; const had = Shop.has({ shop: app.shop, pass: app.pass, progress: app.progress }, it), o = { skin: 'gift', title: 'Regalo de ' + g.name };
       if (had && !app.shop.unlockAll) { app.shop.coins += it.price; o.coins = it.price; o.note = 'Ya tenías «' + it.name + '»: te llevas su precio en monedas.'; } else { if (!app.shop.owned.includes(it.key)) app.shop.owned.push(it.key); o.item = it; if (Game.shop.wear) o.wear = () => { Game.shop.wear(it); }; }
-      Game.saveProfile(); Chest.open(o);
+      Shop.dropWish(app.shop, it.key); Game.saveProfile(); Chest.open(o);
     }
     opening = false; bar(); Game.renderMenu();
   }

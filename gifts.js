@@ -26,6 +26,12 @@ function createGifts({ store, allow, need, friends, notify }) {
         const g = { id: crypto.randomBytes(6).toString('hex'), from: user, name: await nameOf(user), key: it.key, at: Date.now() }; await store.hset(box(to), g.id, g); if (notify) notify(to, { t: 'gift_new', name: g.name }); return { ok: true };
       });
     },
+    // Lista de deseos de un amigo: solo lo que se vende, aún no tiene y nadie le ha regalado ya.
+    'POST gift-wishes': async (ctx) => {
+      const user = me(ctx), who = String(ctx.body.user || '').trim().toLowerCase(); need((await friends(user)).includes(who), 403, 'Solo puedes ver la lista de tus amigos.'); need(allow('wishes:' + user, 120, 3600), 429, 'Demasiadas peticiones. Espera un poco.');
+      const [p, waiting] = await Promise.all([store.get('profile:' + who), store.hvals(box(who))]), out = [];
+      for (const k of Shop.wishes((p && p.shop) || {})) if (!waiting.some((g) => g.key === k) && !(await owned(who, Shop.BY_KEY[k]))) out.push(k); return { list: out };
+    },
     'POST gift-open': async (ctx) => {
       const user = me(ctx), id = String(ctx.body.id || ''); need(/^[0-9a-f]{12}$/.test(id), 400, 'Ese regalo no existe.');
       return turn(user, async () => { const g = await store.hread(box(user), id); need(g, 404, 'Ese regalo ya está abierto.'); await store.hdel(box(user), id); if (notify) notify(g.from, { t: 'gift_opened', name: await nameOf(user), item: Shop.BY_KEY[g.key] ? Shop.BY_KEY[g.key].name : '' }); return g; });

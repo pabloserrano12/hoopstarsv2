@@ -103,11 +103,11 @@
   // ---------------------------------------------------------------- portada
   const bundleCard = (b) => { const x = Shop.bundle(me(), b, day()), t = tryOn && tryOn.bundle === b; return '<button type="button" class="sh-set' + (t ? ' try' : '') + '" data-set="' + b.id + '"><canvas width="240" height="300" data-setart="' + b.id + '"></canvas><b>' + b.name + '</b><small>' + x.list.map((it) => Shop.CATS[it.cat].one).join(' · ') + '</small>' + (x.miss.length ? '<span class="sh-tag price' + (app.shop.coins >= x.price ? ' can' : '') + '">' + (x.price < x.full ? '<s>' + x.full + '</s> ' : '') + coins(x.price) + '</span>' : '<span class="sh-tag own">Completo</span>') + '</button>'; };
   function homeHTML() {
-    const d = day(), c = app.shop.coins, wish = Shop.BY_KEY[app.shop.wish], deals = Shop.deals(d).filter((it) => !has(it));
+    const d = day(), c = app.shop.coins, list = Shop.wishes(app.shop).map((k) => Shop.BY_KEY[k]).filter((it) => !has(it)), deals = Shop.deals(d).filter((it) => !has(it));
     const pool = Object.values(Shop.BY_KEY).filter((it) => !['calls', 'builds', 'characters'].includes(it.cat) && Shop.sellable(it) && !it.need && !has(it) && it.price <= c && it.price >= c * 0.1 && !deals.includes(it)), seed = Math.floor(Date.parse(d) / 864e5) || 0, reach = [];
     for (let i = 0; i < 40 && reach.length < 4 && pool.length; i++) { const it = pool[(seed * 31 + i * 97) % pool.length]; if (!reach.some((r) => r.cat === it.cat)) reach.push(it); }
     let html = '';
-    if (wish && !has(wish)) { const p = Shop.price(wish, d); html += '<div class="hub-panel sh-wish" data-item="' + wish.key + '" role="button" tabindex="0">' + art(wish) + '<div><small>Estás ahorrando para</small><b>' + esc(wish.name) + '</b><span class="sh-need"><i style="width:' + Math.min(100, c / p * 100) + '%"></i></span><small>' + (c >= p ? '¡Ya puedes comprarlo!' : 'Te faltan ' + coins(p - c)) + '</small></div></div>'; }
+    if (list.length) { const w = list[0], p = Shop.price(w, d); html += '<div class="hub-panel"><h3>Tu lista de deseos <small>Tus amigos la ven y pueden regalarte algo</small></h3><div class="sh-wish" data-item="' + w.key + '" role="button" tabindex="0">' + art(w) + '<div><small>Estás ahorrando para</small><b>' + esc(w.name) + '</b><span class="sh-need"><i style="width:' + Math.min(100, c / p * 100) + '%"></i></span><small>' + (c >= p ? '¡Ya puedes comprarlo!' : 'Te faltan ' + coins(p - c)) + '</small></div></div>' + (list.length > 1 ? grid(list.slice(1), 'four', true) : '') + '</div>'; }
     if (deals.length) html += '<div class="hub-panel sh-deals"><h3>Ofertas de hoy <small>30 % menos · mañana hay otras</small></h3>' + grid(deals, 'four', true) + '</div>';
     html += '<div class="hub-panel"><h3>Con tus monedas <small>Tienes ' + coins(c) + '</small></h3>' + (reach.length ? grid(reach, 'four', true) : '<p class="sh-empty">' + (c >= 1000 ? 'Ya tienes casi todo lo que puedes pagar. ' : '') + 'Cada partido da 45 monedas, y 120 si ganas. El Hoop Pass da más.</p>') + '</div>';
     html += '<div class="hub-panel"><h3>Conjuntos <small>25 % menos. Solo pagas lo que te falta</small></h3><div class="sh-sets">' + Shop.BUNDLES.map(bundleCard).join('') + '</div></div>';
@@ -160,10 +160,10 @@
     if (!tryOn) return '';
     const d = day(), c = app.shop.coins, X = '<button type="button" class="sh-x" data-cancel aria-label="Dejar de probar">✕</button>', buy = (p, full) => '<button type="button" class="btn primary" data-buy' + (c < p ? ' disabled' : '') + '>' + (c < p ? 'Te faltan ' + coins(p - c) : 'Comprar · ' + (p < full ? '<s>' + full + '</s> ' : '') + coins(p)) + '</button>';
     if (tryOn.bundle) { const x = Shop.bundle(me(), tryOn.bundle, d); return '<div><small>Conjunto</small><b>' + tryOn.bundle.name + '</b></div>' + (x.miss.length ? buy(x.price, x.full) : '<button type="button" class="btn primary" data-wearset>Ponérmelo entero</button>') + X; }
-    const it = tryOn.it, wish = app.shop.wish === it.key, name = '<div><small>' + Shop.CATS[it.cat].one + '</small><b>' + esc(it.name) + '</b></div>';
+    const it = tryOn.it, wish = Shop.wishes(app.shop).includes(it.key), name = '<div><small>' + Shop.CATS[it.cat].one + '</small><b>' + esc(it.name) + '</b></div>';
     if (it.only) return name + '<span class="sh-how">' + (it.only === 'Hoop Pass' ? 'Sale en el Hoop Pass' : it.only === 'Cofre del día 7' ? 'Sale en el cofre del día 7' : 'Se gana con jefes, logros o carrera') + '</span>' + X;
     if (!Shop.met(me(), it)) return name + '<span class="sh-how">' + it.need[2] + '</span>' + X;
-    return name + buy(Shop.price(it, d), it.price) + '<button type="button" class="btn ghost sh-save" data-wish>' + (wish ? '✓ Ahorrando' : 'Ahorrar para esto') + '</button>' + X;
+    return name + buy(Shop.price(it, d), it.price) + (Shop.wishable(it) || wish ? '<button type="button" class="btn ghost sh-save" data-wish aria-pressed="' + wish + '">' + (wish ? '✓ En tu lista' : 'A mi lista de deseos') + '</button>' : '') + X;
   }
   function wornHTML() {
     const rows = (sec === 'garage' ? CARS : ['title', 'uniforms', 'shorts', 'shoes', 'hair', 'faces', 'hat', 'back', 'ball', 'trail', 'pet', 'celebration', 'specials']).map((k) => { const it = Shop.items(k).find(isOn); return '<button type="button" data-goto="' + k + '"><span>' + Shop.CATS[k].one + '</span><b>' + (it ? esc(it.name) : '—') + '</b></button>'; });
@@ -245,7 +245,7 @@
     if (q('[data-buy]')) return buyNow();
     if (q('[data-wearset]')) { tryOn.bundle.keys.map((k) => Shop.BY_KEY[k]).forEach((it) => { if (!isOn(it)) wear(it); }); tryOn = null; return done('coin'); }
     if (q('[data-cancel]')) { tryOn = null; return render(); }
-    if (q('[data-wish]')) { app.shop.wish = app.shop.wish === tryOn.it.key ? '' : tryOn.it.key; toast(app.shop.wish ? 'Te avisaremos cuando tengas las monedas.' : 'Quitado.'); return done(); }
+    if (q('[data-wish]')) { const on = Shop.toggleWish(app.shop, tryOn.it.key); toast(on === null ? 'Tu lista está llena. Quita algo primero.' : on ? 'En tu lista. Tus amigos la verán, y te avisaremos cuando tengas las monedas.' : 'Quitado de tu lista.'); return done(); }
     if ((el = q('[data-off]'))) { c[el.dataset.off] = ''; tryOn = null; return done(); }
     if (q('[data-shuffle]')) return shuffle();
     if ((el = q('[data-call]'))) { call = el.dataset.val; tryOn = null; return render(); }
