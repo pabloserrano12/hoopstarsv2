@@ -20,7 +20,7 @@ test('desde la portada se llega a todo, directamente o por su grupo', () => {
   const home = html.slice(html.indexOf('id="homeCard"'), html.indexOf('data-menu-subsection="local"'));
   const direct = new Set(links(home)); for (const id of ['player', 'clips', 'friends', 'adventures', 'pass', 'modes', 'group']) assert.ok(direct.has(id), 'falta ' + id);
   assert.ok(direct.size <= 7, 'la portada tiene pocos botones');
-  assert.deepEqual(links(section('adventures')).sort(), ['bosses', 'career', 'club', 'league']);
+  assert.deepEqual(links(section('adventures')).sort(), ['bosses', 'career', 'circuits', 'clans', 'club', 'courts', 'league', 'survival']);
   for (const id of ['local', 'courts']) assert.ok(links(lobby).includes(id), 'falta ' + id + ' en los modos');
   assert.ok(section('pass').includes('data-act="plus"'), 'el Plus se abre desde el pase');
   for (const act of ['quick-match', 'sport-pick', 'lobby-me']) assert.ok(home.includes('data-act="' + act + '"'), 'falta ' + act);

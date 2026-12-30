@@ -9,7 +9,8 @@
     const fresh = !v || typeof v !== 'object';
     v = fresh ? {} : v;
     const stats = v.stats && typeof v.stats === 'object' ? v.stats : {};
-    const out = { stats: {}, done: [], career: Career.normalize(v.career), style: League.normalizeStyle(v.style), tuto: v.tuto ? 1 : 0, intro: v.intro ? 1 : 0, bosses: Bosses.normalize(v.bosses), club: Club.normalize(v.club) };
+    const out = { stats: {}, done: [], career: Career.normalize(v.career), style: League.normalizeStyle(v.style), tuto: v.tuto ? 1 : 0, intro: v.intro ? 1 : 0, bosses: Bosses.normalize(v.bosses), club: Club.normalize(v.club), survival: {}, streak: Math.min(9999, int(v.streak)), topStreak: Math.min(9999, int(v.topStreak)) };
+    for (const k of ['basketball', 'football', 'volley']) out.survival[k] = Math.min(999, int(v.survival && v.survival[k]));
     for (const k of STATS) out.stats[k] = int(stats[k]);
     if (fresh && seed) out.stats.wins = int(seed.wins);
     if (Array.isArray(v.done)) out.done = v.done.filter((id, i, l) => /^[a-z]{2,12}\d{0,4}$/.test(id) && l.indexOf(id) === i).slice(0, 20); // medallas de los antiguos Retos: ya no se ven, pero no se pierden

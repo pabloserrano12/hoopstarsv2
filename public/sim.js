@@ -287,6 +287,7 @@
   function normalizeCustomization(value) {
     value = value && typeof value === 'object' ? value : {};
     return {
+      streak: Math.max(0, Math.min(9999, Math.floor(Number(value.streak) || 0))), // victorias seguidas: se ve debajo del título
       skin: /^#[0-9a-f]{6}$/i.test(value.skin) ? value.skin : DEFAULT_CUSTOMIZATION.skin,
       hair: /^#[0-9a-f]{6}$/i.test(value.hair) ? value.hair : DEFAULT_CUSTOMIZATION.hair,
       jersey: String(value.jersey || 'classic').slice(0, 24),

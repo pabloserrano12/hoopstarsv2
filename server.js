@@ -12,6 +12,7 @@ const ENGINES = { basketball: Sim, football: Football, volley: Volley }; // las 
 const Cars = require('./public/cars.js');
 const World = require('./public/world.js');
 const Maker = require('./public/maker.js');
+const Circuit = require('./public/circuit.js');
 const { createAccounts } = require('./accounts.js');
 
 const PORT = process.env.PORT || 3000;
@@ -85,7 +86,7 @@ function frame(str, op) {
 let nextConn = 1;
 const conns = new Map();
 // Corte de red: se guarda el sitio un rato por si vuelve. Si estaba jugando, el rival espera menos.
-const HOLD = +process.env.HOLD_MS || 45000, HOLD_MATCH = Math.min(HOLD, 25000), FREEZE = 10, SILENCE = 70000;
+const HOLD = +process.env.HOLD_MS || 80000, HOLD_MATCH = Math.min(HOLD, 60000), FREEZE = +process.env.FREEZE_S || 6, SILENCE = 70000, QUIET = 7000;
 const SLOW = 256 * 1024, STUCK = 4 * 1024 * 1024; // datos sin enviar: a partir de aquí se saltan fotogramas o se corta
 
 class Conn {
@@ -113,7 +114,7 @@ class Conn {
     if (!this.party && !this.match) { this.onClose(); return; }
     this.lost = true; leaveQueue(this); try { this.socket.destroy(); } catch (e) { /* */ }
     if (this.match && !this.match.ended && this.slot >= 0) this.match.engine.setInput(this.match.g.players[this.slot].inp, {});
-    this.timers = [setTimeout(() => { if (this.lost && this.match) leaveMatch(this); }, HOLD_MATCH), setTimeout(() => { if (this.lost) this.onClose(); }, HOLD)];
+    this.pinged = false; this.timers = [setTimeout(() => { if (this.lost && this.match) leaveMatch(this); }, HOLD_MATCH), setTimeout(() => { if (this.lost) this.onClose(); }, HOLD)];
     if (this.match) missing(this, true);
     if (this.party) broadcastParty(this.party);
   }
@@ -122,8 +123,8 @@ class Conn {
     const socket = other.socket, old = this.socket, rest = other.buf;
     this.timers.forEach(clearTimeout); this.timers = []; other.alive = false; conns.delete(other.id);
     this.lost = false; this.looksSeen = ''; this.lobbySeen = ''; this.listen(socket); if (old !== socket) try { old.destroy(); } catch (e) { /* */ }
-    const now = this.match || this.spec; accounts.visits.leave(other); if (this.match) missing(this, false);
-    this.send({ t: 'resume', ok: 1, id: this.id, party: this.party ? 1 : 0, match: now && !now.ended ? now.id : 0 });
+    const now = this.match || this.spec, m = this.match, sub = m && !m.ended && ((m.stand && m.stand.delete(this.slot)) || (m.g.auto && m.g.auto.delete(this.slot))) ? 1 : 0; if (sub && m.sport !== 'race') m.engine.setInput(m.g.players[this.slot].inp, {}); accounts.visits.leave(other); if (m) missing(this, false);
+    this.send({ t: 'resume', ok: 1, id: this.id, party: this.party ? 1 : 0, match: now && !now.ended ? now.id : 0, sub, ...(this.after && Date.now() - this.after.at < 90000 ? { end: this.after } : {}) }); this.after = null;
     if (this.party) broadcastParty(this.party);
     if (now && !now.ended) this.send(startMsg(now, this.match ? this.slot : -1, true));
     if (rest.length) this.onData(rest);
@@ -272,8 +273,9 @@ function rulesOf(set) {
 }
 // Carrera: circuito, vueltas y tiempo. Lo que quede al azar se decide aquí para que todos vean lo mismo.
 function raceRules(set) {
+  if (set.circuit && set.circuit.id === set.map) Circuit.use(set.circuit, set.map); // de un jugador
   const map = Cars.MAPS[set.map] ? set.map : Cars.MAP_IDS[Math.floor(Math.random() * Cars.MAP_IDS.length)];
-  return { sport: 'race', mode: set.daily ? Sim.modeOfDay('race') : '', venue: '', map, laps: LAPS.includes(set.laps) ? set.laps : 3, rain: set.sky === 'rain' || (set.sky !== 'dry' && Math.random() < Cars.MAPS[map].rain) };
+  return { sport: 'race', mode: set.daily ? Sim.modeOfDay('race') : '', venue: '', map, laps: LAPS.includes(set.laps) ? set.laps : 3, rain: set.sky === 'rain' || (set.sky !== 'dry' && Math.random() < Cars.MAPS[map].rain), circuit: set.circuit && set.circuit.id === map ? set.circuit : undefined };
 }
 const dailyOn = (set) => !!set.daily && set.sport !== 'crazy' && set.sport !== 'court'; // esos ya traen sus propias reglas
 const elimOnly = (sport) => sport === 'mix' || sport === 'race';
@@ -297,11 +299,11 @@ function handle(c, m) {
   switch (m.t) {
     case 'hello': c.said = true; c.gid = /^[a-z0-9]{16,40}$/i.test(m.gid) ? m.gid : ''; profile(c, m); accounts.visits.enter(c, Object.assign({ zone: m.zone, from: m.from }, c.info)); if (c.party) broadcastParty(c.party); break;
     case 'bye': c.close(); break; // cierra la página: el aviso de la red puede tardar
-    case 'played': accounts.visits.played(c, m); break;
+    case 'played': accounts.visits.played(c, m); if (c.user) accounts.clanPlay(c.user).catch((e) => console.error('Clanes:', e.message)); break;
     case 'alone': accounts.visits.alone(c); break;
     case 'plus': accounts.visits.plus(c); break;
     case 'profile': profile(c, m); accounts.visits.rename(c); if (c.party) broadcastParty(c.party); break;
-    case 'ping': c.send({ t: 'pong', n: Number.isFinite(m.n) ? m.n : 0 }); break;
+    case 'ping': c.pinged = true; c.send({ t: 'pong', n: Number.isFinite(m.n) ? m.n : 0 }); break;
     case 'resume': {
       const old = conns.get(m.id | 0);
       if (old && old !== c && old.alive && !c.party && !c.match && typeof m.key === 'string' && old.key === m.key) old.adopt(c); else c.send({ t: 'resume', ok: 0 });
@@ -491,6 +493,15 @@ function handle(c, m) {
       if (typeof m.sport === 'string' && Object.prototype.hasOwnProperty.call(Sports.OLD, m.sport)) { p.settings.sport = 'mix'; p.settings.mix = Sports.OLD[m.sport].slice(); } // páginas abiertas desde antes
       else if (PARTY_SPORTS.includes(m.sport)) p.settings.sport = m.sport;
       if (m.map === 'random' || Cars.MAP_IDS.includes(m.map)) p.settings.map = m.map;
+      if (typeof m.circuit === 'string') { // correr en el circuito de un jugador
+        accounts.circuit(m.circuit.trim().toUpperCase().slice(0, 8)).then((ci) => {
+          if (!ci) return c.send({ t: 'error', msg: 'No hay ningún circuito con ese código.' });
+          if (p.t && p.t.status === 'running') return;
+          p.settings.circuit = ci; p.settings.map = ci.id; p.settings.sport = 'race'; p.settings.fmt = 'elim'; broadcastParty(p);
+        }).catch((e) => console.error('Circuito:', e.message));
+        return;
+      }
+      if (p.settings.circuit && m.map === p.settings.circuit.id) p.settings.map = m.map;
       if (LAPS.includes(m.laps)) p.settings.laps = m.laps;
       if (CUTS.includes(m.cut)) p.settings.cut = m.cut;
       if (['random', 'dry', 'rain'].includes(m.sky)) p.settings.sky = m.sky;
@@ -643,7 +654,7 @@ function toMatch(m, msg) {
   for (const c of m.specs) c.send(str);
 }
 
-const startMsg = (m, slot, again) => ({ t: 'match_start', mid: m.id, you: slot, players: m.info, dur: m.dur, kind: m.kind, label: m.label, sport: m.sport, mode: m.mode, venue: m.venue, spectator: slot < 0, again: again ? 1 : 0, squad: m.bots ? 1 : 0, ...(m.sport === 'race' ? { map: m.map, laps: m.laps, rain: m.rain, pass: m.pass || 0 } : {}) });
+const startMsg = (m, slot, again) => ({ t: 'match_start', mid: m.id, you: slot, players: m.info, dur: m.dur, kind: m.kind, label: m.label, sport: m.sport, mode: m.mode, venue: m.venue, spectator: slot < 0, again: again ? 1 : 0, squad: m.bots ? 1 : 0, ...(m.sport === 'race' ? { map: m.map, circuit: m.circuit, laps: m.laps, rain: m.rain, pass: m.pass || 0 } : {}) });
 
 function matchTeamName(match, side) {
   if (match.info.length > 4) return 'Equipo de ' + match.info.find((player) => player.side === side).name;
@@ -702,7 +713,7 @@ function startRace(conns, o) {
   if (conns.some((c) => !c || !c.alive || c.match || c.spec)) throw new Error('All match players must be available.');
   const info = conns.map((c, i) => ({ name: c.name, char: c.char, team: c.team, customization: c.customization, side: i }));
   const m = {
-    id: nextMatch++, sport: 'race', engine: Cars.Host, kind: o.kind, label: o.label, dur: o.laps * 90, party: o.party || null, onEnd: o.onEnd || null, mode: o.mode || '', venue: '', skips: new Set(), ids: conns.map(identity), map: o.map, laps: o.laps, rain: o.rain,
+    id: nextMatch++, sport: 'race', engine: Cars.Host, kind: o.kind, label: o.label, dur: o.laps * 90, party: o.party || null, onEnd: o.onEnd || null, mode: o.mode || '', venue: '', skips: new Set(), ids: conns.map(identity), map: o.map, circuit: o.circuit, laps: o.laps, rain: o.rain,
     conns, users: conns.map((c) => c.user), stats: { p: [] }, specs: new Set(), pass: o.pass || 0, ended: false, endSent: false, rematch: new Set(), teamSize: 1, info, at: Date.now(),
   };
   m.g = Cars.Host.createGame({ mod: Sim.MODES[o.mode], map: o.map, laps: o.laps, rain: o.rain, players: info });
@@ -730,7 +741,7 @@ function endMatch(m, winSlot, forfeit) {
     const both = m.conns.concat([...m.specs]);
     accounts.addHistory(m.ids[0], m.ids[1], winSlot).then((h) => { if (h) for (const c of both) c.send({ t: 'h2h', mid: m.id, a: h[0], b: h[1], end: 1 }); }).catch((e) => console.error('Historial:', e.message));
   }
-  for (const c of m.conns) if (c && c.alive && c.match === m) c.send(msg);
+  for (const c of m.conns) if (c && c.alive && c.match === m) { if (c.lost) c.after = { at: Date.now(), sc, won: m.sport === 'race' ? 0 : m.g.players[c.slot].side === winSlot ? 1 : 0, side: m.sport === 'race' ? 0 : m.g.players[c.slot].side, race: m.sport === 'race' ? m.order.indexOf(c.slot) + 1 : 0 }; else c.send(msg); }
   for (const c of m.specs) { c.send(msg); c.spec = null; }
   m.specs.clear();
   if (m.kind !== 'quick') {
@@ -747,10 +758,16 @@ function missing(c, on) {
   const s = m.conns.length === 2 && m.sport !== 'race' ? Math.ceil(m.freeze == null ? FREEZE : Math.max(0, m.freeze)) : 0; if (!on) m.backAt = tick + 75;
   for (const o of m.conns) if (o && o !== c && o.alive && o.match === m) o.send({ t: 'missing', mid: m.id, name: c.name, on: on ? 1 : 0, s });
 }
-// Diez segundos de espera por partido, en total: no sirve para parar el juego cuando uno quiera.
+// Unos segundos de espera por partido, en total: no sirve para parar el juego cuando uno quiera.
 function frozen(m) {
   if (m.conns.length !== 2 || m.sport === 'race' || !(m.backAt > tick || m.conns.some((c) => c && c.lost))) return false;
-  if (m.freeze == null) m.freeze = FREEZE; if (m.freeze <= 0) return false; m.freeze -= DT; return true;
+  if (m.freeze == null) m.freeze = FREEZE; if (m.freeze <= 0) return m.conns.every((c) => c && c.lost); m.freeze -= DT; return true; // si no queda nadie, no tiene sentido seguir
+}
+// Mientras alguien vuelve, la máquina juega por él: nadie pierde el partido por un corte.
+function cover(m) {
+  if (m.sport === 'race') { m.conns.forEach((c, i) => { if (c && c.lost && c.match === m) (m.g.auto = m.g.auto || new Set()).add(i); }); return; }
+  m.conns.forEach((c, i) => { if (c && c.lost && c.match === m && !(m.stand && m.stand.has(i)) && !(m.bots && m.bots.has(i))) (m.stand = m.stand || new Map()).set(i, m.engine.newAI(2)); });
+  if (m.stand) for (const [i, ai] of m.stand) m.engine.aiStep(m.g, i, ai, DT);
 }
 function leaveMatch(c) {
   const m = c.match;
@@ -763,6 +780,8 @@ function leaveMatch(c) {
       if (m.g.players.every((player) => player.side !== side || m.bots.has(player.i))) endMatch(m, 1 - side, true);
       stopSpectating(c); if (c.party) broadcastParty(c.party); return; // los demás siguen jugando
     }
+    // Se le cortó y no ha vuelto, pero su equipo sigue ahí: la máquina se queda en su sitio hasta el final.
+    if (!m.ended && c.lost && m.conns.some((o, i) => o && o !== c && o.match === m && !o.lost && m.g.players[i].side === side)) { (m.stand = m.stand || new Map()).set(slot, (m.stand.get(slot)) || m.engine.newAI(2)); m.users[slot] = null; c.match = null; c.slot = -1; stopSpectating(c); if (c.party) broadcastParty(c.party); return; }
     if (!m.ended) endMatch(m, 1 - side, true);
     if (m.kind === 'quick') {
       c.match = null; c.slot = -1;
@@ -807,9 +826,10 @@ setInterval(() => {
   }
   while (acc >= DT) {
     acc -= DT; tick++;
+    if (tick % 60 === 0) for (const c of [...conns.values()]) if (c.match && !c.match.ended && !c.lost && c.pinged && Date.now() - c.heard > QUIET) c.onLost(); // en pleno partido el navegador da señales cada segundo y medio
     for (const m of matches.values()) {
       if (m.ended || (m.still = frozen(m))) continue;
-      try { if (m.bots) for (const [i, ai] of m.bots) m.engine.aiStep(m.g, i, ai, DT); m.engine.step(m.g, DT); } catch (e) { close(m, e.stack); continue; }
+      try { cover(m); if (m.bots) for (const [i, ai] of m.bots) m.engine.aiStep(m.g, i, ai, DT); m.engine.step(m.g, DT); } catch (e) { close(m, e.stack); continue; }
       if (m.g.phase === 'over' && m.g.overT > (m.g.cine ? m.g.cine.d + 0.8 : 2.5)) endMatch(m, m.g.winner, false);
     }
     broadcastSnaps();
@@ -998,7 +1018,7 @@ function startTourney(p) {
   if (t.fmt === 'elim') t.rounds.push(roundOf(t, 0, entries));
   p.settings.fmt = t.fmt;
   p.t = t;
-  t.rules = { sport: selectedSport, crazy: p.settings.crazy, venue: p.settings.venue, track: p.settings.track, map: p.settings.map, laps: p.settings.laps, sky: p.settings.sky, daily: p.settings.daily };
+  t.rules = { sport: selectedSport, crazy: p.settings.crazy, venue: p.settings.venue, track: p.settings.track, map: p.settings.map, circuit: p.settings.circuit, laps: p.settings.laps, sky: p.settings.sky, daily: p.settings.daily };
   if (t.plan) sys(p, '¡Empieza el torneo ' + (t.sport === 'race' ? 'de carreras' : 'mixto de ' + Sports.names(mix)) + '! (' + (t.plan.length === 1 ? (t.sport === 'race' ? 'una sola carrera' : 'una sola ronda') : t.plan.length + ' rondas') + ')');
   const sportLabel = t.sport === 'court' ? 'en la pista «' + p.settings.track.name + '»' : t.sport === 'crazy' ? 'de modos locos' : Sports.LIST[Sports.of(t.sport)].low;
   if (!t.plan) sys(p, '¡Empieza el torneo ' + (t.sport === 'crazy' || t.sport === 'court' ? '' : 'de ') + sportLabel + ' ' + (t.foot === 'teams' && t.rounds[0][0].team ? 'por equipos' : mode === 2 ? '2v2' : '1v1') + '! (' + (t.fmt === 'elim' ? 'eliminatoria' : 'liga') + ')');

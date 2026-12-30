@@ -271,12 +271,20 @@
   C.nameTag = function (x, name, a, y, look, k) {
     k = k || 1; const t = performance.now() / 1000;
     x.save(); x.textAlign = 'center'; x.font = '800 ' + 13 * k + 'px Arial';
-    const w = x.measureText(name).width + 14 * k, h = 17 * k, top = y - 12 * k;
+    const w = x.measureText(name).width + 14 * k, h = 17 * k; let top = y - 12 * k;
     x.fillStyle = 'rgba(5,8,22,.72)'; x.fillRect(a - w / 2, top, w, h);
     frame(x, look.frame, a, top, w, h, k, t);
     x.fillStyle = inkFill(x, look.ink, a, w, t) || '#fff'; x.fillText(name, a, y + k);
     const title = look.title && window.Shop && window.Shop.titleName(look.title);
-    if (title) { x.font = 'italic 900 ' + 11 * k + 'px Arial'; x.strokeStyle = 'rgba(0,0,0,.8)'; x.lineWidth = 3 * k; x.lineJoin = 'round'; const s = title.toUpperCase(), v = top - 4 * k, tw = x.measureText(s).width; x.strokeText(s, a, v); x.fillStyle = inkFill(x, look.ink, a, tw, t) || '#ffe27a'; x.fillText(s, a, v); }
+    // La racha, entre el título y el nombre: una llama y cuántos partidos seguidos lleva ganados.
+    const hot = look.streak > 1 ? look.streak : 0;
+    if (hot) {
+      const s = String(hot), q = 13 * k, b = top - 3 * k; x.font = 'italic 900 ' + q + 'px Arial'; const sw = x.measureText(s).width, all = sw + 15 * k, l = a - all / 2, big = 1 + Math.sin(t * 9) * 0.06;
+      x.fillStyle = 'rgba(60,8,0,.82)'; x.beginPath(); x.roundRect(l - 6 * k, b - 14 * k, all + 12 * k, 16 * k, 8 * k); x.fill();
+      x.save(); x.translate(l + 6 * k, b); x.scale(k * big, k * big); const flame = (c, z) => { x.fillStyle = c; x.beginPath(); x.moveTo(0, -13 * z); x.quadraticCurveTo(7 * z, -7 * z, 5 * z, -2.5 * z); x.quadraticCurveTo(3 * z, 1, 0, 0.6); x.quadraticCurveTo(-5 * z, 0.6, -5 * z, -4 * z); x.quadraticCurveTo(-4 * z, -7 * z, -2 * z, -7.5 * z); x.quadraticCurveTo(-1 * z, -10 * z, 0, -13 * z); x.fill(); }; flame(hot >= 10 ? '#38b6ff' : '#ff6a1a', 1); flame(hot >= 10 ? '#e2f7ff' : '#ffe14d', 0.55); x.restore();
+      x.textAlign = 'left'; x.fillStyle = hot >= 10 ? '#bfeaff' : '#ffe27a'; x.fillText(s, l + 14 * k, b - 1.5 * k); x.textAlign = 'center';
+    }
+    if (title) { if (hot) top -= 17 * k; x.font = 'italic 900 ' + 11 * k + 'px Arial'; x.strokeStyle = 'rgba(0,0,0,.8)'; x.lineWidth = 3 * k; x.lineJoin = 'round'; const s = title.toUpperCase(), v = top - 4 * k, tw = x.measureText(s).width; x.strokeText(s, a, v); x.fillStyle = inkFill(x, look.ink, a, tw, t) || '#ffe27a'; x.fillText(s, a, v); }
     x.restore();
   };
 

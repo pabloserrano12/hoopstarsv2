@@ -35,3 +35,4 @@ body:has(#race:not(.hidden)) .xmas-sky { display: none; }
 .panel.rc-setup { padding-bottom: 0; } .rc-setup .end-actions { position: sticky; bottom: 0; margin: 8px -6px 0; padding: 10px 6px 16px; background: linear-gradient(#f6faff00, #f6faff 14px); } /* los botones siempre a la vista, también con el móvil tumbado */
 /* Fútbol por equipos en el cuadro del grupo */
 .bm.sq { min-width: 220px; max-width: 320px; } .bm.sq span { overflow-wrap: anywhere; line-height: 1.35; }
+.rc-dare { grid-column: 1 / -1; justify-self: end; min-height: 40px; margin-top: 4px; padding: 0 16px; border: 0; border-radius: 10px; background: #1b86ff; color: #fff; font: italic 800 18px/1 "Barlow Condensed", Arial; cursor: pointer; } .rc-pals .seg { flex-wrap: wrap; } .rc-pals .hint { margin: 0; text-align: left; flex: 1; }

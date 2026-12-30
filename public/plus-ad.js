@@ -3,7 +3,7 @@
    Los personajes del Plus son ejemplos: no están en la tienda ni en el pase. */
 (function () {
   'use strict';
-  const { app, $, R } = Game, TAU = Math.PI * 2, SEEN = 'hoopstars.novedades2';
+  const { app, $, R } = Game, TAU = Math.PI * 2, SEEN = 'hoopstars.novedades3';
   const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const dot = (x, a, b, r, c) => { x.fillStyle = c; x.beginPath(); x.arc(a, b, r, 0, TAU); x.fill(); };
   const oval = (x, a, b, rx, ry, c, rot) => { x.fillStyle = c; x.beginPath(); x.ellipse(a, b, rx, ry, rot || 0, 0, TAU); x.fill(); };
@@ -62,20 +62,15 @@
       const s = Math.sin(t * 3) * 0.018; x.save(); x.translate(0, 92); x.scale(1 + s, 1 - s); box(x, -80, -18, 160, 78, '#6b2f12', 9); box(x, -72, -10, 144, 62, '#9c4a1c', 6); x.fillStyle = '#6b2f12'; x.beginPath(); x.moveTo(-86, -46); x.quadraticCurveTo(-80, -100, 0, -100); x.quadraticCurveTo(80, -100, 86, -46); x.closePath(); x.fill(); x.fillStyle = '#3a1808'; x.beginPath(); x.moveTo(-76, -48); x.quadraticCurveTo(-70, -88, 0, -88); x.quadraticCurveTo(70, -88, 76, -48); x.closePath(); x.fill(); oval(x, 0, -26, 74, 20, '#ffe489'); const g = Plus.gold(x, -80, -20, 80, 60); for (const a of [-66, 54]) box(x, a, -22, 12, 84, g, 2); box(x, -84, -24, 168, 12, g, 4); box(x, -17, -20, 34, 36, g, 7); dot(x, 0, -5, 5.4, '#3a1808'); box(x, -2.4, -4, 4.8, 12, '#3a1808'); x.restore();
     },
   };
-  // Las seis viñetas de «Y todo esto»: cuadros de 120 × 96.
+  // Dibujos sueltos que usan varias escenas.
   const BITS = {
-    meteor(x, t) { glow(x, 0, 0, 80, 'rgba(255,100,30,.7)'); x.save(); x.translate(8, 6); x.rotate(0.7); const f = Math.sin(t * 14) * 4; poly(x, [[-19, 0], [-13, -74 - f], [0, -48], [11, -84 + f], [19, 0]], '#ff4d1f'); poly(x, [[-12, 0], [-5, -52 + f], [3, -34], [8, -56], [12, 0]], '#ffd34d'); dot(x, 0, 4, 21, '#c9581a'); x.strokeStyle = '#3d1503'; x.lineWidth = 2.6; x.beginPath(); x.arc(0, 4, 21, 0, TAU); x.moveTo(-21, 4); x.lineTo(21, 4); x.moveTo(0, -17); x.lineTo(0, 25); x.stroke(); x.restore(); },
-    pet(x, t) { const f = Math.sin(t * 7) * 9, y = Math.sin(t * 3) * 3; x.save(); x.translate(0, y); for (const d of [-1, 1]) poly(x, [[d * 10, 4], [d * 44, -24 - f], [d * 40, -4], [d * 46, 10 - f * 0.4], [d * 14, 18]], d < 0 ? '#c22a5f' : '#ff4d88'); curve(x, [8, 26], [36, 34], [24, 42], '#ff6fa1', 7); poly(x, [[32, 26], [46, 32], [34, 41]], '#ffd34d'); oval(x, 0, 18, 17, 18, '#ff6fa1'); oval(x, 0, 21, 10, 13, '#ffe0c4'); for (const d of [-1, 1]) poly(x, [[d * 6, -28], [d * 17, -44], [d * 16, -22]], '#ffd34d'); oval(x, 0, -14, 22, 18, '#ff6fa1'); for (const d of [-1, 1]) { dot(x, d * 9, -16, 7, '#fff'); dot(x, d * 8, -15, 4.4, '#26122b'); dot(x, d * 7 + 1, -17.4, 1.6, '#fff'); dot(x, d * 3, -7, 1.2, '#8e1f49'); } curve(x, [-5, -3], [5, -3], [0, 2], '#8e1f49', 2); x.restore(); },
     car(x, t) { for (let i = 0; i < 4; i++) { const q = (t * 1.4 + i / 4) % 1; line(x, [[-34 - q * 40, -12 + i * 11], [-52 - q * 40, -12 + i * 11]], 'rgba(255,240,190,' + (1 - q) + ')', 2.6); } const y = Math.sin(t * 18) * 0.8, g = Plus.gold(x, -46, -20, 48, 24); x.save(); x.translate(4, y); box(x, -50, -24, 26, 6, '#7a4d0c', 2); box(x, -44, -20, 5, 14, '#7a4d0c'); x.fillStyle = g; x.beginPath(); x.moveTo(-48, 16); x.lineTo(-47, -4); x.quadraticCurveTo(-28, -9, -20, -10); x.quadraticCurveTo(-8, -26, 12, -24); x.quadraticCurveTo(24, -21, 30, -8); x.quadraticCurveTo(50, -5, 52, 8); x.lineTo(52, 16); x.closePath(); x.fill(); x.fillStyle = '#14233f'; x.beginPath(); x.moveTo(-12, -9); x.quadraticCurveTo(-3, -20, 11, -19); x.quadraticCurveTo(19, -17, 23, -8); x.closePath(); x.fill(); line(x, [[-46, 6], [50, 6]], '#fff7d6', 2); oval(x, 49, 2, 3, 4, '#fff'); x.restore(); for (const a of [-24, 36]) { dot(x, a, 18, 12, '#16161d'); dot(x, a, 18, 7, '#ffe08a'); for (let k = 0; k < 3; k++) { const r = t * 12 + k * TAU / 3; line(x, [[a, 18], [a + Math.cos(r) * 6, 18 + Math.sin(r) * 6]], '#8a5a12', 1.8); } } },
-    aura(x, t) { for (let k = 0; k < 3; k++) { const q = (t * 0.5 + k / 3) % 1; x.strokeStyle = 'rgba(255,215,90,' + (1 - q) * 0.9 + ')'; x.lineWidth = 3; x.beginPath(); x.ellipse(0, 40, 14 + q * 42, 4 + q * 10, 0, 0, TAU); x.stroke(); } glow(x, 0, 0, 62, 'rgba(255,205,70,.8)'); R.drawFigure(x, 0, 42, 78, 0.2, { char: app.char, team: app.team, name: '', animations: app.animations, customization: app.customization }, t, { joy: true }); for (let i = 0; i < 8; i++) { const q = (t * 0.6 + i * 0.37) % 1; dot(x, Math.sin(i * 2.1) * 40, 40 - q * 82, 2.4 * (1 - q) + 0.6, i % 2 ? '#fff3b0' : '#ffb52e'); } },
-    double(x, t) { for (const [a, b, p] of [[-34, 20, 0], [34, 22, 1], [-14, 33, 2], [16, 34, 3]]) { const y = b + Math.sin(t * 3 + p) * 3; oval(x, a, y + 3, 17, 17, '#8a5a12'); dot(x, a, y, 16, '#ffd34d'); dot(x, a, y, 10, '#f0b02c'); } big(x, 'x2', 0, 13, 58 + Math.sin(t * 4) * 3, -0.07); },
-    chest(x, t) { glow(x, 0, 0, 66, 'rgba(255,225,120,.75)'); for (let i = 0; i < 5; i++) { const q = (t * 0.5 + i / 5) % 1; poly(x, [[Math.sin(i * 2) * 30, -10 - q * 34 - 5], [Math.sin(i * 2) * 30 + 4, -10 - q * 34], [Math.sin(i * 2) * 30, -10 - q * 34 + 5], [Math.sin(i * 2) * 30 - 4, -10 - q * 34]], 'rgba(255,248,210,' + (1 - q) + ')'); } const g = Plus.gold(x, -36, -20, 36, 38), k = 1 + Math.sin(t * 4) * 0.03; x.scale(k, k); box(x, -36, 0, 72, 36, g, 5); x.fillStyle = g; x.beginPath(); x.moveTo(-38, -3); x.quadraticCurveTo(-36, -28, 0, -28); x.quadraticCurveTo(36, -28, 38, -3); x.closePath(); x.fill(); box(x, -38, -4, 76, 5, '#7a4d0c', 2); for (const a of [-24, 18]) box(x, a, -20, 6, 56, 'rgba(122,77,12,.55)'); box(x, -9, -7, 18, 19, '#7a4d0c', 4); dot(x, 0, 1, 3.4, '#ffe9a8'); },
   };
 
   // ---- la historia y las mejoras
   const mix = (a, b, u) => 'rgb(' + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - u) + parseInt(b.slice(i, i + 2), 16) * u)).join(',') + ')';
   const DAY = 2.4; // segundos que tarda en pasar un día en la ventana
-  const LOW = new Set(['dinner', 'gifts', 'story', 'gift', 'boss', 'club', 'shop', 'group']); // en el móvil de pie sobra altura: se bajan un poco
+  const LOW = new Set(['dinner', 'gifts', 'story', 'gift', 'boss', 'club', 'shop', 'survival', 'clans', 'presents']); // en el móvil de pie sobra altura: se bajan un poco
   // Aspectos de la tienda para llenar las escenas de gente distinta.
   const looks = [];
   function look(i) {
@@ -104,7 +99,7 @@
     for (const d of [-1, 1]) { const a = d * Math.min(218, W * 0.36); box(x, a - 53, -142, 106, 128, '#fff4de', 8); x.save(); x.beginPath(); x.roundRect(a - 46, -135, 92, 114, 4); x.clip(); const g = x.createLinearGradient(0, -135, 0, -20); g.addColorStop(0, '#0d1748'); g.addColorStop(1, '#4b4f9e'); x.fillStyle = g; x.fillRect(a - 46, -135, 92, 114); oval(x, a - 14, -14, 62, 22, '#dfe8ff'); for (let i = 0; i < 20; i++) { const q = (t * (0.12 + (i % 4) * 0.03) + i * 0.173) % 1; dot(x, a - 46 + (i * 37 + Math.sin(t + i) * 5) % 92, -135 + q * 114, 1.4 + i % 3 * 0.5, '#fff'); } x.restore(); box(x, a - 3, -140, 6, 122, '#fff4de'); box(x, a - 50, -80, 100, 6, '#fff4de'); }
     const n = Math.ceil(W / 26); x.strokeStyle = '#1f5c39'; x.lineWidth = 9; x.beginPath(); for (let i = 0; i <= n; i++) { const a = L + i * W / n, b = T + 20 + Math.abs(Math.sin(i * 0.62)) * 17; i ? x.lineTo(a, b) : x.moveTo(a, b); } x.stroke(); for (let i = 0; i <= n; i++) { const a = L + i * W / n, b = T + 22 + Math.abs(Math.sin(i * 0.62)) * 17, up = calm || Math.sin(t * 5 + i * 2) > -0.2; if (up) glow(x, a, b + 3, 13, ['rgba(255,211,77,.8)', 'rgba(255,90,107,.8)', 'rgba(95,208,255,.8)'][i % 3]); dot(x, a, b + 3, 3.8, up ? ['#ffe28a', '#ff8794', '#a5e6ff'][i % 3] : '#5b4650'); }
   }
-  let foes = null, clubCv = null;
+  let foes = null, clubCv = null, crests = null;
   Object.assign(SCENES, {
     dinner(x, W, H, t) { // cenan y, a mitad, brindan
       parlour(x, W, H, t); const toast = calm ? 1 : Math.max(0, Math.min(1, (t - 2.1) / 0.35)), ease = toast * toast * (3 - 2 * toast), tall = H > W * 1.2, n = tall ? 4 : 6, gap = Math.min(104, W / (n + 0.1)), top = 72, sip = Math.sin(t * 7) * 1.6 * ease;
@@ -178,10 +173,35 @@
       if (!clubCv) { clubCv = document.createElement('canvas'); clubCv.width = 1200; clubCv.height = 430; } const lv = calm ? 4 : Math.min(4, Math.floor(t * 1.5)), build = {}; for (const k in Club.BUILD) build[k] = lv;
       ClubArt.ground(clubCv, { name: 'HOOPSTARS', c1: '#e23b4e', c2: '#ffffff', fans: 300 * Math.pow(6, lv), build }, t); box(x, -W / 2, -H / 2, W, H / 2 + 20, '#0b1c4e'); box(x, -W / 2, 20, W, H / 2, '#2d7a45'); const k = Math.max(W / 1200, 0.72), h = 430 * k; x.drawImage(clubCv, -600 * k, -h / 2 - 8, 1200 * k, h);
     },
-    group(x, W, H, t) {
-      back(x, W, H, t, '#1aa36b', '#052a24'); const S = Math.min(1.5, H / 360), cols = 8, gap = Math.min(76, W / 8.2);
-      for (let r = 0; r < 4; r++) for (let c = 0; c < cols; c++) { const i = r * cols + c, e = pop(t, 0.05 + i * 0.03, 0.35); if (e <= 0) continue; const y = (-36 + r * 66) * S, h = (76 + r * 13) * Math.min(1.15, S) * e; R.drawFigure(x, (c - 3.5) * gap + (r % 2 ? gap * 0.24 : -gap * 0.24), y - (calm ? 0 : Math.abs(Math.sin(t * 4 + c * 0.7 + r)) * 9), h, 0.2, i === 27 ? mine() : look(i), t + i, { flip: c > 3, joy: (i * 5) % 3 === 0 }); }
+    // Supervivencia: van cayendo rivales, cada vez más deprisa.
+    survival(x, W, H, t) {
+      back(x, W, H, t, '#a3182f', '#14020a'); const S = Math.min(1.35, H / 360), F = 150 * S, T0 = 0.5, rate = (u) => u * 1.5 + u * u * 0.42, n = calm ? 6 : Math.max(0, Math.floor(rate(Math.max(0, t - T0)))), frac = calm ? 0.2 : rate(Math.max(0, t - T0)) % 1, me = -Math.min(190, W * 0.3), foe = Math.min(150, W * 0.24), tall = Math.min(210 * S, W * 0.42);
+      box(x, -W / 2, F - 6, W, H, 'rgba(0,0,0,.35)'); for (let i = 0; i < 9; i++) { const q = (t * 1.6 + i / 9) % 1; box(x, W / 2 - q * W * 1.3, F + 6 + (i % 4) * 9, 60 + i * 7, 3, 'rgba(255,160,120,.35)'); }
+      oval(x, me, F, tall * 0.26, 9, 'rgba(0,0,0,.5)'); glow(x, me, F - tall * 0.5, tall * 0.8, 'rgba(255,190,80,.5)'); R.drawFigure(x, me, F - (calm ? 0 : Math.sin(Math.min(1, frac * 2.2) * Math.PI) * 26), tall, 0.25, mine(), t, { joy: frac > 0.15 });
+      for (let k = 3; k >= 0; k--) { const a = foe + (k - frac) * tall * 0.62; if (k === 0) { const u = frac; x.save(); x.translate(foe + u * W * 0.5, F - tall * 0.5 - Math.sin(u * Math.PI * 0.8) * 120 * S); x.rotate(u * 7); x.globalAlpha = 1 - u * u; R.drawFigure(x, 0, tall * 0.42, tall * 0.84, 0.2, look(n * 3 + 1), t, { flip: true }); x.restore(); } else { oval(x, a, F, tall * 0.2, 7, 'rgba(0,0,0,.45)'); R.drawFigure(x, a, F, tall * (0.92 - k * 0.05), 0.2, look((n + k) * 3 + 1), t + k, { flip: true }); } }
+      if (!calm && t > T0) { const u = (frac + 0.42) % 1, bx = me + 26 + (foe - me - 20) * u; for (let i = 0; i < 5; i++) dot(x, bx - i * 13, F - tall * 0.62 - Math.sin(u * Math.PI) * 46, 13 - i * 2.2, 'rgba(255,' + (190 - i * 26) + ',60,' + (0.8 - i * 0.15) + ')'); dot(x, bx, F - tall * 0.62 - Math.sin(u * Math.PI) * 46, 13, '#f0852d'); if (frac < 0.14) { x.globalAlpha = 1 - frac / 0.14; star(x, foe, F - tall * 0.55, 46 + frac * 260, '#fff3b0'); x.globalAlpha = 1; } }
+      const p = 1 + (calm ? 0 : Math.max(0, 0.5 - frac * 2.4)); big(x, String(n + 1), 0, -56 * S, 84 * S * p, -0.05); x.textAlign = 'center'; x.font = 'italic 800 ' + 26 * S + 'px "Barlow Condensed", Arial, sans-serif'; x.fillStyle = '#ffd0c4'; x.fillText('RIVAL', 0, -134 * S);
     },
+    // Clanes: dos escudos chocan y los suyos animan.
+    clans(x, W, H, t) {
+      const S = Math.min(1.4, H / 360), hit = calm ? 1 : Math.min(1, Math.max(0, (t - 0.25) / 0.3)), e = hit * hit, A = '#1b6fe0', B = '#d8283f', jig = !calm && t > 0.55 && t < 0.85 ? Math.sin(t * 90) * 7 * (0.85 - t) / 0.3 : 0; box(x, -W / 2, -H / 2, W, H, '#0a0a1c'); poly(x, [[-W / 2, -H / 2], [40, -H / 2], [-40, H / 2], [-W / 2, H / 2]], '#0f3f96'); poly(x, [[46, -H / 2], [W / 2, -H / 2], [W / 2, H / 2], [-34, H / 2]], '#8c1428');
+      for (const d of [-1, 1]) { glow(x, d * W * 0.27, -40 * S, 190 * S, d < 0 ? 'rgba(90,170,255,.55)' : 'rgba(255,110,90,.55)'); for (let i = 0; i < 12; i++) { const q = (t * 0.45 + i * 0.137) % 1; x.globalAlpha = (1 - q) * 0.8; dot(x, d * (30 + ((i * 0.618) % 1) * W * 0.44), H / 2 - q * H * 0.8, 2 + i % 3, d < 0 ? '#9fd2ff' : '#ffb39a'); } x.globalAlpha = 1; }
+      if (!crests) crests = [{ s: 0, i: 6, a: 5, b: 9 }, { s: 3, i: 3, a: 0, b: 2 }].map((c) => { const cv = document.createElement('canvas'); cv.width = cv.height = 420; Clans.crest(cv, c); return cv; });
+      const c = Math.min(170 * S, W * 0.4), P = calm ? [48, 41] : [Math.min(48, Math.floor(Math.max(0, t - 0.9) * 26)), Math.min(41, Math.floor(Math.max(0, t - 0.9) * 22))];
+      [-1, 1].forEach((d, k) => { const a = d * (W * 0.25 + (1 - e) * W * 0.6) + jig * d; x.save(); x.translate(a, -62 * S); x.rotate(d * (0.06 - 0.05 * Math.sin(t * 3))); x.drawImage(crests[k], -c / 2, -c / 2, c, c); x.restore(); big(x, String(P[k]), d * W * 0.25, 56 * S, 50 * S); const m = W < 420 ? 2 : 4; for (let i = 0; i < m; i++) { const f = look(k * 9 + i * 4 + 2), hop = calm ? 0 : Math.abs(Math.sin(t * 6 + i * 1.3 + k)) * 13; R.drawFigure(x, d * (W * 0.25 + (i - (m - 1) / 2) * Math.min(66, W * 0.115)), 172 * S - hop, 104 * S, 0.2, Object.assign({}, f, { customization: Object.assign({}, f.customization, { jersey: 'classic', identity: { name: 'CLAN', number: i + 1, c1: k ? B : A, c2: '#ffffff' } }) }), t + i, { flip: d > 0, joy: true }); } });
+      if (hit >= 1) { const u = calm ? 1 : Math.min(1, (t - 0.55) / 0.35); if (u < 1) { x.globalAlpha = 1 - u; star(x, 0, -60 * S, 60 + u * 320, '#fff6cf'); x.globalAlpha = 1; } big(x, 'VS', 0, -36 * S, 84 * S * (2 - Math.min(1, u)), -0.08); }
+    },
+    // Regalos entre amigos: vuela la caja, se abre y se lo pone.
+    presents(x, W, H, t) {
+      back(x, W, H, t, '#17a06b', '#04231c'); const S = Math.min(1.35, H / 360), F = 152 * S, tall = Math.min(220 * S, W * 0.46), L = -Math.min(200, W * 0.3), D = 1.75, n = calm ? 0 : Math.floor(t / D), u = calm ? 1 : (t % D) / D, HATS = ['wizard', 'viking', 'duck', 'pirate'], ITEM = HATS[n % HATS.length], open = u > 0.52, w = calm ? 1 : Math.min(1, Math.max(0, (u - 0.62) / 0.12));
+      const f = look(12), her = Object.assign({}, f, { customization: Object.assign({}, f.customization, { hat: w >= 1 ? ITEM : n ? HATS[(n - 1) % HATS.length] : '' }) }); for (const d of [-1, 1]) oval(x, d * L, F, tall * 0.27, 10, 'rgba(0,0,0,.4)');
+      R.drawFigure(x, L, F, tall, 0.25, mine(), t, { joy: u < 0.25 }); R.drawFigure(x, -L, F - (open && !calm ? Math.abs(Math.sin(t * 9)) * 16 : 0), tall, 0.25, her, t + 1, { flip: true, joy: open });
+      const g = Math.min(1, u / 0.4), bx = L + 40 + (-L - 110 - L - 40) * g, by = F - 60 * S - Math.sin(g * Math.PI) * 120 * S + g * 34 * S, lid = calm ? 1 : Math.min(1, Math.max(0, (u - 0.5) / 0.14)); if (!calm && u < 0.4) for (let i = 1; i < 6; i++) { const q = Math.max(0, g - i * 0.05); star(x, L + 40 + (-2 * L - 150) * q, F - 60 * S - Math.sin(q * Math.PI) * 120 * S + q * 34 * S, 9 - i, i % 2 ? '#ffd34d' : '#fff'); }
+      if (lid) glow(x, bx, by - 40, 150 * lid, 'rgba(255,240,160,.9)'); x.save(); x.translate(bx, by); if (u < 0.4 && !calm) x.rotate((g - 0.5) * 1.4 * (1 - g)); x.scale(0.52 * S, 0.52 * S); Chest.box(x, Chest.SKIN.gift, lid, true); x.restore();
+      if (lid && !calm) for (let i = 0; i < 22; i++) { const q = (u - 0.5) * 2, r = i * 2.4; x.save(); x.globalAlpha = Math.max(0, 1 - q); x.translate(bx + Math.cos(r) * 170 * q, by - 40 - Math.abs(Math.sin(r * 1.3)) * 260 * q + 260 * q * q); x.rotate(q * 8 + i); box(x, -5, -3, 10, 6, ['#ffd34d', '#ff4d6a', '#5fd0ff', '#fff'][i % 4], 1); x.restore(); } x.globalAlpha = 1;
+    },
+    // El título, de golpe, al final del montaje.
+    logo(x, W, H, t) { back(x, W, H, t * 6, '#ff8a1f', '#5c0d1c'); const k = calm ? 1 : 1 + Math.pow(Math.max(0, 1 - t / 0.16), 2) * 2.2, s = Math.min(150, W * 0.2); x.save(); x.scale(k, k); big(x, 'HOOPSTARS', 0, s * 0.34, s, -0.05); x.restore(); },
     shop(x, W, H, t) {
       back(x, W, H, t, '#e0559a', '#3a0b3f'); const S = Math.min(1.3, H / 360), n = 4, gap = W / 4.3;
       for (let i = 0; i < n; i++) { const a = (i - 1.5) * gap, turn = calm ? 0 : Math.floor((t + i * 0.3) / 1.2), e = calm ? 1 : pop((t + i * 0.3) % 1.2, 0, 0.3), y = 128 * S; oval(x, a, y + 12, gap * 0.45, 15, '#7a1456'); oval(x, a, y + 5, gap * 0.45, 15, '#ffd34d'); oval(x, a, y + 4, gap * 0.37, 10.5, '#fff3c4'); R.drawFigure(x, a, y + 5, Math.min(gap * 1.32, 205 * S) * Math.max(0.6, e), Math.sin(t * 1.1 + i) * 0.45, look([33, 38, 46, 51][i] + turn * 5), t + i, { flip: i > 1 }); }
@@ -191,30 +211,30 @@
   // ---------------------------------------------- pantallas (`s`: segundos que dura cada una)
   const NEW = 1; // las que llevan la etiqueta «Ahora el juego incluye»
   const SLIDES = [
-    { scene: 'dinner', s: 4, sfx: 'open', title: 'Estas navidades…', text: 'Mientras todos comíais…' },
-    { scene: 'gifts', s: 4, sfx: 'coin', title: '…y abríais regalos…', text: '' },
-    { scene: 'story', s: 6.6, sfx: 'whoosh', title: '…una persona trabajaba', text: 'Día y noche delante del ordenador, para mejorar el juego.' },
-    { scene: 'gift', s: 2.8, sfx: 'level', title: 'Gracias a eso…', text: 'Ahora el juego incluye todo esto:' },
-    { live: ['rally', 'spike'], inc: NEW, sfx: 'whistle', title: 'Voleibol', text: 'Un deporte nuevo, en la playa: recibe, coloca y remata. Y con la barra llena, el súper remate.' },
-    { live: ['goal', 'army'], inc: NEW, sfx: 'whistle', title: 'Fútbol mejorado', text: 'Súper tiros con curva, porteros que puedes mover y partidos por equipos con tu grupo: hasta 16 contra 16.' },
-    { live: [['grid', 1.7], ['chase', 1.9], ['air', 1.6], ['rain', 1.7]], inc: NEW, sfx: 'super_release', title: 'Carreras de coches', text: 'Tres circuitos, nitro, lluvia y hasta 32 coches en la misma carrera.' },
-    { live: 'wall', s: 4.2, inc: NEW, sfx: 'level', title: 'Elige los deportes', text: 'En los torneos con tu grupo marcas los que queréis jugar y se van mezclando.' },
-    { live: [['boss:scene', 1.6], 'boss'], inc: NEW, sfx: 'slam', title: 'Jefes finales', text: 'Diez jefes, cada uno con sus trucos. Si los ganas, te llevas un objeto exclusivo.' },
-    { live: ['dunk', 'heads', 'moon'], inc: NEW, sfx: 'swish', title: 'Más bonito y más loco', text: 'Pistas, mates y efectos nuevos. Y modos con cabezas gigantes o gravedad lunar.' },
-    { scene: 'career', s: 3.2, inc: NEW, sfx: 'swish', title: 'Modo Carrera', text: 'Empieza en la Liga de Barrio y sube, rival a rival, hasta los Galácticos.' },
-    { scene: 'club', s: 3.2, inc: NEW, sfx: 'whistle', title: 'Mi Club', text: 'Funda tu equipo, ficha jugadores y haz crecer tu estadio.' },
-    { scene: 'group', s: 3, inc: NEW, sfx: 'win', title: 'Juega con tus amigos', text: 'Grupos de hasta 32 personas, con torneos, chat e invitaciones.' },
-    { scene: 'shop', s: 3.4, inc: NEW, sfx: 'coin', title: 'Una tienda nueva', text: 'Peinados, ropa, alas, mascotas, balones, títulos y coches para que nadie vaya como tú.' },
-    { icons: [['flame', 'Modos locos', '#ff5a3c'], ['palette', 'Crea tus pistas', '#2f8bff'], ['shield', 'Liga de Copias', '#c9803a'], ['trophy', 'Hoop Pass', '#16a65a'], ['film', 'Clips de tus jugadas', '#8c46e0'], ['globe', 'En español y en inglés', '#0fa3b1']], s: 3.8, inc: NEW, sfx: 'level', title: 'Y mucho más', text: '' },
-    { scene: 'card', s: 3.8, sfx: 'super_charge', title: 'Hoop Pass Plus', text: 'Y pronto, el pase dorado: más de 100 objetos exclusivos, altura extra y puntos de más para tu jugador.' },
-    { scene: 'cast', s: 3.8, sfx: 'super_release', title: 'Personajes exclusivos', text: 'Y ropa, balones y mates que no se podrán conseguir de otra forma.', names: true },
-    { bits: [['meteor', 'Mate Meteorito'], ['pet', 'Cría de dragón'], ['car', 'Coche de oro macizo'], ['aura', 'Entrada con aura dorada'], ['double', 'Doble de monedas y XP'], ['chest', 'Un cofre dorado al día']], s: 4.2, sfx: 'slam', title: 'Y todo esto también', text: '' },
+    { scene: 'family', s: 4.8, sfx: 'open', title: 'Estas navidades…', text: 'Mientras todos comíais y abríais regalos…' },
+    { scene: 'story', s: 5.6, sfx: 'whoosh', title: '…una persona trabajaba', text: 'Día y noche delante del ordenador, para mejorar el juego.' },
+    { scene: 'gift', s: 2.6, sfx: 'level', title: 'Y ahora…', text: '' },
+    { live: [['dunk', 0.62, 'SALTA'], ['chase', 0.62, 'ACELERA'], ['spike', 0.62, 'REMATA'], ['goal', 0.62, 'CHUTA'], ['boss', 0.62, 'LUCHA'], ['moon', 0.62, 'VUELA'], ['logo:scene', 1.3]], hype: true, sfx: 'super_release', title: 'Esto es HoopStars', text: '' },
+    { scene: 'survival', s: 4, inc: NEW, sfx: 'slam', title: 'Supervivencia', text: 'Un rival detrás de otro, cada vez más difíciles. ¿A cuántos aguantas?' },
+    { scene: 'clans', s: 4.2, inc: NEW, sfx: 'super_charge', title: 'Guerra de clanes', text: 'Crea tu clan con tus amigos y gana la guerra de la semana.' },
+    { live: ['rally', 'spike'], inc: NEW, sfx: 'whistle', title: 'Voleibol', text: 'En la playa, con súper remates.' },
+    { live: ['goal', 'army'], inc: NEW, sfx: 'whistle', title: 'Fútbol mejorado', text: 'Súper tiros con curva y partidos de hasta 16 contra 16.' },
+    { live: [['grid', 1.3], ['chase', 1.8], ['air', 1.3], ['rain', 1.5]], inc: NEW, sfx: 'super_release', title: 'Carreras de coches', text: 'Nitro, lluvia y 32 coches. O tú contra el fantasma de un amigo.' },
+    { scene: 'presents', s: 3.5, inc: NEW, sfx: 'coin', title: 'Regala a tus amigos', text: 'Compra algo con tus monedas y mándaselo.' },
+    { live: [['boss:scene', 1.4], 'boss'], inc: NEW, sfx: 'slam', title: 'Jefes finales', text: 'Diez jefes con sus trucos. ¿Puedes con todos?' },
+    { live: ['dunk', 'heads', 'moon'], inc: NEW, sfx: 'swish', title: 'Mates imposibles', text: 'Con cabezas gigantes o con gravedad lunar.' },
+    { scene: 'career', s: 2.8, inc: NEW, sfx: 'swish', title: 'Modo Carrera', text: 'Del barrio a la liga de los Galácticos.' },
+    { scene: 'club', s: 2.8, inc: NEW, sfx: 'whistle', title: 'Mi Club', text: 'Ficha jugadores y haz crecer tu estadio.' },
+    { scene: 'shop', s: 3, inc: NEW, sfx: 'coin', title: 'Una tienda nueva', text: 'Que nadie vaya como tú.' },
+    { icons: [['palette', 'Crea pistas y circuitos', '#2f8bff'], ['flame', 'Modos locos', '#ff5a3c'], ['shield', 'Liga de Copias', '#c9803a'], ['trophy', 'Hoop Pass', '#16a65a'], ['film', 'Clips de tus jugadas', '#8c46e0'], ['globe', 'En español y en inglés', '#0fa3b1']], s: 3.4, inc: NEW, sfx: 'level', title: 'Y mucho más', text: '' },
+    { scene: 'card', s: 3.4, sfx: 'super_charge', title: 'Hoop Pass Plus', text: 'Y pronto, el pase dorado: más de 100 objetos exclusivos.' },
+    { scene: 'cast', s: 3.4, sfx: 'super_release', title: 'Personajes exclusivos', text: 'Y ropa, balones y mates que no se podrán conseguir de otra forma.', names: true },
     { scene: 'end', sfx: 'win', title: '¿Cómo quieres conseguirlo?', end: true, text: 'El Hoop Pass Plus todavía está cerrado. ¿Lo abrimos con <b>gemas</b>, <b>jugando mucho</b> o de otra forma? Tú decides.' },
   ];
   // Vídeos: cada pantalla es una lista de tomas (de ad-live.js) o de cámaras de la carrera, una detrás de otra.
-  const takes = (s) => (Array.isArray(s.live) ? s.live.map((q) => (Array.isArray(q) ? { id: q[0], s: q[1] } : { id: q, s: AdLive.TAKES[q].s, tape: true })) : []);
+  const takes = (s) => (Array.isArray(s.live) ? s.live.map((q) => (Array.isArray(q) ? { id: q[0], s: q[1], w: q[2] } : { id: q, s: AdLive.TAKES[q].s, tape: true })) : []);
   for (const s of SLIDES) if (Array.isArray(s.live)) s.s = takes(s).reduce((a, q) => a + q.s, 0);
-  const TAPES = SLIDES.flatMap((s) => takes(s).filter((q) => q.tape).map((q) => q.id)); let tick = 0;
+  const TAPES = SLIDES.flatMap((s) => takes(s).filter((q) => q.tape || AdLive.TAKES[q.id]).map((q) => q.id)); let tick = 0, beat = 0;
   let at = -1, born = 0, before = null, timer = 0, skipT = 0, locked = false; // `locked`: la primera vez no se cierra, pero cada apartado se puede saltar cuando lleva un 30 %
   const SKIP_AT = 0.3, canSkip = () => { const b = el() && el().querySelector('.pa-jump'); return !!b && !b.classList.contains('hidden'); };
   const now = () => performance.now() / 1000, last = () => at === SLIDES.length - 1;
@@ -224,39 +244,44 @@
   const remember = () => { try { localStorage.setItem(SEEN, '1'); } catch (e) { /* sin memoria en el navegador */ } };
   function paint() {
     const s = SLIDES[at]; born = now(); clearTimeout(timer); clearTimeout(skipT); if (last()) { locked = false; remember(); }
-    const figs = s.bits ? s.bits.map((b, i) => '<figure style="--i:' + i + '"><canvas data-bit="' + b[0] + '" aria-hidden="true"></canvas><figcaption>' + b[1] + '</figcaption></figure>') : s.icons ? s.icons.map((b, i) => '<figure class="pa-ico" style="--i:' + i + ';--c:' + b[2] + '">' + Icons.svg(b[0]) + '<figcaption>' + b[1] + '</figcaption></figure>') : null;
-    el().innerHTML = '<div class="pa-card pa-' + (s.scene || (s.live ? 'live' : 'bits')) + '">' + (locked ? '<button type="button" class="pa-skip pa-jump hidden" data-act="pa-next">Saltar ›</button>' : '<button type="button" class="pa-skip" data-act="pa-close">Cerrar ✕</button>') + (s.inc ? '<span class="pa-inc">Ahora el juego incluye</span>' : '') +
+    const head = I18n.t(s.title).split(' ').map((w, i) => '<span style="--i:' + i + '">' + w + '</span>').join(' '); // cada palabra cae por su cuenta: por eso se traduce antes de partirlo
+    const figs = s.icons ? s.icons.map((b, i) => '<figure class="pa-ico" style="--i:' + i + ';--c:' + b[2] + '">' + Icons.svg(b[0]) + '<figcaption>' + b[1] + '</figcaption></figure>') : null;
+    el().innerHTML = '<div class="pa-card pa-' + (s.scene || (s.live ? 'live' : 'bits')) + (s.hype ? ' pa-hype' : '') + '"><i class="pa-wipe" aria-hidden="true"></i>' + (locked ? '<button type="button" class="pa-skip pa-jump hidden" data-act="pa-next">Saltar ›</button>' : '<button type="button" class="pa-skip" data-act="pa-close">Cerrar ✕</button>') + (s.inc ? '<span class="pa-inc">Ahora el juego incluye</span>' : '') +
       (figs ? '<div class="pa-grid">' + figs.join('') + '</div>' : '<div class="pa-stage"><canvas data-scene="' + (s.scene || 'live') + '" aria-hidden="true"></canvas>' + (s.names ? '<ul class="pa-names">' + CAST.map((c) => '<li style="--c:' + c.color + '">' + c.name + '</li>').join('') + '</ul>' : '') + '</div>') +
-      '<div class="pa-body"><div aria-live="polite"><h2 id="paTitle">' + s.title + '</h2>' + (s.text ? '<p>' + s.text + '</p>' : '') + '</div>' +
+      '<div class="pa-body"><div aria-live="polite"><h2 id="paTitle" translate="no">' + head + '</h2>' + (s.text ? '<p>' + s.text + '</p>' : '') + '</div>' +
       (s.end ? '<div class="pa-ways"><button type="button" class="pa-go" data-act="pa-way" data-pick="gems">Con gemas</button><button type="button" class="pa-go" data-act="pa-way" data-pick="play">Jugando mucho</button><button type="button" class="pa-other" data-act="pa-way">Tengo otra idea</button></div><small>Todavía no está disponible y las recompensas pueden cambiar.</small>' : '') +
       '<div class="pa-dots" aria-label="' + (at + 1) + ' / ' + SLIDES.length + '">' + SLIDES.map((q, i) => '<i class="' + (i < at ? 'done' : i === at ? 'on' : '') + '"' + (i === at ? ' style="--s:' + (q.s || 0) + 's"' : '') + '></i>').join('') + '</div>' +
       (locked ? '' : '<nav class="pa-nav">' + (at ? '<button type="button" class="pa-prev" data-act="pa-prev" aria-label="Atrás">‹</button>' : '<span></span>') + (last() ? '<button type="button" class="pa-next" data-act="pa-close">¡A jugar!</button>' : '<button type="button" class="pa-next" data-act="pa-next">Siguiente ›</button>') + '</nav>') + '</div></div>';
-    R.sfx(s.sfx); (el().querySelector('.pa-go, .pa-next') || el()).focus({ preventScroll: true });
+    api.song = at < 3 ? { song: 'menu', duck: false, level: 0.5 } : { song: 'race', heat: 1, duck: false, level: 0.9 }; R.sfx(s.sfx); (el().querySelector('.pa-go, .pa-next') || el()).focus({ preventScroll: true });
     draw(); if (now() - born > 0.25) born = now(); // si preparar el 3D ha tardado, la escena empieza a contar ahora
     if (locked && s.s) skipT = setTimeout(() => { const b = at >= 0 && el().querySelector('.pa-jump'); if (b) b.classList.remove('hidden'); }, s.s * SKIP_AT * 1000);
     if (s.s && (locked || !calm)) timer = setTimeout(() => { if (at >= 0) go(1); }, s.s * 1000);
     if (calm && document.fonts) document.fonts.ready.then(() => { if (at >= 0) draw(); });
   }
   function draw() {
-    if (at < 0) return; const t = calm ? 4 : now() - born, S = SLIDES[at], dt = Math.min(0.05, Math.max(0.001, now() - tick)); let sc = S.scene, from = 0, take = null; tick = now();
-    if (Array.isArray(S.live)) { const l = takes(S); take = calm ? l.find((q) => q.tape) || l[1] : l[0]; if (!calm) for (const q of l) { take = q; if (t < from + q.s) break; from += q.s; } if (take.id === 'boss:scene') { sc = 'boss'; take = null; } }
+    if (at < 0) return; const t = calm ? 4 : now() - born, S = SLIDES[at], dt = Math.min(0.05, Math.max(0.001, now() - tick)); let sc = S.scene, from = 0, take = null; tick = now(); if (!S.hype) beat = 0;
+    if (Array.isArray(S.live)) { const l = takes(S); take = calm ? l.find((q) => q.tape) || l[1] : l[0]; if (!calm) for (const q of l) { take = q; if (t < from + q.s) break; from += q.s; } if (/:scene$/.test(take.id)) { sc = take.id.split(':')[0]; take = null; } if (S.hype && beat !== from) { if (from) R.sfx(sc ? 'level' : 'slam'); beat = from; } }
+    let ts = S.live && sc === 'logo' ? t - from : t, half = 0; if (sc === 'family') { const cutAt = 2.3; if (t < cutAt) { sc = 'dinner'; ts = t + 0.9; } else { sc = 'gifts'; ts = t - cutAt + 0.45; } half = calm ? 0 : Math.max(0, 1 - Math.abs(t - cutAt) / 0.22); }
     el().querySelectorAll('canvas').forEach((cv) => {
       const w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return; const d = Math.min(2, window.devicePixelRatio || 1), W = Math.round(w * d), H = Math.round(h * d); if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
-      if (S.live && !sc) { const u = Math.min(t - from, (take ? take.s : 9) - 0.02); if (!take) AdLive.wall(cv, t, dt, calm); else if (take.tape) AdLive.show(cv, take.id, u, dt, calm); else if (!Race.demo(cv, take.id, calm ? 1 : u, dt)) parked(cv, now()); return; }
-      const x = cv.getContext('2d'), bit = cv.dataset.bit, k = bit ? Math.min(w / 120, h / 96) : Math.min(w / (sc === 'cast' || sc === 'end' ? 500 : sc === 'story' && h > w ? 520 : sc === 'dinner' && h > w * 1.2 ? 400 : sc === 'gifts' && h > w * 1.2 ? 500 : 580), h / 360); x.setTransform(d * k, 0, 0, d * k, W / 2, H / 2); x.clearRect(-w / k, -h / k, 2 * w / k, 2 * h / k); x.save(); if (bit) BITS[bit](x, calm ? 1.2 : now()); else { const low = LOW.has(sc) ? Math.max(0, h / k - 400) * 0.24 : 0; x.translate(0, low); SCENES[sc](x, w / k, h / k + low * 2, t, SLIDES[at].s || 5); } x.restore();
+      if (S.live && !sc) { const u = Math.min(t - from, (take ? take.s : 9) - 0.02); if (S.hype) { if (calm || !AdLive.hit(cv, take.id, u, dt)) { if (!Race.demo(cv, take.id === 'chase' ? 'chase' : 'air', u + 0.4, dt)) parked(cv, now()); AdLive.cut(cv, u); } shout(cv, take.w, u); } else if (take.tape) AdLive.show(cv, take.id, u, dt, calm); else if (!Race.demo(cv, take.id, calm ? 1 : u, dt)) parked(cv, now()); return; }
+      const x = cv.getContext('2d'), k = Math.min(w / (sc === 'cast' || sc === 'end' ? 500 : sc === 'story' && h > w ? 520 : sc === 'dinner' && h > w * 1.2 ? 400 : sc === 'gifts' && h > w * 1.2 ? 500 : 580), h / 360); x.setTransform(d * k, 0, 0, d * k, W / 2, H / 2); x.clearRect(-w / k, -h / k, 2 * w / k, 2 * h / k); x.save(); { const low = LOW.has(sc) ? Math.max(0, h / k - 400) * 0.24 : 0; x.translate(0, low); SCENES[sc](x, w / k, h / k + low * 2, ts, SLIDES[at].s || 5); } x.restore(); if (half) { x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = 'rgba(255,255,255,' + half + ')'; x.fillRect(0, 0, W, H); }
       if (sc === 'cast') { const P = places(w / k, h / k); document.querySelectorAll('.pa-names li').forEach((li, i) => { li.style.left = w / 2 + P[i].a * k + 'px'; li.style.top = h / 2 + (P[i].y + 14) * k + 'px'; }); }
     });
   }
+  // Una palabra enorme encima de la jugada: entra de golpe y tiembla.
+  function shout(cv, word, u) { const x = cv.getContext('2d'), w = cv.width, h = cv.height, s = Math.min(w * 0.2, h * 0.34), k = calm ? 1 : 1 + Math.pow(Math.max(0, 1 - u / 0.13), 2) * 1.6 + u * 0.12, j = calm ? 0 : Math.max(0, 0.3 - u) * 40; x.save(); x.setTransform(1, 0, 0, 1, w / 2 + Math.sin(u * 95) * j, h * 0.55 + Math.cos(u * 80) * j); x.scale(k, k); x.rotate(-0.06); x.textAlign = 'center'; x.lineJoin = 'round'; x.font = 'italic 800 ' + s + 'px "Barlow Condensed", "Arial Narrow", Arial, sans-serif'; x.lineWidth = s * 0.16; x.strokeStyle = '#0a0a1c'; x.strokeText(word, 0, s * 0.3); x.fillStyle = '#fff'; x.fillText(word, 0, s * 0.3); x.restore(); }
   // Sin 3D (o mientras se descarga): un coche de perfil a toda velocidad.
   function parked(cv, t) { const x = cv.getContext('2d'), k = Math.max(cv.width / 640, cv.height / 480), w = cv.width / k, h = cv.height / k; x.setTransform(k, 0, 0, k, cv.width / 2, cv.height / 2); box(x, -w / 2, -h / 2, w, h, '#ff9a5a'); dot(x, 90, -30, 60, '#ffe08a'); box(x, -w / 2, 10, w, h, '#2f3446'); for (let i = -4; i < 6; i++) box(x, i * 130 - (t * 700) % 130, 92, 70, 8, '#fff', 2); x.translate(0, 34 + Math.sin(t * 30)); x.scale(1.35, 1.35); Race.side(x, Shop.carLook(app.customization), t * 24); x.setTransform(1, 0, 0, 1, 0, 0); }
   const loop = () => { if (at < 0) return; draw(); if (!calm) AdLive.prepare(TAPES, SLIDES[at].live ? 2 : 5); if (!calm) requestAnimationFrame(loop); };
+  const api = {};
   const go = (d) => { at = Math.max(0, Math.min(SLIDES.length - 1, at + d)); paint(); };
   function open(first) { // `first`: sale solo por primera vez; desde el botón se puede cerrar y pasar
     if (at >= 0) return; Game.hidePanel(); Race.load().catch(() => {}); locked = first === true; if (!locked) remember();
     before = document.activeElement; const d = document.createElement('div'); d.id = 'plusAd'; d.tabIndex = -1; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-labelledby', 'paTitle'); document.body.appendChild(d);
     app.introOpen = true; at = 0; paint(); requestAnimationFrame(loop); // `introOpen` para el dibujo de la portada mientras tanto
   }
-  function close() { if (at < 0) return; at = -1; clearTimeout(timer); clearTimeout(skipT); app.introOpen = false; AdLive.forget(); el().remove(); if (before && before.isConnected) before.focus({ preventScroll: true }); }
+  function close() { if (at < 0) return; at = -1; api.song = null; clearTimeout(timer); clearTimeout(skipT); app.introOpen = false; AdLive.forget(); el().remove(); if (before && before.isConnected) before.focus({ preventScroll: true }); }
   Object.assign(Game.acts, { 'plus-ad': () => open(), 'pa-close': close, 'pa-next': () => go(1), 'pa-prev': () => go(-1), 'pa-way': (b) => { close(); Plus.open(b); } });
   document.addEventListener('keydown', (e) => {
     if (at < 0) return;
@@ -276,5 +301,5 @@
   document.addEventListener('DOMContentLoaded', enter);
   // Si alguien entra en tu grupo o empieza un partido con el anuncio abierto, se quita solo.
   setInterval(() => { if (at >= 0 && app.screen !== 'menu') close(); }, 300);
-  window.PlusAd = { open, close, SLIDES, CAST, go: (n) => { at = n; paint(); } };
+  window.PlusAd = Object.assign(api, { open, close, SLIDES, CAST, go: (n) => { at = n; paint(); } });
 })();

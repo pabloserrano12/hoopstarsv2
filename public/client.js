@@ -134,7 +134,7 @@
     if (event.e === 'block' || event.e === 'dunk_block') { app.shop.stats.blocks++; changed = true; }
     if (changed) saveProfile();
   }
-  function rewardMatch(won, key) {
+  function rewardMatch(won, key, close) { // `close`: no ha ganado, pero la racha no se corta (podio en una carrera)
     if (app.rewardGuard === key) return 0;
     app.rewardGuard = key;
     if (app.tracker) { app.progress.style = League.learn(app.progress.style, app.tracker); app.tracker = null; }
@@ -142,6 +142,7 @@
     app.shop.stats.matches++;
     if (won) app.shop.stats.wins++;
     app.shop.coins += won ? 120 : 45;
+    const pr = app.progress; if (won) { pr.streak++; pr.topStreak = Math.max(pr.topStreak, pr.streak); } else if (!close) pr.streak = 0;
     const mine = { shop: app.shop, pass: app.pass, progress: app.progress }, wish = Shop.BY_KEY[app.shop.wish], day = today();
     const rich = wish && app.shop.coins >= Shop.price(wish, day);
     const L = app.mode === 'local' ? app.local : null;
@@ -187,7 +188,7 @@
   function saveProfile() {
     const customBuild = app.buildMode === 'custom';
     try { localStorage.setItem('hoopstars.profile', JSON.stringify({ name: app.name, char: app.char, team: app.team, sport: app.sport, buildMode: app.buildMode, build: app.build, animations: app.animations, muted: app.muted, shop: app.shop, customization: app.customization, saved: app.saved, slot: app.slot, pass: app.pass, progress: app.progress })); } catch (e) { /* ignore */ }
-    send({ t: 'profile', name: app.name, char: app.char, team: app.team, customBuild, build: app.build, animations: app.animations, customization: app.customization });
+    send({ t: 'profile', name: app.name, char: app.char, team: app.team, customBuild, build: app.build, animations: app.animations, customization: worn() });
     syncAccountProfile();
     updateSlotBar();
     updatePassBadge();
@@ -473,7 +474,9 @@
     o.actions = '<button class="btn primary" data-act="career-open">Seguir la carrera →</button>';
     saveProfile(); renderMenu();
   }
-  const myInfo = () => ({ name: app.name || 'Jugador', char: app.char, team: app.team, customBuild: app.buildMode === 'custom', build: app.build, animations: app.animations, customization: app.customization });
+  // La ropa que ven los demás lleva también la racha de victorias.
+  const worn = () => { app.customization.streak = app.progress.streak; return app.customization; };
+  const myInfo = () => ({ name: app.name || 'Jugador', char: app.char, team: app.team, customBuild: app.buildMode === 'custom', build: app.build, animations: app.animations, customization: worn() });
 
   // -------------------------------------------------------------- pantallas
   const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -647,7 +650,7 @@
 
   // ======================================================================= JUGADORES GUARDADOS
   function validSlot(i) { return Number.isInteger(i) && app.saved[i] ? i : null; }
-  const currentPlayer = () => Sim.normalizePlayer({ name: app.name, char: app.char, team: app.team, buildMode: app.buildMode, build: app.build, animations: app.animations, customization: app.customization });
+  const currentPlayer = () => Sim.normalizePlayer({ name: app.name, char: app.char, team: app.team, buildMode: app.buildMode, build: app.build, animations: app.animations, customization: worn() });
   const samePlayer = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const isUnsaved = () => { const now = currentPlayer(); return !app.saved.some((p) => p && samePlayer(p, now)); };
   function storeSlot(i) {
@@ -702,7 +705,7 @@
   const isOwned = (category, id) => Shop.has({ shop: app.shop, pass: app.pass, progress: app.progress }, Shop.find(category, id));
   // ------------------------------------------- panel de visitas (código ESTADISTICAS)
   const DEVICES = { movil: 'Móvil', tablet: 'Tablet', ordenador: 'Ordenador' };
-  const KIND_NAMES = { duo: 'Dos en un aparato', online: 'JUGAR online', party: 'Grupo con amigos', career: 'Carrera', league: 'Liga de Copias', boss: 'Jefes finales', club: 'Mi Club', court: 'Pistas creadas', tourney: 'Torneo local', cpu: 'Contra la CPU', training: 'Entrenamiento' };
+  const KIND_NAMES = { duo: 'Dos en un aparato', online: 'JUGAR online', party: 'Grupo con amigos', career: 'Carrera', league: 'Liga de Copias', boss: 'Jefes finales', club: 'Mi Club', court: 'Pistas creadas', survival: 'Supervivencia', tourney: 'Torneo local', cpu: 'Contra la CPU', training: 'Entrenamiento' };
   const STAT_TABS = { resumen: 'Resumen', juegan: 'Qué juegan', gente: 'Jugadores', visitas: 'Visitas', ideas: 'Ideas' };
   function placeName(p) {
     if (!p || p === '?') return 'Sin datos';
@@ -834,7 +837,7 @@
     return connP;
   }
   function hello() {
-        send({ t: 'hello', zone: Intl.DateTimeFormat().resolvedOptions().timeZone, from: cameFrom, gid: app.gid, name: app.name, char: app.char, team: app.team, customBuild: app.buildMode === 'custom', build: app.build, animations: app.animations, customization: app.customization });
+        send({ t: 'hello', zone: Intl.DateTimeFormat().resolvedOptions().timeZone, from: cameFrom, gid: app.gid, name: app.name, char: app.char, team: app.team, customBuild: app.buildMode === 'custom', build: app.build, animations: app.animations, customization: worn() });
         sendAuth(); if (app.restored && app.accountToken && !app.account) restoreAccount(); // el servidor estaba dormido al abrir
         setStatus('Conectado');
   }
@@ -843,21 +846,21 @@
   function alive() {
     const now = performance.now(), playing = app.mode === 'online' && !app.ended;
     if (now - pinged > (playing ? 1500 : 15000)) { pinged = now; send({ t: 'ping', n: now }); }
-    if (app.ws && now - heard > (playing ? 6000 : 40000)) dropped(app.ws);
+    if (app.ws && now - heard > (playing ? 4000 : 40000)) dropped(app.ws);
   }
-  const check = () => { if (!app.ws) { if (!connP) retry(true); return; } const ws = app.ws, at = performance.now(); send({ t: 'ping' }); setTimeout(() => { if (app.ws === ws && heard < at) dropped(ws); }, 4000); };
-  window.addEventListener('online', check);
+  const check = () => { if (!app.ws) { if (!connP) retry(true); return; } const ws = app.ws, at = performance.now(); send({ t: 'ping' }); setTimeout(() => { if (app.ws === ws && heard < at) dropped(ws); }, app.mode === 'online' ? 2200 : 4000); };
+  window.addEventListener('online', check); if (navigator.connection && navigator.connection.addEventListener) navigator.connection.addEventListener('change', check); // del wifi a los datos
   // Al recargar o cerrar en pleno partido se guarda el sitio unos segundos: si vuelves, sigues jugando.
   const SEAT = 'hoopstars.seat', playing = () => app.mode === 'online' && app.match && !app.ended && app.you >= 0 && app.seat;
   window.addEventListener('pagehide', () => { if (playing()) { try { localStorage.setItem(SEAT, JSON.stringify({ id: app.seat.id, key: app.seat.key, at: Date.now() })); return; } catch (_) { /* sin sitio guardado */ } } send({ t: 'bye' }); });
-  function savedSeat() { try { const s = JSON.parse(localStorage.getItem(SEAT)); localStorage.removeItem(SEAT); if (s && s.key && Date.now() - s.at < 40000) { app.seat = { id: s.id, key: s.key }; app.back = 'load'; app.backUntil = Date.now() + 25000; backNote(true, 'Volviendo a tu partido…'); return true; } } catch (_) { /* nada guardado */ } return false; }
+  function savedSeat() { try { const s = JSON.parse(localStorage.getItem(SEAT)); localStorage.removeItem(SEAT); if (s && s.key && Date.now() - s.at < 58000) { app.seat = { id: s.id, key: s.key }; app.back = 'load'; app.backUntil = Date.now() + 25000; backNote(true, 'Volviendo a tu partido…'); return true; } } catch (_) { /* nada guardado */ } return false; }
   window.addEventListener('pageshow', (e) => { if (e.persisted) check(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
   // Se ha cortado: se intenta volver al mismo sitio (grupo y partido) antes de darlo por perdido.
   function dropped(ws) {
     if (app.ws !== ws) return;
     app.ws = null; clearInterval(pingT); setStatus('Desconectado'); stopSearch(); app.looking = false; app.lobby = null; showOnline();
-    if ((app.party || app.mode === 'online') && !app.back) { app.back = true; app.backUntil = Date.now() + 40000; backNote(true); }
+    if ((app.party || app.mode === 'online') && !app.back) { app.back = true; app.backUntil = Date.now() + 75000; backNote(true, app.mode === 'online' && !app.ended ? 'Se ha cortado la conexión. No pierdes: la máquina juega por ti hasta que vuelvas.' : ''); }
     retry();
   }
   function retry(now) {
@@ -870,11 +873,12 @@
   function backNote(on, text) { let el = $('#backNote'); if (!el) { el = document.createElement('div'); el.id = 'backNote'; el.setAttribute('role', 'status'); document.body.appendChild(el); } if (on) el.textContent = text || 'Se ha cortado la conexión. Volviendo…'; el.classList.toggle('hidden', !on); }
   function onResume(m) {
     const load = app.back === 'load'; app.back = false; backNote(false); if (m.ok && load) sendAuth();
-    if (load && !(m.ok && m.match)) toast('Tu partido terminó mientras volvías.');
+    const how = m.end && !m.match ? (m.end.race ? 'La carrera terminó mientras volvías: puesto ' + m.end.race + '.' : 'El partido terminó mientras volvías: ' + (m.end.won ? 'has ganado ' : 'has perdido ') + m.end.sc[m.end.side] + '-' + m.end.sc[1 - m.end.side] + '.') : 'Tu partido terminó mientras volvías.';
+    if (load && !(m.ok && m.match)) toast(how);
     if (!m.ok) { app.seat = app.fresh; app.myId = app.fresh.id; hello(); onDisconnected(); return; }
-    app.myId = m.id; setStatus('Conectado'); send({ t: 'away', on: !!app.away }); if (!load) toast('Conexión recuperada.'); else if (m.match) toast('Has vuelto a tu partido.');
+    app.myId = m.id; setStatus('Conectado'); send({ t: 'away', on: !!app.away }); if (m.match && m.sub) toast('Has vuelto. La máquina jugaba por ti.'); else if (!load) toast('Conexión recuperada.'); else if (m.match) toast('Has vuelto a tu partido.');
     if (!m.party) app.party = null;
-    if (app.mode === 'online' && !m.match && !app.ended) { exitToMenu(); toast('El partido terminó mientras volvías.'); }
+    if (app.mode === 'online' && !m.match && !app.ended) { exitToMenu(); if (!load) toast(how); }
   }
 
   function onDisconnected() {
@@ -892,7 +896,7 @@
       case 'resume': onResume(m); break;
       case 'pong': if (m.n > 0) { rtt = Math.max(1, Math.round(performance.now() - m.n)); if (app.net && app.mode === 'online') app.net.pong(rtt); } break;
       case 'lobby': onLobby(m); break;
-      case 'missing': if (app.match && m.mid === app.match.mid && !app.ended) { if (m.on) backNote(true, 'A ' + m.name + ' se le ha cortado la conexión.' + (m.s ? ' Le esperamos ' + m.s + ' segundos.' : '')); else { backNote(false); toast(m.name + ' ha vuelto.'); } } break;
+      case 'missing': if (app.match && m.mid === app.match.mid && !app.ended) { if (m.on) backNote(true, 'A ' + m.name + ' se le ha cortado la conexión.' + (m.s ? ' Le esperamos ' + m.s + ' segundos.' : app.sport === 'race' ? '' : ' La máquina ocupa su sitio.')); else { backNote(false); toast(m.name + ' ha vuelto.'); } } break;
       case 'skip': app.skipText = m.n + ' de ' + m.of + ' quieren saltar'; break;
       case 'emote': if (app.mode === 'online' && R.EMOTES[m.i]) R.emote(m.p, R.EMOTES[m.i]); break;
       case 'h2h': onHistory(m); break;
@@ -1082,7 +1086,7 @@
       '<div class="end-banner"><span class="end-kicker">' + (o.kicker ? esc(o.kicker) : mode ? mode.icon + ' ' + mode.name.toUpperCase() : Sports.LIST[o.sport].name.toUpperCase()) + (o.kicker ? '' : ' · FINAL') + '</span><h2>' + title + '</h2></div>' +
       '<div class="end-score"><div class="end-team' + (o.you >= 0 && sideOfInfo(o.info, o.you) === 0 ? ' me' : '') + '"><span>' + esc(teamName(o.info, 0).replace(/ \(CPU\)/g, '')) + '</span><b>' + o.sc[0] + '</b></div><div class="end-vs">' + Icons.svg({ football: 'soccer', volley: 'volley' }[o.sport] || 'ball') + '</div><div class="end-team' + (o.you >= 0 && sideOfInfo(o.info, o.you) === 1 ? ' me' : '') + '"><span>' + esc(teamName(o.info, 1).replace(/ \(CPU\)/g, '')) + '</span><b>' + o.sc[1] + '</b></div></div>' +
       (o.note ? '<p class="end-note">' + o.note + '</p>' : '') + (o.quote ? '<blockquote class="end-quote">«' + o.quote[1] + '» <small>— ' + esc(o.quote[0]) + '</small></blockquote>' : '') +
-      (o.reward ? '<div class="end-reward">' + Icons.svg('coin') + '<b>+' + o.reward + '</b> monedas' + (app.lastXp ? ' · <b>+' + app.lastXp + '</b> XP' : '') + '</div>' : '') + (o.extra || '') +
+      (o.reward ? '<div class="end-reward">' + Icons.svg('coin') + '<b>+' + o.reward + '</b> monedas' + (app.lastXp ? ' · <b>+' + app.lastXp + '</b> XP' : '') + '</div>' : '') + (o.reward && o.win && app.progress.streak > 1 ? '<p class="end-streak">🔥 <b>' + app.progress.streak + '</b> victorias seguidas</p>' : '') + (o.extra || '') +
       '<p id="endH2h" class="end-h2h">' + historyHTML(o.info, o.h2h) + '</p>' + (o.stats && o.stats.length ? statsHTML(o) : '') +
       '<p id="rmInfo" class="end-note"></p><div class="end-actions">' + o.actions + (o.stats && o.stats.length ? '<button class="btn ghost" data-act="share-card">📸 Compartir</button>' : '') + '</div></div>');
     app.replay = Replay.player(Replay.finish(app.rec));
@@ -1211,8 +1215,8 @@
       info[2] = Object.assign({}, info[2], { side: 1 }); info[3] = Object.assign({}, info[3], { side: 1 });
     }
     if (!info[1].boss) info = Sim.separateTeams(info);
-    const intro = o.training || o.world ? 0 : Sim.introSeconds(info.length), countdown = o.countdown || (o.training ? 3 : intro + (sport !== 'basketball' ? 3 : 0));
-    const g = engine.createGame({ duration: o.time || 60, training: !!o.training, best: o.training && sport === 'volley' ? wallBest() : 0, mode, rules: o.rules, world: o.world ? World.create(o.world) : null, noCine: !!o.world, players: info, countdown, intro: !o.training && !o.world, introSeconds: intro });
+    const intro = o.training || o.world || o.brisk ? 0 : Sim.introSeconds(info.length), countdown = o.countdown || (o.training ? 3 : intro + (sport !== 'basketball' ? 3 : 0));
+    const g = engine.createGame({ duration: o.time || 60, training: !!o.training, best: o.training && sport === 'volley' ? wallBest() : 0, mode, rules: o.rules, world: o.world ? World.create(o.world) : null, noCine: !!o.world, players: info, countdown, intro: !o.training && !o.world && !o.brisk, introSeconds: intro });
     if (o.setup) o.setup(g);
     if (o.boost && sport === 'basketball') g.players[1].stats = Object.fromEntries(Object.entries(g.players[1].stats).map(([k, v]) => [k, typeof v === 'number' ? v * o.boost : v]));
     if (o.kind === 'career') g.players[0].stats = Object.assign({}, g.players[0].stats, Career.skillStats(app.progress.career, g.players[0].stats));
@@ -1477,6 +1481,7 @@
     dur.disabled = mode.disabled = sport.disabled = !isHost || running;
     const mix = p.settings.sport === 'mix' ? p.settings.mix : null, racy = p.settings.sport === 'race' || (!!mix && mix.includes('race')); fmt.disabled = !isHost || running || racy || !!mix;
     $('#pMixRow').classList.toggle('hidden', !mix); if (mix) paintMix($('#pMix'), mix, !isHost || running);
+    { const own = p.settings.circuit, sel = $('#pMap'); let op = sel.querySelector('[data-own]'); if (own && !op) { op = document.createElement('option'); op.dataset.own = 1; op.translate = false; sel.append(op); } if (own) { op.value = own.id; op.textContent = own.name; } else if (op) op.remove(); }
     for (const [id, k] of [['pMap', 'map'], ['pLaps', 'laps'], ['pCut', 'cut'], ['pSky', 'sky']]) { const el = $('#' + id); el.closest('.setrow').classList.toggle('hidden', !racy); if (document.activeElement !== el) el.value = String(p.settings[k]); el.disabled = !isHost || running; }
     for (const el of [dur, fmt]) el.closest('.setrow').classList.toggle('hidden', p.settings.sport === 'race' || ((racy || mix) && el === fmt)); if (p.settings.sport === 'race') $('#pVenueRow').classList.add('hidden');
     if ((racy || mix) && !running) $('#pCrazyHint').textContent = planText(Cars.plan(Math.max(2, mode.value === '2' ? Math.floor(p.members.length / 2) : p.members.length), mix || p.settings.sport, p.settings.cut));
@@ -1696,6 +1701,7 @@
   function referee(s) { const was = foot.ph; foot.ph = s.ph; if (was && was !== s.ph && !app.paused) { if (s.ph === 'play') R.sfx('whistle'); else if (s.ph === 'over') R.sfx('whistle', { end: 1 }); } }
   function soundtrack() {
     let want = { song: 'menu', duck: false, level: 1 };
+    if (window.PlusAd && PlusAd.song) return Music.update(PlusAd.song);
     if (app.screen === 'race') return Music.update(Race.song());
     if (app.screen === 'game') {
       const s = lastView && lastView.s, L = app.mode === 'local' && app.local, playing = !!s && app.mode;
@@ -1925,7 +1931,7 @@
     if (menu) menu.scrollTop = 0;
   }
   // Cada apartado es su propia pantalla. «Volver» lleva a la que lo contiene; las demás salen de la portada.
-  const PARENT = { career: 'adventures', bosses: 'adventures', league: 'adventures', club: 'adventures', courts: 'modes', local: 'modes' };
+  const PARENT = { career: 'adventures', bosses: 'adventures', league: 'adventures', club: 'adventures', survival: 'adventures', clans: 'adventures', courts: 'adventures', circuits: 'adventures', local: 'modes' };
   function setMenuPage(page) {
     if (!document.querySelector('[data-menu-section="' + page + '"]')) return;
     document.querySelectorAll('[data-menu-section]').forEach((section) => {

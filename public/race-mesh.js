@@ -102,8 +102,8 @@
   // ================================================================== CIRCUITOS
   const noise = (() => { const h = (x, y) => { let n = Math.imul(x, 374761393) + Math.imul(y, 668265263) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; }; const f = (x, y) => { const a = floor(x), b = floor(y), u = x - a, v = y - b, s = u * u * (3 - 2 * u), t = v * v * (3 - 2 * v); return mix(mix(h(a, b), h(a + 1, b), s), mix(h(a, b + 1), h(a + 1, b + 1), s), t); }; return (x, y, o) => { let r = 0, a = 0.5; for (let i = 0; i < (o || 4); i++) { r += f(x, y) * a; x = x * 2.03 + 17; y = y * 2.03 + 9; a /= 2; } return r; }; })();
   const LOOK = { city: { side: L.concrete, sideC: [120, 124, 140], wall: 'led', ground: L.concrete }, coast: { side: L.sand, sideC: [214, 186, 140], wall: 'rail', ground: L.grass }, alps: { side: L.grass, sideC: [120, 150, 92], wall: 'rail', ground: L.grass } };
-  function world(id) {
-    const T = Cars.track(id), S = T.S, n = T.n, K = LOOK[id], rnd = rng(77 + id.length), cells = new Map(), lights = [], any = (l) => l[floor(rnd() * l.length)];
+  function world(map) {
+    const id = (Cars.MAPS[map] || {}).theme || map, T = Cars.track(map), S = T.S, n = T.n, K = LOOK[id], rnd = rng(77 + id.length), cells = new Map(), lights = [], any = (l) => l[floor(rnd() * l.length)];
     const cell = (x, z, type) => { const k = type + floor(x / 130) + ',' + floor(z / 130); let m = cells.get(k); if (!m) { m = new Mesh(); m.type = type; cells.set(k, m); } return m; };
     const side = (i, d, dy) => { const s = S[((i % n) + n) % n]; return [s.x - s.tz * d, s.y + (dy || 0), s.z + s.tx * d]; };
     // Distancia a la pista, con una rejilla para no mirar todos los puntos.
@@ -180,7 +180,7 @@
       for (let k = 0; k < 14; k++) { const x = cx - 420 + k * 62 + rnd() * 30, z = -200 - rnd() * 260, m = cell(x, z, 'p'), r = rnd() * TAU; m.box(x, -0.3, z, 2.2, 1.3, 7, r, { l: L.plain, c: [244, 244, 240] }); m.tube([x, 1, z], [x, 10, z], 0.09, 0.05, 5, { l: L.wood, c: [150, 110, 70] }); const f = [sin(r), cos(r)], o = m.vert([x, 9.6, z], [f[1], 0.2, -f[0]], 0, 0, [255, 250, 240], 0, L.plain); m.vert([x, 1.6, z], [f[1], 0.2, -f[0]], 0, 1, [255, 250, 240], 0, L.plain); m.vert([x + f[0] * 3.4, 1.8, z + f[1] * 3.4], [f[1], 0.2, -f[0]], 1, 1, [255, 250, 240], 0, L.plain); m.tri(o, o + 1, o + 2); m.tri(o, o + 2, o + 1); }
     }
     const chunks = []; for (const m of cells.values()) { if (!m.n) continue; const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < m.n; i++) for (let k = 0; k < 3; k++) { const v = m.v[i * 16 + k]; lo[k] = min(lo[k], v); hi[k] = max(hi[k], v); } chunks.push(Object.assign(m.pack(), { type: m.type, always: !!m.always, c: [0, 1, 2].map((k) => (lo[k] + hi[k]) / 2), r: hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2 })); }
-    return { id, chunks, lights };
+    return { id: map, chunks, lights };
   }
   const mixC = (a, b, t) => a.map((v, i) => mix(v, b[i], t));
   // Suelo redondo del garaje.

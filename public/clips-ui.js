@@ -26,7 +26,7 @@
   }
   const person = (p) => ({ name: String(p.name || '').slice(0, 24), char: p.char | 0, team: p.team | 0, side: p.side, size: p.size, customization: p.customization, animations: p.animations, customBuild: p.customBuild, boss: p.boss, color: p.color });
   function filming() {
-    if (app.screen === 'race' && race) return { sport: 'race', map: race.g.map, wet: race.g.wet ? 1 : 0, you: race.focus | 0, info: race.names.map((name, i) => ({ name, look: race.look[i] })) };
+    if (app.screen === 'race' && race) return { sport: 'race', map: race.g.map, circuit: race.circuit, wet: race.g.wet ? 1 : 0, you: race.focus | 0, info: race.names.map((name, i) => ({ name, look: race.look[i] })) };
     const L = app.mode === 'local' && app.local, m = app.mode === 'online' && app.match; if (app.screen !== 'game' || !(L || m)) return null;
     return { sport: L ? L.sport : app.sport, venue: L ? L.venue : m.venue, you: app.you, info: (L ? L.info : m.players).map(person) };
   }

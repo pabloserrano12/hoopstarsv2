@@ -14,9 +14,12 @@
   };
   const MAP_IDS = Object.keys(MAPS), made = {};
   const cr = (a, b, c, d, t) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
-  function track(id) {
-    if (made[id]) return made[id];
-    const def = MAPS[id] || MAPS.city, P = def.pts, m = P.length, fine = [];
+  // Los circuitos de los jugadores se registran aparte: no salen en MAP_IDS y solo se guardan los últimos.
+  const guests = [];
+  function custom(id, def) { if (MAP_IDS.includes(id) || !/^[A-Z0-9]{4,12}$/.test(id)) return MAP_IDS.includes(id) ? id : 'city'; if (!guests.includes(id)) guests.push(id); MAPS[id] = def; delete made[id]; while (guests.length > 40) { const old = guests.shift(); delete MAPS[old]; delete made[old]; } return id; }
+  function track(id) { return made[id] || (made[id] = build(id, MAPS[id] || MAPS.city)); }
+  function build(id, def) {
+    const P = def.pts, m = P.length, fine = [];
     for (let i = 0; i < m; i++) for (let k = 0; k < 60; k++) { const t = k / 60, q = [0, 1, 2, 3].map((j) => cr(P[(i + m - 1) % m][j], P[i][j], P[(i + 1) % m][j], P[(i + 2) % m][j], t)); fine.push(q); }
     const acc = [0]; for (let i = 0; i < fine.length; i++) { const a = fine[i], b = fine[(i + 1) % fine.length]; acc.push(acc[i] + hypot(b[0] - a[0], b[1] - a[1])); }
     const total = acc[fine.length], n = Math.round(total / STEP), step = total / n, S = [];
@@ -29,7 +32,7 @@
     const lk = new Float64Array(n), hd = (i) => atan2(px((i + 3) % n) - px(i), pz((i + 3) % n) - pz(i));
     for (let i = 0; i < n; i++) lk[i] = abs(wrapA(hd(i) - hd((i + n - 3) % n))) / (3 * step);
     for (let i = 0; i < n; i++) { S[i].o = o[i]; S[i].lk = max(lk[i], lk[(i + 1) % n], lk[(i + n - 1) % n]); }
-    return (made[id] = { id, name: def.name, n, step, len: total, S });
+    return { id, name: def.name, n, step, len: total, S };
   }
 
   // Dónde está un punto respecto a la pista, buscando cerca del último sitio conocido.
@@ -135,6 +138,11 @@
   }
 
   // ------------------------------------------------------------------ carrera online: cada uno mueve su coche y el servidor vigila que sea posible
+  // A quien se le corta la conexión, su coche sigue solo por el centro y sin correr mucho hasta que vuelva.
+  function glide(g, c, dt) {
+    if (!c || c.gone || c.fin) return; const T = g.T, L = T.len, spot = (s) => { const u = (((s % L) + L) % L) / L * T.n, i = floor(u) % T.n, a = T.S[i], b = T.S[(i + 1) % T.n], f = u - floor(u); return { i, x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f, h: a.h }; };
+    const was = spot(c.prog), k = Math.exp(-dt * 0.8), ox = (c.x - was.x) * k, oz = (c.z - was.z) * k; c.v = max(0, c.v || 0); c.v += clamp(26 - c.v, -20 * dt, 12 * dt); c.prog += c.v * dt; const p = spot(c.prog); c.x = p.x + ox; c.z = p.z + oz; c.h = p.h; c.i = p.i; c.d = 0; c.st = 0; c.f = 0; c.vx = sin(c.h) * c.v; c.vz = cos(c.h) * c.v; c.heard = g.t; passLine(g, c, dt); if (c.fin && !g.first) g.first = g.t;
+  }
   const Host = {
     DT, setInput() {}, skipIntro(g) { g.pt = min(g.pt, COUNT); },
     createGame(o) { const T = track(o.map), n = o.players.length; return { T, map: T.id, laps: o.laps || 3, wet: !!o.rain, top: VNITRO * 1.15 * ((o.mod && o.mod.speed) || 1), cars: o.players.map((_, i) => Object.assign(newCar(T, i), { heard: 0, f: 0 })), players: o.players.map((p, i) => ({ inp: {}, side: i })), n, t: 0, pt: 2.6 + COUNT, phase: 'countdown', scores: [0, 0], ev: [], overT: 0, winner: 0, first: 0 }; },
@@ -150,7 +158,7 @@
     step(g, dt) {
       if (g.phase === 'countdown') { g.pt -= dt; if (g.pt <= 0) g.phase = 'play'; return; }
       if (g.phase === 'over') { g.overT += dt; return; }
-      g.t += dt; const on = g.cars.filter((c) => !c.gone && !c.fin); if (!on.length || (g.first && g.t - g.first > 30) || g.cars.filter((c) => !c.gone || c.fin).length < 2) { g.phase = 'over'; g.order = order(g); g.winner = g.order[0]; }
+      g.t += dt; if (g.auto) for (const i of g.auto) glide(g, g.cars[i], dt); const on = g.cars.filter((c) => !c.gone && !c.fin); if (!on.length || (g.first && g.t - g.first > 30) || g.cars.filter((c) => !c.gone || c.fin).length < 2) { g.phase = 'over'; g.order = order(g); g.winner = g.order[0]; }
     },
     snapshot(g) { const r = (v) => Math.round(v * 100) / 100; return { ph: g.phase, pt: r(g.pt), tm: r(g.t), left: g.first ? max(0, ceil(30 - (g.t - g.first))) : 0, c: g.cars.map((c) => [r(c.x), r(c.z), r(c.h), r(c.v || 0), r(c.st), c.f, r(c.prog), r(c.fin), c.gone ? 1 : 0]) }; },
     order,
@@ -168,5 +176,5 @@
   }
   const clock = (t) => { if (!t) return '—'; const m = floor(t / 60), s = t - m * 60; return m + ':' + (s < 10 ? '0' : '') + s.toFixed(2).replace('.', ','); };
 
-  return { DT, MAPS, MAP_IDS, MAX, SHOULDER, VMAX, VNITRO, HALF, LONG, COUNT, track, locate, at, newCar, drive, settle, bump, speed, respawn, newBot, think, create, step, finish, order, lapOf, passLine, slips, checkLap, Host, plan, clock, rng, clamp, wrapA };
+  return { DT, MAPS, MAP_IDS, MAX, SHOULDER, VMAX, VNITRO, HALF, LONG, COUNT, track, build, custom, locate, at, newCar, drive, settle, bump, speed, respawn, newBot, think, create, step, finish, order, lapOf, passLine, slips, checkLap, Host, plan, clock, rng, clamp, wrapA };
 });

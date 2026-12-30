@@ -126,8 +126,11 @@
     if (r.coins) app.shop.coins += r.coins;
     return r;
   }
-  function take(r) {
-    if (!r) return; r = open(r); if (r.from) { toast('🎁 ' + r.from + ': ' + (r.item ? r.item.name : r.coins + ' monedas')); R.sfx('win'); return; }
+  const wearing2 = (it) => (it.cat && Game.shop.wear ? () => Game.shop.wear(it) : null);
+  const show = (r, was) => Chest.open({ skin: was.box > 1 ? 'epic' : was.box ? 'small' : 'day', title: r.from, item: r.item, coins: r.coins, wear: r.item && wearing2(r.item) });
+  function take(r, day) {
+    if (!r) return; const was = r; r = open(r); if (r.from) return show(r, was);
+    if (day && r.item) return Chest.open({ skin: 'day', title: 'Cofre del día 7', item: r.item });
     toast('🎁 ' + (r.coins ? '+' : '') + text(r) + (r.item ? ': ¡ya puedes usarlo!' : '')); R.sfx('win');
   }
   document.addEventListener('click', (e) => {
@@ -138,8 +141,8 @@
     // Tocar un premio listo lo recoge; cualquier otro se prueba.
     if (a === 'pick') { pick = n; if (!Pass.claimable(pass).includes(n)) { R.sfx('ui'); render(); return; } take(Pass.claimLevel(pass, n)); }
     else if (a === 'level') take(Pass.claimLevel(pass, n));
-    else if (a === 'daily') take(Pass.claimDaily(pass, today()));
-    else if (a === 'all') { const list = Pass.claimable(pass); for (const q of list) { open(Pass.claimLevel(pass, q)); } toast('🎁 ' + list.length + ' premios recogidos.'); R.sfx('win'); pick = 0; jump = true; }
+    else if (a === 'daily') take(Pass.claimDaily(pass, today()), true);
+    else if (a === 'all') { const list = Pass.claimable(pass); for (const q of list) { const w = Pass.claimLevel(pass, q), g = open(w); if (g.from) show(g, w); } toast('🎁 ' + list.length + ' premios recogidos.'); R.sfx('win'); pick = 0; jump = true; }
     else if (a === 'equip') { const it = Pass.BY_KEY[el.dataset.key]; if (it.slot === 'characters') app.char = wearing(it) ? 0 : +it.id.slice(5); else { const c = app.customization, k = Shop.CATS[it.slot].slot, base = Sim.normalizeCustomization(); c[k] = wearing(it) ? base[k] : it.slot === 'haircolor' ? it.accent : it.id; } R.sfx('ui'); }
     Game.saveProfile(); Game.renderMenu();
   });

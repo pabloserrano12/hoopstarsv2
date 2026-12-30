@@ -89,7 +89,7 @@
   Game.acts['grp-friend'] = (el) => {
     if (!app.account) return Game.askAccount('Para guardar amigos hace falta una cuenta.'); const id = +el.dataset.id; send({ t: 'friend_ask', id }); sent.set('friend' + id, Date.now() + 30000); el.disabled = true; el.textContent = 'Pedido ✓';
   };
-  Game.acts['friend-show'] = (el) => { const f = friends.find((q) => q.user === el.dataset.user); if (!f) return; Game.showPanel('<div class="panel lb-card"><h2>' + esc(f.name) + '</h2><p>' + (f.busy ? 'Jugando' : f.on ? 'Conectado' : 'Desconectado') + '</p>' + waitBox + '<button class="btn ghost" data-act="close-modal">Cerrar</button></div>'); askShow(f.user, { user: f.user }); };
+  Game.acts['friend-show'] = (el) => { const f = friends.find((q) => q.user === el.dataset.user); if (!f) return; Game.showPanel('<div class="panel lb-card"><h2>' + esc(f.name) + '</h2><p>' + (f.busy ? 'Jugando' : f.on ? 'Conectado' : 'Desconectado') + '</p>' + waitBox + '<div id="palRace"></div><button class="btn primary" data-act="gift-pick" data-user="' + esc(f.user) + '" data-name="' + esc(f.name) + '">🎁 Hacerle un regalo</button><button class="btn ghost" data-act="close-modal">Cerrar</button></div>'); Race.getTimes().then(() => { const box = $('#palRace'); if (!box) return; const l = Cars.MAP_IDS.filter((map) => Race.palsOf(map).some((r) => r.u === f.user)); if (l.length) box.innerHTML = '<p><b>Corre contra su mejor vuelta</b></p><div class="fr-row">' + l.map((map) => '<button class="btn small" data-act="race-dare" data-user="' + esc(f.user) + '" data-map="' + map + '">' + esc(Cars.MAPS[map].name) + '</button>').join('') + '</div>'; }).catch(() => {}); askShow(f.user, { user: f.user }); };
   Game.acts['grp-card'] = (el) => { const m = app.party && app.party.members.find((q) => q.id === +el.dataset.id); if (m) memberCard(m); };
   function memberCard(m) {
     const free = !m.busy && !(app.party.tourney && app.party.tourney.status === 'running');
@@ -133,7 +133,7 @@
       : '<h3>Crea un grupo</h3><p>Te damos un código. Tus amigos lo escriben y aparecen a tu lado en la página principal.</p><button class="btn primary" data-act="party-create">Crear grupo</button>';
     renderPeople();
     $('#frList').innerHTML = !app.account ? '<p class="fr-none">Con una cuenta puedes guardar a tus amigos y ver cuándo están conectados.</p><button class="btn" data-act="account-login">Entrar o crear cuenta</button>'
-      : (friends.length ? friends.slice().sort((a, b) => b.on - a.on || a.user.localeCompare(b.user)).map((f) => '<div class="fr-pal' + (f.on ? ' on' : '') + '"><i aria-hidden="true"></i><button type="button" class="fr-name" data-act="friend-show" data-user="' + esc(f.user) + '"><b>' + esc(f.name) + '</b><small>' + (f.here ? 'En tu grupo' : f.busy ? 'Jugando' : f.on ? 'Conectado' : 'Desconectado') + '</small></button>' + (f.on && !f.here && !f.busy ? '<button class="btn small primary" data-act="friend-invite" data-user="' + esc(f.user) + '">Invitar</button>' : '') + '<button class="fr-del" data-act="friend-del" data-user="' + esc(f.user) + '" aria-label="Quitar a ' + esc(f.name) + '">✕</button></div>').join('') : '<p class="fr-none">Aún no tienes amigos guardados. Escribe el nombre de su cuenta cuando esté conectado.</p>') +
+      : (friends.length ? friends.slice().sort((a, b) => b.on - a.on || a.user.localeCompare(b.user)).map((f) => '<div class="fr-pal' + (f.on ? ' on' : '') + '"><i aria-hidden="true"></i><button type="button" class="fr-name" data-act="friend-show" data-user="' + esc(f.user) + '"><b>' + esc(f.name) + '</b><small>' + (f.here ? 'En tu grupo' : f.busy ? 'Jugando' : f.on ? 'Conectado' : 'Desconectado') + '</small></button>' + (f.on && !f.here && !f.busy ? '<button class="btn small primary" data-act="friend-invite" data-user="' + esc(f.user) + '">Invitar</button>' : '') + '<button class="fr-gift" data-act="gift-pick" data-user="' + esc(f.user) + '" data-name="' + esc(f.name) + '" aria-label="Regalar algo a ' + esc(f.name) + '">🎁</button><button class="fr-del" data-act="friend-del" data-user="' + esc(f.user) + '" aria-label="Quitar a ' + esc(f.name) + '">✕</button></div>').join('') : '<p class="fr-none">Aún no tienes amigos guardados. Escribe el nombre de su cuenta cuando esté conectado.</p>') +
         '<form id="frForm" class="fr-row"><input id="frUser" maxlength="24" placeholder="Nombre de su cuenta" autocomplete="off" autocapitalize="none" aria-label="Nombre de la cuenta de tu amigo"><button class="btn">Añadir</button></form>';
   }
   document.addEventListener('submit', (e) => { if (e.target.id !== 'frForm') return; e.preventDefault(); const v = $('#frUser').value.trim(); if (v) { send({ t: 'friend_ask', user: v }); $('#frUser').value = ''; } });
@@ -148,6 +148,7 @@
     invite: { text: (m) => '<b>' + esc(m.name) + '</b> te invita a su grupo' + (m.n > 1 ? ' (' + m.n + ' personas)' : '') + '.' + (m.lose && group() ? ' Saldrías del tuyo.' : ''), yes: 'Entrar', go: (m) => send({ t: 'party_join', code: m.code }) },
     join: { text: (m) => '<b>' + esc(m.name) + '</b> quiere entrar en tu grupo.', yes: 'Dejar entrar', go: (m) => send({ t: 'join_yes', from: m.from }) },
     friend: { text: (m) => '<b>' + esc(m.name) + '</b> (' + esc(m.user) + ') quiere ser tu amigo.', yes: 'Aceptar', go: (m) => send({ t: 'friend_yes', user: m.user }) },
+    gift: { text: (m) => '<b>' + esc(m.name) + '</b> te ha enviado un regalo.' + (m.n > 1 ? ' Y tienes ' + (m.n - 1) + ' más.' : ''), yes: 'Abrir', go: () => Gifts.openAll() },
   };
   let waiting = [], showing = null;
   function asks() {
@@ -157,9 +158,9 @@
   }
   function newAsk(kind, m) {
     waiting = waiting.filter((q) => !(q.kind === kind && q.m.from === m.from)); if (waiting.length > 5) return;
-    waiting.push({ kind, m, until: Date.now() + 55000 }); if (app.screen === 'game') toast(m.name + (kind === 'invite' ? ' te invita a su grupo.' : kind === 'join' ? ' quiere entrar en tu grupo.' : ' quiere ser tu amigo.')); else R.sfx('ui'); asks();
+    waiting.push({ kind, m, until: Date.now() + 55000 }); if (app.screen === 'game') kind !== 'gift' && toast(m.name + (kind === 'invite' ? ' te invita a su grupo.' : kind === 'join' ? ' quiere entrar en tu grupo.' : ' quiere ser tu amigo.')); else R.sfx('ui'); asks();
   }
-  const answer = (yes) => () => { const q = showing; if (!q) return; waiting = waiting.filter((x) => x !== q); if (yes) ASKS[q.kind].go(q.m); else send({ t: 'ask_no', kind: q.kind, from: q.m.from }); asks(); };
+  const answer = (yes) => () => { const q = showing; if (!q) return; waiting = waiting.filter((x) => x !== q); if (yes) ASKS[q.kind].go(q.m); else if (q.kind !== 'gift') send({ t: 'ask_no', kind: q.kind, from: q.m.from }); asks(); };
   Game.acts['ask-yes'] = answer(true); Game.acts['ask-no'] = answer(false);
   setInterval(asks, 1000);
   Game.net = {
@@ -216,7 +217,7 @@
     let name = String(m.name || 'Jugador'); const room = Math.max(44, Math.min(q.room - 6, 190)) - (host ? size : 0); if (x.measureText(name).width > room - 12) { while (name.length > 1 && x.measureText(name + '…').width > room - 12) name = name.slice(0, -1); name += '…'; }
     const w = x.measureText(name).width + 14 + (host ? size * 1.1 : 0), talks = says.has(m.id);
     if (!talks && taken.some((r) => Math.abs(r.x - q.x) < (r.w + w) / 2 + 3 && Math.abs(r.y - y) < size * 1.7)) return; taken.push({ x: q.x, y, w });
-    const c = m.customization || {}; if (window.Cosmetics && !q.row && (c.frame || c.title || c.ink)) { x.textBaseline = 'alphabetic'; Cosmetics.nameTag(x, name, q.x, y + size * 0.3, c, size / 13); }
+    const c = m.customization || {}; if (window.Cosmetics && !q.row && (c.frame || c.title || c.ink || c.streak > 1)) { x.textBaseline = 'alphabetic'; Cosmetics.nameTag(x, name, q.x, y + size * 0.3, c, size / 13); }
     else { x.fillStyle = m.id === (app.party ? app.party.you : 'me') ? '#1b6fe0' : 'rgba(6,14,52,.78)'; x.beginPath(); x.roundRect(q.x - w / 2, y - size * 0.8, w, size * 1.6, size * 0.8); x.fill();
     x.fillStyle = '#fff'; x.fillText(name, q.x + (host ? size * 0.55 : 0), y + 0.5); if (host && window.Icons) Icons.draw(x, '👑', q.x - w / 2 + size * 0.95, y, size, '#ffd34d'); }
     x.textAlign = 'center'; x.textBaseline = 'middle';
@@ -272,6 +273,6 @@
   cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
   cv.addEventListener('keydown', (e) => { const s = state(app.party ? app.party.you : 'me'); if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { s.yaw += e.key === 'ArrowLeft' ? -0.4 : 0.4; s.idle = 0; e.preventDefault(); } else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); Game.acts['lobby-me'](); } });
 
-  window.Lobby = { pals: () => friends.slice().sort((a, b) => b.on - a.on || a.user.localeCompare(b.user)), render, asks, draw, play, pickSport, eventOf, say: (id, text) => { if (id) says.set(id, { text: text.length > 34 ? text.slice(0, 33) + '…' : text, at: performance.now() / 1000 }); }, state, get spots() { return spots; }, get mode() { return mode; } };
+  window.Lobby = { newAsk, pals: () => friends.slice().sort((a, b) => b.on - a.on || a.user.localeCompare(b.user)), render, asks, draw, play, pickSport, eventOf, say: (id, text) => { if (id) says.set(id, { text: text.length > 34 ? text.slice(0, 33) + '…' : text, at: performance.now() / 1000 }); }, state, get spots() { return spots; }, get mode() { return mode; } };
   render(); if (window.Icons && Icons.sweep) Icons.sweep($('#menu'));
 })();

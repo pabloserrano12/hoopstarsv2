@@ -272,7 +272,7 @@
     Game.saveProfile();
   });
   function home() { if (hub.parentNode !== place) place.appendChild(hub); }
-  Game.shop = { thumb: paint, dress: (cv, key, t) => show(cv, [Shop.BY_KEY[key]], t), render, draw, home, previewLook, go, shown: () => { tryOn = null; render(); } };
+  Game.shop = { thumb: paint, wear: (it) => { if (!isOn(it)) wear(it); Game.saveProfile(); Game.renderMenu(); }, dress: (cv, key, t) => show(cv, [Shop.BY_KEY[key]], t), render, draw, home, previewLook, go, shown: () => { tryOn = null; render(); } };
   Game.acts['home-title'] = () => { Game.setMenuPage('player'); go('name', 'title'); };
   render();
 })();

@@ -53,11 +53,27 @@ test('un corte de red no echa a nadie: vuelve a su sitio y a su partido', async 
 test('al recargar la página se vuelve al partido, que se para mientras tanto', async (t) => {
   const s = await server(t), a = await client(s.port), b = await client(s.port); for (const [i, c] of [a, b].entries()) { const w = await c.wait((m) => m.t === 'welcome'); c.me = w.id; c.key = w.key; c.send({ t: 'hello', name: 'J' + i }); c.send({ t: 'queue', sport: 'basketball', size: 2, mode: '2' }); }
   const { mid } = await b.wait((m) => m.t === 'match_start'); await a.wait((m) => m.t === 'match_start'); a.send({ t: 'skip' }); b.send({ t: 'skip' }); await a.wait((m) => m.t === 'snap' && m.s.ph === 'play');
-  b.raw(0x8); const miss = await a.wait((m) => m.t === 'missing' && m.on === 1); assert.deepEqual([miss.name, miss.s], ['J1', 10]);
+  b.raw(0x8); const miss = await a.wait((m) => m.t === 'missing' && m.on === 1); assert.deepEqual([miss.name, miss.s], ['J1', 6]);
   const s1 = await a.wait((m) => m.t === 'snap' && m.s.hold === 1); await wait(700); let now = null; a.wait((m) => { if (m.t === 'snap') now = m; return false; }, 60000).catch(() => {}); await wait(150);
   assert.ok(now.n > s1.n); assert.equal(now.s.t, s1.s.t, 'el reloj no corre mientras se le espera');
   const c = await client(s.port); c.send({ t: 'resume', id: b.me, key: b.key }); assert.equal((await c.wait((m) => m.t === 'resume')).match, mid); await a.wait((m) => m.t === 'missing' && m.on === 0);
   await wait(3200); assert.ok(!now.s.hold && now.s.t < s1.s.t, 'sigue al volver'); a.close(); c.close();
+});
+
+test('si tarda en volver, la máquina juega por él y nadie pierde el partido', async (t) => {
+  const s = await server(t, { FREEZE_S: '0.4' });
+  for (const sport of ['basketball', 'football']) {
+    const a = await client(s.port), b = await client(s.port); for (const [i, c] of [a, b].entries()) { const w = await c.wait((m) => m.t === 'welcome'); c.me = w.id; c.key = w.key; c.send({ t: 'hello', name: 'J' + i }); c.send({ t: 'queue', sport, size: 2, mode: '2' }); }
+    const { mid, you } = await b.wait((m) => m.t === 'match_start'); await a.wait((m) => m.t === 'match_start'); a.send({ t: 'skip' }); b.send({ t: 'skip' }); await a.wait((m) => m.t === 'snap' && m.s.ph === 'play', 9000);
+    b.raw(0x8); await a.wait((m) => m.t === 'missing' && m.on === 1); const x = (m) => (m.s.p[you].x === undefined ? m.s.p[you][0] : m.s.p[you].x), one = await a.wait((m) => m.t === 'snap' && !m.s.hold); await wait(2500); const spots = new Set(); await a.wait((m) => { if (m.t === 'snap') { if (!m.s.hold) spots.add(x(m)); } return spots.size > 8; }, 6000); assert.ok(one);
+    const c = await client(s.port); c.send({ t: 'resume', id: b.me, key: b.key }); const r = await c.wait((m) => m.t === 'resume'); assert.deepEqual([r.match, r.sub], [mid, 1], sport); a.close(); c.close();
+  }
+});
+
+test('en una carrera, el coche de quien se corta sigue solo por la pista', () => {
+  const Cars = require('../public/cars.js'), g = Cars.Host.createGame({ map: 'city', laps: 1, players: [{}, {}] }); g.phase = 'play'; g.auto = new Set([1]); const from = g.cars[1].prog;
+  for (let k = 0; k < 60 * 20; k++) Cars.Host.step(g, 1 / 60); const c = g.cars[1]; assert.ok(c.prog - from > 350, 'avanza: ' + (c.prog - from)); assert.ok(Math.abs(Cars.locate(g.T, c.x, c.z).d) < 3); assert.ok(Math.abs(((c.prog % g.T.len) + g.T.len) % g.T.len - Cars.locate(g.T, c.x, c.z).s) < 5); assert.equal(g.cars[0].prog, Cars.Host.createGame({ map: 'city', laps: 1, players: [{}, {}] }).cars[0].prog);
+  for (let k = 0; k < 60 * 90 && !c.fin; k++) Cars.Host.step(g, 1 / 60); assert.ok(c.fin > 30, 'también llega a la meta');
 });
 
 test('quien no vuelve pierde el partido y deja su sitio', async (t) => {

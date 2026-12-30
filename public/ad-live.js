@@ -10,14 +10,14 @@
 
   // Cada toma: deporte, cuánta gente, qué jugada se busca y cuánto dura en pantalla.
   const TAKES = {
-    goal: { sport: 'football', n: 6, s: 4.2, hit: (e) => e.e === 'score' },
-    army: { sport: 'football', n: 32, s: 2.4, from: 5 },
-    rally: { sport: 'volley', n: 4, s: 3.2, hit: (e) => e.e === 'score' && e.hot && !e.special },
-    spike: { sport: 'volley', n: 2, s: 3.6, hit: (e) => e.e === 'score' && e.special, full: true },
-    dunk: { sport: 'basketball', n: 2, s: 2.6, venue: 'beach', hit: (e) => e.e === 'score' && e.dunk },
-    heads: { sport: 'basketball', n: 4, s: 2.1, venue: 'rooftop', mode: 'bighead', hit: (e) => e.e === 'score' },
-    moon: { sport: 'basketball', n: 2, s: 2.1, venue: 'space', mode: 'moon', hit: (e) => e.e === 'score' },
-    boss: { sport: 'basketball', n: 2, s: 3, boss: 'golem', hit: (e) => e.e === 'strike' || e.e === 'hurt' },
+    goal: { sport: 'football', n: 6, s: 3.5, hit: (e) => e.e === 'score' },
+    army: { sport: 'football', n: 32, s: 2, from: 5 },
+    rally: { sport: 'volley', n: 4, s: 2.6, hit: (e) => e.e === 'score' && e.hot && !e.special },
+    spike: { sport: 'volley', n: 2, s: 3.2, hit: (e) => e.e === 'score' && e.special, full: true },
+    dunk: { sport: 'basketball', n: 2, s: 2.4, venue: 'beach', hit: (e) => e.e === 'score' && e.dunk },
+    heads: { sport: 'basketball', n: 4, s: 1.9, venue: 'rooftop', mode: 'bighead', hit: (e) => e.e === 'score' },
+    moon: { sport: 'basketball', n: 2, s: 1.9, venue: 'space', mode: 'moon', hit: (e) => e.e === 'score' },
+    boss: { sport: 'basketball', n: 2, s: 2.6, boss: 'golem', hit: (e) => e.e === 'strike' || e.e === 'hurt' },
   };
   const tapes = {};
   const calmBall = (s) => !s.sp && !s.cn; // sin planos especiales a mitad de la toma
@@ -86,28 +86,14 @@
     x.strokeStyle = '#ffd34d'; x.lineWidth = Math.max(4, w * 0.008); x.lineCap = 'round'; x.beginPath(); x.arc(w / 2, h / 2, Math.min(w, h) * 0.07, t * 5, t * 5 + 4.2); x.stroke();
   }
   const cut = (cv, u) => { if (u > FLASH) return; const x = cv.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1 - u / FLASH; x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); x.globalAlpha = 1; };
+  // Solo el golpe: la toma empieza justo antes del momento bueno, a cámara lenta. Para montajes rápidos.
+  function hit(cv, name, u, dt) { const tp = tapes[name]; if (!tp || !tp.T.hit) return false; const lead = Math.min(tp.at * STEP, Math.max(0.6, tp.T.s - TAIL - REST)); project(cv, tp, lead - AROUND * 0.6 + u, dt); cut(cv, u); return true; }
   // Pinta la toma `name` en el segundo `u`. `still`: una sola imagen, para quien pide menos movimiento.
   function show(cv, name, u, dt, still) {
     const tp = tapes[name]; if (!tp) { if (!TAKES[name].bad) { rush(name); prepare([name], still ? 1500 : 12); } if (!tapes[name]) waiting(cv, u); return !!tapes[name] && show(cv, name, u, dt, still); }
     project(cv, tp, u, dt, false, still); if (!still) cut(cv, u); return true;
   }
 
-  // ---- cuatro pantallas a la vez, una por deporte: se marcan y se desmarcan como en los ajustes del grupo
-  const WALL = [['basketball', 'dunk'], ['football', 'goal'], ['volley', 'rally'], ['race', null]], small = []; let turn = 0;
-  function wall(cv, t, dt, still) {
-    const x = cv.getContext('2d'), W = cv.width, H = cv.height, g = Math.max(4, Math.round(W * 0.008)), w = Math.floor((W - g * 3) / 2), h = Math.floor((H - g * 3) / 2), n = turn++ % 2; x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = '#0a1230'; x.fillRect(0, 0, W, H);
-    WALL.forEach(([id, take], i) => {
-      let c = small[i]; if (!c) c = small[i] = document.createElement('canvas'); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; c.old = false; }
-      if (!c.old || i % 2 === n) { // cada pantalla, en un fotograma sí y otro no
-        if (take) { if (still && !tapes[take]) { rush(take); prepare([take], 1500); } const tp = tapes[take]; if (tp) { project(c, tp, still ? 0 : t % tp.T.s, dt * 2, true, still); c.old = true; } else waiting(c, t); } else if (Race.demo(c, 'grid', t + 2, dt * 2)) c.old = true; else waiting(c, t);
-      }
-      // En el segundo 1,5 se quitan las carreras, en el 2,1 el fútbol, y luego vuelven los dos.
-      const off = !still && ((id === 'race' && t > 1.4 && t < 3.3) || (id === 'football' && t > 2 && t < 3)), a = g + (i % 2) * (w + g), b = g + (i >> 1) * (h + g), k = Math.min(w / 290, h / 190), L = Sports.LIST[id];
-      x.drawImage(c, a, b); if (off) { x.fillStyle = 'rgba(8,12,34,.78)'; x.fillRect(a, b, w, h); }
-      x.save(); x.translate(a + 10 * k, b + h - 46 * k); x.scale(k, k); x.font = 'italic 800 24px "Barlow Condensed", "Arial Narrow", Arial, sans-serif'; const tw = x.measureText(L.name).width; x.fillStyle = off ? '#39425e' : '#1b78f0'; x.beginPath(); x.roundRect(0, 0, tw + 58, 36, 9); x.fill(); x.fillStyle = '#fff'; x.beginPath(); x.roundRect(7, 7, 22, 22, 5); x.fill();
-      if (!off) { x.strokeStyle = '#1b78f0'; x.lineWidth = 4.4; x.lineCap = x.lineJoin = 'round'; x.beginPath(); x.moveTo(12, 18); x.lineTo(17, 23.5); x.lineTo(25, 12.5); x.stroke(); } x.fillStyle = '#fff'; x.textAlign = 'left'; x.fillText(L.name, 40, 27); x.restore();
-    });
-  }
-  const forget = () => { queue = []; job = null; on = { tp: null, k: 0 }; small.length = 0; for (const k in tapes) delete tapes[k]; R.resetFx(); if (window.Race && Race.demo) Race.demo(null); };
-  window.AdLive = { TAKES, prepare, show, wall, forget, setCast: (f) => { cast = f; }, ready: (n) => !!tapes[n] };
+  const forget = () => { queue = []; job = null; on = { tp: null, k: 0 }; for (const k in tapes) delete tapes[k]; R.resetFx(); if (window.Race && Race.demo) Race.demo(null); };
+  window.AdLive = { TAKES, prepare, show, hit, cut, forget, setCast: (f) => { cast = f; }, ready: (n) => !!tapes[n] };
 })();

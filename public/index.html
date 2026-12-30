@@ -9,7 +9,7 @@
 <meta property="og:title" content="HoopStars V2">
 <meta property="og:description" content="Baloncesto, fútbol y carreras de coches con tus amigos, gratis y en el navegador.">
 <!-- El servidor cambia cada ?v= por la versión real del archivo. Los de race-src se descargan al ir a las carreras o al garaje. -->
-<meta name="race-src" content="race-mesh.js?v=1 race-gl.js?v=1">
+<meta name="race-src" content="race-mesh.js?v=2 race-gl.js?v=2">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -24,11 +24,12 @@
 <link rel="stylesheet" href="shop.css?v=1">
 <link rel="stylesheet" href="home.css?v=2">
 <link rel="stylesheet" href="scenes.css?v=2">
-<link rel="stylesheet" href="pass.css?v=3">
-<link rel="stylesheet" href="lobby.css?v=8">
-<link rel="stylesheet" href="race.css?v=1">
+<link rel="stylesheet" href="pass.css?v=4">
+<link rel="stylesheet" href="lobby.css?v=9">
+<link rel="stylesheet" href="race.css?v=2">
 <link rel="stylesheet" href="clips.css?v=3">
 <link rel="stylesheet" href="controls.css?v=1">
+<link rel="stylesheet" href="adventure.css?v=1">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,800;1,800&family=Barlow:wght@500;700&display=swap">
 </head>
 <body>
@@ -94,12 +95,22 @@
       <section class="menu-page hidden" data-menu-section="adventures">
         <div class="page-heading"><h2>Aventuras</h2><p>Retos largos para jugar a tu ritmo.</p></div>
         <div class="md-list md-four">
-            <button type="button" class="md-tile" style="--c:#ff8a1a" data-menu-page="career"><i>⭐</i><b>Carrera</b><small>Empieza en el barrio y llega a lo más alto</small></button>
+            <button type="button" class="md-tile" style="--c:#ff8a1a" data-menu-page="career"><i>⭐</i><b>Modo Carrera</b><small>Empieza en el barrio y llega a lo más alto</small></button>
             <button type="button" class="md-tile" style="--c:#e8203f" data-menu-page="bosses"><i>👾</i><b>Jefes</b><small>Vence a diez rivales gigantes</small></button>
             <button type="button" class="md-tile" style="--c:#1b86ff" data-menu-page="league"><i>🏆</i><b>Liga</b><small>Sube de puesto ganando a copias de otros jugadores</small></button>
             <button type="button" class="md-tile" style="--c:#16a65a" data-menu-page="club"><i>🛡️</i><b>Mi club</b><small>Funda un equipo, ficha y gana ligas</small></button>
+            <button type="button" class="md-tile" style="--c:#8e1530" data-menu-page="survival"><i>💀</i><b>Supervivencia</b><small>Rivales cada vez mejores, hasta que pierdas</small></button>
+            <button type="button" class="md-tile" style="--c:#5a2bb0" data-menu-page="clans"><i>⚔️</i><b>Clanes</b><small>Únete a otros jugadores y sumad puntos juntos</small></button>
+            <button type="button" class="md-tile" style="--c:#c2571a" data-menu-page="courts"><i>🛠️</i><b>Crear pistas</b><small>Haz tu pista de baloncesto y compártela</small></button>
+            <button type="button" class="md-tile" style="--c:#0a7f8f" data-menu-page="circuits"><i>🏁</i><b>Crear circuitos</b><small>Dibuja tu circuito y corre en él</small></button>
         </div>
       </section>
+
+      <section class="menu-page hidden" data-menu-section="survival"><div id="survivalBody"></div></section>
+
+      <section class="menu-page hidden" data-menu-section="circuits"><div id="circuitBody"></div></section>
+
+      <section class="menu-page hidden" data-menu-section="clans"><div id="clanBody"></div></section>
 
       <section class="menu-page hidden" data-menu-section="friends">
         <div class="page-heading"><h2>Amigos</h2></div>
@@ -305,7 +316,7 @@
 
 <script src="sports.js?v=1"></script>
 <script src="sim.js?v=dia-1"></script>
-<script src="cars.js?v=2"></script>
+<script src="cars.js?v=3"></script>
 <script src="football.js?v=dia-1"></script>
 <script src="volley.js?v=3"></script>
 <script src="pass.js?v=epic-1"></script>
@@ -315,9 +326,10 @@
 <script src="world.js?v=1"></script>
 <script src="bosses.js?v=1"></script>
 <script src="maker.js?v=1"></script>
+<script src="circuit.js?v=1"></script>
 <script src="club.js?v=2"></script>
 <script src="league.js?v=1"></script>
-<script src="goals.js?v=8"></script>
+<script src="goals.js?v=9"></script>
 <script src="replay.js?v=1"></script>
 <script src="cosmetics.js?v=epic-1"></script>
 <script src="shop.js?v=epic-1"></script>
@@ -335,7 +347,7 @@
 <script src="netcode.js?v=2"></script>
 <script src="client.js?v=epic-1"></script>
 <script src="scenes.js?v=3"></script>
-<script src="shop-ui.js?v=6"></script>
+<script src="shop-ui.js?v=7"></script>
 <script src="pass-ui.js?v=epic-1"></script>
 <script src="plus.js?v=1"></script>
 <script src="league-ui.js?v=3"></script>
@@ -347,13 +359,18 @@
 <script src="maker-ui.js?v=3"></script>
 <script src="club-ui.js?v=4"></script>
 <script src="intro.js?v=doble-1"></script>
-<script src="ad-live.js?v=1"></script>
+<script src="ad-live.js?v=2"></script>
 <script src="plus-ad.js?v=doble-1"></script>
 <script src="lineup.js?v=2"></script>
 <script src="venue.js?v=carreras-1"></script>
-<script src="race-ui.js?v=3"></script>
-<script src="lobby.js?v=8"></script>
-<script src="clips-ui.js?v=3"></script>
+<script src="race-ui.js?v=4"></script>
+<script src="chest.js?v=1"></script>
+<script src="lobby.js?v=9"></script>
+<script src="gift-ui.js?v=1"></script>
+<script src="clan-ui.js?v=1"></script>
+<script src="survival.js?v=1"></script>
+<script src="circuit-ui.js?v=1"></script>
+<script src="clips-ui.js?v=4"></script>
 <script src="showcase.js?v=1"></script>
 <script src="controls-ui.js?v=1"></script>
 <script src="duo.js?v=1"></script>

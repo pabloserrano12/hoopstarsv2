@@ -1685,9 +1685,9 @@
       ctx.save();
       ctx.font = '700 13px Arial'; ctx.textAlign = 'center';
       let ty = Math.max(24, p.y - PH * (info.size || 1) - 36 - (opt.head > 1 ? 30 : 0) - (opt.tagUp || 0));
-      if (window.Cosmetics && (customization.frame || customization.title || customization.ink)) {
-        ty = Math.max(36, ty); window.Cosmetics.nameTag(ctx, info.name, p.x, ty, customization);
-        if (customization.title) ty -= 13;
+      if (window.Cosmetics && (customization.frame || customization.title || customization.ink || customization.streak > 1)) {
+        ty = Math.max(customization.streak > 1 ? 53 : 36, ty); window.Cosmetics.nameTag(ctx, info.name, p.x, ty, customization);
+        if (customization.title) ty -= 13; if (customization.streak > 1) ty -= 17;
       } else {
         ctx.fillStyle = 'rgba(0,0,0,.55)'; const tw = ctx.measureText(info.name).width + 12;
         rr(ctx, p.x - tw / 2, ty - 12, tw, 17, 8); ctx.fill();
@@ -1977,7 +1977,7 @@
     return { entering, elapsed, playerIndex, total, entryProgress: Math.min(1, elapsed / Sim.INTRO_ENTRY_SECONDS), pan: entering ? 0 : (shots - playerIndex * Sim.INTRO_PLAYER_SECONDS) / Sim.INTRO_PLAYER_SECONDS };
   };
   const smooth = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
-  const introPoses = {};
+  const introPoses = {}, still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   R.drawIntro = function (ctx, v, tail) {
     const s = v.s, info = v.info, t = v.t, st = R.getIntroState(s, info.length, tail), port = view.portrait;
     const sideOf = (i) => (info[i].side == null ? (info.length === 4 ? i >> 1 : i) : info[i].side);
@@ -2014,6 +2014,20 @@
     // luz que sale de la puerta
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; const beam = ctx.createLinearGradient(0, FLOOR - 46, 0, H + 40); beam.addColorStop(0, 'rgba(255,214,130,' + 0.55 * open + ')'); beam.addColorStop(1, 'rgba(255,190,90,0)');
     ctx.fillStyle = beam; ctx.beginPath(); ctx.moveTo(dx0, FLOOR - 46); ctx.lineTo(dx0 + dw, FLOOR - 46); ctx.lineTo(dx0 + dw + 190 * open, H + 40); ctx.lineTo(dx0 - 190 * open, H + 40); ctx.fill(); ctx.restore();
+    // focos con los colores de cada uno, que barren la sala y se paran en quien se presenta
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 4; i++) {
+      const own = i % 2 ? c1 : c0, from = W / 2 + (i - 1.5) * 260, hit = st.entering ? W / 2 + Math.sin(st.elapsed * 3.2 + i * 1.7) * 330 * (1 - 0.6 * open) : spots[who] + (i - 1.5) * 26 + Math.sin(t * 1.6 + i) * 10, on = Math.max(0, Math.min(1, (st.elapsed - 0.12 - i * 0.09) * 9));
+      const b = ctx.createLinearGradient(from, -60, hit, FLOOR + 20); b.addColorStop(0, own); b.addColorStop(1, 'rgba(0,0,0,0)'); ctx.globalAlpha = 0.4 * on; ctx.fillStyle = b; ctx.beginPath(); ctx.moveTo(from - 9, -60); ctx.lineTo(from + 9, -60); ctx.lineTo(hit + 62, FLOOR + 26); ctx.lineTo(hit - 62, FLOOR + 26); ctx.fill();
+      ctx.globalAlpha = 0.24 * on; ctx.fillStyle = own; ctx.beginPath(); ctx.ellipse(hit, FLOOR + 16, 74, 13, 0, 0, 7); ctx.fill();
+    }
+    ctx.restore();
+    // El nombre en grande detrás de cada jugador, y los destellos de las cámaras
+    if (!st.entering) {
+      const big = String(info[who].name).replace(/\s*\(CPU\)/, '').toUpperCase(), a = smooth(st.pan / 0.25), tm = Sim.resolveTeam(info[who]); ctx.save(); ctx.font = 'italic 900 74px "Barlow Condensed",Arial'; ctx.textAlign = 'center'; const fit = Math.min(1, 300 / ctx.measureText(big).width), slide = (sideOf(who) ? -1 : 1) * (st.pan - 0.5) * 34;
+      ctx.translate(spots[who] + slide, FLOOR - 62); ctx.scale(fit, 1); ctx.globalAlpha = 0.95 * a; ctx.lineWidth = 7; ctx.lineJoin = 'round'; ctx.strokeStyle = tm.c1; ctx.strokeText(big, 0, 0); ctx.fillStyle = '#fff'; ctx.fillText(big, 0, 0); ctx.restore();
+      if (!still) for (let i = 0; i < 5; i++) { const q = (t * 1.9 + i * 0.37) % 1, z = Math.floor(t * 1.9 + i * 0.37) * 7 + i * 13; if (q > 0.28) continue; const x = spots[who] + ((z * 53) % 260) - 130, y = FLOOR - 40 - ((z * 37) % 110), r = 9 * (1 - q / 0.28); ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.beginPath(); ctx.moveTo(x, y - r); ctx.lineTo(x + r * 0.2, y - r * 0.2); ctx.lineTo(x + r, y); ctx.lineTo(x + r * 0.2, y + r * 0.2); ctx.lineTo(x, y + r); ctx.lineTo(x - r * 0.2, y + r * 0.2); ctx.lineTo(x - r, y); ctx.lineTo(x - r * 0.2, y - r * 0.2); ctx.fill(); }
+    }
     // jugadores: salen del fondo de la puerta hacia su sitio
     const walk = st.entering ? (st.elapsed - 0.3) / (Sim.INTRO_ENTRY_SECONDS - 0.3) : 1;
     const order = info.map((_, i) => i).sort((a, b) => (b % 2) - (a % 2));
@@ -2029,6 +2043,8 @@
     // humo a ras de suelo
     ctx.save(); for (let i = 0; i < 9; i++) { const a = 0.16 * Math.min(1, st.elapsed * 1.6), x = W / 2 + (i - 4) * 78 + Math.sin(t * 0.7 + i) * 26, g = ctx.createRadialGradient(x, FLOOR + 6, 2, x, FLOOR + 6, 70); g.addColorStop(0, 'rgba(220,228,255,' + a + ')'); g.addColorStop(1, 'rgba(220,228,255,0)'); ctx.fillStyle = g; ctx.fillRect(x - 70, FLOOR - 64, 140, 140); } ctx.restore();
     ctx.restore();
+    // La sala empieza a oscuras y se encienden las luces de golpe
+    if (st.elapsed < 0.5) { ctx.save(); viewIn(ctx); ctx.fillStyle = 'rgba(3,4,12,' + (0.86 * (1 - smooth(st.elapsed / 0.5))) + ')'; ctx.fillRect(0, 0, view.VW, view.VH); ctx.restore(); }
     // rótulos, siempre legibles en móvil
     const k = port ? view.VW / 480 : Math.max(1, view.VH / 560), HF = 'italic 900 ';
     ctx.save(); viewIn(ctx); ctx.textBaseline = 'alphabetic';
@@ -2040,7 +2056,7 @@
       ctx.fillStyle = '#fff'; ctx.textAlign = side ? 'right' : 'left'; const tx = side ? x + w - 22 * k : x + 24 * k; void dir;
       ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = 4;
       ctx.font = HF + 38 * k + 'px "Barlow Condensed",Arial'; ctx.fillText(String(p.name).replace(/\s*\(CPU\)/, '').toUpperCase(), tx, y + 38 * k, w - 46 * k);
-      ctx.font = '700 ' + 16 * k + 'px "Barlow Condensed",Arial'; ctx.fillText((p.tagline || String(tm.name)).toUpperCase(), tx, y + 69 * k, w - 46 * k); ctx.shadowBlur = 0;
+      ctx.font = '700 ' + 16 * k + 'px "Barlow Condensed",Arial'; const hot = p.customization && p.customization.streak > 1 ? p.customization.streak + ' victorias seguidas' : ''; ctx.fillText((p.tagline || hot || String(tm.name)).toUpperCase(), tx, y + 69 * k, w - 46 * k); ctx.shadowBlur = 0;
     }
     const tags = []; if (v.h2h && v.h2h.a + v.h2h.b > 0) tags.push('HISTORIAL  ' + v.h2h.a + ' – ' + v.h2h.b);
     const mode = Sim.MODES[s.md]; if (mode) tags.push(mode.name.toUpperCase());

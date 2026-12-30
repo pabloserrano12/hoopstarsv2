@@ -57,17 +57,20 @@
 
   // ---- carrera en este dispositivo: contra bots, ronda de torneo o entrenamiento
   function local(o) {
+    if (o.circuit) Circuit.use(o.circuit, o.map);
     const mapId = pickMap(o.map), ids = o.ids || null, free = !!o.free, n = free ? 1 : ids ? ids.length : o.two ? clamp(2 + (o.two.more ? o.rivals || 5 : 0), 2, 8) : clamp((o.rivals || 5) + 1, 2, 8), names = [], look = [], diff = o.diff || 2, list = ids ? [0, ...ids.filter((i) => i !== 0)] : null, pool = NAMES.slice().sort(() => Math.random() - 0.5);
     for (let i = 0; i < n; i++) { const name = !i ? app.name || 'Tú' : o.two && i === 1 ? o.two.name : list ? o.names[list[i]] : pool[i] + ' (CPU)'; names.push(name); look.push(Shop.carLook(i ? Shop.botCar(name + (list ? '' : i)) : app.customization)); }
     const grid = [...names.keys()]; if (list) grid.sort(() => Math.random() - 0.5); else if (o.two) grid.reverse(); else grid.unshift(grid.pop()); // solo: sales el último, para adelantar
     const g = Cars.create({ mod: Sim.MODES[o.mode], map: mapId, cars: n, laps: o.laps || 3, rain: pickRain(o.sky, mapId), seed: (Math.random() * 1e9) | 0, you: 0, free, grid, intro: free ? 0 : 2.6, level: names.map((_, i) => (!i || (o.two && i === 1) ? 0 : diff === 1 ? 1 : diff === 3 ? 3 + (i % 2) : 1 + (i % 3))) }); if (free) g.pt = 1.2;
     Game.hidePanel(); app.mode = 'local'; app.match = null; app.you = 0; app.sport = ids ? app.sport : 'race'; send({ t: 'played', k: free ? 'training' : ids ? 'tourney' : o.two ? 'duo' : 'cpu', g: 'race', x: o.mode || '' });
-    open({ g, names, look, you: 0, two: o.two ? [{ car: 0 }, { car: 1 }] : null, free, ghost: free ? loadGhost(mapId) : null, list, opts: Object.assign({}, o, { map: o.map }), key: 'race:' + Date.now(), pass: o.pass || 0, final: !!o.final });
+    open({ g, names, look, circuit: o.circuit, you: 0, two: o.two ? [{ car: 0 }, { car: 1 }] : null, free, ghost: free ? (o.pal && o.pal.map === mapId ? ghostOf(mapId, o.pal) : loadGhost(mapId)) : null, pal: free && o.pal && o.pal.map === mapId ? o.pal : null, list, opts: Object.assign({}, o, { map: o.map }), key: 'race:' + Date.now(), pass: o.pass || 0, final: !!o.final });
   }
   // ---- fantasma: la mejor vuelta de cada circuito queda grabada y corre a tu lado cuando entrenas
   const TICK = 0.1;
-  function loadGhost(id) {
-    const o = cfg.ghost ? store('ghost-' + id) : null; if (!o || !Array.isArray(o.p) || o.p.length < 60) return null;
+  const guest = (id) => !Cars.MAP_IDS.includes(id); // circuito de un jugador
+  const loadGhost = (id) => ghostOf(id, cfg.ghost ? store('ghost-' + id) : null);
+  function ghostOf(id, o) {
+    if (!o || !Array.isArray(o.p) || o.p.length < 60) return null;
     const T = Cars.track(id), prog = []; let q = null, sum = 0; for (let i = 0; i < o.p.length; i += 3) { const n = Cars.locate(T, o.p[i] / 100, o.p[i + 1] / 100, q ? q.i : null, 14); let ds = q ? n.s - q.s : n.s > T.len / 2 ? n.s - T.len : n.s; ds -= round(ds / T.len) * T.len; sum += ds; prog.push(sum); q = n; }
     return { t: o.t, p: o.p, prog, k: 0, spin: 0, look: S0Look(o.look) };
   }
@@ -77,7 +80,7 @@
     if (S.recN++ % 6 === 0 && S.trace.length < 18000) S.trace.push(round(c.x * 100), round(c.z * 100), round(c.h * 100));
   }
   function bestLap(time) { // récord nuevo: se guarda la vuelta y se manda a la clasificación
-    const map = S.g.map, p = S.trace; if (!p || abs(p.length / 3 * TICK - time) > 0.3) return; store('ghost-' + map, { t: time, p, look: S.look[0] }); S.ghost = loadGhost(map);
+    const map = S.g.map, p = S.trace; if (!p || (guest(map) && !Circuit.isCode(map)) || abs(p.length / 3 * TICK - time) > 0.3) return; store('ghost-' + map, { t: time, p, look: S.look[0] }); if (!S.pal) S.ghost = loadGhost(map); if (guest(map)) return;
     const mine = S; Game.api('account/lap', { map, t: time, p, name: app.name }).then((r) => { if (S === mine && r.pos) say('Puesto ' + r.pos + ' de ' + r.total, 'good', 2.4); }).catch(() => { /* sin conexión: el récord queda en este dispositivo */ });
   }
   function phantom(c, dt) { // dónde iba el fantasma en este momento de la vuelta, y a cuánto lo tienes
@@ -88,8 +91,9 @@
   }
   // ---- carrera online: mi coche lo muevo yo; los demás llegan del servidor
   function online(m) {
+    if (m.circuit) Circuit.use(m.circuit, m.map);
     const g = Cars.create({ mod: Sim.MODES[m.mode], map: m.map, cars: m.players.length, laps: m.laps, rain: m.rain, you: m.you }); g.you = m.you; g.pt = 2.6 + Cars.COUNT; app.mode = 'online'; app.match = m; app.you = m.you; app.snap = null;
-    open({ g, names: m.players.map((p) => p.name), look: m.players.map((p) => Shop.carLook(p.customization)), you: m.you, online: true, again: m.again, pass: m.pass, buf: m.players.map(() => []), sent: 0, follow: 0, key: 'online:' + m.mid, mid: m.mid });
+    open({ g, names: m.players.map((p) => p.name), look: m.players.map((p) => Shop.carLook(p.customization)), you: m.you, circuit: m.circuit, online: true, again: m.again, pass: m.pass, buf: m.players.map(() => []), sent: 0, follow: 0, key: 'online:' + m.mid, mid: m.mid });
   }
   function snap(m) {
     if (!S || !S.online || m.mid !== S.mid) return; const s = m.s, g = S.g, now = performance.now() / 1000; S.left = s.left; if (s.ph === 'countdown') { if (g.phase === 'count' && abs(g.pt - s.pt) > 0.15) g.pt = s.pt; } else if (g.phase === 'count') { g.pt = 0; begin(); } if (s.ph === 'play' && abs(g.t - s.tm) > 0.35) g.t = s.tm;
@@ -142,7 +146,7 @@
       if (S.two && e.e !== 'go') { twoEvent(e); if (e.e !== 'hit') continue; }
       if (e.e === 'go') { R.sfx('go'); $('#rcLights').className = 'go'; show('rcHelp', false); say('¡YA!', 'big', 1); }
       else if (e.e === 'hit') { const c = g.cars[e.i], d = S.two ? min(...S.two.map((w) => hypot(c.x - g.cars[w.car].x, c.z - g.cars[w.car].z))) : S.you >= 0 ? hypot(c.x - g.cars[S.you].x, c.z - g.cars[S.you].z) : 99, mine = e.i === S.you || e.j === S.you; if (mine) { S.shake = max(S.shake, e.v); if (navigator.vibrate && isTouch) try { navigator.vibrate(round(20 + e.v * 40)); } catch (_) { /* da igual */ } } if (d < 25) { R.sfx('crash', 0.3 + e.v * 0.7); for (let k = 0; k < 7; k++) G.puff('spark', c.x + (Math.random() - 0.5) * 2, c.y + 0.5, c.z + (Math.random() - 0.5) * 2, c.vx * 0.5 + (Math.random() - 0.5) * 9, 2 + Math.random() * 4, c.vz * 0.5 + (Math.random() - 0.5) * 9, 0.07, 0.5); } }
-      else if (e.e === 'lap' && e.i === S.you) { R.sfx('score'); if (S.free) { const rec = store('racerec') || {}, k = g.map, old = rec[k]; if (e.time > 5 && (!old || e.time < old)) { rec[k] = e.time; store('racerec', rec); say('¡Récord! ' + Cars.clock(e.time), 'good', 2.6); bestLap(e.time); } else say(Cars.clock(e.time), '', 2.4); } else if (e.lap === g.laps - 1) say('ÚLTIMA VUELTA', 'good', 2.2); else say((e.best ? 'Tu mejor vuelta · ' : 'Vuelta ' + e.lap + ' · ') + Cars.clock(e.time), '', 2.2); }
+      else if (e.e === 'lap' && e.i === S.you) { R.sfx('score'); if (S.free) { if (S.opts.onLap && S.opts.onLap(e.time)) continue; const rec = store('racerec') || {}, k = g.map, old = rec[k], pal = S.pal, dif = pal && e.time > 5 ? e.time - pal.t : 0, vs = pal && e.time > 5 ? (dif < 0 ? '¡Has ganado a ' + pal.n + '! ' : pal.n + ' te gana por ' + abs(dif).toFixed(2).replace('.', ',') + ' s · ') : ''; if (e.time > 5 && (!old || e.time < old)) { rec[k] = e.time; store('racerec', rec); say((vs || '¡Récord! ') + Cars.clock(e.time), 'good', 3); bestLap(e.time); } else say(vs + Cars.clock(e.time), dif < 0 ? 'good' : '', vs ? 3 : 2.4); } else if (e.lap === g.laps - 1) say('ÚLTIMA VUELTA', 'good', 2.2); else say((e.best ? 'Tu mejor vuelta · ' : 'Vuelta ' + e.lap + ' · ') + Cars.clock(e.time), '', 2.2); }
       else if (e.e === 'fin' && e.i === S.you) { const pos = Cars.order(g).indexOf(S.you) + 1; if (!S.online) g.bots[S.you] = Cars.newBot(2, Math.random); say(pos === 1 ? '¡VICTORIA!' : '¡META! ' + pos + '.º', 'big', 3); R.sfx(pos === 1 ? 'win' : 'level', 0.9); S.endIn = 2.6; }
     }
   }
@@ -156,14 +160,14 @@
     Game.showPanel('<div class="panel rc-end"><h2>¡Gana ' + esc(S.names[first]) + '!</h2><p>' + esc(Cars.MAPS[S.g.map].name) + '</p>' + table(order, times) + '<div class="end-actions"><button class="btn primary" data-act="race-again">Revancha</button><button class="btn" data-act="duo-open">Cambiar de juego</button><button class="btn ghost" data-act="race-exit">Salir</button></div><p class="hint">Los partidos entre vosotros dos son por diversión: no dan monedas.</p></div>');
   }
   function results(order, times, actions) {
-    const pos = order.indexOf(S.you) + 1, spec = S.you < 0, coins = spec ? 0 : Game.rewardMatch(pos === 1, S.key), pass = S.pass && !spec && (pos <= S.pass ? 'Pasas de ronda' : 'No te clasificas'); app.ended = true; $('#rcMsg').classList.remove('go');
+    const pos = order.indexOf(S.you) + 1, spec = S.you < 0, coins = spec ? 0 : Game.rewardMatch(pos === 1, S.key, pos <= 3), pass = S.pass && !spec && (pos <= S.pass ? 'Pasas de ronda' : 'No te clasificas'); app.ended = true; $('#rcMsg').classList.remove('go');
     Game.showPanel('<div class="panel rc-end"><h2>' + (spec ? 'Gana ' + esc(S.names[order[0]]) : pos === 1 ? '¡Has ganado!' : 'Has quedado ' + pos + '.º') + '</h2><p>' + esc(Cars.MAPS[S.g.map].name) + (S.g.wet ? ' con lluvia' : '') + (S.g.mod ? ' · ' + S.g.mod.name : '') + (pass && !S.final ? ' · <b>' + pass + '</b>' : '') + (coins ? ' · +' + coins + ' 🪙 y +' + app.lastXp + ' XP' : '') + '</p>' + table(order, times) + '<div class="end-actions">' + actions + '</div></div>');
   }
   function endLocal() {
     const order = Cars.finish(S.g), times = S.g.cars.map((c) => [c.fin, c.best, 0]); S.over = true;
     if (S.two) return resultsTwo(order, times);
     if (S.list) { S.rank = order.map((i) => S.list[i]); results(order, times, '<button class="btn primary" data-act="race-cup">Ver el torneo →</button>'); }
-    else results(order, times, '<button class="btn primary" data-act="race-again">Otra carrera</button><button class="btn" data-act="race-setup">Cambiar circuito</button><button class="btn ghost" data-act="race-exit">Salir</button>');
+    else results(order, times, '<button class="btn primary" data-act="race-again">Otra carrera</button><button class="btn" data-act="' + (S.opts.back || 'race-setup') + '">' + (S.opts.back ? 'Más circuitos' : 'Cambiar circuito') + '</button><button class="btn ghost" data-act="race-exit">Salir</button>');
   }
   function end(m) {
     if (!S || !S.online || m.mid !== S.mid) return; const spec = S.you < 0; m.times.forEach((t, i) => { if (S.g.cars[i]) { S.g.cars[i].fin = t[0]; S.g.cars[i].gone = t[2]; } }); S.over = true; if (S.pass === 1) S.final = true;
@@ -232,7 +236,7 @@
   }
   function texts(order, c, v) {
     const g = S.g, pos = order.indexOf(S.focus) + 1, n = g.cars.length; put('rcPos', S.free ? '' : pos + '.º'); put('rcOf', S.free ? '' : 'de ' + n); put('rcLap', S.free ? 'Vuelta ' + Cars.lapOf(g, c) : 'Vuelta ' + Cars.lapOf(g, c) + ' de ' + g.laps); put('rcTime', Cars.clock(max(0.001, S.free ? (c.go ? g.t - c.lapAt : 0) : c.fin || g.t)).replace('—', '0:00,00'));
-    put('rcBest', S.free ? (store('racerec') || {})[g.map] ? 'Récord ' + Cars.clock((store('racerec') || {})[g.map]) + (S.ghost && c.go && g.t - c.lapAt > 1 ? ' · ' + (S.gap < 0 ? '−' : '+') + abs(S.gap).toFixed(1).replace('.', ',') : '') : 'Haz tu primera vuelta' : S.left ? 'Termina en ' + S.left + ' s' : c.best ? 'Mejor ' + Cars.clock(c.best) : ''); put('rcSpeed', String(round(abs(v) * KMH))); const nit = round(c.nitro * 100); if (hud.nit !== nit) { hud.nit = nit; $('#rcNitro').style.transform = 'scaleX(' + nit / 100 + ')'; } const cls = (c.boost ? 'on ' : '') + (c.slip ? 'slip ' : '') + (nit > 98 ? 'full' : ''); if (hud.cls !== cls) { hud.cls = cls; $('#rcGauge').className = 'rc-hud ' + cls; }
+    put('rcBest', S.pal ? S.pal.n + ' ' + Cars.clock(S.pal.t) + (S.ghost && c.go && g.t - c.lapAt > 1 ? ' · ' + (S.gap < 0 ? '−' : '+') + abs(S.gap).toFixed(1).replace('.', ',') : '') : S.free ? (store('racerec') || {})[g.map] ? 'Récord ' + Cars.clock((store('racerec') || {})[g.map]) + (S.ghost && c.go && g.t - c.lapAt > 1 ? ' · ' + (S.gap < 0 ? '−' : '+') + abs(S.gap).toFixed(1).replace('.', ',') : '') : 'Haz tu primera vuelta' : S.left ? 'Termina en ' + S.left + ' s' : c.best ? 'Mejor ' + Cars.clock(c.best) : ''); put('rcSpeed', String(round(abs(v) * KMH))); const nit = round(c.nitro * 100); if (hud.nit !== nit) { hud.nit = nit; $('#rcNitro').style.transform = 'scaleX(' + nit / 100 + ')'; } const cls = (c.boost ? 'on ' : '') + (c.slip ? 'slip ' : '') + (nit > 98 ? 'full' : ''); if (hud.cls !== cls) { hud.cls = cls; $('#rcGauge').className = 'rc-hud ' + cls; }
     lamps();
     const bad = c.wrong > 0.7; if (hud.bad !== bad) { hud.bad = bad; show('rcWrong', bad); if (bad) R.sfx('wrong_way'); } if (hud.slip !== c.slip) { hud.slip = c.slip; if (c.slip) R.sfx('slipstream'); } if (S.free) return; // clasificación
     const at = order.indexOf(S.focus), from = clamp(at - 2, 0, max(0, order.length - 5)), key = order.slice(from, from + 5).join() + from; if (hud.list !== key) { hud.list = key; $('#rcList').innerHTML = order.slice(from, from + 5).map((i, k) => '<li class="' + (i === S.focus ? 'me' : '') + '"><b>' + (from + k + 1) + '</b>' + esc(S.names[i].replace(' (CPU)', '')) + '</li>').join(''); }
@@ -272,29 +276,47 @@
 
   // ------------------------------------------------ elegir circuito
   const seg = (k, now, opts) => '<div class="seg">' + opts.map(([v, l]) => '<button type="button" class="' + (now === v ? 'on' : '') + '" data-rc="' + k + '" data-val="' + v + '" aria-pressed="' + (now === v) + '">' + l + '</button>').join('') + '</div>';
+  // Amigos con una vuelta grabada en el circuito elegido.
+  const palsOf = (map) => { const d = times && times.maps[map]; return d && d.mates ? d.mates.rows.filter((r) => r.g && r.u) : []; };
+  function palRow() {
+    if (!app.account) return '<p class="hint">Entra con tu cuenta y añade amigos para correr contra ellos.</p>'; if (!Cars.MAPS[cfg.map]) return '<p class="hint">Elige un circuito y verás qué amigos lo han corrido.</p>'; if (!times) return '<p class="hint">Buscando a tus amigos…</p>';
+    const l = palsOf(cfg.map); if (!l.length) return '<p class="hint">Ningún amigo ha corrido aquí todavía. Pídele que entrene en este circuito.</p>'; if (!l.some((r) => r.u === cfg.pal)) cfg.pal = l[0].u;
+    return '<div class="seg">' + l.slice(0, 12).map((r) => '<button type="button" class="' + (r.u === cfg.pal ? 'on' : '') + '" data-rc="pal" data-val="' + esc(r.u) + '" aria-pressed="' + (r.u === cfg.pal) + '"><b translate="no">' + esc(r.n) + '</b> ' + Cars.clock(r.t) + '</button>').join('') + '</div>';
+  }
+  let timesAt = 0;
+  async function getTimes() {
+    const r = await Game.api('account/laps', {}); times = r; timesAt = Date.now(); if (!app.account) return r;
+    // Las vueltas de antes de que se guardara el recorrido: se manda ahora, si sigue en este dispositivo.
+    for (const map of Cars.MAP_IDS) { const own = r.maps[map].all.me, o = store('ghost-' + map); if (own && !own.g && o && Array.isArray(o.p) && abs(round(o.t * 1000) / 1000 - own.t) < 0.0005) Game.api('account/lap', { map, t: o.t, p: o.p, name: app.name }).catch(() => {}); } return r;
+  }
+  async function dareGhost(user, map) { // carrera contra la mejor vuelta de un amigo
+    try { const g = await Game.api('account/ghost', { user, map }); cfg.free = true; cfg.map = map; cfg.ghost = 2; cfg.pal = user; store('race', cfg); Game.hidePanel(); local({ free: true, map, sky: cfg.sky, pal: g }); } catch (e) { toast(e.message); }
+  }
   function setup(free, other) {
+    if (cfg.ghost === 2 && app.account && (free || (free == null && cfg.free)) && Date.now() - timesAt > 60000) { timesAt = Date.now(); getTimes().catch(() => { times = times || { maps: {} }; }).then(() => { if ($('#modal .rc-pals')) setup(); }); }
     if (free != null) mate = other || null;
     load().catch(() => {}); // al pulsar «¡A correr!» se volverá a intentar
     if (free != null) cfg.free = !!free; const f = cfg.free, maps = [['random', 'Sorpresa', 'Uno al azar'], ...Cars.MAP_IDS.map((id) => [id, Cars.MAPS[id].name, Cars.MAPS[id].text])];
     Game.showPanel('<div class="panel rc-setup"><h2>' + (mate ? 'Pantalla partida' : f ? 'Entrenar' : 'Contra la máquina') + '</h2><div class="rc-maps">' + maps.map(([id, n, s]) => '<button type="button" class="m-' + id + (cfg.map === id ? ' on' : '') + '" data-rc="map" data-val="' + id + '" aria-pressed="' + (cfg.map === id) + '">' + outline(id) + '<b>' + n + '</b><small>' + s + '</small></button>').join('') + '</div>' +
-      (f ? '<div class="rc-row"><span>Fantasma</span>' + seg('ghost', cfg.ghost ? 1 : 0, [[1, 'Con mi mejor vuelta'], [0, 'Sin fantasma']]) + '</div>' : (mate && !mate.more ? '' : '<div class="rc-row"><span>Rivales</span>' + seg('rivals', cfg.rivals, (mate ? [1, 2, 3, 4, 5, 6] : [1, 2, 3, 4, 5, 6, 7]).map((n) => [n, n])) + '</div><div class="rc-row"><span>Dificultad</span>' + seg('diff', cfg.diff, [[1, 'Fácil'], [2, 'Normal'], [3, 'Difícil']]) + '</div>') + '<div class="rc-row"><span>Vueltas</span>' + seg('laps', cfg.laps, [[1, '1'], [2, '2'], [3, '3'], [5, '5']]) + '</div>') + '<div class="rc-row"><span>Tiempo</span>' + seg('sky', cfg.sky, [['random', 'Al azar'], ['dry', 'Seco'], ['rain', 'Lluvia']]) + '</div>' +
+      (f ? '<div class="rc-row"><span>Fantasma</span>' + seg('ghost', cfg.ghost, [[1, 'Mi mejor vuelta'], [2, 'Un amigo'], [0, 'Ninguno']]) + '</div>' + (cfg.ghost === 2 ? '<div class="rc-row rc-pals"><span></span>' + palRow() + '</div>' : '') : (mate && !mate.more ? '' : '<div class="rc-row"><span>Rivales</span>' + seg('rivals', cfg.rivals, (mate ? [1, 2, 3, 4, 5, 6] : [1, 2, 3, 4, 5, 6, 7]).map((n) => [n, n])) + '</div><div class="rc-row"><span>Dificultad</span>' + seg('diff', cfg.diff, [[1, 'Fácil'], [2, 'Normal'], [3, 'Difícil']]) + '</div>') + '<div class="rc-row"><span>Vueltas</span>' + seg('laps', cfg.laps, [[1, '1'], [2, '2'], [3, '3'], [5, '5']]) + '</div>') + '<div class="rc-row"><span>Tiempo</span>' + seg('sky', cfg.sky, [['random', 'Al azar'], ['dry', 'Seco'], ['rain', 'Lluvia']]) + '</div>' +
       '<div class="end-actions"><button class="btn primary" data-act="race-go">' + (f ? 'A la pista' : '¡A correr!') + '</button>' + (mate ? '' : '<button class="btn" data-act="race-times">🏆 Mejores tiempos</button>') + '<button class="btn ghost" data-act="race-close">Cerrar</button></div></div>'); if (window.Icons) Icons.sweep($('#modal'));
   }
   // ------------------------------------------------ mejores tiempos: todos o solo tus amigos
   let times = null, tm = { map: 'city', who: 'all' };
   function board() {
-    const seen = $('#modal .rc-times'), d = times && times.maps[tm.map], v = d && (tm.who === 'all' ? d.all : d.mates), row = (r) => '<li class="' + (r.me ? 'me' : '') + '"><b><i class="p' + r.pos + '">' + r.pos + '.º</i></b><span translate="no">' + esc(r.n) + '</span><em>' + Cars.clock(r.t) + '</em></li>';
+    const seen = $('#modal .rc-times'), d = times && times.maps[tm.map], v = d && (tm.who === 'all' ? d.all : d.mates), row = (r) => '<li class="' + (r.me ? 'me' : '') + '"><b><i class="p' + r.pos + '">' + r.pos + '.º</i></b><span translate="no">' + esc(r.n) + '</span><em>' + Cars.clock(r.t) + '</em>' + (r.u && r.g ? '<button type="button" class="rc-dare" data-act="race-dare" data-user="' + esc(r.u) + '" data-map="' + tm.map + '" aria-label="Correr contra ' + esc(r.n) + '">A correr</button>' : '') + '</li>';
     const list = !times ? '<p class="hint">Cargando…</p>' : times.error ? '<p class="hint">' + esc(times.error) + '</p>' : tm.who === 'mates' && !v ? '<p class="hint">Inicia sesión y añade amigos para ver aquí sus tiempos.</p>' : !v.rows.length ? '<p class="hint">Nadie ha marcado un tiempo todavía. ¡Sé el primero!</p>' : '<ol class="rc-table">' + v.rows.map(row).join('') + (v.me && v.me.pos > v.rows.length ? row(v.me) : '') + '</ol>';
     const html = '<h2>Mejores tiempos</h2><div class="rc-row"><span>Circuito</span>' + tab('map', tm.map, Cars.MAP_IDS.map((id) => [id, Cars.MAPS[id].name])) + '</div><div class="rc-row"><span>Mostrar</span>' + tab('who', tm.who, [['all', 'Todos'], ['mates', 'Mis amigos']]) + '</div>' + list + '<p class="hint">Cuenta tu mejor vuelta entrenando en cada circuito.</p><div class="end-actions"><button class="btn primary" data-act="race-train">Entrenar aquí</button><button class="btn ghost" data-act="race-close">Cerrar</button></div>';
     if (seen) seen.innerHTML = html; else Game.showPanel('<div class="panel rc-setup rc-times">' + html + '</div>'); if (window.Icons) Icons.sweep($('#modal'));
   }
   const tab = (k, now, opts) => seg(k, now, opts).replace(/data-rc=/g, 'data-rt=');
   $('#modal').addEventListener('click', (e) => { const b = e.target.closest('[data-rt]'); if (!b) return; tm[b.dataset.rt] = b.dataset.val; board(); const again = $('#modal [data-rt="' + b.dataset.rt + '"][data-val="' + b.dataset.val + '"]'); if (again) again.focus(); });
-  function openTimes() { times = null; if (Cars.MAPS[cfg.map]) tm.map = cfg.map; $('#modal').innerHTML = ''; board(); Game.api('account/laps', {}).then((r) => { times = r; }, (e) => { times = { maps: {}, error: e.message }; }).then(() => { if ($('#modal .rc-times')) board(); }); }
+  function openTimes() { times = null; if (Cars.MAPS[cfg.map]) tm.map = cfg.map; $('#modal').innerHTML = ''; board(); getTimes().then(() => {}, (e) => { times = { maps: {}, error: e.message }; }).then(() => { if ($('#modal .rc-times')) board(); }); }
   function outline(id) { if (id === 'random') return '<svg viewBox="0 0 100 70" aria-hidden="true"><text x="50" y="52" text-anchor="middle" font-size="48" font-weight="800" fill="#fff">?</text></svg>'; const T = Cars.track(id), xs = T.S.map((s) => s.x), zs = T.S.map((s) => s.z), x1 = max(...xs), z1 = max(...zs), w = x1 - min(...xs), h = z1 - min(...zs), k = min(84 / w, 56 / h); return '<svg viewBox="0 0 100 70" aria-hidden="true"><path d="M' + T.S.filter((_, i) => i % 9 === 0).map((s) => (50 + (x1 - w / 2 - s.x) * k).toFixed(1) + ' ' + (35 + (z1 - h / 2 - s.z) * k).toFixed(1)).join('L') + 'Z" fill="none" stroke="#fff" stroke-width="5" stroke-linejoin="round"/></svg>'; }
-  $('#modal').addEventListener('click', (e) => { const b = e.target.closest('[data-rc]'); if (!b) return; const v = b.dataset.val; cfg[b.dataset.rc] = /^\d+$/.test(v) ? +v : v; store('race', cfg); const k = b.dataset.rc; setup(); const again = $('#modal [data-rc="' + k + '"][data-val="' + v + '"]'); if (again) again.focus(); });
+  $('#modal').addEventListener('click', (e) => { const b = e.target.closest('[data-rc]'); if (!b) return; const v = b.dataset.val; cfg[b.dataset.rc] = b.dataset.rc !== 'pal' && /^\d+$/.test(v) ? +v : v; store('race', cfg); const k = b.dataset.rc; setup(); const again = $('#modal [data-rc="' + k + '"][data-val="' + v + '"]'); if (again) again.focus(); });
   Object.assign(Game.acts, {
-    'race-go'() { local(cfg.free ? { free: true, map: cfg.map, sky: cfg.sky } : { map: cfg.map, rivals: cfg.rivals, diff: cfg.diff, laps: cfg.laps, sky: cfg.sky, two: mate }); Game.hidePanel(); }, 'race-close'() { if (S) Game.exitToMenu(); else Game.hidePanel(); }, 'race-setup'() { setup(false); }, 'race-times'() { openTimes(); }, 'race-train'() { cfg.free = true; cfg.map = tm.map; store('race', cfg); setup(true); },
+    'race-dare'(el) { if (el.disabled) return; el.disabled = true; dareGhost(el.dataset.user, el.dataset.map).then(() => { el.disabled = false; }); },
+    'race-go'() { if (cfg.free && cfg.ghost === 2 && app.account && Cars.MAPS[cfg.map] && palsOf(cfg.map).some((r) => r.u === cfg.pal)) return dareGhost(cfg.pal, cfg.map); local(cfg.free ? { free: true, map: cfg.map, sky: cfg.sky } : { map: cfg.map, rivals: cfg.rivals, diff: cfg.diff, laps: cfg.laps, sky: cfg.sky, two: mate }); Game.hidePanel(); }, 'race-close'() { if (S) Game.exitToMenu(); else Game.hidePanel(); }, 'race-setup'() { setup(false); }, 'race-times'() { openTimes(); }, 'race-train'() { cfg.free = true; cfg.map = tm.map; store('race', cfg); setup(true); },
     'race-resume'() { Game.hidePanel(); app.paused = false; }, 'race-again'() { const o = S && S.opts; Game.hidePanel(); if (o) local(o); }, 'race-exit'() { Game.exitToMenu(); }, 'race-pause'() { pause(); }, 'race-cam'() { if (S) camera(); Game.acts['race-resume'](); },
     'race-cup'() { const r = S.rank; Game.ltAfterRace(r); }, 'race-giveup'() { const l = S.list.slice(1).sort(() => Math.random() - 0.5).concat(0); app.paused = false; Game.ltAfterRace(l); },
   });
@@ -322,7 +344,7 @@
   // `a` y `b` son los dos fotogramas guardados entre los que toca pintar y `u` cuánto falta para el segundo. Devuelve false si el 3D no está listo.
   let V = null;
   function film(cv, c, a, b, u, span, dt, close) {
-    if (!cv) { V = null; return false; } if (S || !can()) return false; const g3 = engine(); if (!g3 || G.lost) return false; const map = Cars.MAPS[c.film.map] ? c.film.map : 'city', wet = !!c.film.wet, key = 'clip' + map + (wet ? 1 : 0);
+    if (!cv) { V = null; return false; } if (S || !can()) return false; const g3 = engine(); if (!g3 || G.lost) return false; if (c.film.circuit && !Cars.MAPS[c.film.map]) Circuit.use(c.film.circuit, c.film.map); const map = Cars.MAPS[c.film.map] ? c.film.map : 'city', wet = !!c.film.wet, key = 'clip' + map + (wet ? 1 : 0);
     if (!V || V.c !== c) V = { c, last: [], camYaw: null, focus: clamp(c.film.you, 0, a.c.length - 1), g: { T: Cars.track(map), wet, cars: a.c.map(() => ({ inp: {} })) } };
     if (shot !== key) { g3.quality(isTouch ? 0 : 1); g3.world(map, wet); shot = key; } const g = V.g, list = [], k = max(0.016, span), jump = g.cars[V.focus].x != null && hypot(g.cars[V.focus].x - a.c[V.focus][0], g.cars[V.focus].z - a.c[V.focus][1]) > 12; if (jump) { V.camYaw = null; V.last = []; }
     S = V; try {
@@ -337,5 +359,5 @@
     g3.size(round(cv.width * sharp), round(cv.height * sharp)); g3.render({ cam: { p, t: [o.x + sin(V.camYaw) * ahead, o.y + 1, o.z + cos(V.camYaw) * ahead], fov: close ? 0.95 : 1.12, vel: [o.vx, 0, o.vz] }, cars: list.filter((q) => q === V.me || hypot(q.x - p[0], q.z - p[2]) > 4), me: V.me, t: performance.now() / 1000, dt: max(0.001, dt), speed: o.boost ? 0.5 : 0.15, plane: o.y, lens: 0 });
     const x = cv.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.imageSmoothingQuality = 'high'; x.drawImage(glCv, 0, 0, cv.width, cv.height); return true;
   }
-  window.Race = { load, demo, film, local, online, snap, end, stop, frame, setup, studio, side, can, song: () => ({ song: 'race', heat: S && S.you >= 0 && S.g.laps > 1 && S.g.cars[S.you].lap === S.g.laps - 1 ? 1 : 0, duck: false, level: S && (app.paused || S.over) ? 0.35 : 0.55 }), get state() { return S; }, get engine() { return G; } };
+  window.Race = { getTimes, palsOf, load, outline, demo, film, local, online, snap, end, stop, frame, setup, studio, side, can, song: () => ({ song: 'race', heat: S && S.you >= 0 && S.g.laps > 1 && S.g.cars[S.you].lap === S.g.laps - 1 ? 1 : 0, duck: false, level: S && (app.paused || S.over) ? 0.35 : 0.55 }), get state() { return S; }, get engine() { return G; } };
 })();
