@@ -97,6 +97,6 @@
 
   // Sonido de cada movimiento, según el paquete elegido.
   const SND = { power: ['whoosh', 'jump', 'slam', 'boom'], magic: ['zap', 'heart', 'super_charge', 'super_release'], arcade: ['coin', 'boing', 'level', 'win'], storm: ['zap', 'whoosh', 'boom', 'slam'], street: ['dribble', 'sneaker_squeak', 'smack', 'crash'], soft: ['pick', 'swish', 'heart', 'swish'] };
-  function onEvent(e, f) { if (!f) return; const l = SND[f.snd] || SND.power, k = e.k; R.sfx(k === 'hit' ? l[2] : k === 'end' ? l[1] : k === 'throw' ? 'shot' : ['jump', 'flip', 'backflip', 'rocket', 'float'].includes(k) ? l[1] : l[0]); if (k === 'hit') { R.fx.shake = 14; R.puff(e.x, FLOOR + 4, 16, 1.6); } else if (k === 'end') { R.sfx(l[3], 0.6); } else if (k === 'dash' || k === 'rocket') R.puff(e.x, FLOOR + 4, 9, 1.2); }
+  function onEvent(e, f) { if (!f) return; const l = SND[f.snd] || SND.power, k = e.k; const which = k === 'hit' ? l[2] : k === 'end' ? l[1] : k === 'throw' ? 'shot' : ['jump', 'flip', 'backflip', 'rocket', 'float'].includes(k) ? l[1] : l[0]; R.sfx(which); if (k === 'hit') { R.fx.shake = 14; R.puff(e.x, FLOOR + 4, 16, 1.6); } else if (k === 'end') { R.sfx(l[3], 0.6); } else if (k === 'dash' || k === 'rocket') R.puff(e.x, FLOOR + 4, 9, 1.2); }
   window.ForgeArt = { scene, onEvent, stamp, back, DRAW, BACK };
 })();

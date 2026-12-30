@@ -71,7 +71,7 @@ test('servidor: 2 contra 2 de voleibol, deportes a elegir y por equipos hasta 6 
   assert.match(await (await fetch('http://127.0.0.1:' + port + '/voleibol')).text(), /<title>Voleibol/);
   const all = []; for (let i = 0; i < 4; i++) { const c = await client(port); c.send({ t: 'hello', name: 'V' + i }); all.push(c); } const [a, b] = all;
   a.send({ t: 'party_create' }); const { code } = await a.wait((m) => m.t === 'party'); for (const c of all.slice(1)) c.send({ t: 'party_join', code }); await a.wait((m) => m.t === 'party' && m.members.length === 4);
-  a.send({ t: 'party_set', sport: 'mix', mix: ['volley'] }); assert.equal((await a.wait((m) => m.t === 'party' && m.settings.sport === 'mix')).settings.mix.length, 4, 'con uno solo no se cambia');
+  a.send({ t: 'party_set', sport: 'mix', mix: ['volley'] }); assert.equal((await a.wait((m) => m.t === 'party' && m.settings.sport === 'mix')).settings.mix.length, Sports.IDS.length, 'con uno solo no se cambia');
   a.send({ t: 'party_set', mix: ['volley', 'football'] }); assert.deepEqual((await b.wait((m) => m.t === 'party' && m.settings.mix.length === 2)).settings.mix, ['volley', 'football']);
   a.send({ t: 'party_tourney' }); const st = await Promise.all(all.map((c) => c.wait((m) => m.t === 'match_start'))); assert.ok(st.every((m) => m.sport === 'volley' && m.players.length === 2));
   const tr = (await a.wait((m) => m.t === 'party' && m.tourney)).tourney; assert.deepEqual(tr.plan.map((r) => r.s), ['volley', 'football']); a.send({ t: 'party_tourney_stop' }); await a.wait((m) => m.t === 'party' && m.tourney && m.tourney.status === 'cancelled'); for (const c of all) c.send({ t: 'leave_match' });
