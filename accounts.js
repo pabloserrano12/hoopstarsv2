@@ -235,6 +235,8 @@ function createAccounts({ dataDir, leagueMinMatch, notify }) {
     'GET profile': async ({ user }) => Object.assign({ profile: await profileOf(user) }, info(user)),
     'PUT profile': async ({ body, user }) => {
       need(body.profile && typeof body.profile === 'object', 400, 'Perfil inválido.');
+      const had = (await profileOf(user)).progress, now = body.profile.progress; // una pestaña antigua no puede borrar la carrera con historia
+      if (had && had.career && had.career.v === 2 && now && typeof now === 'object' && !(now.career && now.career.v === 2)) now.career = had.career;
       await store.set('profile:' + user.username, body.profile);
       return { ok: true };
     },

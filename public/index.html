@@ -36,6 +36,7 @@
 <link rel="stylesheet" href="wrapped.css?v=1">
 <link rel="stylesheet" href="cards.css?v=1">
 <link rel="stylesheet" href="hq.css?v=1">
+<link rel="stylesheet" href="career.css?v=1">
 <style>#boot{position:fixed;inset:0;z-index:200;display:grid;place-content:center;justify-items:center;background:radial-gradient(circle at 50% 42%,#2f7df0,#0d2a78 62%,#071443);transition:opacity .45s,transform .45s;animation:bootGone .4s 15s both}#boot.off{opacity:0;transform:scale(1.12);pointer-events:none}#boot b{font:italic 800 clamp(46px,11vw,92px) "Barlow Condensed","Arial Narrow",Arial,sans-serif;color:#fff;text-shadow:0 5px 0 rgba(0,10,50,.45)}#boot b span{color:#ffb02e}#boot i{width:54px;height:54px;border-radius:50%;background:radial-gradient(circle at 34% 30%,#ffc27a,#f58220 48%,#a9480a);animation:bootBall .52s infinite alternate cubic-bezier(.4,0,.9,.6)}#boot u{width:52px;height:8px;margin:6px 0 14px;border-radius:50%;background:rgba(0,6,40,.5);animation:bootShade .52s infinite alternate cubic-bezier(.4,0,.9,.6)}@keyframes bootBall{from{transform:translateY(-62px) rotate(-30deg)}to{transform:scale(1.1,.9)}}@keyframes bootShade{from{transform:scale(.5);opacity:.4}}@keyframes bootGone{to{opacity:0;visibility:hidden}}@media(prefers-reduced-motion:reduce){#boot i,#boot u{animation:none}}</style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,800;1,800&family=Barlow:wght@500;700&display=swap">
 </head>
@@ -103,7 +104,7 @@
       <section class="menu-page hidden" data-menu-section="adventures">
         <div class="page-heading"><h2>Aventuras</h2><p>Retos largos para jugar a tu ritmo.</p></div>
         <div class="md-list md-four">
-            <button type="button" class="md-tile" style="--c:#ff8a1a" data-menu-page="career"><i>⭐</i><b>Modo Carrera</b><small>Empieza en el barrio y llega a lo más alto</small></button>
+            <button type="button" class="md-tile" style="--c:#ff8a1a" data-menu-page="career"><i>⭐</i><b>Modo Carrera</b><small>Una historia con decisiones y cuatro finales</small></button>
             <button type="button" class="md-tile" style="--c:#e8203f" data-menu-page="bosses"><i>👾</i><b>Jefes</b><small>Vence a diez rivales gigantes</small></button>
             <button type="button" class="md-tile" style="--c:#1b86ff" data-menu-page="league"><i>🏆</i><b>Liga</b><small>Sube de puesto ganando a copias de otros jugadores</small></button>
             <button type="button" class="md-tile" style="--c:#16a65a" data-menu-page="club"><i>🛡️</i><b>Mi club</b><small>Funda un equipo, ficha y gana ligas</small></button>
@@ -344,6 +345,7 @@
 <script src="volley-maps.js?v=1"></script>
 <script src="pass.js?v=epic-1"></script>
 <script src="career.js?v=1"></script>
+<script src="story.js?v=1"></script>
 <script src="soundfx.js?v=1"></script>
 <script src="audio.js?v=1"></script>
 <script src="world.js?v=1"></script>
@@ -397,6 +399,8 @@
 <script src="hq-ui.js?v=1"></script>
 <script src="cards.js?v=1"></script>
 <script src="cards-ui.js?v=1"></script>
+<script src="story-ui.js?v=1"></script>
+<script src="career-ui.js?v=1"></script>
 <script src="wrapped.js?v=1"></script>
 <script src="clan-ui.js?v=2"></script>
 <script src="survival-level.js?v=2"></script>

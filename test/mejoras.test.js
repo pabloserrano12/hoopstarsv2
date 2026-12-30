@@ -59,21 +59,23 @@ test('las misiones cambian cada día y no se repiten hasta acabar el grupo', () 
   assert.equal(bonus, 1, 'el premio por las tres se da una vez');
 });
 
-test('carrera: liga, ascenso, entrenamiento y progreso antiguo', () => {
-  assert.equal(Goals.normalize({ career: 6 }).career.div, 1);
-  const c = Career.normalize(null);
-  assert.equal(Career.train(c, 'shoot'), false, 'sin puntos no se entrena');
-  c.sponsor = 'zapas';
-  let out; for (let d = 0; d < Career.DAYS; d++) out = Career.play(c, { win: true, sc: [20, 10], name: 'Ana', stats: { pts: 20 } });
-  assert.ok(out.end.champion && out.end.up); assert.equal(out.sponsor, 110);
-  const table = Career.table(c); assert.ok(table.every((r) => r.pj === 5)); assert.equal(table[0].id, 0);
-  assert.equal(Career.play(c, { win: true, sc: [1, 0], stats: {} }), null);
-  assert.ok(Career.train(c, 'shoot')); assert.ok(Career.skillStats(c, { shoot: 1 }).shoot > 1);
-  assert.deepEqual(Career.normalize(JSON.parse(JSON.stringify(c))), c);
-  Career.nextSeason(c); assert.equal(c.div, 1); assert.equal(Career.day(c), 0);
-  for (let d = 0; d < Career.DAYS; d++) out = Career.play(c, { win: false, sc: [5, 20], name: 'Ana', stats: {} });
-  assert.equal(out.end.up, false); Career.nextSeason(c); assert.equal(c.div, 1);
+test('carrera: ciudades, decisiones, finales, entrenamiento y carrera antigua guardada', () => {
+  const Story = require('../public/story.js'), win = (c, i, more) => Career.play(c, i, Object.assign({ win: true, sc: [20, 10], name: 'Ana', stats: { pts: 20 } }, more));
+  const c = Career.normalize(null); assert.equal(c.old, null, 'quien empieza no tiene carrera antigua'); assert.equal(Career.train(c, 'shoot'), false, 'sin puntos no se entrena'); c.sponsor = 'zapas';
+  assert.equal(win(c, 3), null, 'no se salta partidos'); assert.equal(Career.play(c, 0, { win: false, sc: [5, 20], stats: {} }).fresh, true); assert.equal(c.at, 0, 'perder no avanza');
+  // de principio a fin, viendo todas las escenas que tocan
+  const got = (f) => c.flags[f] || '', seen = []; const watch = (before) => { let id; while ((id = Career.due(c, before))) { assert.ok(Story.SCENES[id], id); seen.push(id); for (const l of Story.lines(id, got)) if (l.ask) Career.choose(c, l.ask, 'b'); assert.equal(Career.see(c, id), /^fin-/.test(id) ? 1000 : 0); } };
+  for (let i = 0; i < Career.TOP; i++) { watch(true); const out = win(c, i); assert.ok(out.coins > 0 && out.sponsor === 110, 'partido ' + i); assert.equal(!!out.city, Career.FIGHTS[i].last); watch(false); }
+  assert.ok(Career.over(c)); assert.deepEqual(c.titles, { nacional: 1, galacticos: 1 }); assert.deepEqual(c.ends, ['fin-estrella']); assert.equal(new Set(seen).size, seen.length); assert.equal(seen.length, 20);
+  assert.ok(Career.train(c, 'shoot')); assert.ok(Career.skillStats(c, { shoot: 1 }).shoot > 1); assert.deepEqual(Career.normalize(JSON.parse(JSON.stringify(c))), c);
+  assert.ok(win(c, 0).coins < 100 + 110, 'la revancha da menos'); assert.equal(Career.see(c, 'fin-estrella'), 0, 'un final se cobra una vez'); assert.ok(Career.again(c)); assert.equal(c.at, 0); assert.ok(c.skills.shoot === 1 && !Career.over(c));
+  // cada mezcla de decisiones lleva a su final y cambia el partido de la capital
+  const end = (kross, iria, fin) => Career.ending({ flags: { kross, iria, fin } }); assert.deepEqual([end('b', 'a', 'a'), end('a', 'a', 'a'), end('b', 'a', 'b'), end('b', 'b', 'b')], Career.ENDINGS.map((e) => e.id)); const cap = Career.start(4); assert.ok(Career.fight({ flags: { iria: 'a' } }, cap).duo); assert.ok(!Career.fight({ flags: { iria: 'b' } }, cap).duo);
+  // la carrera de antes se guarda entera y el código la devuelve una sola vez
+  const w = Goals.normalize({ career: { div: 1, season: 4, points: 5, fans: 900, skills: { shoot: 3 }, titles: { barrio: 2 }, record: { 2: [3, 1] } } }).career; assert.equal(w.at, 0); assert.equal(w.points, 0); assert.equal(w.old.fans, 900); assert.equal(Career.titles(w), 2); const again = Goals.normalize(JSON.parse(JSON.stringify({ career: w }))).career; assert.deepEqual(again, w, 'guardar y abrir no la pierde');
+  assert.ok(Career.restore(w)); assert.equal(Career.restore(w), false); assert.deepEqual([w.points, w.fans, w.skills.shoot, w.titles.barrio, w.at, Career.titles(w)], [5, 900, 3, 2, Career.start(2), 2]); assert.deepEqual(w.record[2], [3, 1]); assert.equal(Career.due(w, true), 'neon'); assert.equal(Goals.normalize({ career: 6 }).career.old.best, 1);
   for (const r of Career.RIVALS) { assert.ok(Sim.VENUES[r.venue], r.name); assert.equal(r.says.length, 3); }
+  for (const f of Career.FIGHTS) for (const id of [f.pre, f.post]) if (id) assert.ok(Story.SCENES[id], id); for (const s of Object.values(Story.SCENES)) for (const l of s.lines) assert.ok(l.ask || l.text);
 });
 
 // ------------------------------------------------------------- partido online

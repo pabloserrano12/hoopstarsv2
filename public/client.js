@@ -428,55 +428,6 @@
 
   // ------------------------------------------------------------------ carrera
   const careerRecord = (i) => { const r = app.progress.career.record[i]; return r ? { a: r[0], b: r[1] } : null; };
-  const rivalInfo = (r) => ({ name: r.name, char: r.char, team: r.team, size: r.size, tagline: r.tagline, customization: Sim.normalizeCustomization(r.look), animations: Sim.normalizeAnimations() });
-  function renderCareer() {
-    const box = $('#careerBody'); if (!box) return;
-    const c = app.progress.career, dv = Career.division(c), d = Career.day(c), table = Career.table(c), pos = table.findIndex((x) => x.id === 0) + 1;
-    const path = Career.DIVISIONS.map((x, i) => '<li class="' + (i === c.div ? 'now' : i <= c.best ? 'done' : 'locked') + '"><span>' + x.icon + '</span><b>' + x.name + '</b><small>' + (c.titles[x.id] ? '🏆 × ' + c.titles[x.id] : i <= c.best ? 'Alcanzada' : 'Bloqueada') + '</small></li>').join('');
-    const head = '<div class="cr-head"><div><span>TEMPORADA ' + c.season + '</span><h2>' + dv.icon + ' ' + dv.name + '</h2></div><div class="cr-nums"><div><b>' + (d ? pos + 'º' : '—') + '</b><small>PUESTO</small></div><div><b>' + c.fans.toLocaleString('es-ES') + '</b><small>FANS</small></div><div><b>' + c.points + '</b><small>PUNTOS DE ENTRENO</small></div></div></div><ol class="cr-path">' + path + '</ol>';
-    let next;
-    if (c.done) {
-      const last = c.div === Career.DIVISIONS.length - 1;
-      next = '<div class="hub-panel cr-next cr-over"><div><span class="cr-kicker">FIN DE TEMPORADA</span><h3>' + (c.done.pos === 1 ? '🏆 ¡Campeón de la ' + dv.name + '!' : 'Has acabado ' + c.done.pos + 'º') + '</h3><p>' + (c.done.up ? 'Asciendes a la siguiente división. Allí los rivales son mucho mejores.' : last && c.done.pos === 1 ? 'Eres leyenda. ¿Puedes repetir? Tus rivales vuelven más fuertes.' : 'Suben los dos primeros. Entrena y vuelve a intentarlo.') + '</p>' +
-        '<button class="btn primary" data-act="career-season">Empezar la temporada ' + (c.season + 1) + ' →</button></div></div>';
-    } else {
-      const r = dv.rivals[d], rec = c.record[Career.rivalIndex(c, d)], sponsor = Career.SPONSORS.find((x) => x.id === c.sponsor);
-      next = '<div class="hub-panel cr-next"><canvas id="careerCv" width="260" height="330"></canvas><div><span class="cr-kicker">JORNADA ' + (d + 1) + ' DE ' + Career.DAYS + ' · ' + Sim.VENUES[r.venue].toUpperCase() + '</span><h3>' + esc(r.name) + '</h3><b class="cr-tag">' + r.tagline + '</b><p>' + r.bio + '</p><blockquote>«' + r.says[0] + '»</blockquote>' +
-        '<ul class="cr-facts"><li>Nivel <b>' + '<span class="cr-level">' + [1, 2, 3, 4, 5].map((n) => '<i class="' + (n <= r.diff ? 'on' : '') + '"></i>').join('') + '</span>' + '</b></li><li>Historial <b>' + (rec ? rec[0] + ' – ' + rec[1] : 'primera vez') + '</b></li><li>Premio <b>🪙 ' + r.coins + '</b></li><li>Objetivo <b>' + Career.objective(c).text + '</b> (+1 punto)</li></ul>' +
-        (sponsor ? '<p class="cr-sponsor">' + sponsor.icon + ' Patrocina <b>' + sponsor.name + '</b>: ' + sponsor.text + '.</p><button class="btn primary big" data-act="career-play">JUGAR LA JORNADA →</button>'
-          : '<p class="cr-sponsor"><b>Antes de empezar, elige patrocinador para la temporada:</b></p><div class="cr-sponsors">' + Career.SPONSORS.map((x) => '<button class="btn" data-act="career-sponsor" data-id="' + x.id + '"><b>' + x.icon + ' ' + x.name + '</b><small>' + x.text + '</small></button>').join('') + '</div>') + '</div></div>';
-    }
-    const rows = table.map((x, i) => '<tr class="' + (x.id === 0 ? 'me' : '') + (i < 2 ? ' up' : '') + '"><td>' + (i + 1) + '</td><td>' + (x.id ? esc(x.name) : esc(app.name || 'Tú')) + '</td><td>' + x.pj + '</td><td>' + x.g + '</td><td>' + x.p + '</td><td>' + (x.dif > 0 ? '+' : '') + x.dif + '</td><td><b>' + x.pts + '</b></td></tr>').join('');
-    const league = '<div class="hub-panel"><h3>Clasificación</h3><table class="tbl cr-table"><tr><th>#</th><th>Jugador</th><th>PJ</th><th>G</th><th>P</th><th>DIF</th><th>PTS</th></tr>' + rows + '</table><p class="acc-note">' + (c.div < Career.DIVISIONS.length - 1 ? 'Los dos primeros ascienden. ' : '') + 'El campeón gana 🪙 ' + dv.prize + '.</p></div>';
-    const gym = '<div class="hub-panel"><h3>Entrenamiento <small>' + c.points + (c.points === 1 ? ' punto' : ' puntos') + '</small></h3>' + Object.entries(Career.SKILLS).map(([k, s]) => {
-      const lv = c.skills[k], cost = Career.trainCost(lv), max = lv >= Career.SKILL_MAX;
-      return '<div class="cr-skill"><span>' + s.icon + '</span><div><b>' + s.name + ' ' + lv + '</b><small>' + s.text + '</small><div class="pass-bar"><i style="width:' + lv * 10 + '%"></i></div></div><button class="btn small" data-act="career-train" data-skill="' + k + '"' + (max || c.points < cost ? ' disabled' : '') + '>' + (max ? 'MÁX' : '+1 · ' + cost + ' pt') + '</button></div>';
-    }).join('') + '<p class="acc-note">Solo mejora a tu jugador en la carrera. Ganas puntos con cada jornada.</p></div>';
-    const news = '<div class="hub-panel"><h3>Noticias</h3>' + (c.news.length ? '<ul class="cr-news">' + c.news.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '<p class="acc-note">Nadie habla de ti todavía. Eso cambia hoy.</p>') + '</div>';
-    box.innerHTML = head + next + '<div class="cr-grid">' + league + gym + news + '</div>';
-  }
-  function drawCareerRival(cv2, t) {
-    const c = app.progress.career, r = Career.division(c).rivals[Career.day(c)]; if (!r) return;
-    const p = rivalInfo(r); R.drawPreview(cv2, p.char, p.team, t, p.animations, p.customization, { angle: 0.5 + Math.sin(t * 0.7) * 0.4 });
-  }
-  function playCareer() {
-    const c = app.progress.career, d = Career.day(c), r = Career.division(c).rivals[d];
-    if (!r) return;
-    const team = r.team === app.team ? (r.team + 1) % TEAMS.length : r.team;
-    startLocal({ kind: 'career', rival: Career.rivalIndex(c, d), says: r.says, sport: 'basketball', size: 1, diff: r.diff, style: r.style, boost: Career.boostOf(c, d), venue: r.venue, opp: Object.assign(rivalInfo(r), { team }) });
-  }
-  function careerEnd(o) {
-    const L = app.local, st = o.stats[0], out = Career.play(app.progress.career, { win: o.win, sc: o.sc, name: app.name, stats: st });
-    if (!out) return;
-    const before = app.pass.owned.includes('title:' + out.end?.title);
-    giveGoalReward({ coins: out.coins, title: out.end ? out.end.title : '' });
-    o.quote = [out.rival.name, L.opts.says[o.win ? 2 : 1]];
-    o.reward += out.coins;
-    o.extra = '<ul class="cr-gain"><li>🏋️ +' + out.points + ' entreno</li><li>📣 +' + out.fans + ' fans</li>' + (out.sponsor ? '<li>🤝 +' + out.sponsor + ' patrocinador</li>' : '') + '<li class="' + (out.objectiveDone ? 'ok' : 'no') + '">' + (out.objectiveDone ? '✔ ' : '✘ ') + out.objective + '</li></ul>' +
-      (out.end ? '<p class="cr-end">' + (out.end.champion ? '🏆 ¡CAMPEÓN DE LA ' + out.end.division.name.toUpperCase() + '!' : 'Temporada terminada: ' + out.end.pos + 'º puesto') + (out.end.up ? ' · ¡ASCIENDES!' : '') + (out.end.title && !before ? '<br>Título «' + esc(Pass.BY_KEY['title:' + out.end.title].name) + '» desbloqueado' : '') + '</p>' : '');
-    o.actions = '<button class="btn primary" data-act="career-open">Seguir la carrera →</button>';
-    saveProfile(); renderMenu();
-  }
   // La ropa que ven los demás lleva también la racha de victorias.
   const worn = () => { app.customization.streak = app.progress.streak; return app.customization; };
   const myInfo = () => ({ name: app.name || 'Jugador', char: app.char, team: app.team, customBuild: app.buildMode === 'custom', build: app.build, animations: app.animations, customization: worn() });
@@ -795,6 +746,7 @@
       input.value = ''; saveProfile(); renderMenu(); return;
     }
     if (code === 'est') { input.value = ''; openStats(); return; }
+    if (code === 'reset') { input.value = ''; Game.careerBack(); return; } // devuelve la carrera de antes de la historia
     if (code !== 'xxxx') { toast('Código no válido.'); return; }
     if (app.shop.unlockAll) {
       toast('Este código ya se ha canjeado.');
@@ -1286,7 +1238,6 @@
       actions: '<button class="btn primary" data-act="local-rematch">Revancha</button><button class="btn" data-act="exit-local">Salir al menú</button>' };
     if (vs) { o.title = '¡GANA ' + esc(L.info[g.winner].name).toUpperCase() + '!'; o.you = -1; o.note = 'Los partidos entre vosotros dos son por diversión: no dan monedas.'; o.actions += '<button class="btn" data-act="duo-open">Cambiar de juego</button>'; }
     if (L.kind === 'tourney') { app.ltResult = { win, sc: g.scores.slice() }; o.actions = '<button class="btn primary" data-act="lt-continue">Ver el cuadro →</button>'; }
-    if (L.kind === 'career') careerEnd(o);
     if (L.opts.onEnd) L.opts.onEnd(o, L);
     showEnd(o);
   }
@@ -1729,6 +1680,7 @@
   function soundtrack() {
     let want = { song: 'menu', duck: false, level: 1 };
     if (window.Wrapped && Wrapped.song) return Music.update(Wrapped.song);
+    if (window.Story && Story.song) return Music.update(Story.song);
     if (window.PlusAd && PlusAd.song) return Music.update(PlusAd.song);
     if (app.screen === 'race') return Music.update(Race.song());
     if (app.screen === 'game') {
@@ -1871,11 +1823,6 @@
       case 'account-logout-all': logoutEverywhere(); break;
       case 'account-password': openPasswordChange(); break;
       case 'account-open': setMenuPage('options'); break;
-      case 'career-play': playCareer(); break;
-      case 'career-train': if (Career.train(app.progress.career, el.dataset.skill)) { R.sfx('score'); saveProfile(); renderCareer(); } break;
-      case 'career-sponsor': app.progress.career.sponsor = el.dataset.id; saveProfile(); renderCareer(); break;
-      case 'career-season': Career.nextSeason(app.progress.career); saveProfile(); renderCareer(); break;
-      case 'career-open': exitToMenu(); setMenuPage('career'); break;
       case 'rank-tab': app.rankTab = el.dataset.tab; renderRank(); break;
       case 'rank-prize': claimPrize(); break;
       case 'hint-close': app.hintClosed = true; renderHomeHint(); break;
@@ -1974,7 +1921,6 @@
     });
     app.menuPage = page;
     if (page === 'play') setMenuSubpage('home');
-    if (page === 'career') renderCareer();
     if (page === 'pass') { if (Game.pass) Game.pass.open(); renderPass(); }
     if (page === 'friends') { renderRank(); refreshRanking(); }
     if (page === 'options') renderAccount();
@@ -2039,7 +1985,6 @@
       }
     } else if (app.screen === 'menu') {
       drawHome(dt, t);
-      const ccv = $('#careerCv'); if (ccv && ccv.offsetParent) drawCareerRival(ccv, t);
       if (Game.pass) Game.pass.draw(t);
       const pg = Game.pages[app.menuPage]; if (pg && pg.draw) pg.draw(t, dt); if (app.menuPage !== 'clips' && window.ClipsUI && ClipsUI.view) ClipsUI.draw(t, dt); // clip abierto desde la portada o una ficha
       const hcv = $('#homeCv');

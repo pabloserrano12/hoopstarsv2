@@ -20,7 +20,7 @@
   const tier = (t, n) => t.goals.filter((g) => n >= g).length;
   function collect(stats, progress) {
     const s = stats || {}, p = progress || {}, sum = (o) => Object.values(o || {}).reduce((a, b) => a + (Number(b) || 0), 0);
-    return { wins: s.wins || 0, threes: s.threes || 0, dunks: s.dunks || 0, blocks: s.blocks || 0, career: sum(p.career && p.career.titles), bosses: Object.values(p.bosses || {}).filter((n) => n > 0).length, club: p.club ? (p.club.cups || 0) + (p.club.leagues || 0) : 0 };
+    return { wins: s.wins || 0, threes: s.threes || 0, dunks: s.dunks || 0, blocks: s.blocks || 0, career: sum(p.career && p.career.titles) + sum(p.career && p.career.old && !p.career.old.used && p.career.old.titles), bosses: Object.values(p.bosses || {}).filter((n) => n > 0).length, club: p.club ? (p.club.cups || 0) + (p.club.leagues || 0) : 0 };
   }
   return { TROPHIES, BY_ID, METAL, tier, collect };
 });

@@ -10,7 +10,7 @@
   // ------------------------------------------------ los números de 2026
   function photo() {
     const s = app.shop.stats, p = app.progress, sum = (o) => Object.values(o || {}).reduce((a, b) => a + (+b || 0), 0);
-    return { y: YEAR, m: s.matches || 0, w: s.wins || 0, t: s.threes || 0, d: s.dunks || 0, b: s.blocks || 0, lv: Pass.level(app.pass), own: app.shop.owned.length, car: sum(p.career.titles), boss: Object.values(p.bosses || {}).filter((n) => n > 0).length, sur: max(0, ...Object.values(p.survival || {})), st: p.topStreak || 0, club: p.club ? (p.club.cups || 0) + (p.club.leagues || 0) : 0 };
+    return { y: YEAR, m: s.matches || 0, w: s.wins || 0, t: s.threes || 0, d: s.dunks || 0, b: s.blocks || 0, lv: Pass.level(app.pass), own: app.shop.owned.length, car: Career.titles(p.career), boss: Object.values(p.bosses || {}).filter((n) => n > 0).length, sur: max(0, ...Object.values(p.survival || {})), st: p.topStreak || 0, club: p.club ? (p.club.cups || 0) + (p.club.leagues || 0) : 0 };
   }
   const has = () => { const w = app.progress.wrap; return !!w && w.m > 0; }, due = () => year() > YEAR && !app.progress.wrap;
   // Quien no jugó en 2026 se queda sin Wrapped: sus partidos de 2027 no cuentan como de antes.

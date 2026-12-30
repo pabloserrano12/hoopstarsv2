@@ -1495,6 +1495,8 @@
       ctx.save(); if (opt.mirror !== false) ctx.scale(-1, 1); ctx.font = '900 16px Arial'; ctx.strokeStyle = 'rgba(10,16,44,.75)'; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.strokeText(String(Sim.jerseyNumber(info)), 0, -47); ctx.fillText(String(Sim.jerseyNumber(info)), 0, -47);
       const tag = String(info.name || '').toUpperCase().slice(0, 10); if (tag) { ctx.font = '700 4.6px Arial'; ctx.fillText(tag, 0, -62.5, 20); }
       ctx.restore(); if (Gear && customization.back) Gear.back(ctx, customization.back, t, p, true);
+    } else if (customization.jersey === 'suit') { // traje: solo lo lleva un personaje de la carrera
+      const sh = (l, c) => { ctx.fillStyle = c; ctx.beginPath(); for (const q of l) ctx.lineTo(q[0], q[1]); ctx.fill(); }; sh([[-2.5, -75], [12, -75], [6.4, -51]], '#f4f6fb'); sh([[4.4, -72], [8.4, -72], [7.8, -67], [9, -57], [6.6, -52.5], [4.6, -57], [5.4, -67]], '#d81e3a'); ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-2.5, -75); ctx.lineTo(6.4, -51); ctx.lineTo(6.4, -41); ctx.stroke();
     } else {
       const num = String(Sim.jerseyNumber(info)), off = num.length > 1 ? -5.4 : -4, flip = (p.f < 0) !== !!opt.mirror; ctx.save(); if (flip) ctx.scale(-1, 1); if (num.length > 1) ctx.font = '900 10px Arial'; ctx.strokeStyle = 'rgba(10,16,44,.7)'; ctx.lineWidth = 1.3; ctx.lineJoin = 'round'; ctx.strokeText(num, flip ? -off : off, -53); ctx.fillText(num, flip ? -off : off, -53); ctx.restore();
     }
