@@ -502,7 +502,7 @@
 
   // ---- Proyección pseudo-3D: el campo se ve en perspectiva; los jugadores son sprites 2D escalados por profundidad.
   const keeperPrev = {}, trail = [];
-  let goalFx = { t: 0, key: '' };
+  let goalFx = { t: 0, key: '' }, netWas = '', netV = 0;
   const hex = (c, d) => (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? c : d);
   const passTrail = [];
   let lastOwner = -1;
@@ -627,7 +627,8 @@
     [[W / 2, CENTER_Y], [LEFT + 100, CENTER_Y], [RIGHT - 100, CENTER_Y]].forEach(([x, y]) => { const o = proj(x, y); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(o.x, o.y, 4 * o.sc, 2.2 * o.sc, 0, 0, Math.PI * 2); ctx.fill(); });
 
     // Porterías en 3D (marco, red con balanceo al marcar)
-    const goalH = 44, sway = Math.sin(tNow * 18) * cheer * 5;
+    const goalH = 44, D = typeof window !== 'undefined' && window.Detail, sway = D ? 0 : Math.sin(tNow * 18) * cheer * 5;
+    if (D && s.b) { const o = s.b; if (s.ph === 'scored' && netWas === 'play') D.goalNet(o.x < W / 2 ? -1 : 1, (o.y - goalA) / (goalB - goalA), 0.3 + (o.z || 0) / 60, netV / 620); netWas = s.ph; if (s.ph === 'play') netV = Math.hypot(o.vx || 0, o.vy || 0); }
     const drawGoal = (dir, front) => {
       const gx = dir < 0 ? LEFT : RIGHT, bx = gx + dir * 26;
       const a = proj(gx, goalA), b = proj(gx, goalB), c = proj(bx + sway * dir, goalA), d = proj(bx + sway * dir, goalB);
@@ -637,8 +638,10 @@
         ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(c.x, c.y); ctx.lineTo(c.x, c.y - hb(c)); ctx.lineTo(a.x, a.y - h(a)); ctx.fill();
         ctx.beginPath(); ctx.moveTo(c.x, c.y); ctx.lineTo(d.x, d.y); ctx.lineTo(d.x, d.y - hb(d)); ctx.lineTo(c.x, c.y - hb(c)); ctx.fill();
         ctx.strokeStyle = 'rgba(255,255,255,.28)'; ctx.lineWidth = 1;
-        for (let i = 1; i < 8; i++) { const f = i / 8, nx = c.x + (d.x - c.x) * f, ny = c.y + (d.y - c.y) * f; ctx.beginPath(); ctx.moveTo(nx, ny); ctx.lineTo(nx, ny - hb(c)); ctx.stroke(); }
-        for (let i = 1; i < 5; i++) { const f = i / 5; ctx.beginPath(); ctx.moveTo(c.x, c.y - hb(c) * f); ctx.lineTo(d.x, d.y - hb(d) * f); ctx.stroke(); }
+        // Red del fondo: recta, o hinchada por donde ha entrado el balón.
+        const push = (u, k) => (D ? D.goalPush(dir, u, k) : 0), at = (u, k) => { const x0 = c.x + (d.x - c.x) * u, y0 = c.y + (d.y - c.y) * u, q = push(u, k); return [x0 + dir * q, y0 - (hb(c) + (hb(d) - hb(c)) * u) * k + q * 0.12]; }, bent = push(0.5, 0.4) || push(0.2, 0.4) || push(0.8, 0.4), n = bent ? 7 : 1;
+        ctx.beginPath(); for (let i = 1; i < 8; i++) for (let j = 0; j <= n; j++) { const [x, y] = at(i / 8, j / n); if (j) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
+        for (let i = 1; i < 5; i++) for (let j = 0; j <= n; j++) { const [x, y] = at(j / n, i / 5); if (j) ctx.lineTo(x, y); else ctx.moveTo(x, y); } ctx.stroke();
         ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 2;
         ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(c.x, c.y); ctx.moveTo(b.x, b.y); ctx.lineTo(d.x, d.y); ctx.lineTo(d.x, d.y - hb(d)); ctx.lineTo(c.x, c.y - hb(c)); ctx.lineTo(a.x, a.y - h(a)); ctx.stroke();
       } else {

@@ -178,7 +178,7 @@
   const put = (id, text) => { const el = $('#' + id); if (el && el.textContent !== I18n.t(text)) el.textContent = text; };
   function render() {
     const root = $('#homeCard'), fresh = Game.isNew(), s = season(), d = day(), lv = Pass.level(app.pass), top = lv >= Pass.LEVELS, xp = top ? Pass.LEVEL_XP : app.pass.xp % Pass.LEVEL_XP, p = group();
-    put('lbLevel', String(lv)); put('lbXp', top ? 'Nivel máximo' : xp + ' / ' + Pass.LEVEL_XP + ' XP'); put('lbCoins', String(app.shop.coins)); put('pgCoins', String(app.shop.coins));
+    put('lbLevel', String(lv)); put('lbXp', top ? 'Nivel máximo' : xp + ' / ' + Pass.LEVEL_XP + ' XP'); Detail.coins([$('#lbCoins'), $('#pgCoins')], app.shop.coins);
     for (const el of root.querySelectorAll('.lb-xp u')) el.style.width = xp / Pass.LEVEL_XP * 100 + '%';
     const left = Pass.daysLeft(d); put('lbSeason', s.name + (Pass.seasonOpen(d) ? ' · ' + (left === 1 ? 'último día' : 'quedan ' + few(left, 'día')) : ''));
     const gifts = Pass.claimable(app.pass).length + (Pass.canClaimDaily(app.pass, d) ? 1 : 0), dot = $('#lbGifts'); dot.classList.toggle('hidden', fresh || !gifts); dot.textContent = gifts; dot.setAttribute('aria-label', few(gifts, 'premio') + ' por recoger');
@@ -259,7 +259,7 @@
     for (const m of list) { const s = state(m.id); if (!(held && held.s === s)) { s.yaw += s.spin * dt; s.spin *= Math.exp(-dt * 2.6); if (Math.abs(s.spin) < 0.05) s.spin = 0; s.idle += dt; if (!s.spin && s.idle > 5) { const goal = HOME + Math.round((s.yaw - HOME) / TAU) * TAU; s.yaw += (goal - s.yaw) * (1 - Math.exp(-dt * 2)); } } }
     for (let i = 1; i < n; i++) { const j = 1 + (i + cursor) % (n - 1 || 1); sprite(list[j], state(list[j].id), place[j], now, dpr); }
     for (let i = n - 1; i >= 0; i--) {
-      const m = list[i], q = place[i], s = state(m.id); if (!i && window.Light && !racing()) Light.shine = 0.3; if (!i) R.drawFigure(x, q.x, q.y, q.h, s.yaw, m, calm ? 1 : t, { football: football() });
+      const m = list[i], q = place[i], s = state(m.id); if (!i && window.Light && !racing()) Light.shine = 0.3; if (!i) { const r = cv.getBoundingClientRect(), joy = now - s.at < 0, plain = sport() === 'basketball'; R.drawFigure(x, q.x, q.y, q.h, s.yaw, m, calm ? 1 : t, Object.assign({ football: football(), skin: m.customization && m.customization.ball }, Detail.life(t, dt, { x: r.left + q.x, y: r.top + q.y - q.h * 0.75 }, { ball: plain, busy: joy || (held && held.s === s) || Math.abs(s.spin) > 0.05 || Math.cos(s.yaw) < 0.4 }))); }
       else if (s.cv) { x.globalAlpha = m.busy ? 0.5 : 1; x.drawImage(s.cv, Math.round(q.x * dpr - s.cv.width / 2) / dpr, Math.round((q.y - q.h * 1.32) * dpr) / dpr, s.cv.width / dpr, s.cv.height / dpr); // a píxel entero: nítido
       x.globalAlpha = 1; }
       spots.push({ q, m, s });

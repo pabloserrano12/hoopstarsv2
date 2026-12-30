@@ -1,0 +1,96 @@
+/* Detalles que no cambian ninguna regla: la vida del personaje en la portada, el banquillo, el sudor, la red,
+   los números que ruedan, la cortinilla de cada deporte y el último tiro. Todo se apaga si el aparato pide menos movimiento. */
+(function () {
+  'use strict';
+  const R = window.R, calm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches), TAU = Math.PI * 2;
+  const { sin, cos, abs, min, max, exp, PI } = Math, clamp = (v, a, b) => max(a, min(b, v)), soft = (u) => u * u * (3 - 2 * u), lerp = (a, b, k) => a + (b - a) * k;
+
+  // ------------------------------------------------ portada: tu personaje bota, se estira, bosteza y mira el puntero
+  const REST = [[27, -40], [-27, -40]], mouse = { x: 0, y: 0, at: -99 }, me = { act: '', at: 0, next: 4, touch: 0, gx: 0, gy: 0, last: '' }, LAST = { dribble: 5.2, stretch: 3, yawn: 2.6 };
+  const now = () => performance.now() / 1000;
+  if (!calm) for (const n of ['pointermove', 'pointerdown', 'keydown']) document.addEventListener(n, (e) => { me.touch = now(); if (e.clientX != null) { mouse.x = e.clientX; mouse.y = e.clientY; mouse.at = me.touch; } }, { passive: true });
+  // `at`: dónde está la cara en la ventana. `busy`: lo están girando o celebra algo. Devuelve lo que hay que pedirle a drawFigure.
+  function life(t, dt, at, o) {
+    if (calm) return null; const n = now();
+    const fresh = n - mouse.at < 5, dx = fresh ? clamp((mouse.x - at.x) / 260, -1, 1) : sin(t * 0.37) * 0.35, dy = fresh ? clamp((mouse.y - at.y) / 220, -1, 1) : 0, k = 1 - exp(-dt * 7); me.gx += (dx - me.gx) * k; me.gy += (dy - me.gy) * k;
+    const out = { gaze: [me.gx, me.gy], blink: t % 3.7 < 0.13 || (t % 11.3 > 6 && t % 11.3 < 6.12) };
+    if (o.busy) { me.act = ''; me.next = t + 2.5; return out; }
+    if (!me.act && t > me.next) { const list = ['stretch'].concat(o.ball ? ['dribble', 'dribble'] : [], n - me.touch > 22 ? ['yawn', 'yawn', 'yawn'] : []).filter((q) => q !== me.last || q === 'dribble'); me.act = list[Math.floor(Math.random() * list.length)] || 'stretch'; me.last = me.act; me.at = t; }
+    if (!me.act) return out; const u = t - me.at, all = LAST[me.act]; if (u > all || u < 0) { me.act = ''; me.next = t + 3 + Math.random() * 4; return out; }
+    const on = soft(clamp(min(u, all - u) / 0.45, 0, 1)), mix = (a, b) => [0, 1].map((i) => [lerp(REST[i][0], [a, b][i][0], on), lerp(REST[i][1], [a, b][i][1], on)]);
+    if (me.act === 'dribble') { const h = abs(cos(u * PI * 1.75)); out.hands = mix([30, -44 - h * 9], [-22, -44]); if (on > 0.96) out.ball = [33, -10 - h * 27]; }
+    else if (me.act === 'stretch') { const s = sin(u * 2.1) * 5; out.hands = mix([27 + s, -113], [-21 + s, -115]); out.lean = s * 0.012 * on; }
+    else { out.hands = mix([13, -78], [-26, -42]); out.yawn = on; out.blink = on > 0.5; }
+    return out;
+  }
+
+  // ------------------------------------------------ banquillo: dos suplentes por equipo tras una valla, solo en el pabellón
+  const seats = new Map(), PEOPLE = Sim.CHARS.map((c, i) => (c.form ? -1 : i)).filter((i) => i >= 0);
+  function seat(side, info) {
+    const tm = R.teamColors(info), key = [side, info.team, tm.c1].join(); let s = seats.get(key); if (s) return s; if (seats.size > 7) seats.clear();
+    const Z = 1.7, shot = (o, up) => { const c = document.createElement('canvas'); c.width = 116 * Z; c.height = 96 * Z; const x = c.getContext('2d'); x.scale(Z, Z); for (let i = 0; i < 2; i++) R.drawFigure(x, 36 + i * 44, 118 - (i ? up[1] : up[0]), 74, side ? 0.2 : 0.2, { char: PEOPLE[((info.char || 0) + 2 + i * 2 + side) % PEOPLE.length], team: info.team, name: 'S' + i + side, customization: Sim.normalizeCustomization({}), animations: {} }, i * 1.7, Object.assign({ flip: !!side }, o)); x.fillStyle = tm.c1; x.beginPath(); x.roundRect(6, 74, 104, 22, [5, 5, 0, 0]); x.fill(); x.fillStyle = 'rgba(255,255,255,.35)'; x.fillRect(6, 74, 104, 3); x.fillStyle = 'rgba(6,10,34,.26)'; x.globalCompositeOperation = 'source-atop'; x.fillRect(0, 0, 116, 96); return c; };
+    s = { sit: shot({ hands: [[16, -46], [-14, -46]] }, [0, 0]), up: [shot({ joy: true }, [26, 18]), shot({ joy: true }, [17, 27])], oh: shot({ hands: [[11, -106], [-13, -106]] }, [6, 4]) }; seats.set(key, s); return s;
+  }
+  let oops = null, pend = null, shooter = -1; // un tiro que da en el aro y no entra: manos a la cabeza
+  function bench(x, s, v, floor) {
+    const f = R.fx, n = v.info.length; if ((v.venue || 'arena') !== 'arena' || s.wd || s.tr || R.opts.group || s.ph === 'countdown' || (window.Light && !Light.level)) return;
+    const n0 = now(); if (pend != null && n0 - pend > 0.5) { if (shooter >= 0 && !f.joy) oops = { side: shooter < n / 2 ? 0 : 1, t: n0 }; pend = null; } if (oops && n0 - oops.t > 1.1) oops = null;
+    for (const side of [0, 1]) { const a = seat(side, v.info[side * (n >> 1)] || {}), won = s.ph === 'over' && s.w === side, glad = won || (f.joy && f.joy.side === side), c = glad ? a.up[calm ? 0 : Math.floor(v.t * 5) % 2] : (oops && oops.side === side) || (s.ph === 'over' && s.w != null) ? a.oh : a.sit; x.drawImage(c, (side ? 640 : 320) - 58, floor - 144, 116, 96); }
+  }
+  const shot = (i) => { shooter = i; pend = null; }, rim = () => { pend = now(); };
+
+  // ------------------------------------------------ cansancio: en la recta final, sudor y respiración
+  let tired = 0;
+  function tire(s, n) { const left = s.tm !== undefined ? s.tm : s.t; tired = calm || s.tr || n > 8 || s.ph === 'countdown' ? 0 : s.ot || s.overtime ? 1 : Number.isFinite(left) ? clamp(1 - left / 25, 0, 1) : 0; }
+  function sweat(x, t, id) { if (tired < 0.15) return; x.fillStyle = 'rgba(190,232,255,.95)'; for (let i = 0; i < 3; i++) { if (i / 3 > tired) break; const u = (t * 0.75 + i * 0.37 + id * 0.19) % 1, a = [-9, 12.5, 1][i], b = [-84, -86, -72][i] + u * (i === 2 ? 14 : 11); x.globalAlpha = tired * (u < 0.15 ? u / 0.15 : 1 - max(0, u - 0.7) / 0.3); x.beginPath(); x.moveTo(a, b - 5); x.quadraticCurveTo(a + 3.2, b + 0.8, a, b + 2.4); x.quadraticCurveTo(a - 3.2, b + 0.8, a, b - 5); x.fill(); } x.globalAlpha = 1; }
+
+  // ------------------------------------------------ la red de baloncesto: cada canasta la mueve a su manera
+  const nets = [0, 1].map(() => ({ s: 0, v: 0, t: -9, kind: '' }));
+  function net(k, kind) { const n = nets[k]; pend = null; if (!n || calm) return; n.kind = kind; n.v += kind === 'dunk' ? 9 : kind === 'swish' ? -5.5 : 2.5; const r = R.fx.rim[k]; if (r && kind === 'board') r.nv += (k ? 1 : -1) * 90; }
+  function netStep(dt) { for (const n of nets) for (let i = 0; i < 2; i++) { const h = min(dt, 0.05) / 2; n.v += (-n.s * 210 - n.v * 6.5) * h; n.s = clamp(n.s + n.v * h, -0.55, 0.6); } }
+  // ------------------------------------------------ la red de la portería: se estira por donde entra el balón
+  const bulge = { dir: 0, u: 0.5, h: 0.4, t: 9, p: 0 };
+  const goalNet = (dir, u, h, p) => Object.assign(bulge, { dir, u: clamp(u, 0.08, 0.92), h: clamp(h, 0.1, 0.85), t: 0, p: calm ? 0 : clamp(p, 0.5, 1.4) });
+  const goalPush = (dir, u, h) => { if (bulge.dir !== dir || bulge.t > 1.6) return 0; const k = exp(-bulge.t * 2.6) * (0.55 + 0.45 * cos(bulge.t * 13)) * min(1, bulge.t * 14); return 46 * bulge.p * k * exp(-((u - bulge.u) ** 2 * 11 + (h - bulge.h) ** 2 * 5)); };
+
+  // ------------------------------------------------ el último tiro: se calla todo menos el corazón
+  let last = 0, live = false, beat = 0;
+  // ¿Va por el aire un balón que puede decidir el partido?
+  function deciding(s, sport) {
+    if (s.tr || !(s.ph === 'play' || s.ph === 'live') || s.sp || s.cn || !s.b || !s.sc) return false; const gap = abs(s.sc[0] - s.sc[1]);
+    if (sport === 'basketball') return s.b.h < 0 && ((!!s.bt && s.bt.tag === 'shot') || !!s.b.fl) && (!!s.bt || !!s.ot || (s.t <= 1.3 && gap <= 3));
+    if (sport === 'turbo') return !s.overtime && s.tm <= 0 && gap <= 1 && !(s.hold > 0);
+    return false;
+  }
+  function final(s, sport, dt, paused) { live = !paused && deciding(s, sport); last += ((live ? 1 : 0) - last) * (1 - exp(-dt * (live ? 9 : 5))); if (last < 0.01) last = 0; if (live) { beat -= dt; if (beat <= 0) { beat = 0.42; R.sfx('heart', 1.25); } } else beat = 0; }
+  function shade(x) { // oscurece los bordes, sin tapar la jugada
+    if (last < 0.02) return; const V = R.view, r = Math.hypot(V.VW, V.VH) / 2, g = x.createRadialGradient(V.VW / 2, V.VH / 2, r * 0.38, V.VW / 2, V.VH / 2, r); g.addColorStop(0, 'rgba(2,4,20,0)'); g.addColorStop(1, 'rgba(2,4,20,' + 0.78 * last + ')'); x.save(); R.viewIn(x); x.fillStyle = g; x.fillRect(0, 0, V.VW, V.VH); x.restore();
+  }
+
+  // ------------------------------------------------ números que ruedan
+  function roll(el, from, to, ms, form) {
+    form = form || String; el._to = to; if (calm || document.hidden || from === to) { el.textContent = form(to); return; }
+    const t0 = performance.now(), step = () => { if (el._to !== to || !el.isConnected) return; const u = min(1, (performance.now() - t0) / ms); el.textContent = form(Math.round(lerp(from, to, 1 - (1 - u) ** 3))); if (u < 1) requestAnimationFrame(step); }; el.textContent = form(from); requestAnimationFrame(step);
+  }
+  let purse = null;
+  // Las monedas de la portada: si suben, vuelan hasta el contador.
+  function coins(els, n) {
+    const was = purse; purse = n; for (const el of els) { if (!el) continue; if (el._to === n) continue; const seen = el.offsetParent && was != null; if (seen && n !== was) roll(el, was, n, 800); else { el._to = n; el.textContent = String(n); } if (seen && n > was) fly(el, min(9, 3 + Math.floor((n - was) / 40))); }
+  }
+  function fly(el, n) {
+    if (calm || document.hidden || !window.Icons || !el.animate) return; const b = el.getBoundingClientRect(), x1 = b.left + b.width / 2, y1 = b.top + b.height / 2; R.sfx('coin');
+    for (let i = 0; i < n; i++) { const c = document.createElement('i'); c.className = 'fly-coin'; c.innerHTML = Icons.svg('coin'); document.body.appendChild(c); const x0 = innerWidth / 2 + (Math.random() - 0.5) * 150, y0 = innerHeight * 0.55 + (Math.random() - 0.5) * 90, end = () => c.remove(); const a = c.animate([{ transform: 'translate(' + x0 + 'px,' + y0 + 'px) scale(.3)', opacity: 0 }, { transform: 'translate(' + x0 + 'px,' + (y0 - 34) + 'px) scale(1.15)', opacity: 1, offset: 0.3 }, { transform: 'translate(' + x1 + 'px,' + y1 + 'px) scale(.55)', opacity: 1 }], { duration: 640 + i * 60, easing: 'cubic-bezier(.5,0,.6,1)', fill: 'both' }); a.onfinish = end; a.oncancel = end; }
+  }
+  // La tarjeta del final: cuando por fin se ve, todo sube desde cero.
+  function card(root) {
+    if (calm || !root) return; const all = [...root.querySelectorAll('.end-reward b, .st-row b, .end-stats td')].filter((el) => /^\+?\d+$/.test(el.textContent.trim())).slice(0, 48).map((el) => ({ el, v: +el.textContent, plus: el.textContent.trim()[0] === '+' ? '+' : '' })); if (!all.length) return; for (const q of all) q.el.textContent = q.plus + '0';
+    const go = (n) => { if (!root.isConnected) return; if (n < 160 && window.Ending && Ending.on) { setTimeout(go, 250, n + 1); return; } all.forEach((q) => roll(q.el, 0, q.v, 750, (v) => q.plus + v)); if (all[0].plus) setTimeout(() => root.isConnected && R.sfx('coin'), 650); }; setTimeout(go, 120, 0);
+  }
+
+  // ------------------------------------------------ cortinilla: el balón (o la rueda) del deporte cruza la pantalla
+  const ART = { basketball: 'ball', football: 'soccer', volley: 'volley', turbo: 'soccer', race: 'wheel' };
+  const WHEEL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10" stroke-width="3.500"/><circle cx="12" cy="12" r="2.200"/><path d="M12 3.500v6M12 14.500v6M3.900 9.400l5.800 1.800M14.300 12.900l5.800 1.800M6.900 19l3.600-5M13.500 10l3.600-5"/></svg>';
+  function curtain(w, sport) { const id = ART[sport] ? sport : 'basketball', em = w.querySelector('em'); w.dataset.sport = id; if (em && window.Icons) em.innerHTML = ART[id] === 'wheel' ? WHEEL : Icons.svg(ART[id]); }
+
+  window.Detail = { life, bench, shot, rim, tire, sweat, net, nets, netStep, goalNet, goalPush, goalStep: (dt) => { bulge.t += dt; }, deciding, final, shade, get last() { return last; }, get live() { return live; }, get tired() { return tired; }, coins, card, roll, curtain, do: (act) => { me.act = act; me.at = now() - 0.2; } };
+})();

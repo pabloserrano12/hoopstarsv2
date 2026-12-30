@@ -323,6 +323,7 @@
       }
       if (f.boardBreak.t > 1.7) f.boardBreak = null;
     }
+    if (window.Detail) { Detail.netStep(dt); Detail.goalStep(dt); }
     // muelle amortiguado del aro y de la red
     for (const r of f.rim) for (let i = 0; i < 2; i++) { const h = dt / 2; r.v += (-r.a * 900 - r.v * 7) * h; r.a += r.v * h; r.nv += (-r.net * 170 - r.nv * 3.2) * h; r.net += r.nv * h; r.a = Math.max(-0.35, Math.min(0.35, r.a)); r.net = Math.max(-16, Math.min(16, r.net)); }
     for (const d of f.dust) { d.t += dt; d.x += d.vx * dt; d.y += d.vy * dt; d.vx *= 1 - dt * 4; }
@@ -689,7 +690,7 @@
         const teamMark = ctx.teamMark ? ctx.teamMark(scorer) : null;
         const hoopStyle = ctx.hoopStyle ? ctx.hoopStyle(scorer) : null;
         f.joy = { side: e.p, t: 0 }; f.hype = 1;
-        R.hitRim(e.p, e.dunk ? 9 : 1.6);
+        R.hitRim(e.p, e.dunk ? 9 : 1.6); if (window.Detail) Detail.net(e.p, e.dunk ? 'dunk' : f.touched ? 'board' : 'swish');
         if (e.dunk) { f.stop = 0.11; f.shake = 14; f.flash = 0.3; f.flashCol = '#fff'; R.sfx('slam'); R.puff(e.scorerX == null ? e.x : e.scorerX, FLOOR + 4, 10, 1.4); }
         else if (!f.touched) R.sfx('swish'); // limpia: no ha tocado ni aro ni tablero
         launchScoreCelebration(f, e, kind, animation, moment, accent, teamMark, hoopStyle);
@@ -722,11 +723,11 @@
         R.sfx('board'); if (!e.oop) R.addText(e.x, e.y - 56, 'TABLERO ROTO', '#baf7ff', 30);
         break;
       case 'bounce': R.sfx('bounce', e.v); break;
-      case 'rim': f.touched = true; R.sfx('rim_clank'); R.hitRim(e.x > W / 2 ? 0 : 1, 3.4); break;
+      case 'rim': if (window.Detail) Detail.rim(); f.touched = true; R.sfx('rim_clank'); R.hitRim(e.x > W / 2 ? 0 : 1, 3.4); break;
       case 'board': f.touched = true; R.sfx('board'); R.hitRim(e.x > W / 2 ? 0 : 1, 2); break;
       case 'dash': R.sfx('dash'); break;
       case 'jump': R.sfx('jump'); break;
-      case 'shot': f.touched = false; R.sfx('shot'); break;
+      case 'shot': if (window.Detail) Detail.shot(e.p); f.touched = false; R.sfx('shot'); break;
       case 'fake': R.sfx('fake'); break;
       case 'pick': R.sfx('pick'); break;
       case 'dunk': break;
@@ -1115,8 +1116,8 @@
     const x0 = Math.min(h.ex, h.ix), x1 = Math.max(h.ex, h.ix), w = x1 - x0, deep = 40 * Math.min(1.6, w / 52);
     ctx.save(); ctx.translate(h.ex, HOOP_Y); ctx.rotate(rim.a * h.dir); ctx.translate(-h.ex, -HOOP_Y);
     // Red de malla: se hincha al pasar el balón y luego se balancea con el aro.
-    const pass = netT > 0 ? Math.sin(Math.min(1, (0.9 - netT) / 0.9) * Math.PI) : 0, sway = rim.net, lift = pass * 9;
-    const row = (j) => { const u = j / 4, inset = w * 0.17 * u - Math.sin(u * Math.PI) * pass * 7; return { l: x0 + inset + sway * u * u, r: x1 - inset + sway * u * u, y: HOOP_Y + 1 + (deep + lift) * u }; };
+    const pass = netT > 0 ? Math.sin(Math.min(1, (0.9 - netT) / 0.9) * Math.PI) : 0, sway = rim.net, give = window.Detail ? Detail.nets[k].s : 0, lift = pass * 9 + deep * give;
+    const row = (j) => { const u = j / 4, inset = w * 0.17 * u - Math.sin(u * Math.PI) * pass * 7 + give * w * 0.16 * u; return { l: x0 + inset + sway * u * u, r: x1 - inset + sway * u * u, y: HOOP_Y + 1 + (deep + lift) * u }; };
     ctx.strokeStyle = gold ? 'rgba(255,226,130,.95)' : 'rgba(255,255,255,.82)'; ctx.lineWidth = 1.5; ctx.lineCap = 'round';
     ctx.beginPath();
     for (let j = 0; j < 4; j++) {
@@ -1221,7 +1222,7 @@
     let brake = 0;
     if (pose && !p.ss && !R.opts.group) { const v = Math.abs(p.vx), drop = frameDt > 0 ? ((pose.v == null ? v : pose.v) - v) / frameDt : 0; if (frameDt > 0) pose.v = v; if (!air && drop > 520 && (pose.v0 || 0) > 120) { pose.brake = Math.min(1, (pose.brake || 0) + 0.55); if (opt.dust && pose.brake > 0.9 && !pose.skid) { pose.skid = 1; R.puff(p.x + p.f * 12, FLOOR + 5, 4, 0.6); } } pose.brake = (pose.brake || 0) * Math.exp(-frameDt * 7); if (pose.brake < 0.1) pose.skid = 0; pose.v0 = (pose.v0 || 0) + (v - (pose.v0 || 0)) * (1 - Math.exp(-frameDt * 10)); brake = air ? 0 : pose.brake; }
     if (pose) {
-      const hop = joyful && !air ? Math.abs(Math.sin(t * (style === 3 ? 6 : 9) + p.x)) * (style === 0 ? 12 : style === 3 ? 6 : 2.5) : moving ? Math.abs(Math.cos(ph)) * 2.6 * pace : Math.sin(t * 2.4 + info.char) * 0.4;
+      const hop = joyful && !air ? Math.abs(Math.sin(t * (style === 3 ? 6 : 9) + p.x)) * (style === 0 ? 12 : style === 3 ? 6 : 2.5) : moving ? Math.abs(Math.cos(ph)) * 2.6 * pace : Math.sin(t * 2.4 + info.char) * 0.4 + (window.Detail && Detail.tired ? Math.sin(t * 6.4 + info.char) * 1.5 * Detail.tired : 0);
       const rise = air && p.vy < -260 ? 0.05 : 0, q = pose.squash;
       ctx.translate(0, -hop); ctx.scale(1 + q * 0.13 - rise * 0.7, 1 - q * 0.16 + rise);
     }
@@ -1554,7 +1555,7 @@
     }
     if (!hero && !cover && (bandana || hairId !== 'shaved')) band(bandana ? -91 : -88.4, bandana ? -86 : -85.4);
     if (!hero && bandana && !cover) { const w = Math.sin(t * 6); ctx.beginPath(); ctx.moveTo(-10, -89); ctx.lineTo(-18, -92 + w); ctx.lineTo(-16, -87.5 + w); ctx.lineTo(-19.5, -83 + w); ctx.closePath(); ctx.fill(); }
-    const eyeY = opt.expression === 'shocked' ? -83.4 : -82.7;
+    const eyeY = opt.expression === 'shocked' ? -83.4 : -82.7, gz = opt.gaze ? [opt.gaze[0] * 0.75, opt.gaze[1] * 0.45] : null;
     if (hero || opt.rear) { /* de espaldas no hay cara; el personaje de temporada trae la suya */ }
     else {
       if (opt.expression === 'shocked') {
@@ -1562,9 +1563,13 @@
         ctx.fillStyle = '#2b1a12'; ctx.beginPath(); ctx.arc(4, eyeY, 1.4, 0, TAU); ctx.arc(10.2, eyeY, 1.3, 0, TAU); ctx.fill();
       } else {
         ctx.fillStyle = '#f4f1ee'; ctx.beginPath(); ctx.ellipse(3.4, eyeY, 2.4, 1.7, 0, 0, TAU); ctx.fill(); ctx.beginPath(); ctx.ellipse(9.5, eyeY, 2, 1.6, 0, 0, TAU); ctx.fill();
+        if (opt.blink) { ctx.fillStyle = shade(ch.skin, 0.93); ctx.beginPath(); ctx.ellipse(3.4, eyeY, 2.6, 1.9, 0, 0, TAU); ctx.ellipse(9.5, eyeY, 2.2, 1.8, 0, 0, TAU); ctx.fill(); ctx.strokeStyle = shade(ch.skin, 0.55); ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(1.2, eyeY + 0.4); ctx.quadraticCurveTo(3.4, eyeY + 1.4, 5.6, eyeY + 0.4); ctx.moveTo(7.7, eyeY + 0.4); ctx.quadraticCurveTo(9.5, eyeY + 1.3, 11.3, eyeY + 0.4); ctx.stroke(); }
+        else {
+        if (gz) { ctx.save(); ctx.translate(gz[0], gz[1]); }
         ctx.fillStyle = '#4a2f1d'; ctx.beginPath(); ctx.arc(4.2, eyeY, 1.25, 0, TAU); ctx.arc(10.1, eyeY, 1.15, 0, TAU); ctx.fill();
         ctx.fillStyle = '#0b0b0b'; ctx.beginPath(); ctx.arc(4.3, eyeY, 0.65, 0, TAU); ctx.arc(10.2, eyeY, 0.6, 0, TAU); ctx.fill();
         ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.fillRect(4.7, eyeY - 0.9, 0.6, 0.6); ctx.fillRect(10.5, eyeY - 0.9, 0.5, 0.6);
+        if (gz) ctx.restore(); }
         ctx.strokeStyle = shade(ch.skin, 0.55); ctx.lineWidth = 0.8; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(1, eyeY - 1.8); ctx.quadraticCurveTo(3.4, eyeY - 3, 5.8, eyeY - 1.8); ctx.moveTo(7.6, eyeY - 1.7); ctx.quadraticCurveTo(9.6, eyeY - 2.8, 11.5, eyeY - 1.8); ctx.stroke();
       }
       // Nariz: el mismo trazo fino de siempre, apoyado en el perfil de la cara.
@@ -1595,11 +1600,14 @@
     }
     if (opt.expression === 'shocked') {
       ctx.fillStyle = '#501527'; ctx.beginPath(); ctx.ellipse(7, -76, 3.8, 5.3, 0, 0, TAU); ctx.fill();
+    } else if (opt.yawn > 0.2) {
+      ctx.fillStyle = '#501527'; ctx.beginPath(); ctx.ellipse(7, -75.4, 2.6, 3.4 * opt.yawn, 0, 0, TAU); ctx.fill();
     } else if (opt.expression === 'smug') {
       ctx.strokeStyle = '#552b23'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(5, -77); ctx.quadraticCurveTo(10, -73, 15, -78); ctx.stroke();
     }
     if (hero) { (opt.rear ? hero.nape : hero.head)(ctx, chBase.form, t); }
     if (boss) boss.head(ctx, info.boss, t, p); else if (customization.hat && window.Cosmetics) window.Cosmetics.hat(ctx, customization.hat, t);
+    if (pose && window.Detail && Detail.tired && !boss && !hero && !opt.rear) Detail.sweat(ctx, t, info.char || 0);
 
     ctx.restore();
     // La pelota solo la toca la mano: guardamos dónde está la mano (en coordenadas de mundo) para dibujarla ahí.
@@ -1906,7 +1914,7 @@
     ctx.restore();
   }
   // Viñeta roja que late en los últimos 10 segundos (dorada en la canasta de oro).
-  R.setHype = (s) => { R.fx.hypeMin = s.ph === 'over' || (Number.isFinite(s.tm) && s.tm <= 10) ? 1 : 0; };
+  R.setHype = (s) => { if (window.Detail) Detail.tire(s, s.p ? s.p.length : 2); R.fx.hypeMin = s.ph === 'over' || (Number.isFinite(s.tm) && s.tm <= 10) ? 1 : 0; };
   R.drawTension = function (ctx, s) {
     const tense = !s.tr && !s.ot && s.t <= 10 && s.t > 0; if ((!tense && !s.ot) || s.ph === 'over' || s.ph === 'countdown') return;
     const pulse = tense ? 0.3 + 0.45 * Math.pow(s.t % 1, 2) * (s.t <= 5 ? 1.25 : 1) : 0.3;
@@ -2270,7 +2278,7 @@
   R.cam = cam;
   function cineTarget(s, v) {
     if (v && v.focus) return v.focus; // los vídeos del anuncio llevan su propia cámara
-    const P = s.p, home = { cx: view.fx, cy: H / 2, z: 1 };
+    const P = s.p, near = window.Detail && Detail.live && !(v && (v.replay || v.demo)), home = near ? { cx: s.b.x * 0.55 + (s.b.x > W / 2 ? W - 90 : 90) * 0.45, cy: 300, z: view.portrait ? 1.08 : 1.22 } : { cx: view.fx, cy: H / 2, z: 1 }; // el último tiro se ve de cerca
     if (v && v.replay) { const who = P[v.replay.p] || P[0]; return { cx: s.b.x * 0.5 + who.x * 0.5 + view.right * 0.4, cy: Math.min(s.b.y, who.y - 70) * 0.6 + 300 * 0.4, z: view.portrait ? 1.15 : 1.55 }; }
     if (v && v.demo) return { cx: s.b.x * 0.5 + W * 0.25 - view.pad * 0.62, cy: 300, z: 1.18 };
     if (s.cn) {
@@ -2676,7 +2684,7 @@
     if (view.demo !== !!v.demo) { view.demo = !!v.demo; layoutView(); }
     view.right = v.replay && v.replay.side ? 420 : 0; // en las repeticiones, la jugada va a la izquierda del panel
     view.pad = v.demo && !view.portrait ? 380 : 0; // en la portada la jugada va a la derecha, fuera de los botones
-    R.updateFx(dt); if (s.ph === 'play') R.endCelebrations(); followPlay(s, v, dt);
+    if (window.Detail) Detail.tire(s, s.p.length); R.updateFx(dt); if (s.ph === 'play') R.endCelebrations(); followPlay(s, v, dt);
     v.head = mode.head || 1;
     if (s.ph === 'countdown' && s.intro && v.info && v.info.length && !v.demo) { R.drawIntro(ctx, v); return; }
     if (WA && s.wd.boss && s.ph === 'countdown' && s.tp && !v.replay && WA.intro(ctx, s, v.info, v.t)) return;
@@ -2749,7 +2757,7 @@
     if (!s.sp || (s.sp.k !== 'oop' && s.sp.k !== 'custom')) drawSpecialEnvironment(ctx, s.sp);
     R.drawHoopBack(ctx, 0, f.boardBreak && f.boardBreak.side === 0 && f.boardBreak.t < 1.05);
     R.drawHoopBack(ctx, 1, f.boardBreak && f.boardBreak.side === 1 && f.boardBreak.t < 1.05);
-    if (WA) WA.under(ctx, s, v.t);
+    if (WA) WA.under(ctx, s, v.t); if (window.Detail) Detail.bench(ctx, s, v, FLOOR);
     const order = s.p.map((p, i) => i).sort((a, b) => s.p[b].y - s.p[a].y);
     const sideOf = (i) => (s.p.length === 4 ? i >> 1 : i), carrier = s.p.findIndex((p) => p.b);
     for (const i of order) {
@@ -2784,7 +2792,7 @@
     ctx.restore(); if (Li) Li.finish(ctx);
     if (v.demo || v.clean) return; // `clean`: solo la jugada, para los vídeos del anuncio
     if (v.replay) { R.replayTag(ctx, v.t); return; }
-    R.drawTension(ctx, s);
+    R.drawTension(ctx, s); if (window.Detail) Detail.shade(ctx);
     R.cineBars(ctx);
     if (WA && s.wd.boss) WA.hud(ctx, s, v.info, v.t); else R.drawHUD(ctx, s, v.info, { t: v.t });
     uiIn(ctx);
@@ -2844,7 +2852,8 @@
   R.drawFigure = function (ctx, x, y, h, angle, info, t, o) {
     o = o || {}; const k = h / 112, g = o.flip ? -1 : 1; let c = Math.cos(angle); const rear = c < 0; if (Math.abs(c) < 0.3) c = rear ? -0.3 : 0.3;
     ctx.save(); ctx.translate(x, y); ctx.scale(k * c * g, k); ctx.fillStyle = 'rgba(4,10,40,.36)'; ctx.beginPath(); ctx.ellipse(0, -1, 27, 5, 0, 0, TAU); ctx.fill(); ctx.translate(0, -FLOOR);
-    R.drawPlayer(ctx, { x: 0, y: FLOOR, vx: 0, vy: 0, f: 1, b: 0, sh: 0, st: 0, du: 0, fk: 0, dh: 0, sl: 0, sn: 0, sa: 0, m: 0 }, info, t, { noTag: true, noShadow: true, apose: !o.joy, rear, mirror: c * g < 0, art: o.art, football: !!o.football, mood: o.joy ? 'joy' : '' });
+    R.drawPlayer(ctx, { x: 0, y: FLOOR, vx: 0, vy: 0, f: 1, b: 0, sh: 0, st: 0, du: 0, fk: 0, dh: 0, sl: 0, sn: 0, sa: 0, m: 0 }, info, t, { noTag: true, noShadow: true, apose: !o.joy, rear, mirror: c * g < 0, art: o.art, football: !!o.football, mood: o.joy ? 'joy' : '', hands: o.hands, gaze: o.gaze && [o.gaze[0] * (c * g < 0 ? -1 : 1), o.gaze[1]], blink: o.blink, yawn: o.yawn });
+    if (o.ball && !rear) R.drawBall(ctx, { x: o.ball[0], y: FLOOR + o.ball[1] }, 0, o.skin);
     ctx.restore();
   };
   // El balón vuelve a estar en juego: se acaba cualquier festejo.

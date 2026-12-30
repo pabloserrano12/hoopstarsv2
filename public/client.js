@@ -437,7 +437,7 @@
   function showScreen(name) {
     // Barrido con los colores del juego al entrar y salir de la pista. No bloquea nada: solo se ve.
     if (app.screen && app.screen !== name && ([name, app.screen].some((s) => s === 'game' || s === 'race')) && !calm) {
-      const w = $('#wipe'); w.classList.remove('go'); void w.offsetWidth; w.classList.add('go');
+      const w = $('#wipe'); w.classList.remove('go'); if (window.Detail) Detail.curtain(w, name === 'race' || app.screen === 'race' ? 'race' : activeSport()); void w.offsetWidth; w.classList.add('go');
     }
     app.screen = name; if (window.Lobby) Lobby.asks();
     const away = (name === 'game' || name === 'race') && app.mode === 'local'; if (away !== !!app.away) { app.away = away; send({ t: 'away', on: away }); } // el grupo sabe que estás ocupado
@@ -1067,7 +1067,7 @@
       '<p id="rmInfo" class="end-note"></p><div class="end-actions">' + o.actions + (o.stats && o.stats.length ? '<button class="btn ghost" data-act="share-card">📸 Compartir</button>' : '') + '</div></div>');
     app.replay = Replay.player(Replay.finish(app.rec));
     if (app.replay) { R.resetFx(); $('#overlay').classList.add('replaying'); }
-    Ending.play(o);
+    Ending.play(o); Detail.card($('.end-card'));
   }
   async function shareCard(el) {
     const o = app.endInfo; if (!o) return;
@@ -1136,7 +1136,7 @@
   // Latidos en los últimos 10 segundos: el doble de rápido en los 5 finales.
   function heartbeat(s, dt) {
     const left = s.tm !== undefined ? s.tm : s.t, on = Number.isFinite(left) && !s.tr && !s.ot && !s.overtime && left > 0 && left <= 10 && (s.ph === 'play' || s.ph === 'live') && !app.paused;
-    if (!on) { app.beatT = 0; return; }
+    if (!on || Detail.live) { app.beatT = 0; return; }
     app.beatT -= dt;
     if (app.beatT <= 0) { app.beatT = left <= 5 ? 0.5 : 1; R.sfx('heart'); }
   }
@@ -1694,7 +1694,7 @@
     if (app.screen === 'game') {
       const s = lastView && lastView.s, L = app.mode === 'local' && app.local, playing = !!s && app.mode;
       const clock = s && s.tm !== undefined ? s.tm : s && s.t, left = Number.isFinite(clock) ? clock : 99, hot = playing && !s.tr && s.ph !== 'over' && (s.ot || s.overtime || (left > 0 && left <= 15));
-      want = { song: (L && L.opts.song) || 'match', heat: hot ? 1 : 0, duck: R.speaking() || app.ended, level: app.paused ? 0.35 : 1 };
+      want = { song: (L && L.opts.song) || 'match', heat: hot ? 1 : 0, duck: R.speaking() || app.ended, level: app.paused ? 0.35 : Detail.live ? 0 : 1 };
     } else if (Game.pages[app.menuPage] && Game.pages[app.menuPage].song) want.song = Game.pages[app.menuPage].song;
     Music.update(want);
   }
@@ -1976,7 +1976,7 @@
         if (app.local && app.mode === 'local' && app.local.opts.drawWorld && !v.s.sp) { R.worldIn(ctx); app.local.opts.drawWorld(ctx, t); }
         if (v.sport === 'basketball') { touchLabels(v); footSounds(v, dt); } else { lastView = v; if (v.sport === 'volley') volleyLabels(v); else if (v.sport === 'turbo') turboLabel(v); referee(v.s); }
         const s = v.s, W = R.view.VW, H = R.view.VH; if (v.two) Duo.tick(s);
-        heartbeat(s, dt); controlsHint(s, dt); R.viewIn(ctx);
+        Detail.final(s, v.sport, dt, app.paused || app.ended); heartbeat(s, dt); controlsHint(s, dt); R.viewIn(ctx);
         if (s.intro && !app.introSeen) { app.introSeen = true; R.sfx('door'); }
         if (!s.intro && app.introSeen === true) { app.introSeen = 1; if (app.local && app.local.opts.says) R.emote(1, app.local.opts.says[0]); }
         if (s.ph === 'countdown' && s.tp && !s.intro) {
