@@ -1225,6 +1225,8 @@
       const rise = air && p.vy < -260 ? 0.05 : 0, q = pose.squash;
       ctx.translate(0, -hop); ctx.scale(1 + q * 0.13 - rise * 0.7, 1 - q * 0.16 + rise);
     }
+    // Postura de defensa: baja el culo, abre las piernas y echa el pecho adelante mientras se mantiene la tecla de abajo.
+    const low = p.gd && !air && !p.ss && !p.kd && !p.sn && !joyful && !crushed ? 1 : 0; let squat = low; if (pose) { pose.low = (pose.low || 0) + (low - (pose.low || 0)) * (1 - Math.exp(-frameDt * 18)); if (pose.low < 0.01) pose.low = 0; squat = air || p.ss ? 0 : pose.low; }
     let lean = 0;
     if (pose && !p.ss) lean = moving ? 0.11 * pace * (Math.sign(p.vx) === p.f ? 1 : -0.7) : crushed ? [0.16, 0.44, 0.1, 0.24][style] : joyful ? [0, -0.1, 0, Math.sin(t * 6 + p.x) * 0.12][style] : 0;
     if (brake > 0.05 && !crushed) lean -= 0.24 * brake;
@@ -1237,6 +1239,7 @@
       lean = forward;
     }
     if (pose) { pose.lean = pose.lean == null ? lean : pose.lean + (lean - pose.lean) * (1 - Math.exp(-frameDt * 14)); lean = pose.lean; }
+    if (squat) { lean *= 1 - squat; ctx.translate(-7 * squat, 15 * squat); }
     ctx.rotate(lean);
 
     const boss = info.boss && window.BossArt, Gear = window.Gear, hero = !boss && (opt.art || (chBase.form && window.HeroArt)); if (boss) boss.back(ctx, info.boss, t, p);
@@ -1265,8 +1268,9 @@
     else if (opt.legs) { a1 = opt.legs[0]; a2 = opt.legs[1]; }
     else if (moving) { a1 = Math.sin(ph) * runAmp; a2 = -a1; } else if (brake > 0.2) { a1 = 0.7 * brake; a2 = -0.34 * brake; } else if (joyful && style === 3) { a1 = Math.sin(t * 6 + p.x) * 0.5; a2 = -a1; } else if (joyful && style) { a1 = 0.34; a2 = -0.34; } else if (crushed && style === 1) { a1 = 0.3; a2 = -0.24; } else if (crushed && style === 3) { a1 = 0.1 + Math.max(0, Math.sin(t * 3.4)) * 0.6; a2 = -0.1; } else if (opt.guard) { a1 = 0.5; a2 = -0.42; } else { a1 = 0.08; a2 = -0.08; }
     if (pose && !opt.cine && !p.ss && !moving) { const q = 1 - Math.exp(-frameDt * 18); pose.a1 = pose.a1 == null ? a1 : pose.a1 + (a1 - pose.a1) * q; pose.a2 = pose.a2 == null ? a2 : pose.a2 + (a2 - pose.a2) * q; a1 = pose.a1; a2 = pose.a2; } else if (pose) { pose.a1 = a1; pose.a2 = a2; }
+    if (squat) { const step = moving ? Math.sin(ph) * 0.28 : 0; a1 += (0.78 + step - a1) * squat; a2 += (-0.62 + step - a2) * squat; }
     // Al correr, la pierna que avanza se dobla y levanta el pie.
-    const liftOf = (near) => (moving && !p.ss && !opt.cine ? Math.max(0, Math.cos(near ? ph : ph + Math.PI)) * pace * 15 : 0);
+    const liftOf = (near) => (moving && !p.ss && !opt.cine ? Math.max(0, Math.cos(near ? ph : ph + Math.PI)) * pace * 15 * (1 - squat * 0.7) : 0);
     const leg = (a, hx, shade) => {
       const soccerKick = p.ss && p.ss.k === 'soccer' && !shade;
       const rawKick = soccerKick ? (p.ss.ph === 'launch' ? 1 : Math.min(1, p.ss.t / 0.72)) : 0;
@@ -1289,10 +1293,10 @@
         ctx.translate(hx, -38);
         ctx.rotate(th); turn = th;
       }
-      const fx = soccerKick ? 0 : hx + Math.sin(a) * 26;
-      const lift = soccerKick ? 0 : liftOf(!shade), fy = soccerKick ? (opt.football ? 40 : kickLen) : -4 - (1 - Math.cos(a)) * 12 - lift;
+      const fx = soccerKick ? 0 : hx + Math.sin(a) * 26 + 7 * squat;
+      const lift = soccerKick ? 0 : liftOf(!shade), fy = soccerKick ? (opt.football ? 40 : kickLen) : -4 - (1 - Math.cos(a)) * 12 * (1 - squat) - lift - 15 * squat;
       const ax = soccerKick ? 0 : hx, ay = soccerKick ? 0 : -38;
-      const kx = (ax + fx) / 2 + (soccerKick ? 0 : 2.5 + Math.max(0, Math.sin(a)) * 6 + lift * 0.45 + (opt.guard && !moving ? 5 : 0)), ky = (ay + fy) / 2 - lift * 0.2;
+      const kx = (ax + fx) / 2 + (soccerKick ? 0 : 2.5 + Math.max(0, Math.sin(a)) * 6 + lift * 0.45 + (opt.guard && !moving && !squat ? 5 : 0) + 9 * squat), ky = (ay + fy) / 2 - lift * 0.2;
       limb(ctx, ax, ay, kx, ky, 11.8, ch.skin); limb(ctx, kx, ky, fx, fy, 9.9, ch.skin);
       const shoe = ({ sky: '#36c9ff', fire: '#ff6a38', void: '#b67cff', mint: '#35e0a8', gold: '#ffc83d', neon: '#c6ff3d' })[customization.shoes] || (Gear && Gear.shoe(customization.shoes, t)) || accent;
       // Calcetín: se recorta con la forma de la pantorrilla y gira con ella.
@@ -1319,7 +1323,8 @@
       if (soccerKick) ctx.restore();
       return { hx, turn: soccerKick ? turn : Math.atan2(ky - ay, kx - ax) - Math.PI / 2, len: Math.hypot(kx - ax, ky - ay) };
     };
-    const farLeg = leg(a2, -3, true), nearLeg = leg(a1, 3, false);
+    const farLeg = leg(a2, -3, true), nearLeg = leg(a1, 3, false), chest = 0.24 * squat;
+    if (squat) { ctx.translate(0, -38); ctx.rotate(chest); ctx.translate(0, 38); } // el tronco se inclina desde la cadera; los pies no se mueven
 
     // brazo lejano
     const sx = 0, sy = -66;
@@ -1363,7 +1368,8 @@
       if (anim.shoot === 'onehand') { nh = [20, -116 + wob]; fh = [2, -96]; }
       else if (anim.shoot === 'fade') { nh = [18, -108 + wob]; fh = [-8, -103]; }
       else if (p.b) { nh = [12, -108 + wob]; fh = [4, -106]; } else { nh = [20, -110]; fh = [14, -104]; }
-    } else if (p.sa) { nh = [6, -112]; fh = [-4, -108]; }
+    } else if (low) { const w = Math.sin(t * 7) * 3; nh = [25, -88 + w]; fh = [-24, -64 - w]; }
+    else if (p.sa) { nh = [6, -112]; fh = [-4, -108]; }
     else if (p.fk) { nh = [18, -80]; fh = [10, -84]; }
     else if (p.sl) { nh = [46, -64]; fh = [-14, -52]; }
     else if (bounce) { nh = [bounce.x - 3, Math.min(bounce.y - 7, -bounce.top * 0.72)]; fh = moving ? [-14 - Math.sin(ph) * 8, -50] : [-13, -48]; }
@@ -1431,7 +1437,7 @@
     };
     const pernera = (q, far) => {
       const end = -38 + Math.max(9, q.len * 0.74), a = q.hx - 7.2, b = q.hx + 7.2;
-      ctx.save(); ctx.translate(q.hx, -38); ctx.rotate(q.turn); ctx.translate(-q.hx, 38);
+      ctx.save(); ctx.translate(q.hx, -38); ctx.rotate(q.turn - chest); ctx.translate(-q.hx, 38);
       ctx.beginPath(); ctx.moveTo(a + 0.6, -43); ctx.lineTo(b - 0.6, -43); ctx.lineTo(b + 0.9, end); ctx.quadraticCurveTo(q.hx, end + 1.6, a - 0.9, end); ctx.closePath(); ctx.clip();
       paintShorts(a - 0.9, b + 0.9, -43, end, true);
       ctx.fillStyle = far ? 'rgba(0,0,30,.2)' : 'rgba(0,0,30,.1)'; if (far) ctx.fillRect(a - 3, -50, 24, 50); else ctx.fillRect(q.hx + 3.4, -50, 12, 50);

@@ -488,7 +488,7 @@
   'Controles': 'Controls',
   'Moverte': 'Move',
   'Mantén para cargar el tiro y suelta para fijar la precisión. Sin balón: saltar para bloquear.': 'Hold to charge the shot and release to set the accuracy. Without the ball: jump to block.',
-  'Amagar (con balón). Sin balón: brazos arriba para defender y bloquear.': 'Fake (with the ball). Without the ball: arms up to defend and block.',
+  'Amagar (con balón). Sin balón: agacharte para defender y bloquear.': 'Fake (with the ball). Without the ball: arms up to defend and block.',
   'Robar el balón': 'Steal the ball',
   'Supertirada (con la barra SUPER llena)': 'Super shot (with a full SUPER bar)',
   'Correr (dash)': 'Run (dash)',
