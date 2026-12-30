@@ -235,27 +235,25 @@
   const takes = (s) => (Array.isArray(s.live) ? s.live.map((q) => (Array.isArray(q) ? { id: q[0], s: q[1], w: q[2] } : { id: q, s: AdLive.TAKES[q].s, tape: true })) : []);
   for (const s of SLIDES) if (Array.isArray(s.live)) s.s = takes(s).reduce((a, q) => a + q.s, 0);
   const TAPES = SLIDES.flatMap((s) => takes(s).filter((q) => q.tape || AdLive.TAKES[q.id]).map((q) => q.id)); let tick = 0, beat = 0;
-  let at = -1, born = 0, before = null, timer = 0, skipT = 0, locked = false; // `locked`: la primera vez no se cierra, pero cada apartado se puede saltar cuando lleva un 30 %
-  const SKIP_AT = 0.3, canSkip = () => { const b = el() && el().querySelector('.pa-jump'); return !!b && !b.classList.contains('hidden'); };
+  let at = -1, born = 0, before = null, timer = 0; // se puede cerrar siempre, también la primera vez
   const now = () => performance.now() / 1000, last = () => at === SLIDES.length - 1;
   const seen = () => { try { return !!localStorage.getItem(SEEN); } catch (e) { return true; } }; // sin memoria saldría siempre: mejor no enseñarlo
   const el = () => $('#plusAd');
 
   const remember = () => { try { localStorage.setItem(SEEN, '1'); } catch (e) { /* sin memoria en el navegador */ } };
   function paint() {
-    const s = SLIDES[at]; born = now(); clearTimeout(timer); clearTimeout(skipT); if (last()) { locked = false; remember(); }
+    const s = SLIDES[at]; born = now(); clearTimeout(timer);
     const head = I18n.t(s.title).split(' ').map((w, i) => '<span style="--i:' + i + '">' + w + '</span>').join(' '); // cada palabra cae por su cuenta: por eso se traduce antes de partirlo
     const figs = s.icons ? s.icons.map((b, i) => '<figure class="pa-ico" style="--i:' + i + ';--c:' + b[2] + '">' + Icons.svg(b[0]) + '<figcaption>' + b[1] + '</figcaption></figure>') : null;
-    el().innerHTML = '<div class="pa-card pa-' + (s.scene || (s.live ? 'live' : 'bits')) + (s.hype ? ' pa-hype' : '') + '"><i class="pa-wipe" aria-hidden="true"></i>' + (locked ? '<button type="button" class="pa-skip pa-jump hidden" data-act="pa-next">Saltar ›</button>' : '<button type="button" class="pa-skip" data-act="pa-close">Cerrar ✕</button>') + (s.inc ? '<span class="pa-inc">Ahora el juego incluye</span>' : '') +
+    el().innerHTML = '<div class="pa-card pa-' + (s.scene || (s.live ? 'live' : 'bits')) + (s.hype ? ' pa-hype' : '') + '"><i class="pa-wipe" aria-hidden="true"></i>' + '<button type="button" class="pa-skip" data-act="pa-close">Cerrar ✕</button>' + (s.inc ? '<span class="pa-inc">Ahora el juego incluye</span>' : '') +
       (figs ? '<div class="pa-grid">' + figs.join('') + '</div>' : '<div class="pa-stage"><canvas data-scene="' + (s.scene || 'live') + '" aria-hidden="true"></canvas>' + (s.names ? '<ul class="pa-names">' + CAST.map((c) => '<li style="--c:' + c.color + '">' + c.name + '</li>').join('') + '</ul>' : '') + '</div>') +
       '<div class="pa-body"><div aria-live="polite"><h2 id="paTitle" translate="no">' + head + '</h2>' + (s.text ? '<p>' + s.text + '</p>' : '') + '</div>' +
       (s.end ? '<div class="pa-ways"><button type="button" class="pa-go" data-act="pa-way" data-pick="gems">Con gemas</button><button type="button" class="pa-go" data-act="pa-way" data-pick="play">Jugando mucho</button><button type="button" class="pa-other" data-act="pa-way">Tengo otra idea</button></div><small>Todavía no está disponible y las recompensas pueden cambiar.</small>' : '') +
       '<div class="pa-dots" aria-label="' + (at + 1) + ' / ' + SLIDES.length + '">' + SLIDES.map((q, i) => '<i class="' + (i < at ? 'done' : i === at ? 'on' : '') + '"' + (i === at ? ' style="--s:' + (q.s || 0) + 's"' : '') + '></i>').join('') + '</div>' +
-      (locked ? '' : '<nav class="pa-nav">' + (at ? '<button type="button" class="pa-prev" data-act="pa-prev" aria-label="Atrás">‹</button>' : '<span></span>') + (last() ? '<button type="button" class="pa-next" data-act="pa-close">¡A jugar!</button>' : '<button type="button" class="pa-next" data-act="pa-next">Siguiente ›</button>') + '</nav>') + '</div></div>';
+      '<nav class="pa-nav">' + (at ? '<button type="button" class="pa-prev" data-act="pa-prev" aria-label="Atrás">‹</button>' : '<span></span>') + (last() ? '<button type="button" class="pa-next" data-act="pa-close">¡A jugar!</button>' : '<button type="button" class="pa-next" data-act="pa-next">Siguiente ›</button>') + '</nav></div></div>';
     api.song = at < 3 ? { song: 'menu', duck: false, level: 0.5 } : { song: 'race', heat: 1, duck: false, level: 0.9 }; R.sfx(s.sfx); (el().querySelector('.pa-go, .pa-next') || el()).focus({ preventScroll: true });
     draw(); if (now() - born > 0.25) born = now(); // si preparar el 3D ha tardado, la escena empieza a contar ahora
-    if (locked && s.s) skipT = setTimeout(() => { const b = at >= 0 && el().querySelector('.pa-jump'); if (b) b.classList.remove('hidden'); }, s.s * SKIP_AT * 1000);
-    if (s.s && (locked || !calm)) timer = setTimeout(() => { if (at >= 0) go(1); }, s.s * 1000);
+    if (s.s && !calm) timer = setTimeout(() => { if (at >= 0) go(1); }, s.s * 1000);
     if (calm && document.fonts) document.fonts.ready.then(() => { if (at >= 0) draw(); });
   }
   function draw() {
@@ -276,16 +274,15 @@
   const loop = () => { if (at < 0) return; draw(); if (!calm) AdLive.prepare(TAPES, SLIDES[at].live ? 2 : 5); if (!calm) requestAnimationFrame(loop); };
   const api = {};
   const go = (d) => { at = Math.max(0, Math.min(SLIDES.length - 1, at + d)); paint(); };
-  function open(first) { // `first`: sale solo por primera vez; desde el botón se puede cerrar y pasar
-    if (at >= 0) return; Game.hidePanel(); Race.load().catch(() => {}); locked = first === true; if (!locked) remember();
+  function open() { // en cuanto se abre cuenta como visto: si te vas a mitad, no vuelve a salir
+    if (at >= 0) return; Game.hidePanel(); Race.load().catch(() => {}); remember();
     before = document.activeElement; const d = document.createElement('div'); d.id = 'plusAd'; d.tabIndex = -1; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-labelledby', 'paTitle'); document.body.appendChild(d);
     app.introOpen = true; at = 0; paint(); requestAnimationFrame(loop); // `introOpen` para el dibujo de la portada mientras tanto
   }
-  function close() { if (at < 0) return; at = -1; api.song = null; clearTimeout(timer); clearTimeout(skipT); app.introOpen = false; AdLive.forget(); el().remove(); if (before && before.isConnected) before.focus({ preventScroll: true }); }
+  function close() { if (at < 0) return; at = -1; api.song = null; clearTimeout(timer); app.introOpen = false; AdLive.forget(); el().remove(); if (before && before.isConnected) before.focus({ preventScroll: true }); }
   Object.assign(Game.acts, { 'plus-ad': () => open(), 'pa-close': close, 'pa-next': () => go(1), 'pa-prev': () => go(-1), 'pa-way': (b) => { close(); Plus.open(b); } });
   document.addEventListener('keydown', (e) => {
     if (at < 0) return;
-    if (locked) { if (canSkip() && !e.repeat && ['ArrowRight', 'Enter', ' ', 'Escape'].includes(e.key)) go(1); e.preventDefault(); e.stopPropagation(); return; }
     if (e.key === 'Escape') close(); else if (e.key === 'ArrowRight' && !last()) go(1); else if (e.key === 'ArrowLeft' && at) go(-1);
     else if (e.key === 'Tab') { const l = [...el().querySelectorAll('button')], i = l.indexOf(document.activeElement); l[(i + (e.shiftKey ? -1 : 1) + l.length) % l.length].focus(); } else return;
     e.preventDefault(); e.stopPropagation();
@@ -295,8 +292,9 @@
   const q = new URLSearchParams(location.search), wanted = !seen() && !app.back && (!q.has('e2e') || q.has('anuncio'));
   function enter() {
     if (document.hidden) { document.addEventListener('visibilitychange', enter, { once: true }); return; } // abierta en otra pestaña: espera a que la miren
+    if (wanted && Intro.fresh()) { remember(); Intro.first(); return; } // quien llega por primera vez no conoce el juego: directo a la intro, sin novedades
     if (!wanted || app.screen !== 'menu' || app.invited || (app.menuPage || 'play') !== 'play') { Intro.first(); return; }
-    open(true); const id = setInterval(() => { if (at >= 0) return; if (app.screen !== 'menu') clearInterval(id); else if ($('#modal').classList.contains('hidden')) { clearInterval(id); Intro.first(); } }, 100);
+    open(); const id = setInterval(() => { if (at >= 0) return; if (app.screen !== 'menu') clearInterval(id); else if ($('#modal').classList.contains('hidden')) { clearInterval(id); Intro.first(); } }, 100);
   }
   document.addEventListener('DOMContentLoaded', enter);
   // Si alguien entra en tu grupo o empieza un partido con el anuncio abierto, se quita solo.

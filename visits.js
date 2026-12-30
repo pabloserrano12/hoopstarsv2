@@ -6,6 +6,8 @@ const Sim = require('./public/sim.js');
 const Sports = require('./public/sports.js');
 
 const KINDS = ['online', 'party', 'career', 'league', 'boss', 'club', 'court', 'tourney', 'cpu', 'duo', 'survival', 'training'], PEOPLE_MAX = 5000;
+// Pantallas en las que puede estar alguien. Solo se guarda la última antes de irse.
+const PLACES = ['anuncio', 'intro', 'partido', 'carrera', 'play', 'adventures', 'bosses', 'career', 'circuits', 'clans', 'clips', 'club', 'courts', 'friends', 'group', 'league', 'modes', 'pass', 'player', 'survival', 'options'];
 const LOG_MAX = 300, KEEP = 400 * 86400, LOG_TTL = 90 * 86400, GRACE = 60000;
 
 // El dueño y las pruebas no cuentan: ni en los totales, ni en las listas, ni como conectados.
@@ -89,14 +91,14 @@ function createVisits({ store, dayOf, allow, grace = GRACE }) {
     }
     v.id = id; v.name = c.name; v.conns++; v.left = 0; c.visit = v; check(v);
   }
-  const row = (v, end) => ({ n: v.name, u: v.user, p: v.place, d: v.device, at: v.at, s: Math.round((end - v.at) / 1000), m: v.matches, f: v.fresh ? 1 : 0 });
+  const row = (v, end) => ({ n: v.name, u: v.user, p: v.place, d: v.device, at: v.at, s: Math.round((end - v.at) / 1000), m: v.matches, f: v.fresh ? 1 : 0, w: v.where || '' });
   async function finish(v) {
     if (open.get(v.id) !== v) return;
     open.delete(v.id); clearTimeout(v.timer);
     await v.saved;
     if (v.test) return;
     const r = row(v, v.left || Date.now());
-    await Promise.all([store.push('vis:log', r, LOG_MAX, LOG_TTL), r.s > 0 ? bump(v, 'seconds', r.s) : 0, bump(v, 'ended'), r.m ? bump(v, 'played') : 0, person(v, r)]);
+    await Promise.all([store.push('vis:log', r, LOG_MAX, LOG_TTL), r.s > 0 ? bump(v, 'seconds', r.s) : 0, bump(v, 'ended'), r.m ? bump(v, 'played') : r.w ? bump(v, 'w:' + r.w) : 0, person(v, r)]);
   }
   // Ficha de cada persona: veces que ha venido, rato total y partidos.
   async function person(v, r) {
@@ -125,6 +127,8 @@ function createVisits({ store, dayOf, allow, grace = GRACE }) {
     }
     Promise.all(jobs).catch(oops);
   }
+  // En qué pantalla está ahora: al irse queda apuntada la última.
+  function at(c, where) { if (c.visit && PLACES.includes(where)) c.visit.where = where; }
   // Alguien pulsó JUGAR y no encontró a nadie.
   function alone(c) {
     const now = Date.now();
@@ -149,7 +153,7 @@ function createVisits({ store, dayOf, allow, grace = GRACE }) {
       online: [...open.values()].filter((v) => v.conns > 0 && !v.test).map((v) => row(v, now)).sort((a, b) => b.at - a.at).slice(0, 50),
     };
   }
-  return { enter, rename, leave, played, alone, plus, add, flush, report };
+  return { enter, rename, leave, played, at, alone, plus, add, flush, report };
 }
 
 module.exports = { createVisits, isTester, placeOf, deviceOf, sourceOf };

@@ -221,12 +221,13 @@ test('C shoots a normal football shot while Z SUPER guarantees a goal', () => {
 });
 
 test('partidos por equipos: de 6 a 32 jugadores colocados sin pisarse, con goles y final', () => {
-  for (const n of [6, 8, 14, 32]) {
+  // Con 32, uno de cada 57 partidos acaba sin goles: se juegan hasta tres antes de decir que nadie marca.
+  for (const n of [6, 8, 14, 32]) for (let goals = 0, tries = 1; !goals; tries++) {
     const game = Football.createGame({ countdown: 0, duration: 40, players: Array.from({ length: n }, (_, i) => ({ name: 'J' + i, team: i < n / 2 ? 0 : 1 })) }), ais = game.players.map(() => Football.newAI(3));
     assert.equal(game.players.length, n); assert.equal(game.players.filter((p) => p.side === 0).length, n / 2);
     for (const p of game.players) for (const q of game.players) if (p !== q) assert.ok(Math.hypot(p.x - q.x, p.y - q.y) > 18, n + ' jugadores: ' + p.i + ' y ' + q.i);
     for (const p of game.players) assert.ok(p.x > 34 && p.x < 926 && p.y > 76 && p.y < 484 && (p.side ? p.x > 480 : p.x < 480));
-    let goals = 0, steps = 0; while (game.phase !== 'over' && steps++ < 60 * 240) { ais.forEach((ai, i) => Football.aiStep(game, i, ai, Football.DT)); Football.step(game, Football.DT); for (const e of Football.snapshot(game).ev) if (e.e === 'score') { goals++; assert.equal(game.players[e.scorer].side, e.side); } }
-    assert.equal(game.phase, 'over', n + ' jugadores'); assert.ok(game.winner === 0 || game.winner === 1); assert.ok(goals > 0, 'con ' + n + ' nadie marca');
+    let steps = 0; while (game.phase !== 'over' && steps++ < 60 * 240) { ais.forEach((ai, i) => Football.aiStep(game, i, ai, Football.DT)); Football.step(game, Football.DT); for (const e of Football.snapshot(game).ev) if (e.e === 'score') { goals++; assert.equal(game.players[e.scorer].side, e.side); } }
+    assert.equal(game.phase, 'over', n + ' jugadores'); assert.ok(game.winner === 0 || game.winner === 1); assert.ok(goals > 0 || tries < 3, 'con ' + n + ' nadie marca');
   }
 });

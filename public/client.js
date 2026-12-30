@@ -712,6 +712,7 @@
     if (p.length === 2) { try { return String.fromCodePoint(...[...p].map((c) => 127397 + c.charCodeAt(0))) + ' ' + new Intl.DisplayNames('es', { type: 'region' }).of(p); } catch (e) { return p; } }
     return 'Zona ' + p.split('/').pop().replace(/_/g, ' ');
   }
+  const PLACE_NAMES = { anuncio: 'Anuncio', intro: 'Intro', partido: 'En un partido', carrera: 'En una carrera', play: 'Portada', adventures: 'Aventuras', bosses: 'Jefes', career: 'Modo Carrera', circuits: 'Circuitos', clans: 'Clanes', clips: 'Clips', club: 'Mi Club', courts: 'Crear pistas', friends: 'Amigos', group: 'Grupo', league: 'Liga', modes: 'Elegir modo', pass: 'Hoop Pass', player: 'Mi jugador', survival: 'Supervivencia', options: 'Ajustes' };
   const sourceName = (r) => (r === 'invitacion' ? 'Enlace de un amigo' : r === 'directo' ? 'Directo (sin saber de dónde)' : r);
   const spent = (s) => (s < 60 ? s + ' s' : s < 3600 ? Math.round(s / 60) + ' min' : Math.floor(s / 3600) + ' h ' + Math.floor(s % 3600 / 60) + ' min');
   const pct = (a, b) => (b ? Math.round(a / b * 100) : 0);
@@ -757,6 +758,7 @@
       const hours = Array.from({ length: 24 }, (_, i) => T['h:' + i] || 0), max = Math.max(1, ...hours);
       html = '<div class="sv-nums">' + num(w.ended ? pct(w.played || 0, w.ended) + '%' : '—', 'de las visitas juega') + num(w.visits ? ((w.matches || 0) / w.visits).toFixed(1).replace('.', ',') : '—', 'partidos por visita') + num(w.alone || 0, 'veces sin encontrar rival') + '</div>' +
         '<div class="sv-two"><div><h3>Tipo de partido</h3>' + statList(statGroup(w, 'k:'), (k) => KIND_NAMES[k] || k) + '</div><div><h3>Deporte</h3>' + statList(statGroup(w, 'g:'), (k) => Sports.LIST[Sports.of(k)].name) + '<h3>Modos locos</h3>' + statList(statGroup(w, 'x:'), (k) => (Sim.MODES[k] ? Sim.MODES[k].name : k)) + '</div></div>' +
+        '<h3>Dónde se va quien no juega</h3>' + statList(statGroup(w, 'w:'), (k) => PLACE_NAMES[k] || k) +
         '<p class="sv-note">Datos de los últimos 7 días.</p><h3>A qué hora entran (hora de España, desde siempre)</h3><div class="sv-bars hours">' + hours.map((n, i) => '<div><span>' + (n || '') + '</span><i class="' + (n && n === max ? 'best' : '') + '" style="height:' + n / max * 70 + '%"></i><small>' + i + 'h</small></div>').join('') + '</div>';
     } else if (tab === 'gente') {
       const p = d.players;
@@ -765,8 +767,8 @@
         '<div class="sv-two"><div><h3>De dónde son</h3>' + statList(statGroup(T, 'p:'), placeName) + '</div><div><h3>Cómo llegan</h3>' + statList(statGroup(T, 'r:'), sourceName) + '<h3>Con qué juegan</h3>' + statList(statGroup(T, 'd:'), (k) => DEVICES[k] || k) + '</div></div>';
     } else if (tab === 'ideas') html = Plus.report(d, { num, who, when, list: statList });
     else {
-      const row = (v, on) => '<tr><td' + (on ? ' class="on">● Ahora' : '>' + when(v.at)) + '</td><td>' + who(v) + (v.f ? ' <mark>nuevo</mark>' : '') + '</td><td>' + esc(placeName(v.p)) + '</td><td>' + (DEVICES[v.d] || '') + '</td><td>' + spent(v.s) + '</td><td>' + v.m + '</td></tr>';
-      html = '<div class="sv-scroll"><table class="tbl sv-log"><tr><th>Cuándo</th><th>Quién</th><th>Desde</th><th>Aparato</th><th>Rato</th><th>Partidos</th></tr>' + d.online.map((v) => row(v, true)).concat(d.log.map((v) => row(v, false))).join('') + '</table></div>';
+      const row = (v, on) => '<tr><td' + (on ? ' class="on">● Ahora' : '>' + when(v.at)) + '</td><td>' + who(v) + (v.f ? ' <mark>nuevo</mark>' : '') + '</td><td>' + esc(placeName(v.p)) + '</td><td>' + (DEVICES[v.d] || '') + '</td><td>' + spent(v.s) + '</td><td>' + v.m + '</td><td>' + (PLACE_NAMES[v.w] || '—') + '</td></tr>';
+      html = '<div class="sv-scroll"><table class="tbl sv-log"><tr><th>Cuándo</th><th>Quién</th><th>Desde</th><th>Aparato</th><th>Rato</th><th>Partidos</th><th>Última pantalla</th></tr>' + d.online.map((v) => row(v, true)).concat(d.log.map((v) => row(v, false))).join('') + '</table></div>';
     }
     showPanel('<div class="panel stats-panel real-emoji"><h2>Visitas a tu juego</h2><div class="sv-tabs">' + Object.entries(STAT_TABS).map(([k, n]) => '<button type="button" class="' + (k === tab ? 'on' : '') + '" data-act="stats-tab" data-tab="' + k + '">' + n + (k === 'ideas' && d.ideas && d.ideas.total ? ' (' + d.ideas.total + ')' : '') + '</button>').join('') + '</div>' + html +
       '<div class="end-actions"><button class="btn" data-act="stats-refresh">Actualizar</button><button class="btn primary" data-act="close-modal">Cerrar</button></div></div>');
@@ -839,8 +841,12 @@
   function hello() {
         send({ t: 'hello', zone: Intl.DateTimeFormat().resolvedOptions().timeZone, from: cameFrom, gid: app.gid, name: app.name, char: app.char, team: app.team, customBuild: app.buildMode === 'custom', build: app.build, animations: app.animations, customization: worn() });
         sendAuth(); if (app.restored && app.accountToken && !app.account) restoreAccount(); // el servidor estaba dormido al abrir
-        setStatus('Conectado');
+        setStatus('Conectado'); told = ''; tellWhere();
   }
+  // En qué pantalla estás, para saber dónde se va la gente que no llega a jugar.
+  const whereNow = () => ($('#plusAd') ? 'anuncio' : $('#intro') ? 'intro' : app.screen === 'game' ? 'partido' : app.screen === 'race' ? 'carrera' : app.menuPage || 'play');
+  let told = ''; function tellWhere() { const w = whereNow(); if (w !== told && app.ws && app.ws.readyState === 1) { told = w; send({ t: 'at', w }); } }
+  setInterval(tellWhere, 1000);
   // ¿Sigue ahí el servidor? En un partido llegan 30 mensajes por segundo: unos segundos de silencio son un corte.
   let pinged = 0, rtt = 0;
   function alive() {

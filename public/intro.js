@@ -106,5 +106,5 @@
   const q = new URLSearchParams(location.search), fresh = () => !app.progress.intro && !app.progress.tuto && !app.shop.stats.matches && !app.account && !app.accountToken;
   // La llama plus-ad.js: al entrar o, si sale el anuncio, justo cuando se cierra.
   const first = () => { if (fresh() && !app.back && !app.invited && (app.menuPage || 'play') === 'play' && (!q.has('e2e') || q.has('intro'))) open(); };
-  window.Intro = { first, open, close, SLIDES };
+  window.Intro = { first, fresh, open, close, SLIDES };
 })();

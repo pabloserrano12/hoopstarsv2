@@ -300,6 +300,7 @@ function handle(c, m) {
     case 'hello': c.said = true; c.gid = /^[a-z0-9]{16,40}$/i.test(m.gid) ? m.gid : ''; profile(c, m); accounts.visits.enter(c, Object.assign({ zone: m.zone, from: m.from }, c.info)); if (c.party) broadcastParty(c.party); break;
     case 'bye': c.close(); break; // cierra la página: el aviso de la red puede tardar
     case 'played': accounts.visits.played(c, m); if (c.user) accounts.clanPlay(c.user).catch((e) => console.error('Clanes:', e.message)); break;
+    case 'at': accounts.visits.at(c, m.w); break;
     case 'alone': accounts.visits.alone(c); break;
     case 'plus': accounts.visits.plus(c); break;
     case 'profile': profile(c, m); accounts.visits.rename(c); if (c.party) broadcastParty(c.party); break;

@@ -96,8 +96,8 @@ async function scenario(remote) {
   assert.strictEqual((await call('account/stats', null, token)).claimed, false);
   assert.deepStrictEqual(panel.online.map((v) => [v.n, v.p, v.d, v.m, v.f]), [['Ana', 'ES', 'movil', 1, 1]]);
   accounts.visits.played({ visit: conn.visit }, { k: 'training' }); accounts.visits.played({ visit: conn.visit }, { k: 'party', g: 'football', x: '__proto__' }); accounts.visits.alone(conn);
-  accounts.visits.leave(conn); await accounts.visits.flush();
-  accounts.visits.enter({ gid: 'a'.repeat(32), name: 'Ana' }, from); await accounts.visits.flush();
+  accounts.visits.at(conn, 'clans'); accounts.visits.leave(conn); await accounts.visits.flush();
+  const quick = { gid: 'a'.repeat(32), name: 'Ana' }; accounts.visits.enter(quick, from); accounts.visits.at(quick, 'anuncio'); accounts.visits.at(quick, '<b>'); await accounts.visits.flush();
   const after = await call('account/stats', null, token), today = after.days[13];
   assert.deepStrictEqual([today.people, today.fresh, today.visits, today.matches], [1, 1, 2, 2]);
   assert.deepStrictEqual([after.week['k:cpu'], after.week['k:training'], after.week['k:party'], after.week['g:football'], after.week.alone, after.total.peak, after.week['r:directo']], [1, 1, 1, 1, 1, 1, 1]);
@@ -105,7 +105,7 @@ async function scenario(remote) {
   assert.deepStrictEqual([after.week.ended, after.week.played, after.players.count, after.players.back], [2, 1, 1, 1]);
   assert.deepStrictEqual([after.players.top[0].n, after.players.top[0].v, after.players.top[0].m], ['Ana', 2, 2]);
   assert.strictEqual(after.total.accounts, 2);
-  assert.deepStrictEqual(after.log.map((v) => v.f), [0, 1]);
+  assert.deepStrictEqual(after.log.map((v) => v.f), [0, 1]); assert.deepStrictEqual(after.log.map((v) => v.w), ['anuncio', 'clans'], 'la última pantalla'); assert.deepStrictEqual([after.week['w:anuncio'], after.week['w:clans']], [1, undefined], 'solo cuenta quien no jugó');
   assert.strictEqual(after.total['p:ES'], 1);
   assert.ok(!JSON.stringify(after).includes('1.2.3.4') && !JSON.stringify(after).includes('a'.repeat(32)), 'ni IP ni código secreto');
 
