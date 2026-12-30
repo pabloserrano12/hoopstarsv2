@@ -5,7 +5,7 @@
   const view = () => (innerHeight > innerWidth ? 'tall' : 'wide');
 
   // ------------------------------------------------ colocar los botones de verdad
-  const idOf = (b, sport) => (b.dataset.rk ? 'race:' + b.dataset.rk : b.id === 'pad' || b.classList.contains('pad') ? sport + ':pad' : (b.classList.contains('football-only') ? 'football:' : b.classList.contains('volley-only') ? 'volley:' : 'basketball:') + b.dataset.k);
+  const idOf = (b, sport) => (b.dataset.rk ? 'race:' + b.dataset.rk : b.id === 'pad' || b.classList.contains('pad') ? sport + ':pad' : (b.classList.contains('football-only') ? 'football:' : b.classList.contains('volley-only') ? 'volley:' : b.classList.contains('turbo-only') ? 'turbo:' : 'basketball:') + b.dataset.k);
   function dress(root, sport) {
     if (!root) return; root.style.opacity = C.solid() < 1 ? C.solid() : ''; const v = view();
     for (const b of root.querySelectorAll('.pad, [data-k], [data-rk]')) { const p = C.spot(v, idOf(b, sport)); b.style.translate = p.x || p.y ? p.x * 100 + 'vw ' + p.y * 100 + 'vh' : ''; b.style.scale = p.s !== 1 ? p.s : ''; }
@@ -35,7 +35,7 @@
   }, true);
 
   // ------------------------------------------------------------ botones del móvil
-  const SPORTS = [['basketball', '🏀'], ['football', '⚽'], ['volley', '🏐'], ['race', '🏎️']]; let edit = null;
+  const SPORTS = [['basketball', '🏀'], ['football', '⚽'], ['volley', '🏐'], ['turbo', '🚙'], ['race', '🏎️']]; let edit = null;
   function openEdit() {
     Game.hidePanel(); const el = document.createElement('div'); el.id = 'ctlEdit'; document.body.appendChild(el);
     edit = { el, sport: app.sport, pick: null }; redraw();
@@ -47,7 +47,7 @@
   }
   const buttons = () => [...edit.el.querySelectorAll('.ce-pad .pad, .ce-pad [data-k], .ce-pad [data-rk]')].filter((b) => b.offsetWidth);
   function redraw() {
-    const race = edit.sport === 'race', src = $(race ? '#rcTouch' : '#touch').cloneNode(true); src.classList.remove('hidden', 'intro-active', 'football', 'volley'); src.classList.add('ce-pad'); if (edit.sport === 'football' || edit.sport === 'volley') src.classList.add(edit.sport);
+    const race = edit.sport === 'race', src = $(race ? '#rcTouch' : '#touch').cloneNode(true); src.classList.remove('hidden', 'intro-active', 'football', 'volley', 'turbo'); src.classList.add('ce-pad'); if (['football', 'volley', 'turbo'].includes(edit.sport)) src.classList.add(edit.sport);
     for (const b of src.querySelectorAll('.on, .low, .ready')) b.classList.remove('on', 'low', 'ready');
     edit.pick = null; edit.el.className = 's-' + edit.sport;
     edit.el.innerHTML = '<div class="ce-bar"><b>Coloca los botones</b><small id="ceTip"></small><div class="seg">' + SPORTS.map(([id, i]) => '<button type="button" class="' + (id === edit.sport ? 'on' : '') + '" data-act="ctl-sport" data-id="' + id + '" aria-label="' + Sports.LIST[id].name + '">' + i + '</button>').join('') + '</div><label><span id="ceWhat">Tamaño de todos</span><input type="range" id="ceSize" min="60" max="170" step="5"></label><label><span>Opacidad</span><input type="range" id="ceSolid" min="25" max="100" step="5" value="' + Math.round(C.solid() * 100) + '"></label><div class="ce-act"><button class="btn small ghost" data-act="ctl-touch-reset">Como estaban</button><button class="btn small primary" data-act="ctl-touch-done">Listo</button></div></div>';

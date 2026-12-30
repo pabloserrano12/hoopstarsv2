@@ -7,6 +7,7 @@
     basketball: { 0: 'u', 1: 'd', 2: 'x', 3: 'z', 4: 'run', 5: 'run', 6: 'pass', 7: 'run', 8: 'clip', 12: 'u', 13: 'd' },
     football: { 0: 'pass', 1: 'c', 2: 'x', 3: 'z', 7: 'c', 8: 'clip', 12: 'u', 13: 'd' },
     volley: { 0: 'u', 1: 'x', 2: 'c', 3: 'z', 5: 'run', 7: 'c', 8: 'clip', 12: 'u' },
+    turbo: { 0: 'c', 1: 'x', 2: 'x', 3: 'c', 5: 'x', 7: 'x', 8: 'clip', 12: 'u', 13: 'd' },
     race: { 0: 'gas', 7: 'gas', 1: 'brake', 6: 'brake', 2: 'drift', 5: 'drift', 3: 'nitro', 4: 'back', 8: 'cam', 11: 'reset' },
   };
   const pads = () => (navigator.getGamepads ? [...navigator.getGamepads()].filter((g) => g && g.connected && g.buttons.length > 9) : []), down = [new Map(), new Map()], was = [{}, {}];
@@ -40,7 +41,7 @@
     const l = now.x < -DEAD || now.b[14], r = now.x > DEAD || now.b[15];
     if (playing()) {
       const m = MAP[sport()] || MAP.basketball, race = app.screen === 'race', ph = app.mode === 'local' && app.local ? app.local.g.phase : app.snap && app.snap.ph; if (hit(0) && (race || ph === 'countdown' || ph === 'over')) { fire('keydown', 'Space'); fire('keyup', 'Space'); }
-      hold(i, 'l', race ? 'left' : 'l', l); hold(i, 'r', race ? 'right' : 'r', r); if (sport() === 'football') { hold(i, 'su', 'u', now.y < -DEAD); hold(i, 'sd', 'd', now.y > DEAD); if (!two()) { hold(i, 'ku', 'w', now.ry < -DEAD); hold(i, 'kd', 's', now.ry > DEAD); } }
+      hold(i, 'l', race ? 'left' : 'l', l); hold(i, 'r', race ? 'right' : 'r', r); if (sport() === 'football' || sport() === 'turbo') { hold(i, 'su', 'u', now.y < -DEAD); hold(i, 'sd', 'd', now.y > DEAD); if (!two() && sport() === 'football') { hold(i, 'ku', 'w', now.ry < -DEAD); hold(i, 'kd', 's', now.ry > DEAD); } }
       for (const n in m) { if (m[n] !== 'run') { hold(i, 'b' + n, m[n], now.b[n]); continue; } if (hit(+n)) { const me = app.local && app.mode === 'local' ? app.local.g.players[two() && setOf(i) === 'p2' ? 1 : 0] : app.disp && app.disp.p[app.you], a = l ? 'l' : r ? 'r' : me && me.f < 0 ? 'l' : 'r', c = codeOf(i, a); if (c) { for (let q = 0; q < 2; q++) { fire('keyup', c); fire('keydown', c); } if (!down[i].has(a)) fire('keyup', c); } } }
       return;
     }
@@ -53,7 +54,7 @@
   window.addEventListener('gamepaddisconnected', () => { release(); if (on && app.screen !== 'menu' && !pads().length && playing()) fire('keydown', 'Escape'); if (on) toast('🎮 Mando desconectado'); paint(); });
 
   // ---------------------------------------------- Ajustes
-  const HOW = { basketball: ['🏀 Baloncesto', [['✕ / A', 'Saltar o tirar'], ['○ / B', 'Amagar o defender'], ['□ / X', 'Robar o cambio de mano'], ['△ / Y', 'Superpoder'], ['L2 / LT', 'Auto alley-oop'], ['R1 / RB', 'Correr']]], football: ['⚽ Fútbol', [['✕ / A', 'Pasar'], ['○ / B', 'Chutar'], ['□ / X', 'Robar'], ['△ / Y', 'Superpoder'], ['Palanca derecha', 'Mover al portero']]], volley: ['🏐 Voleibol', [['✕ / A', 'Saltar'], ['□ / X', 'Rematar o sacar'], ['○ / B', 'Colocar'], ['△ / Y', 'Superpoder']]], race: ['🏎️ Carreras', [['R2 / RT', 'Acelerar'], ['L2 / LT', 'Frenar'], ['□ / X', 'Derrapar'], ['△ / Y', 'Nitro'], ['L1 / LB', 'Mirar atrás']]] };
+  const HOW = { basketball: ['🏀 Baloncesto', [['✕ / A', 'Saltar o tirar'], ['○ / B', 'Amagar o defender'], ['□ / X', 'Robar o cambio de mano'], ['△ / Y', 'Superpoder'], ['L2 / LT', 'Auto alley-oop'], ['R1 / RB', 'Correr']]], football: ['⚽ Fútbol', [['✕ / A', 'Pasar'], ['○ / B', 'Chutar'], ['□ / X', 'Robar'], ['△ / Y', 'Superpoder'], ['Palanca derecha', 'Mover al portero']]], volley: ['🏐 Voleibol', [['✕ / A', 'Saltar'], ['□ / X', 'Rematar o sacar'], ['○ / B', 'Colocar'], ['△ / Y', 'Superpoder']]], turbo: ['🚙 Turbogol', [['✕ / A', 'Saltar y pirueta'], ['○ / B', 'Turbo'], ['R2 / RT', 'Turbo']]], race: ['🏎️ Carreras', [['R2 / RT', 'Acelerar'], ['L2 / LT', 'Frenar'], ['□ / X', 'Derrapar'], ['△ / Y', 'Nitro'], ['L1 / LB', 'Mirar atrás']]] };
   function paint() { const s = $('#padNow'); if (!s) return; const n = pads().length; s.textContent = n ? (n > 1 ? 'Hay dos mandos conectados: podéis jugar los dos.' : 'Mando conectado y listo.') : 'Conecta el mando por cable o Bluetooth y pulsa un botón.'; s.classList.toggle('ok', n > 0); }
   Game.acts['pad-open'] = () => {
     Game.showPanel('<div class="panel pad-panel"><h2>Jugar con mando</h2><p id="padNow" class="pad-now"></p><label class="switch-row"><span>Usar el mando</span><input type="checkbox" id="padChk"' + (on ? ' checked' : '') + '><i></i></label><div class="pad-list">' + Object.values(HOW).map(([n, l]) => '<section><h3>' + n + '</h3><ul>' + l.map(([b, a]) => '<li><kbd translate="no">' + b.replace('Palanca derecha', 'R3') + '</kbd><span>' + a + '</span></li>').join('') + '</ul></section>').join('') + '</div><p class="hint">Se mueve con la palanca izquierda o la cruceta. El botón de pausa abre el menú. También sirve para moverte por todo el juego.</p><div class="end-actions"><button class="btn primary" data-act="close-modal">Listo</button></div></div>'); paint(); if (window.Icons) Icons.sweep($('#modal'));

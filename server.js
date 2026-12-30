@@ -6,10 +6,11 @@ const path = require('path');
 const crypto = require('crypto');
 const Sim = require('./public/sim.js');
 const Football = require('./public/football.js');
+const Turbo = require('./public/turbo.js');
 const Volley = require('./public/volley.js');
 const Sports = require('./public/sports.js');
 const { createVotes } = require('./vote.js');
-const ENGINES = { basketball: Sim, football: Football, volley: Volley }; // las carreras van aparte (startRace)
+const ENGINES = { basketball: Sim, football: Football, volley: Volley, turbo: Turbo }; // las carreras van aparte (startRace)
 const Cars = require('./public/cars.js');
 const World = require('./public/world.js');
 const Maker = require('./public/maker.js');
@@ -38,7 +39,7 @@ function mark(name) {
   } catch (e) { return ''; }
 }
 // Enlaces directos a un deporte: es la misma página, que se abre con ese deporte elegido.
-const LINKS = { '/baloncesto': 'Baloncesto', '/futbol': 'Fútbol', '/fútbol': 'Fútbol', '/voleibol': 'Voleibol', '/voley': 'Voleibol', '/carreras': 'Carreras de coches', '/coches': 'Carreras de coches' };
+const LINKS = { '/baloncesto': 'Baloncesto', '/futbol': 'Fútbol', '/fútbol': 'Fútbol', '/voleibol': 'Voleibol', '/voley': 'Voleibol', '/turbogol': 'Turbogol', '/carreras': 'Carreras de coches', '/coches': 'Carreras de coches' };
 // La página con la versión de cada archivo, y una versión de todo junto para saber si alguien tiene abierta una vieja.
 function fullPage() {
   const html = fs.readFileSync(path.join(PUBLIC, 'index.html'), 'utf8').replace(/([\w-]+\.(?:js|css))\?v=[\w-]*/g, (all, name) => { const v = mark(name); return v ? name + '?v=' + v : all; }), v = digest(html);
@@ -224,6 +225,7 @@ function profile(c, m) {
   c.customBuild = m.customBuild === true;
   c.build = Sim.normalizeBuild(m.build);
   c.customization = Sim.normalizeCustomization(m.customization);
+  const forge = c.customization.forge; if (forge) { if (Maker.rude(forge.n)) forge.n = 'Mi habilidad'; if (Maker.rude(forge.say)) forge.say = ''; for (const s of forge.steps) if (Maker.rude(s.w)) s.w = ''; } // sus textos los ve el rival
 }
 
 // ----------------------------------------------------------------- manejo
@@ -738,7 +740,7 @@ function startMatch(a, b, o) {
   const engine = ENGINES[sport];
   const m = {
     id: nextMatch++, sport, engine, kind: o.kind, label: o.label, dur: o.dur, party: o.party || null, onEnd: o.onEnd || null,
-    mode: o.mode || '', venue: sport === 'football' ? 'arena' : o.venue || 'arena', skips: new Set(), ids: conns.map(identity),
+    mode: o.mode || '', venue: sport === 'football' || sport === 'turbo' ? 'arena' : o.venue || 'arena', skips: new Set(), ids: conns.map(identity),
     conns, users: conns.map((c) => c.user), stats: Sim.newTally(conns.length), specs: new Set(), ended: false, endSent: false, rematch: new Set(), teamSize,
     info, at: Date.now(), bots: o.squad ? new Map() : null, // por equipos: si alguien se va, su sitio lo ocupa la CPU
   };

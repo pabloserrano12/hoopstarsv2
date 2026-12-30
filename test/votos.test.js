@@ -29,7 +29,7 @@ test('votación completa: deporte, cuántos y cuáles, con tantos votos como dep
 
 test('servidor: se vota al pulsar JUGAR, lo demás es del anfitrión y sale lo votado', async (t) => {
   const [a, b, c] = await group(t, 3); b.send({ t: 'party_go', kind: 'duel' }); a.send({ t: 'party_go', kind: 'duel' });
-  const v = await step(c, 'sport'); assert.equal(v.vote.who.length, 3); assert.deepEqual(v.vote.opts, ['basketball', 'football', 'volley', 'race', 'mix']);
+  const v = await step(c, 'sport'); assert.equal(v.vote.who.length, 3); assert.deepEqual(v.vote.opts, ['basketball', 'football', 'volley', 'turbo', 'race', 'mix']);
   a.send({ t: 'party_set', dur: 30 }); assert.match((await a.wait((m) => m.t === 'error')).msg, /votación/);
   a.send({ t: 'vote', step: 'sport', v: ['basketball'] }); for (const x of [b, c]) x.send({ t: 'vote', step: 'sport', v: ['volley'] });
   assert.deepEqual((await step(b, 'done')).vote.out, ['volley']); assert.equal((await Promise.any([a, b, c].map((x) => x.wait((m) => m.t === 'match_start')))).sport, 'volley');

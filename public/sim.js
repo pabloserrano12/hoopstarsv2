@@ -1,8 +1,8 @@
 /* HoopStars V2 - shared server and browser simulation */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory();
-  else root.Sim = factory();
-})(typeof self !== 'undefined' ? self : this, function () {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./forge.js'));
+  else root.Sim = factory(root.Forge);
+})(typeof self !== 'undefined' ? self : this, function (Forge) {
   'use strict';
 
   const W = 960, H = 540, FLOOR = 470, G = 1800, BR = 11, PH = 90;
@@ -295,7 +295,8 @@
       shorts: String(value.shorts || 'classic').slice(0, 24),
       shoes: String(value.shoes || 'court').slice(0, 24),
       accent: /^#[0-9a-f]{6}$/i.test(value.accent) ? value.accent : DEFAULT_CUSTOMIZATION.accent,
-      special: value.special === 'none' || SPECIAL_SKILLS.some((skill) => skill.id === value.special) ? value.special : DEFAULT_CUSTOMIZATION.special,
+      forge: Forge.normalize(value.forge), // su habilidad personalizada, si ha creado alguna
+      special: value.special === 'none' || (value.special === 'custom' && Forge.normalize(value.forge)) || SPECIAL_SKILLS.some((skill) => skill.id === value.special) ? value.special : DEFAULT_CUSTOMIZATION.special,
       calls: Object.fromEntries(Object.entries(COMMENTARY_CALLS).map(([kind, lines]) => {
         const selected = value.calls && value.calls[kind];
         // Admite perfiles antiguos (un único índice) y los nuevos con varias frases activadas.
@@ -316,7 +317,7 @@
 
   // Jugadores guardados: 5 ranuras con la apariencia, identidad y habilidades (no la grada ni las frases).
   const SAVED_SLOTS = 5;
-  const PLAYER_LOOK_KEYS = ['skin', 'hair', 'jersey', 'shorts', 'shoes', 'accent', 'special', 'hairStyle', 'face', 'identity', 'fxColor', 'ball', 'trail', 'celebration', 'pet', 'hat', 'title', 'frame', 'court', 'socks', 'arm', 'back', 'ink'];
+  const PLAYER_LOOK_KEYS = ['skin', 'hair', 'jersey', 'shorts', 'shoes', 'accent', 'special', 'forge', 'hairStyle', 'face', 'identity', 'fxColor', 'ball', 'trail', 'celebration', 'pet', 'hat', 'title', 'frame', 'court', 'socks', 'arm', 'back', 'ink'];
   function normalizePlayer(value) {
     if (!value || typeof value !== 'object') return null;
     const custom = normalizeCustomization(value.customization);
@@ -393,6 +394,11 @@
     pinball: { name: 'Balón de goma', icon: '🪀', text: 'El balón rebota en las paredes y no se frena.', sport: 'football', bounce: 1, day: 1 },
     fastfoot: { name: 'Fútbol turbo', icon: '⚡', text: 'Todos corren mucho más.', sport: 'football', speed: 1.4, charge: 4, day: 1 },
     superfoot: { name: 'Lluvia de súpers', icon: '🌟', text: 'La SUPER se carga en unos segundos.', sport: 'football', charge: 16, day: 1 },
+    moonball: { name: 'Sin peso', icon: '🌙', text: 'Coches y balón caen como en la Luna.', sport: 'turbo', gravity: 0.45, day: 1 },
+    fulltank: { name: 'Depósito infinito', icon: '⛽', text: 'El turbo no se gasta nunca.', sport: 'turbo', turbo: 1, day: 1 },
+    rubberball: { name: 'Balón saltarín', icon: '🪀', text: 'El balón rebota como loco en las paredes.', sport: 'turbo', bounce: 0.27, day: 1 },
+    balloon: { name: 'Balón globo', icon: '🎈', text: 'El balón flota y casi no cae.', sport: 'turbo', float: 0.4, day: 1 },
+    hotrods: { name: 'Coches rapidísimos', icon: '💨', text: 'Todos los coches corren mucho más.', sport: 'turbo', speed: 1.35, day: 1 },
     floaty: { name: 'Balón flotante', icon: '🎈', text: 'El balón cae muy despacio.', sport: 'volley', gravity: 0.55, day: 1 },
     highnet: { name: 'Red gigante', icon: '🧱', text: 'La red está mucho más alta.', sport: 'volley', net: 40, day: 1 },
     lownet: { name: 'Red baja', icon: '📏', text: 'Con la red tan baja, todo son remates.', sport: 'volley', net: -38, day: 1 },
@@ -450,7 +456,7 @@
     return {
       i, side, char, team: (cfg.team | 0) % TEAMS.length, name: cfg.name || 'J' + (i + 1),
       animations: normalizeAnimations(cfg.animations), customBuild, build,
-      skill: customization.special, special: null,
+      skill: customization.special, forge: customization.forge, special: null,
       stats: customBuild ? buildStats(build) : CHARS[char],
       x: i === 0 ? 330 : 630, y: FLOOR, vx: 0, vy: 0, face: i === 0 ? 1 : -1, ground: true,
       size: cfg.size || 1, ball: false, shoot: null, fakeT: 0, dashT: 0, dashDir: 1, dashCd: 0,
@@ -700,7 +706,7 @@
   function activateSpecial(g, p) {
     if (g.special || p.special || p.skill === 'none' || !p.ball || !p.ground || p.shoot || p.meter < 100) return false;
     const kind = p.skill;
-    const phase = kind === 'oop' ? 'oop-smash' : kind === 'bird' ? 'inhale' : kind === 'gonzalo' ? 'stepback' : kind === 'alex' ? 'spin' : kind === 'mikel' ? 'stretch' : kind === 'herrer' ? 'feint' : kind === 'guillermo' ? 'retreat' : kind === 'serrano' ? 'serrano-hop' : kind === 'nico' ? 'elbow-setup' : kind === 'antman' ? 'antman-setup' : kind === 'soccer' ? 'soccer-lift' : 'transform';
+    const phase = kind === 'custom' ? 'forge' : kind === 'oop' ? 'oop-smash' : kind === 'bird' ? 'inhale' : kind === 'gonzalo' ? 'stepback' : kind === 'alex' ? 'spin' : kind === 'mikel' ? 'stretch' : kind === 'herrer' ? 'feint' : kind === 'guillermo' ? 'retreat' : kind === 'serrano' ? 'serrano-hop' : kind === 'nico' ? 'elbow-setup' : kind === 'antman' ? 'antman-setup' : kind === 'soccer' ? 'soccer-lift' : 'transform';
     const defender = otherPlayers(g, p).reduce((nearest, other) =>
       Math.abs(other.x - p.x) < Math.abs(nearest.x - p.x) ? other : nearest);
     p.special = { kind, phase, t: 0, startX: p.x, defender: defender ? defender.i : -1 };
@@ -716,7 +722,7 @@
     p.face = -hoopFor(p).dir;
     if (kind === 'serrano') { p.vy = -JUMP_V * 0.48; p.ground = false; }
     if (kind === 'soccer') { p.vy = 0; p.ground = true; }
-    g.ev.push({ e: 'special_start', p: p.i, kind, id: g.special.id, x: p.x, y: p.y - PH });
+    g.ev.push({ e: 'special_start', p: p.i, kind, n: kind === 'custom' ? p.forge.n : undefined, say: kind === 'custom' ? p.forge.say : undefined, c: kind === 'custom' ? p.forge.c1 : undefined, id: g.special.id, x: p.x, y: p.y - PH });
     return true;
   }
 
@@ -819,6 +825,19 @@
     if (o.t >= o.end) { p.oop = null; p.ball = true; b.held = p.i; b.flight = false; b.live = false; p.ground = false; p.vx = 0; p.dunkT = 0.34; p.dunkResolved = false; p.hang = false; g.ev.push({ e: 'oop_catch', p: p.i, x: b.x, y: b.y }); }
   }
 
+  // ---- La habilidad personalizada: forge.js dice dónde están el jugador y el balón en cada instante; aquí solo se le hace caso.
+  const forgeAt = (p, t) => { const hoop = hoopFor(p); return Forge.at(p.forge, t, p.special.startX, -hoop.dir, hoop.cx, dunkSpot(p)); };
+  function advanceForge(g, p, action) {
+    const f = p.forge, end = Forge.total(f), q = forgeAt(p, action.t), hoop = hoopFor(p), b = g.ball; action.marks = action.marks || Forge.marks(f);
+    while (action.marks.length && action.marks[0].t <= action.t) { const m = action.marks.shift(); g.ev.push({ e: 'forge', p: p.i, snd: f.snd, k: m.k, i: m.i, x: q.x, y: q.y }); }
+    p.x = q.x; p.y = q.y; p.vx = 0; p.vy = 0; p.ground = q.y >= FLOOR - 1; p.face = -hoop.dir; g.special.t = action.t; if (action.t < end) return;
+    const near = g.players[action.defender]; if (near && f.foe !== 'look' && Math.abs(near.x - p.x) < 240) { near.stunT = Math.max(near.stunT, 1.2); if (f.foe === 'fall' || f.foe === 'fly') near.knockdownT = Math.max(near.knockdownT, 1.2); }
+    if (f.glass) g.ev.push({ e: 'board_break', p: p.i, side: p.side, id: g.special.id, x: hoop.cx, y: HY });
+    if (Forge.ENDS[f.end].dunk) { completeSpecialDunk(g, p); return; }
+    const from = p.x; p.ball = false; p.ground = p.y >= FLOOR - 1; b.held = -1; b.x = hoop.cx; b.y = b.py = HY - 8; b.vx = 0; b.vy = 180; b.flight = false; b.live = false; b.shotBy = p.i; b.sup = true; b.gravityScale = 1; b.specialKind = b.specialPhase = '';
+    b.shotThree = Math.abs(hoop.cx - from) > THREE; scored(g, p.i, false);
+  }
+
   function leapToRim(g, p) { p.special.phase = 'leap'; p.special.t = 0; g.special.phase = 'leap'; g.special.t = 0; p.dunkT = 0.3; p.dunkResolved = true; p.hang = false; }
 
   function advanceSpecialPlayer(g, p, dt) {
@@ -826,6 +845,7 @@
     if (!action) return;
     action.t += dt;
     const kind = action.kind;
+    if (action.phase === 'forge') return advanceForge(g, p, action);
     if (OOP[action.phase]) return advanceOopSuper(g, p, action);
     if (action.phase === 'elbow-setup' && action.t >= 0.18) {
       action.phase = 'elbow-push'; action.t = 0; g.special.phase = action.phase; g.special.t = 0;
@@ -1253,6 +1273,7 @@
     if (g.phase === 'countdown' && g.tip) return;
     const lob = g.players.find((p) => (p.oop && p.oop.thrown) || (p.special && OOP[p.special.phase] && !p.ball));
     if (lob) { if (lob.special) { const q = oopSuperBall(g, lob); b.x = q.x; b.y = b.py = q.y; b.vx = b.vy = 0; } return; }
+    const smith = g.players.find((p) => p.special && p.special.phase === 'forge'); if (smith) { const q = forgeAt(smith, smith.special.t).ball; if (q) { b.x = q.x; b.y = b.py = q.y; b.vx = b.vy = 0; return; } }
     if (b.held >= 0) {
       const p = g.players[b.held];
       let hy;
@@ -1627,7 +1648,7 @@
         sg: p.shoot ? shotGreenSize(Math.abs(hoopFor(p).cx - p.shoot.fromX)) : 0, du: p.dunkT > 0 ? 1 : 0,
         fk: p.fakeT > 0 ? 1 : 0, dh: p.dashT > 0 ? 1 : 0, sl: p.stealT > 0 ? 1 : 0,
         sn: p.stunT > 0 ? 1 : 0, kd: p.knockdownT > 0 ? 1 : 0, sa: p.stanceT > 0 ? 1 : 0, ho: p.hot >= HOT ? 1 : 0, ao: p.oop ? Math.round(p.oop.t / p.oop.end * 100) / 100 || 0.01 : 0, cr: p.crossT > 0 ? Math.round((1 - p.crossT / CROSS) * 100) / 100 || 0.01 : 0, cs: p.crossSide, gd: !p.ball && p.ground && !p.shoot && (p.stanceT > 0 || p.inp.d) ? 1 : 0, m: Math.round(p.meter),
-        ss: p.special ? { k: p.special.kind, ph: p.special.phase, t: r1(p.special.t), u: OOP[p.special.phase] ? Math.min(1, Math.round(p.special.t / OOP[p.special.phase] * 100) / 100) : 0, scale: p.special.kind === 'antman' && p.special.phase === 'antman-run' ? antmanScale(Math.min(1, p.special.t / 0.9)) : 1 } : null,
+        ss: p.special ? { k: p.special.kind, ph: p.special.phase, t: p.special.phase === 'forge' ? Math.round(p.special.t * 100) / 100 : r1(p.special.t), x0: p.special.phase === 'forge' ? r1(p.special.startX) : undefined, u: OOP[p.special.phase] ? Math.min(1, Math.round(p.special.t / OOP[p.special.phase] * 100) / 100) : 0, scale: p.special.kind === 'antman' && p.special.phase === 'antman-run' ? antmanScale(Math.min(1, p.special.t / 0.9)) : 1 } : null,
       })),
       b: { x: r1(g.ball.x), y: r1(g.ball.y), h: g.ball.held, fl: g.ball.flight ? 1 : 0, sp: g.ball.sup ? 1 : 0,
         vx: Math.round(g.ball.vx), vy: Math.round(g.ball.vy), sk: g.ball.specialKind, sf: g.ball.specialPhase },
@@ -1642,14 +1663,14 @@
 
   // -------------------------------------------------- estadísticas de partido
   // Se cuentan a partir de los eventos, así valen igual en local y en el servidor, en todos los deportes de pelota.
-  const STAT_KEYS = ['pts', 'two', 'three', 'dunk', 'att', 'made', 'block', 'steal', 'reb', 'goal', 'shot', 'save', 'pass', 'point', 'ace', 'spike', 'dig', 'wall'];
+  const STAT_KEYS = ['pts', 'two', 'three', 'dunk', 'att', 'made', 'block', 'steal', 'reb', 'goal', 'shot', 'save', 'pass', 'point', 'ace', 'spike', 'dig', 'wall', 'touch'];
   const newTally = (count) => ({ loose: false, p: Array.from({ length: count }, () => Object.fromEntries(STAT_KEYS.map((k) => [k, 0]))) });
   function tally(T, e, info) {
     const add = (i, key, n) => { if (T.p[i]) T.p[i][key] += n == null ? 1 : n; };
-    const football = e.sport === 'football';
+    const football = e.sport === 'football' || e.sport === 'turbo';
     switch (e.e) {
       case 'score':
-        if (e.goal) { add(e.scorer, 'goal'); break; }
+        if (e.goal) { if (!e.own) add(e.scorer, 'goal'); break; }
         if (e.volley) { if (!e.own) { add(e.scorer, 'point'); if (e.ace) add(e.scorer, 'ace'); } break; } // `own`: fallo del rival, no es de nadie
         add(e.scorer, 'pts', e.pts); add(e.scorer, e.dunk ? 'dunk' : e.three ? 'three' : 'two'); add(e.scorer, 'made'); T.loose = false; break;
       case 'shot': if (football) add(e.p, 'shot'); else { add(e.p, 'att'); T.loose = true; } break;
@@ -1662,6 +1683,8 @@
       case 'pass': add(e.p, 'pass'); break;
       case 'spike': add(e.p, 'spike'); break;
       case 'bump': add(e.p, 'dig'); break;
+      case 'ctouch': add(e.p, 'touch'); break;
+      case 'csave': add(e.p, 'save'); break;
       case 'vblock': add(e.p, 'wall'); break;
       case 'goal_save': { const i = (info || []).findIndex((p, n) => (p.side == null ? (T.p.length === 4 ? n >> 1 : n) : p.side) === e.side); if (i >= 0) add(i, 'save'); break; }
       default: break;

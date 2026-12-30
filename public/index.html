@@ -32,6 +32,7 @@
 <link rel="stylesheet" href="clips.css?v=3">
 <link rel="stylesheet" href="controls.css?v=1">
 <link rel="stylesheet" href="adventure.css?v=2">
+<link rel="stylesheet" href="create.css?v=1">
 <link rel="stylesheet" href="pro.css?v=1">
 <link rel="stylesheet" href="wrapped.css?v=1">
 <link rel="stylesheet" href="cards.css?v=1">
@@ -74,14 +75,14 @@
           <small class="lb-turn">Arrastra para girar · Toca para ver la ficha</small>
           <div class="lb-bottom">
             <button type="button" class="lb-pass" data-menu-page="pass"><i class="lb-gifts hidden" id="lbGifts"></i><b>HOOP PASS</b><i class="lb-xp"><u></u></i><small id="lbSeason"></small></button>
-            <div class="lb-modebox"><div class="sport-pick" id="sportPick" role="group" aria-label="Deporte"><button type="button" data-act="sport-pick" data-sport="basketball" aria-label="Baloncesto">🏀</button><button type="button" data-act="sport-pick" data-sport="football" aria-label="Fútbol">⚽</button><button type="button" data-act="sport-pick" data-sport="volley" aria-label="Voleibol">🏐</button><button type="button" data-act="sport-pick" data-sport="race" aria-label="Carreras de coches">🏎️</button></div><button type="button" class="lb-mode" data-menu-page="modes"><small>MODO DE JUEGO</small><b id="lbMode">Partido online</b></button></div>
+            <div class="lb-modebox"><div class="sport-pick" id="sportPick" role="group" aria-label="Deporte"><button type="button" data-act="sport-pick" data-sport="basketball" aria-label="Baloncesto"><i>🏀</i></button><button type="button" data-act="sport-pick" data-sport="football" aria-label="Fútbol"><i>⚽</i></button><button type="button" data-act="sport-pick" data-sport="volley" aria-label="Voleibol"><i>🏐</i></button><button type="button" data-act="sport-pick" data-sport="turbo" aria-label="Turbogol"><i>🚙</i></button><button type="button" data-act="sport-pick" data-sport="race" aria-label="Carreras de coches"><i>🏎️</i></button></div><button type="button" class="lb-mode" data-menu-page="modes"><small>MODO DE JUEGO</small><b id="lbMode">Partido online</b></button></div>
             <button class="hero-play" type="button" data-act="quick-match"><span id="playWord">JUGAR</span><small id="playSub">Contra otra persona conectada</small></button>
           </div>
         </div>
         <section class="menu-subpage hidden" data-menu-subsection="local">
           <div class="page-heading"><span>PARTIDAS LOCALES</span><h2>Configura tu partido</h2><p>Elige las reglas y empieza a jugar contra la CPU.</p></div>
           <div class="local-settings-list">
-            <div class="local-setting-row"><span class="local-setting-label">DEPORTE</span><div class="local-picker" data-local-picker="sport"><button class="local-arrow" type="button" data-local-cycle="localSport" data-direction="-1" aria-label="Anterior">◀</button><span class="local-picker-value" id="localSportValue" aria-live="polite">🏀 Baloncesto</span><button class="local-arrow" type="button" data-local-cycle="localSport" data-direction="1" aria-label="Siguiente">▶</button><select class="local-picker-source" id="localSport" tabindex="-1" aria-hidden="true"><option value="basketball">🏀 Baloncesto</option><option value="football">⚽ Fútbol</option><option value="volley">🏐 Voleibol</option><option value="race">🏎️ Carreras</option><option value="mix">🔀 Varios deportes</option><option value="crazy">🤪 Modos locos</option></select></div></div>
+            <div class="local-setting-row"><span class="local-setting-label">DEPORTE</span><div class="local-picker" data-local-picker="sport"><button class="local-arrow" type="button" data-local-cycle="localSport" data-direction="-1" aria-label="Anterior">◀</button><span class="local-picker-value" id="localSportValue" aria-live="polite">🏀 Baloncesto</span><button class="local-arrow" type="button" data-local-cycle="localSport" data-direction="1" aria-label="Siguiente">▶</button><select class="local-picker-source" id="localSport" tabindex="-1" aria-hidden="true"><option value="basketball">🏀 Baloncesto</option><option value="football">⚽ Fútbol</option><option value="volley">🏐 Voleibol</option><option value="turbo">🚙 Turbogol</option><option value="race">🏎️ Carreras</option><option value="mix">🔀 Varios deportes</option><option value="crazy">🤪 Modos locos</option></select></div></div>
             <div class="local-setting-row hidden" id="localMixRow"><span class="local-setting-label">QUÉ DEPORTES</span><div class="sport-mix" id="localMix" role="group" aria-label="Deportes elegidos"></div></div>
             <div class="local-setting-row hidden" id="localCrazyRow"><span class="local-setting-label">MODO LOCO</span><div class="local-picker"><button class="local-arrow" type="button" data-local-cycle="localCrazy" data-direction="-1" aria-label="Anterior">◀</button><span class="local-picker-value" id="localCrazyValue" aria-live="polite">🎲 Sorpresa</span><button class="local-arrow" type="button" data-local-cycle="localCrazy" data-direction="1" aria-label="Siguiente">▶</button><select class="local-picker-source" id="localCrazy" tabindex="-1" aria-hidden="true"></select></div></div>
             <div class="local-setting-row"><span class="local-setting-label">MODO</span><div class="local-picker" data-local-picker="mode"><button class="local-arrow" type="button" data-local-cycle="localMode" data-direction="-1" aria-label="Anterior">◀</button><span class="local-picker-value" id="localModeValue" aria-live="polite">Partida vs CPU</span><button class="local-arrow" type="button" data-local-cycle="localMode" data-direction="1" aria-label="Siguiente">▶</button><select class="local-picker-source" id="localMode" tabindex="-1" aria-hidden="true"><option value="quick">Partida vs CPU</option><option value="tourney">Torneo vs CPU</option></select></div></div>
@@ -110,10 +111,20 @@
             <button type="button" class="md-tile" style="--c:#16a65a" data-menu-page="club"><i>🛡️</i><b>Mi club</b><small>Funda un equipo, ficha y gana ligas</small></button>
             <button type="button" class="md-tile" style="--c:#8e1530" data-menu-page="survival"><i>💀</i><b>Supervivencia</b><small>Rivales cada vez mejores, hasta que pierdas</small></button>
             <button type="button" class="md-tile" style="--c:#5a2bb0" data-menu-page="clans"><i>⚔️</i><b>Clanes</b><small>Únete a otros jugadores y sumad puntos juntos</small></button>
+            <button type="button" class="md-tile" style="--c:#c2571a" data-menu-page="create"><i>🛠️</i><b>Crear</b><small>Haz tu habilidad, tus pistas y tus circuitos</small></button>
+        </div>
+      </section>
+
+      <section class="menu-page hidden" data-menu-section="create">
+        <div class="page-heading"><h2>Crear</h2><p>Haz algo tuyo y úsalo en los partidos.</p></div>
+        <div class="md-list md-three">
+            <button type="button" class="md-tile" style="--c:#5a2bb0" data-menu-page="forge"><i>✨</i><b>Crear habilidad</b><small>Monta tu propio superpoder de baloncesto</small></button>
             <button type="button" class="md-tile" style="--c:#c2571a" data-menu-page="courts"><i>🛠️</i><b>Crear pistas</b><small>Haz tu pista de baloncesto y compártela</small></button>
             <button type="button" class="md-tile" style="--c:#0a7f8f" data-menu-page="circuits"><i>🏁</i><b>Crear circuitos</b><small>Dibuja tu circuito y corre en él</small></button>
         </div>
       </section>
+
+      <section class="menu-page hidden" data-menu-section="forge"><div id="forgeBody"></div></section>
 
       <section class="menu-page hidden" data-menu-section="survival"><div id="survivalBody"></div></section>
 
@@ -278,6 +289,8 @@
         <button data-k="x" class="big volley-only"><span class="ti"></span><small>COLOCAR</small></button>
         <button data-k="u" class="big volley-only"><span class="ti"></span><small>SALTAR</small></button>
         <button data-k="c" class="big hot volley-only"><span class="ti"></span><small>REMATAR</small></button>
+        <button data-k="x" class="big sup turbo-only"><span class="ti"></span><small>TURBO</small></button>
+        <button data-k="c" class="big hot turbo-only"><span class="ti"></span><small>SALTAR</small></button>
       </div>
     </div>
   </div>
@@ -297,6 +310,13 @@
       <span data-ks="c">Rematar o sacar</span>
       <span data-ks="x">Colocar</span>
       <span data-ks="z">SUPER</span>
+    </div>
+    <div id="turboControls" class="game-controls-set hidden">
+      <b>🚙 TURBOGOL</b>
+      <span data-ks="l r u d">Mover y apuntar</span>
+      <span data-ks="c">Saltar</span>
+      <span data-ks="c" data-pre="2× ">Pirueta</span>
+      <span data-ks="x">Turbo</span>
     </div>
     <div id="duoControls" class="game-controls-set hidden"></div>
     <div id="basketballControls" class="game-controls-set">
@@ -338,10 +358,12 @@
 <div id="toast" class="hidden"></div>
 
 <script src="sports.js?v=1"></script>
+<script src="forge.js?v=1"></script>
 <script src="sim.js?v=dia-1bx"></script>
 <script src="cars.js?v=3"></script>
 <script src="football.js?v=dia-2"></script>
 <script src="volley.js?v=4"></script>
+<script src="turbo.js?v=1"></script>
 <script src="volley-maps.js?v=1"></script>
 <script src="pass.js?v=epic-1"></script>
 <script src="career.js?v=1"></script>
@@ -365,6 +387,8 @@
 <script src="courts.js?v=2"></script>
 <script src="render.js?v=dia-1x"></script>
 <script src="moves.js?v=1"></script>
+<script src="forge-art.js?v=1"></script>
+<script src="turbo-art.js?v=1"></script>
 <script src="light.js?v=1"></script>
 <script src="xmas.js?v=2"></script>
 <script src="icons.js?v=doble-1"></script>
@@ -406,6 +430,7 @@
 <script src="survival-level.js?v=2"></script>
 <script src="survival.js?v=3"></script>
 <script src="circuit-ui.js?v=1x"></script>
+<script src="forge-ui.js?v=1"></script>
 <script src="clips-ui.js?v=4"></script>
 <script src="showcase.js?v=1"></script>
 <script src="controls-ui.js?v=1"></script>

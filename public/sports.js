@@ -9,6 +9,7 @@
     basketball: { icon: '🏀', name: 'Baloncesto', low: 'baloncesto' },
     football: { icon: '⚽', name: 'Fútbol', low: 'fútbol' },
     volley: { icon: '🏐', name: 'Voleibol', low: 'voleibol' },
+    turbo: { icon: '🚙', name: 'Turbogol', low: 'turbogol' },
     race: { icon: '🏎️', name: 'Carreras', low: 'carreras' },
   };
   const IDS = Object.keys(LIST), of = (id) => (IDS.includes(id) ? id : 'basketball'), any = (list) => list[Math.floor(Math.random() * list.length)];

@@ -4,16 +4,35 @@
    - La barra del tiro cuenta desde que pulsas aquí: sueltas en lo verde y en el servidor también es lo verde.
    Quien manda sigue siendo el servidor. Los tiempos van en segundos. */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./sim.js'), require('./football.js'), require('./volley.js'));
-  else root.Netcode = factory(root.Sim, root.FootballSim, root.VolleySim);
-})(typeof self !== 'undefined' ? self : this, function (Sim, Football, Volley) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./sim.js'), require('./football.js'), require('./volley.js'), require('./turbo.js'));
+  else root.Netcode = factory(root.Sim, root.FootballSim, root.VolleySim, root.TurboSim);
+})(typeof self !== 'undefined' ? self : this, function (Sim, Football, Volley, Turbo) {
   'use strict';
   const { min, max, abs, sign, exp } = Math, clamp = (v, a, b) => min(b, max(a, v)), W = Sim.W, FLOOR = Sim.FLOOR, SHOT_V = 620, JUMP_V = 640;
+
+  /* Turbogol va demasiado rápido para enseñar el pasado: con cada respuesta se rehace aquí todo el partido hasta ahora mismo,
+     con lo que has pulsado tú desde entonces y lo último que pulsaban los demás. Lo que falle se corrige poco a poco. */
+  function turboAhead(you, mode) {
+    let cars = null, ball = null, at = 0, seen = [], off = null; const log = [[0, {}]], EASE = 11;
+    const run = (from, to, keys) => { for (let t = from; t < to - 1e-6;) { const dt = min(1 / 60, to - t); t += dt; for (let i = 0; i < cars.length; i++) Turbo.moveCar(cars[i], i === you ? mine(t) : keys[i], dt); Turbo.moveBall(ball, dt); if (ball.x < -90 || ball.x > Turbo.W + 90) { ball.x = clamp(ball.x, -90, Turbo.W + 90); ball.vx = 0; } for (const c of cars) Turbo.touch(c, ball); } };
+    const mine = (t) => { let k = log.length - 1; while (k > 0 && log[k][0] > t) k--; return log[k][1]; }, still = (s) => s.hold || s.ph === 'countdown' || s.ph === 'over';
+    function base(s, now, ahead) {
+      Turbo.use(s.md || mode); const was = cars && cars.length === s.p.length ? { c: cars.map((c) => [c.x, c.y, c.a]), b: [ball.x, ball.y] } : null; cars = s.p.map(Turbo.carOf); ball = { x: s.b.x, y: s.b.y, vx: s.b.vx, vy: s.b.vy, r: s.b.r }; seen = s.p.map((p) => Turbo.unpack(p.k)); at = now;
+      if (!still(s)) run(now - ahead, now, seen); if (!was) { off = { c: cars.map(() => [0, 0, 0]), b: [0, 0] }; return; }
+      const jump = (o, dx, dy) => { o[0] += dx; o[1] += dy; if (Math.hypot(o[0], o[1]) > 170) o[0] = o[1] = 0; }; cars.forEach((c, i) => { jump(off.c[i], was.c[i][0] - c.x, was.c[i][1] - c.y); const d = off.c[i][2] + was.c[i][2] - c.a; off.c[i][2] = d - Math.round(d / (Math.PI * 2)) * Math.PI * 2; }); jump(off.b, was.b[0] - ball.x, was.b[1] - ball.y);
+    }
+    function keys(q, now) { log.push([now, Turbo.keys(q)]); while (log.length > 2 && log[1][0] < now - 1) log.shift(); }
+    function view(s, now) {
+      Turbo.use(s.md || mode); const dt = clamp(now - at, 0, 0.25); if (!still(s)) run(at, at + dt, seen); at = now; const k = exp(-dt * EASE); for (const o of [...off.c, off.b]) for (let i = 0; i < o.length; i++) o[i] *= k;
+      return Object.assign({}, s, { p: s.p.map((p, i) => { const c = cars[i], o = off.c[i]; return Object.assign({}, p, { x: c.x + o[0], y: c.y + o[1], a: c.a + o[2], f: c.f, vx: c.vx, vy: c.vy, bo: c.bo, gr: c.gr, m: c.m }); }), b: Object.assign({}, s.b, { x: ball.x + off.b[0], y: ball.y + off.b[1], vx: ball.vx, vy: ball.vy, r: ball.r }) });
+    }
+    return { base, keys, view };
+  }
 
   function create({ players, you, sport, mode }) {
     const buf = [], late = [], hist = [], pings = [], none = { l: false, r: false, u: false, d: false };
     let last = null, offset = null, delay = 0.09, ballLag = 0.09, rtt = 0.08, heard = 0, gap = 1 / 30, inp = none, me = null;
-    const solo = you >= 0 && players[you] && players.length <= 4 ? (sport === 'football' ? Football : sport === 'volley' ? Volley : Sim).createGame({ players: players.map((p) => Object.assign({}, p)), duration: 60, countdown: 3 }).players[you].stats : null;
+    const fast = sport === 'turbo' ? turboAhead(you, mode) : null, solo = !fast && you >= 0 && players[you] && players.length <= 4 ? (sport === 'football' ? Football : sport === 'volley' ? Volley : Sim).createGame({ players: players.map((p) => Object.assign({}, p)), duration: 60, countdown: 3 }).players[you].stats : null;
     const predicts = !!solo, holds = (b) => !!b && you >= 0 && (sport === 'football' ? b.owner : b.h) === you; // en voleibol nadie lleva el balón
 
     // ---- lo que llega
@@ -22,6 +41,7 @@
       if (last) gap += (clamp(at - last.at, 1 / 60, 0.2) - gap) * 0.1; heard = now; last = { s, at }; buf.push(last); if (buf.length > 40) buf.shift();
       late.push([now, now - at]); while (late.length && now - late[0][0] > 3) late.shift();
       const l = late.map((q) => q[1]).sort((a, b) => a - b); offset = l[0]; const want = clamp(gap * 1.25 + (l[Math.floor(l.length * 0.92)] - l[0]), 0.035, 0.28); delay += (want - delay) * (want > delay ? 0.25 : 0.02);
+      if (fast) fast.base(s, now, clamp((you >= 0 ? rtt : 0) + now - at - offset, 0, 0.3)); // lo que tarda en ir y volver, más lo que se haya retrasado
       if (me) correct(s, now);
     }
     function pong(ms) { pings.push(clamp(ms / 1000, 0, 2)); if (pings.length > 5) pings.shift(); rtt = pings.slice().sort((a, b) => a - b)[pings.length >> 1]; }
@@ -36,7 +56,7 @@
       me.x += ex * f; if (sport === 'football') me.y += ey * f; for (const h of hist) { h.x += ex * f; h.y += ey * f; }
     }
     function input(s, dash, now) {
-      const was = inp; inp = s; if (!me || !last || !free(last.s)) return; const p = last.s.p[you];
+      if (fast) return fast.keys(s, now); const was = inp; inp = s; if (!me || !last || !free(last.s)) return; const p = last.s.p[you];
       if (sport === 'basketball') {
         const M = mod(last.s), ground = me.y >= FLOOR - 0.5 && !me.jump && now - (me.landed || -9) > 0.02;
         if (dash && ground && now - (me.dashAt || -9) > 1.1 && !p.sh) { me.dash = 0.2; me.dashDir = p.iv ? -dash : dash; me.dashAt = now; }
@@ -74,7 +94,7 @@
     const between = (t) => { let k = buf.length - 1; while (k > 0 && buf[k].at > t) k--; const a = buf[k], b = buf[k + 1]; return { a: a.s, b: b && b.s, u: b ? clamp((t - a.at) / (b.at - a.at || 1), 0, 1) : 0, over: b ? 0 : clamp(t - a.at, 0, 0.09) }; };
     const mix = (a, b, u, over, jump) => { const o = Object.assign({}, a); if (b) { if (abs(b.x - a.x) < jump && abs(b.y - a.y) < jump) { o.x = a.x + (b.x - a.x) * u; o.y = a.y + (b.y - a.y) * u; } else if (u > 0.5) { o.x = b.x; o.y = b.y; } } else if (over) { o.x = a.x + (a.vx || 0) * over; o.y = a.y + (a.gr === 1 || a.h >= 0 ? 0 : (a.vy || 0) * over); } return o; };
     function view(now, dt) {
-      if (!last) return null; const t = now - offset, q = between(t - delay), L = last.s, out = Object.assign({}, q.a, { ev: L.ev }), ok = predicts && free(L), mine = holds(L.b);
+      if (!last) return null; if (fast) return fast.view(last.s, now); const t = now - offset, q = between(t - delay), L = last.s, out = Object.assign({}, q.a, { ev: L.ev }), ok = predicts && free(L), mine = holds(L.b);
       out.p = q.a.p.map((p, i) => mix(p, q.b && q.b.p[i], q.u, q.over, 140));
       if (q.a.keepers) out.keepers = q.a.keepers.map((p, i) => mix(p, q.b && q.b.keepers && q.b.keepers[i], q.u, 0, 140));
       const want = mine ? gap : delay; ballLag += clamp(want - ballLag, -dt * 0.35, dt * 0.35); const w = between(t - ballLag); out.b = mix(w.a.b, w.b && w.b.b, w.u, w.a.b.h >= 0 ? 0 : w.over, 200); if (q.a.b.h !== w.a.b.h && w.a.b.h !== you) out.b.h = q.a.b.h;

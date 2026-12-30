@@ -35,7 +35,7 @@
   });
 
   // ------------------------------------------------ mandos en la pantalla: media para cada uno
-  const LAY = { basketball: [['z', 'SUPER'], ['x', 'ROBAR'], ['d', 'AMAGO'], ['u', 'TIRO']], football: [['z', 'SUPER'], ['x', 'ROBAR'], ['pass', 'PASAR'], ['c', 'CHUTAR']], volley: [['z', 'SUPER'], ['x', 'COLOCAR'], ['u', 'SALTAR'], ['c', 'REMATAR']], race: [['c', 'NITRO'], ['d', 'FRENO'], ['x', 'DERRAPE']] };
+  const LAY = { basketball: [['z', 'SUPER'], ['x', 'ROBAR'], ['d', 'AMAGO'], ['u', 'TIRO']], football: [['z', 'SUPER'], ['x', 'ROBAR'], ['pass', 'PASAR'], ['c', 'CHUTAR']], volley: [['z', 'SUPER'], ['x', 'COLOCAR'], ['u', 'SALTAR'], ['c', 'REMATAR']], turbo: [['x', 'TURBO'], ['c', 'SALTAR']], race: [['c', 'NITRO'], ['d', 'FRENO'], ['x', 'DERRAPE']] };
   let box = null, push = null, kind = '';
   function pads(on, where, sp, onPush) {
     if (box) { box.remove(); box = null; } kind = sp; push = onPush; for (const T of Duo.touch) for (const k in T) delete T[k]; if (!on || !touchy) return;
@@ -47,23 +47,23 @@
     }
     for (const pad of box.querySelectorAll('.du-pad')) {
       const p = +pad.dataset.p, T = Duo.touch[p], knob = pad.querySelector('b'); let id = null, tapDir = 0, tapAt = 0;
-      const move = (e) => { const r = pad.getBoundingClientRect(), x = e.clientX - r.left - r.width / 2, y = e.clientY - r.top - r.height / 2, m = r.width * 0.3, two = kind === 'football'; T.l = x < -9; T.r = x > 9; if (two) { T.u = y < -14; T.d = y > 14; } knob.style.transform = 'translate(' + Math.max(-m, Math.min(m, x)) + 'px,' + (two ? Math.max(-m, Math.min(m, y)) : 0) + 'px)'; return T.l ? -1 : T.r ? 1 : 0; };
+      const move = (e) => { const r = pad.getBoundingClientRect(), x = e.clientX - r.left - r.width / 2, y = e.clientY - r.top - r.height / 2, m = r.width * 0.3, two = kind === 'football' || kind === 'turbo'; T.l = x < -9; T.r = x > 9; if (two) { T.u = y < -14; T.d = y > 14; } knob.style.transform = 'translate(' + Math.max(-m, Math.min(m, x)) + 'px,' + (two ? Math.max(-m, Math.min(m, y)) : 0) + 'px)'; return T.l ? -1 : T.r ? 1 : 0; };
       pad.addEventListener('pointerdown', (e) => { e.preventDefault(); id = e.pointerId; try { pad.setPointerCapture(id); } catch (err) { /* da igual */ } const dir = move(e), now = performance.now(); let dash = 0; if (dir && dir === tapDir && now - tapAt < 300) { dash = dir; tapDir = 0; } else { tapDir = dir; tapAt = now; } push(p, dash); });
       pad.addEventListener('pointermove', (e) => { if (e.pointerId === id) { move(e); push(p, 0); } });
-      const end = (e) => { if (e.pointerId !== id) return; id = null; knob.style.transform = ''; T.l = T.r = false; if (kind === 'football') T.u = T.d = false; push(p, 0); }; for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEventListener(n, end);
+      const end = (e) => { if (e.pointerId !== id) return; id = null; knob.style.transform = ''; T.l = T.r = false; if (kind === 'football' || kind === 'turbo') T.u = T.d = false; push(p, 0); }; for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEventListener(n, end);
     }
     box.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 
   // ------------------------------------------------ teclas y barra SUPER de cada uno, debajo de la pista
-  const NAMES = { basketball: [['l', ''], ['r', 'Mover'], ['u', 'Tirar'], ['d', 'Amagar'], ['x', 'Robar'], ['c', 'Alley-oop'], ['z', 'SUPER']], football: [['l', ''], ['r', ''], ['u', ''], ['d', 'Mover'], ['x', 'Robar'], ['c', 'Chutar'], ['pass', 'Pasar'], ['z', 'SUPER']], volley: [['l', ''], ['r', 'Mover'], ['u', 'Saltar'], ['x', 'Colocar'], ['c', 'Rematar'], ['z', 'SUPER']] };
+  const NAMES = { basketball: [['l', ''], ['r', 'Mover'], ['u', 'Tirar'], ['d', 'Amagar'], ['x', 'Robar'], ['c', 'Alley-oop'], ['z', 'SUPER']], football: [['l', ''], ['r', ''], ['u', ''], ['d', 'Mover'], ['x', 'Robar'], ['c', 'Chutar'], ['pass', 'Pasar'], ['z', 'SUPER']], volley: [['l', ''], ['r', 'Mover'], ['u', 'Saltar'], ['x', 'Colocar'], ['c', 'Rematar'], ['z', 'SUPER']], turbo: [['l', ''], ['r', ''], ['u', ''], ['d', 'Mover y girar'], ['c', 'Saltar'], ['x', 'Turbo']] };
   let marks = [];
   function start(L) {
     const el = $('#duoControls'); pads(true, $('#stage'), L.sport, Game.duoPush);
     el.innerHTML = [0, 1].map((p) => '<div class="du-info"><b translate="no">' + esc(L.info[p].name) + '</b><u><i></i></u><span>' + NAMES[L.sport].map(([a, t]) => '<kbd translate="no">' + Controls.first('p' + (p + 1), a) + '</kbd>' + (t ? ' <em>' + t + '</em>' : '')).join(' ') + '</span></div>').join(''); marks = [-1, -1];
   }
   function tick(s) {
-    const bars = $('#duoControls').querySelectorAll('u i'); for (const p of [0, 1]) { const m = Math.round((s.p[p] || {}).m || 0); if (m === marks[p] || !bars[p]) continue; marks[p] = m; bars[p].style.width = m + '%'; bars[p].classList.toggle('full', m >= 100); const b = box && box.querySelector('.sup[data-p="' + p + '"]'); if (b) { b.style.setProperty('--m', m + '%'); b.classList.toggle('ready', m >= 100); } }
+    const bars = $('#duoControls').querySelectorAll('u i'); for (const p of [0, 1]) { const m = Math.round((s.p[p] || {}).m || 0); if (m === marks[p] || !bars[p]) continue; marks[p] = m; bars[p].style.width = m + '%'; bars[p].classList.toggle('full', m >= 100 && kind !== 'turbo'); const b = box && box.querySelector('.sup[data-p="' + p + '"]'); if (b) { b.style.setProperty('--m', m + '%'); b.classList.toggle('ready', m >= 100); } }
     if (box) box.classList.toggle('hidden', !!s.intro);
   }
   Game.onLeave.push(() => pads(false));

@@ -704,13 +704,14 @@
       }
       case 'steal': R.sfx('steal'); R.addText(e.x, e.y, '¡ROBO!', '#5dd6ff', 30); break;
       case 'super': R.sfx('super'); R.addText(e.x, e.y, '¡SUPERTIRADA!', '#ffb02e', 32); f.flash = 0.25; f.flashCol = '#ffb02e'; break;
+      case 'forge': if (window.ForgeArt) ForgeArt.onEvent(e, e); break;
       case 'special_start': {
         const labels = R.POWER_LABELS = { oop: 'ALLEY-OOP', stick: 'PALITO', bird: 'ANDRÉS', 'catapult-bomb': 'JOSE', guillermo: 'GUILLERMO', gonzalo: 'GONZALO', serrano: 'SERRANO', mikel: 'MIKEL', herrer: 'HERRER', alex: 'ALEX', nico: 'NICO', antman: 'GONZALÍN', soccer: 'HUGI' };
         const colors = { stick: '#8bff91', bird: '#8cf5ff', 'catapult-bomb': '#ff9b48', guillermo: '#c7d0d8', gonzalo: '#ffcf70', serrano: '#c69cff', mikel: '#79e6c1', herrer: '#ff83aa', alex: '#9aaeff', soccer: '#62e8a4' };
-        const color = (e.kind === 'oop' && ctx.accent && ctx.accent(e.p)) || colors[e.kind] || '#fff';
-        R.sfx('super_charge', { release: Sim.SPECIAL_SAY }); R.addText(e.x, e.y - 20, labels[e.kind] || 'SUPER', color, 34);
+        const color = e.c || (e.kind === 'oop' && ctx.accent && ctx.accent(e.p)) || colors[e.kind] || '#fff';
+        R.sfx('super_charge', { release: Sim.SPECIAL_SAY }); R.addText(e.x, e.y - 20, e.n ? e.n.toUpperCase() : labels[e.kind] || 'SUPER', color, 34);
         f.flash = 0.3; f.flashCol = color; f.shake = 9;
-        const label = labels[e.kind] || 'SUPER', phrase = POWER_PHRASES[Math.floor(Math.random() * POWER_PHRASES.length)].replace('{N}', label);
+        const label = e.n ? e.n.toUpperCase() : labels[e.kind] || 'SUPER', phrase = e.say || POWER_PHRASES[Math.floor(Math.random() * POWER_PHRASES.length)].replace('{N}', label);
         f.powerIntro = { t: 0, dur: Sim.SPECIAL_SAY + 0.2, color, label, phrase, p: e.p };
         R.say(phrase, { prio: 3, pitch: 1.12 });
         break;
@@ -1872,6 +1873,7 @@
       ctx.font = 'italic 800 21px ' + HF; ctx.fillText(nm.toUpperCase(), tx, py + 23, pw - 50);
       ctx.font = '700 12px ' + HF; ctx.fillStyle = 'rgba(255,255,255,.82)'; ctx.fillText(opt.sport ? opt.sport : opt.football ? 'FÚTBOL' : String(tm.name).toUpperCase(), tx, py + 38, pw - 50);
       ctx.shadowBlur = 0;
+      if (opt.nobar) continue;
       // barra de supertirada bajo la placa
       const mine = info.length > 4 && opt.you >= 0 && (opt.you >= second ? 1 : 0) === side ? opt.you : side * second, m = (s.p[mine] || {}).m || 0, full = m >= 100, bw = compact ? 160 : 180, bx = compact ? (side ? HW - bw - 26 : 26) : (side ? HW - 206 : 74), fw = Math.max(0, (bw - 6) * Math.min(1, m / 100));
       ctx.fillStyle = 'rgba(8,24,60,.62)'; para(bx, by, bw, 12, 5); ctx.fill();
@@ -2685,7 +2687,8 @@
       return;
     }
     if (s.sp && s.sp.k === 'oop' && window.Moves && s.p[s.sp.p] && Moves.scene(ctx, v, dt, { camTo, shards: drawBoardShards, bounds, power: R.powerCam(s.sp), top: (c) => c.cy - H / 2 / c.z, bars: (x, k) => { cam.bars = k * 0.8; R.cineBars(x); } })) return;
-    if (s.sp && s.sp.k !== 'oop') {
+    if (s.sp && s.sp.k === 'custom' && window.ForgeArt && s.p[s.sp.p] && ForgeArt.scene(ctx, v, dt, { camTo, shards: drawBoardShards, bounds, power: R.powerCam(s.sp), bars: (x, k) => { cam.bars = k * 0.8; R.cineBars(x); } })) return;
+    if (s.sp && s.sp.k !== 'oop' && s.sp.k !== 'custom') {
       const attackerIndex = s.sp.p, defenderIndex = Number.isInteger(s.sp.d) ? s.sp.d : -1;
       const attacker = s.p[attackerIndex], hoop = HOOPS[s.sp.side];
       if (attacker && hoop) {
@@ -2743,7 +2746,7 @@
     R.cineBegin(ctx, s, dt || 0.016, v);
     if (f.shake > 0 && R.opts.shake) ctx.translate((Math.random() - 0.5) * f.shake, (Math.random() - 0.5) * f.shake);
     courtLayer(ctx, v.t, v.info, v.venue, s.md); if (Li) Li.air(ctx, v.t, v.venue, bounds(), Math.max(f.hypeMin, f.joy ? 1 : 0));
-    if (!s.sp || s.sp.k !== 'oop') drawSpecialEnvironment(ctx, s.sp);
+    if (!s.sp || (s.sp.k !== 'oop' && s.sp.k !== 'custom')) drawSpecialEnvironment(ctx, s.sp);
     R.drawHoopBack(ctx, 0, f.boardBreak && f.boardBreak.side === 0 && f.boardBreak.t < 1.05);
     R.drawHoopBack(ctx, 1, f.boardBreak && f.boardBreak.side === 1 && f.boardBreak.t < 1.05);
     if (WA) WA.under(ctx, s, v.t);

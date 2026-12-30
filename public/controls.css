@@ -16,6 +16,7 @@
 /* Colocar los botones del móvil */
 #ctlEdit { position: fixed; inset: 0; z-index: 90; overflow: hidden; background: linear-gradient(#1d3f86 0 58%, #d99a56 58% 100%); touch-action: none; user-select: none; -webkit-user-select: none; }
 #ctlEdit.s-football { background: linear-gradient(#1d3f86 0 30%, #2f9a4a 30% 100%); }
+#ctlEdit.s-turbo { background: linear-gradient(#2a2f6e 0 74%, #d99a56 74% 100%); }
 #ctlEdit.s-volley { background: linear-gradient(#1d3f86 0 58%, #e9cf94 58% 100%); }
 #ctlEdit.s-race { background: linear-gradient(#69b7f0 0 46%, #4a5265 46% 100%); }
 #ctlEdit .ce-pad { animation: none; }
@@ -62,7 +63,7 @@
 .du-side { display: flex; align-items: flex-end; justify-content: space-between; width: 48.5%; }
 .du-pad { position: relative; flex: none; width: clamp(80px, 14vw, 150px); height: clamp(58px, 8.4vw, 86px); border: 3px solid #ffd34d; border-radius: 50px; background: rgba(8,24,62,.45); pointer-events: auto; touch-action: none; }
 .du-side + .du-side .du-pad { border-color: #5dc8ff; }
-.s-football .du-pad { height: clamp(80px, 14vw, 150px); border-radius: 50%; }
+.s-football .du-pad, .s-turbo .du-pad { height: clamp(80px, 14vw, 150px); border-radius: 50%; }
 .du-pad b { position: absolute; left: 50%; top: 50%; width: 46%; aspect-ratio: 1; max-height: 90%; translate: -50% -50%; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, #b9d4f7); }
 .du-pad i { position: absolute; top: calc(50% - 8px); left: 5px; border: 8px solid transparent; border-right-color: #fff; }
 .du-pad i + i { left: auto; right: 5px; border-color: transparent; border-left-color: #fff; }

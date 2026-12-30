@@ -26,7 +26,7 @@
 });
 
 if (typeof window !== 'undefined' && window.Game) (function () {
-  const { app, $, esc, toast, api } = Game, { TROPHIES, METAL, tier, collect } = Showcase, ICON = { basketball: '🏀', football: '⚽', volley: '🏐', race: '🏎️' }, PINS = 3;
+  const { app, $, esc, toast, api } = Game, { TROPHIES, METAL, tier, collect } = Showcase, ICON = { basketball: '🏀', football: '⚽', volley: '🏐', turbo: '🚙', race: '🏎️' }, PINS = 3;
   const read = (k, or) => { try { return JSON.parse(localStorage.getItem(k)) || or; } catch (e) { return or; } };
   let clips = null, champ = 0, saved = '';
   const mine = () => ({ lv: Pass.level(app.pass), st: Object.assign({}, app.shop.stats), tr: Object.assign(collect(app.shop.stats, app.progress), champ ? { clip: champ } : {}), laps: read('hoopstars.racerec', {}), wall: Math.floor(Number(read('hoopstars.pared', 0))) || 0 });

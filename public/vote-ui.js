@@ -1,7 +1,7 @@
 /* Votación del deporte del grupo: tarjetas grandes para votar y, al final, lo que ha salido. */
 (function () {
   'use strict';
-  const { app, $, esc, send, R } = Game, MIX = { icon: '🔀', name: 'Mixto' }, COLOR = { basketball: '#ff8a1a', football: '#16a65a', volley: '#e2a400', race: '#1f5fe0', mix: '#8c46e0' };
+  const { app, $, esc, send, R } = Game, MIX = { icon: '🔀', name: 'Mixto' }, COLOR = { basketball: '#ff8a1a', football: '#16a65a', volley: '#e2a400', turbo: '#0fa3b1', race: '#1f5fe0', mix: '#8c46e0' };
   const of = (o) => (o === 'mix' ? MIX : typeof o === 'number' ? { icon: String(o), name: 'deportes' } : Sports.LIST[o]);
   let box = null, ends = 0, total = 1, step = '', shown = '', mine = [], timer = 0;
   const live = () => { const p = app.party, v = p && p.vote; if (!v || !v.who.includes(p.you)) return null; const me = p.members.find((m) => m.id === p.you); return me && me.busy ? null : v; };

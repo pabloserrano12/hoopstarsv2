@@ -6,7 +6,7 @@
   else root.Clips = factory(root.Replay);
 })(typeof self !== 'undefined' ? self : this, function (Replay) {
   'use strict';
-  const SECONDS = 10, STEP = 1 / 30, MAX = 30, MIN_CUT = 1, NAME = 24, MAX_BYTES = 9e6, SPORTS = ['basketball', 'football', 'volley', 'race'];
+  const SECONDS = 10, STEP = 1 / 30, MAX = 30, MIN_CUT = 1, NAME = 24, MAX_BYTES = 9e6, SPORTS = ['basketball', 'football', 'volley', 'turbo', 'race'];
   const SPEEDS = { n: 'Normal', s: 'Lenta', m: 'Lenta en la jugada' }, CAMS = { wide: 'Normal', close: 'De cerca' };
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), num = (v, d) => (Number.isFinite(+v) ? +v : d);
 

@@ -3,8 +3,8 @@
 (function () {
   'use strict';
   const { app, $, esc, toast, api, send, R } = Game, KEY = () => Controls.first(app.screen === 'race' ? 'race' : 'ball', 'clip'), isTouch = matchMedia('(pointer: coarse)').matches;
-  const engineOf = (sport) => (sport === 'football' ? FootballSim : sport === 'volley' ? VolleySim : R), secs = (n) => (Math.round(n * 10) / 10).toFixed(1).replace('.', ',') + ' s';
-  const ICON = { basketball: '🏀', football: '⚽', volley: '🏐', race: '🏎️' };
+  const engineOf = (sport) => (sport === 'football' ? FootballSim : sport === 'volley' ? VolleySim : sport === 'turbo' ? TurboSim : R), secs = (n) => (Math.round(n * 10) / 10).toFixed(1).replace('.', ',') + ' s';
+  const ICON = { basketball: '🏀', football: '⚽', volley: '🏐', turbo: '🚙', race: '🏎️' };
 
   // ---- almacén de este aparato: IndexedDB o, si el navegador no deja, la memoria (hasta cerrar)
   const spare = new Map(); let base = null;

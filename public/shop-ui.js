@@ -95,7 +95,8 @@
   function catalog(id) {
     const all = Shop.items(id), k = Shop.CATS[id], cls = 'g-' + id, mine = all.filter(has), sale = all.filter((it) => !has(it) && Shop.sellable(it) && !it.need).sort((a, b) => a.price - b.price), goals = all.filter((it) => !has(it) && it.need), now = Pass.seasonAt(day()), far = all.filter((it) => !has(it) && it.only && it.only !== 'Ya no se consigue' && (it.only !== 'Hoop Pass' || Pass.seasonOf(it.key) === now)); // solo los de la temporada en marcha
     const none = k.off && look()[k.slot] ? '<button type="button" class="btn small ghost sh-off" data-off="' + k.slot + '">Quitar ' + k.one.toLowerCase() + '</button>' : '';
-    if (['characters', 'specials', 'haircolor', 'skin', 'crowd', 'effects'].includes(id)) return grid(all.filter((it) => has(it) || !it.only || far.includes(it)).sort((a, b) => (id === 'characters' ? 0 : a.price - b.price)), cls);
+    let top = ''; if (id === 'specials') { const c = look(), mineOn = c.special === 'custom' && c.forge; top = '<button type="button" class="sh-forge' + (mineOn ? ' on' : '') + '" data-menu-page="forge"><i translate="no">✨</i><span><b>' + (mineOn ? '<span translate="no">' + esc(c.forge.n) + '</span>' : 'Crea la tuya') + '</b><small>' + (mineOn ? 'La llevas puesta. Toca para cambiarla.' : 'Movimientos, efectos, final y nombre a tu gusto.') + '</small></span></button>'; }
+    if (['characters', 'specials', 'haircolor', 'skin', 'crowd', 'effects'].includes(id)) return top + grid(all.filter((it) => has(it) || !it.only || far.includes(it)).sort((a, b) => (id === 'characters' ? 0 : a.price - b.price)), cls);
     return none + group('Lo tuyo', mine, cls) + (!mine.length ? '<p class="sh-empty">Todavía no tienes nada aquí. Pulsa cualquiera para probarlo gratis.</p>' : '') +
       (id === 'title' ? group('Se ganan jugando', goals, cls) + group('Se compran', sale, cls) : group('En venta', sale, cls)) + group('Premios', far, cls, 'No se compran');
   }
@@ -170,7 +171,7 @@
     return name + buy(Shop.price(it, d), it.price) + (Shop.wishable(it) || wish ? '<button type="button" class="btn ghost sh-save" data-wish aria-pressed="' + wish + '">' + (wish ? '✓ En tu lista' : 'A mi lista de deseos') + '</button>' : '') + X;
   }
   function wornHTML() {
-    const rows = (sec === 'garage' ? CARS : ['title', 'uniforms', 'shorts', 'shoes', 'hair', 'faces', 'hat', 'back', 'ball', 'trail', 'pet', 'celebration', 'specials']).map((k) => { const it = Shop.items(k).find(isOn); return '<button type="button" data-goto="' + k + '"><span>' + Shop.CATS[k].one + '</span><b>' + (it ? esc(it.name) : '—') + '</b></button>'; });
+    const rows = (sec === 'garage' ? CARS : ['title', 'uniforms', 'shorts', 'shoes', 'hair', 'faces', 'hat', 'back', 'ball', 'trail', 'pet', 'celebration', 'specials']).map((k) => { const it = Shop.items(k).find(isOn); return '<button type="button" data-goto="' + k + '"><span>' + Shop.CATS[k].one + '</span><b>' + (it ? esc(it.name) : k === 'specials' && look().special === 'custom' && look().forge ? esc(look().forge.n) : '—') + '</b></button>'; });
     return '<h3>Llevas puesto</h3><div class="sh-worn">' + rows.join('') + '</div>';
   }
   function render() {

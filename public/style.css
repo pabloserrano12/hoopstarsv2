@@ -203,7 +203,7 @@ kbd { background: #0f1334; border: 2px solid var(--line); border-bottom-width: 4
   border-radius: 12px; background: var(--card); border: 2px solid var(--line);
 }
 .sport-select select { min-width: 190px; }
-#touch .football-only, #touch .football-dir, #touch .volley-only, #touch.volley .basketball-only { display: none; } #touch.volley .volley-only { display: flex; }
+#touch .football-only, #touch .football-dir, #touch .volley-only, #touch .turbo-only, #touch.volley .basketball-only, #touch.turbo .basketball-only { display: none; } #touch.turbo .turbo-only { display: flex; } #touch.volley .volley-only { display: flex; }
 #touch.football .basketball-only { display: none; }
 #touch.football .football-only, #touch.football .football-dir { display: flex; }
 #touch.football .tl { display: grid; grid-template-columns: repeat(2, 58px); gap: 6px; }
@@ -726,7 +726,7 @@ h1, h2 { font-style: italic; text-transform: uppercase; letter-spacing: .02em; f
 .hub-panel, .player-preview-panel, .player-editor-panel, .mode-tile, .settings-group { animation: rise .45s ease both; }
 .btn.primary { position: relative; overflow: hidden; }
 .btn.primary::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 38%; background: linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent); animation: shine 3.4s ease-in-out infinite; pointer-events: none; }
-#menu::after { content: ""; position: absolute; inset: 0; pointer-events: none; background-image: radial-gradient(circle, rgba(27,134,255,.22) 0 2px, transparent 3px), radial-gradient(circle, rgba(255,255,255,.9) 0 3px, transparent 4px); background-size: 140px 140px, 210px 210px; background-position: 0 0, 70px 90px; animation: drift 9s ease-in-out infinite alternate; opacity: .55; }
+
 .mode-tile .ico { filter: drop-shadow(0 4px 6px rgba(27,134,255,.35)); }
 .shop-card .ico { filter: drop-shadow(0 2px 3px rgba(27,100,190,.3)); }
 .hub-coins .ico { color: #f0a800; }
@@ -869,7 +869,7 @@ body.xmas .mode-tile::before, body.xmas .home-card::before { content: ""; positi
 #gameControls { position: absolute; left: 50%; right: auto; bottom: 10px; transform: translateX(-50%); width: max-content; max-width: 96vw; min-height: 0; border-radius: 14px; border: 0; background: rgba(6,12,40,.72); color: #fff; transition: opacity .8s; z-index: 3; pointer-events: none; }
 #gameControls b, #gameControls span { color: #fff; }
 #gameControls.faded { opacity: 0; }
-#volleyControls:not(.hidden) ~ :not(.game-controls-set) { display: none; } /* en voleibol, solo las teclas del juego */
+#volleyControls:not(.hidden) ~ :not(.game-controls-set), #turboControls:not(.hidden) ~ :not(.game-controls-set) { display: none; } /* en voleibol, solo las teclas del juego */
 @media (pointer: coarse) { #gameControls { display: none; } }
 #touch { padding: 0 calc(12px + env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left)); }
 @media (orientation: portrait) { #touch { padding-bottom: calc(34px + env(safe-area-inset-bottom)); } #hud-top { top: 47%; } #subs { bottom: 34% !important; } }
@@ -883,7 +883,7 @@ body.xmas .mode-tile::before, body.xmas .home-card::before { content: ""; positi
 #bgCv { position: fixed; inset: 0; width: 100%; height: 100%; display: none; }
 body.live-home #bgCv { display: block; }
 body.live-home #menu { background: linear-gradient(90deg, rgba(4,8,30,.86) 0%, rgba(4,8,30,.62) 38%, rgba(4,8,30,.05) 72%); }
-body.live-home #menu::before, body.live-home #menu::after { display: none; }
+body.live-home #menu::before { display: none; }
 body.live-home .menu-wrap { max-width: 1240px; min-height: 100vh; }
 body.live-home .menu-header { flex-direction: row; justify-content: space-between; }
 body.live-home .menu-nav { max-width: 880px; margin-left: 0; }

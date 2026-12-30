@@ -4,7 +4,7 @@
 // El clip de la semana: uno por cuenta, un voto por cuenta y clip, y el lunes el más votado sale en la portada.
 const crypto = require('crypto');
 const Maker = require('./public/maker.js');
-const SPORTS = ['basketball', 'football', 'volley', 'race'], TTL = 30 * 86400, BOX = 20, MAX_DATA = 260000, CLOUD = 30, WEEK_TTL = 21 * 86400, SHOWN = 60;
+const SPORTS = ['basketball', 'football', 'volley', 'turbo', 'race'], TTL = 30 * 86400, BOX = 20, MAX_DATA = 260000, CLOUD = 30, WEEK_TTL = 21 * 86400, SHOWN = 60;
 
 function createClips({ store, allow, need, friends, notify, weekOf, isOwner }) {
   const boxKey = (u) => 'clips:' + u, dataKey = (id) => 'clip:' + id, okId = (id) => typeof id === 'string' && /^[a-f0-9]{20}$/.test(id);

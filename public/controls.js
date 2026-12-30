@@ -25,7 +25,7 @@
   // Teclas que hacen siempre lo mismo.
   const FIXED = /^(Escape|Enter|NumpadEnter|Tab|CapsLock|Meta\w+|OS\w+|ContextMenu|F\d+|(Digit|Numpad)[1-6]|Alt\w+|Control\w+|PrintScreen|Browser\w+|Audio\w+|Media\w+)$/;
   const NAMES = { ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', Space: 'Espacio', ShiftLeft: 'Mayús', ShiftRight: 'Mayús', Backspace: '⌫', Semicolon: 'Ñ', Comma: ',', Period: '.', Slash: '-', Minus: "'", Delete: 'Supr' };
-  const BUTTONS = /^((basketball|football|volley):(pad|u|d|x|z|c|pass)|race:(left|right|nitro|drift|brake))$/, VIEWS = ['tall', 'wide'], MIN = 0.6, MAX = 1.7;
+  const BUTTONS = /^((basketball|football|volley|turbo):(pad|u|d|x|z|c|pass)|race:(left|right|nitro|drift|brake))$/, VIEWS = ['tall', 'wide'], MIN = 0.6, MAX = 1.7;
 
   const num = (v, a, b, d) => { const n = Number(v); return Number.isFinite(n) ? Math.min(b, Math.max(a, n)) : d; };
   const allowed = (code) => typeof code === 'string' && /^[A-Za-z]\w{0,24}$/.test(code) && !FIXED.test(code);

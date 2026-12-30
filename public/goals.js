@@ -1,8 +1,8 @@
 /* Progreso del jugador: lo que lleva hecho (para los títulos) y sus aventuras. Solo lógica (sin DOM), para poder probarla en Node. */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./career.js'), require('./league.js'), require('./bosses.js'), require('./club.js'));
-  else root.Goals = factory(root.Career, root.League, root.Bosses, root.Club);
-})(this, function (Career, League, Bosses, Club) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./career.js'), require('./league.js'), require('./bosses.js'), require('./club.js'), require('./forge.js'));
+  else root.Goals = factory(root.Career, root.League, root.Bosses, root.Club, root.Forge);
+})(this, function (Career, League, Bosses, Club, Forge) {
   const STATS = ['wins', 'threes', 'dunks', 'blocks', 'goals', 'clean', 'hard', 'online'];
   const int = (v) => Math.max(0, Math.floor(Number(v) || 0));
   function normalize(v, seed) {
@@ -10,6 +10,7 @@
     v = fresh ? {} : v;
     const stats = v.stats && typeof v.stats === 'object' ? v.stats : {};
     const out = { stats: {}, done: [], career: Career.normalize(v.career), style: League.normalizeStyle(v.style), tuto: v.tuto ? 1 : 0, intro: v.intro ? 1 : 0, bosses: Bosses.normalize(v.bosses), club: Club.normalize(v.club), survival: {}, streak: Math.min(9999, int(v.streak)), topStreak: Math.min(9999, int(v.topStreak)) };
+    out.forge = Forge.shelf(v.forge); // habilidades creadas
     out.oop = v.oop ? 1 : 0; // ya se le puso el superpoder alley-oop a quien llevaba el de serie
     if (v.wrap && typeof v.wrap === 'object') { out.wrap = { y: int(v.wrap.y) }; for (const k of ['m', 'w', 't', 'd', 'b', 'lv', 'own', 'car', 'boss', 'sur', 'st', 'club']) out.wrap[k] = int(v.wrap[k]); } // foto del año para el Wrapped
     for (const k of ['basketball', 'football', 'volley']) out.survival[k] = Math.min(999, int(v.survival && v.survival[k]));
