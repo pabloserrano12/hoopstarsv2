@@ -8,9 +8,8 @@
   const day = () => Pass.dayKey(new Date()), season = () => Pass.seasonAt(day()), few = (n, s) => n + ' ' + s + (n === 1 ? '' : 's');
   const group = () => (app.party && app.party.members.length > 1 ? app.party : null), boss = () => !!app.party && app.party.host === app.party.you;
 
-  // ------------------------------------------------ evento del día: un modo loco distinto cada día, el mismo para todos
-  const EVENTS = Object.keys(Sim.MODES);
-  const eventOf = (d) => { const n = Math.round(Date.parse(d + 'T12:00:00Z') / 864e5); return EVENTS[(n * 5 % EVENTS.length + EVENTS.length) % EVENTS.length]; }; // de cinco en cinco: no se repite hasta pasar por todos
+  // ------------------------------------------------ modo de hoy: uno distinto cada día para cada deporte, el mismo para todos
+  const eventOf = (id) => Sim.modeOfDay(id || sport()), event = (id) => Sim.MODES[eventOf(id)];
   const racing = () => (group() ? group().settings.sport : app.sport) === 'race', sport = () => { const s = group() ? group().settings.sport : app.sport; return Sports.IDS.includes(s) ? s : Sports.of(app.sport); }, football = () => sport() === 'football';
 
   // ------------------------------------------------ modos de juego: lo que hace el botón JUGAR
@@ -18,12 +17,12 @@
     online: { name: 'Partido online', sub: () => 'Contra otra persona conectada', icon: '🌐', color: '#1b86ff' },
     cpu: { name: 'Contra la máquina', sub: () => 'Un partido rápido, sin esperar', icon: '🤖', color: '#8c46e0', go: () => (racing() ? Race.setup(false) : Game.startLocal({ kind: 'quick', diff: 2, size: 1, sport: sport(), venue: 'random' })) },
     duo: { name: 'Dos en este aparato', sub: () => 'Con alguien a tu lado', icon: '👥', color: '#0f9fb5', go: () => Game.acts['duo-open']() },
-    event: { name: 'Evento de hoy', sub: () => Sim.MODES[eventOf(day())].name + '. Mañana, otro', icon: '🔥', color: '#e8203f', go: () => Game.startLocal({ kind: 'quick', diff: 2, size: 1, mode: eventOf(day()), venue: 'random' }) },
+    event: { name: 'Modo de hoy', sub: () => event().name + '. Mañana, otro', icon: '🔥', color: '#e8203f', go: () => (racing() ? Race.local({ map: 'random', rivals: 5, diff: 2, laps: 3, sky: 'random', mode: eventOf() }) : Game.startLocal({ kind: 'quick', diff: 2, size: 1, sport: sport(), mode: eventOf(), venue: 'random' })) },
     free: { name: 'Pista libre', sub: () => (sport() === 'volley' ? 'Contra la pared: bate tu récord' : 'Practica sin rival y sin reloj'), icon: '🏀', color: '#16a65a', go: () => (racing() ? Race.setup(true) : Game.startLocal({ kind: 'training', training: true, sport: sport() })) },
   };
-  // En las carreras los mismos modos se cuentan de otra manera, y no hay evento del día ni dos contra dos.
-  const RACE = { online: ['Carrera online', 'Contra otra persona conectada'], cpu: ['Contra la máquina', 'De 1 a 7 rivales, tú eliges circuito'], duo: ['Dos en este aparato', 'A pantalla partida'], free: ['Entrenar solo', 'Da vueltas y bate tu récord'], duel: ['Carrera', 'Corre todo el grupo a la vez'], tourney: ['Torneo', 'Por rondas o todos en una carrera'] };
-  const modesOf = (all) => Object.fromEntries(Object.entries(all).filter(([id]) => !racing() || RACE[id]).map(([id, m]) => [id, racing() ? Object.assign({}, m, { name: RACE[id][0], sub: () => RACE[id][1], icon: id === 'free' || id === 'duel' ? '🏎️' : m.icon }) : m]));
+  // En las carreras los mismos modos se cuentan de otra manera, y no hay dos contra dos.
+  const RACE = { online: ['Carrera online', 'Contra otra persona conectada'], cpu: ['Contra la máquina', 'De 1 a 7 rivales, tú eliges circuito'], duo: ['Dos en este aparato', 'A pantalla partida'], free: ['Entrenar solo', 'Da vueltas y bate tu récord'], duel: ['Carrera', 'Corre todo el grupo a la vez'], tourney: ['Torneo', 'Por rondas o todos en una carrera'], event: 0 };
+  const modesOf = (all) => Object.fromEntries(Object.entries(all).filter(([id]) => !racing() || id in RACE).map(([id, m]) => [id, racing() && RACE[id] ? Object.assign({}, m, { name: RACE[id][0], sub: () => RACE[id][1], icon: id === 'free' || id === 'duel' ? '🏎️' : m.icon }) : m]));
   const TEAM = {
     duel: { name: 'Uno contra uno', sub: () => 'Dos del grupo; los demás miran', icon: '⚡', color: '#e8203f', need: 2 },
     doubles: { name: 'Dos contra dos', sub: () => 'Equipos al azar. Hacen falta 4', icon: '🙌', color: '#1b86ff', need: 4 },
@@ -32,7 +31,7 @@
   const KEY = 'hoopMode', stored = () => { try { return localStorage.getItem(KEY); } catch (_) { return ''; } };
   let mode = SOLO[stored()] ? stored() : 'online', team = 'duel';
   // Con dos personas no hay dos contra dos: se queda en uno contra uno.
-  const teamMode = () => (TEAM[team].need > group().members.length || (racing() && team === 'doubles') ? 'duel' : team), soloMode = () => (racing() && !RACE[mode] ? 'cpu' : mode);
+  const teamMode = () => (TEAM[team].need > group().members.length || (racing() && team === 'doubles') ? 'duel' : team), soloMode = () => (racing() && !(mode in RACE) ? 'cpu' : mode);
   const watching = () => { const p = group(), me = p && p.members.find((m) => m.id === p.you); return p && p.live.length && me && !me.busy ? p.live[0] : null; };
   const cup = () => { const p = group(); return p && p.tourney && p.tourney.status === 'running'; };
   function play() {
@@ -47,6 +46,10 @@
     }
     const m = SOLO[soloMode()]; if (!m.go) return false; m.go(); return true;
   }
+  // El modo de hoy en grupo es un interruptor: vale para el uno contra uno, el dos contra dos y los torneos.
+  const canDaily = (p) => !['crazy', 'court'].includes(p.settings.sport), dailyOn = (p) => !!p.settings.daily && canDaily(p), dailyName = (p) => (p.settings.sport === 'mix' ? 'el de cada deporte' : event(p.settings.sport).name);
+  const dailyTile = (p) => { const on = dailyOn(p), mix = p.settings.sport === 'mix'; return !canDaily(p) ? '' : '<section class="md-group"><h3>Modo de hoy</h3><button type="button" class="md-day' + (on ? ' on' : '') + '" data-act="lobby-daily" aria-pressed="' + on + '"' + (boss() ? '' : ' disabled') + '><i>🔥</i><span><b>' + (mix ? 'En cada ronda, el de su deporte' : esc(event(p.settings.sport).name)) + '</b><small>' + (mix ? 'Reglas especiales que cambian cada día.' : esc(event(p.settings.sport).text)) + '</small></span><em>' + (on ? 'Activado' : 'Desactivado') + '</em></button></section>'; };
+  Game.acts['lobby-daily'] = () => { const p = group(); if (p && boss()) send({ t: 'party_set', daily: !p.settings.daily }); };
   // El deporte del grupo lo elige el anfitrión.
   function pickSport(id) { if (!group()) return false; if (boss()) send({ t: 'party_set', sport: id }); else toast('El deporte lo elige el anfitrión.'); return true; }
 
@@ -55,7 +58,7 @@
     const p = group(), box = $('#modesBody'); if (!box) return;
     const list = (all, now) => Object.entries(all).map(([id, m]) => card('data-act="lobby-mode" data-id="' + id + '" aria-pressed="' + (id === now) + '"', m.icon, m.color, m.name, m.sub(), id === now)).join('');
     box.innerHTML = '<div class="page-heading"><h2>¿A qué jugamos?</h2><p>' + (p ? (boss() ? 'Elige qué jugáis. Luego pulsa JUGAR.' : 'Lo elige el anfitrión del grupo.') : 'Elige uno. Luego pulsa JUGAR.') + '</p></div>' +
-      (p ? '<section class="md-group"><h3>Con tu grupo</h3><div class="md-list">' + list(modesOf(TEAM), teamMode()) + '</div></section>' : '<section class="md-group"><div class="md-list md-five">' + list(modesOf(SOLO), soloMode()) + '</div></section>') +
+      (p ? '<section class="md-group"><h3>Con tu grupo</h3><div class="md-list">' + list(modesOf(TEAM), teamMode()) + '</div></section>' + dailyTile(p) : '<section class="md-group"><div class="md-list md-five">' + list(modesOf(SOLO), soloMode()) + '</div></section>') +
       '<section class="md-group"><h3>Más cosas</h3><div class="md-list">' + card('data-menu-subpage="local"', '⚙️', '#ff8a1a', racing() ? 'Torneo contra la máquina' : 'Partido a medida', racing() ? 'Hasta 32 coches, o mezclado con otro deporte' : 'Dificultad, reglas, 2 contra 2 y torneo') + (racing() ? card('data-act="garage"', '🏎️', '#1f2f6b', 'Mi coche', 'Cámbiale el color, las llantas y todo') : card('data-menu-page="courts"', '🎨', '#1b86ff', 'Pistas', 'Dibuja la tuya o juega en las de otros') + card('data-act="tuto-start"', '🎓', '#16a65a', 'Tutorial', 'Aprende a jugar en dos minutos')) + '</div></section>';
     if (window.Icons && Icons.sweep) Icons.sweep(box);
   } };
@@ -178,7 +181,7 @@
     // Botón de modo y JUGAR: solo o en grupo.
     const live = watching(), now = p ? modesOf(TEAM)[teamMode()] : modesOf(SOLO)[soloMode()], set = p && p.settings.sport;
     put('lbMode', now.name); put('playWord', live ? (live.sport === 'race' ? 'VER CARRERA' : 'VER PARTIDO') : p && !boss() ? 'ESPERA' : 'JUGAR');
-    put('playSub', live ? (live.sport === 'race' ? 'Carrera de ' + live.race + ', va primero ' + live.a : live.a + ' contra ' + live.b) : cup() ? 'Siguiente ronda en unos segundos' : p ? (boss() ? p.members.length + ' en el grupo' : 'Empieza el anfitrión') : fresh ? 'Tu primer partido, contra un rival fácil' : now.sub());
+    put('playSub', live ? (live.sport === 'race' ? 'Carrera de ' + live.race + ', va primero ' + live.a : live.a + ' contra ' + live.b) : cup() ? 'Siguiente ronda en unos segundos' : p ? (dailyOn(p) ? 'Modo de hoy: ' + dailyName(p) : boss() ? p.members.length + ' en el grupo' : 'Empieza el anfitrión') : fresh ? 'Tu primer partido, contra un rival fácil' : now.sub());
     $('.hero-play').classList.toggle('long', !!live);
     if (p) for (const b of document.querySelectorAll('#sportPick button')) { const on = b.dataset.sport === set; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
     const pill = $('#lbGroup'); pill.innerHTML = app.party ? '<b>' + app.party.code + '</b><span>' + few(app.party.members.length, 'persona') + '</span>' : '<b>＋</b><span>Invitar amigos</span>'; if (window.Icons) Icons.sweep(pill);

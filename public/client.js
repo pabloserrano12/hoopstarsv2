@@ -912,7 +912,7 @@
       case 'party_left': app.party = null; if (app.menuPage === 'group') setMenuPage('play'); if (app.mode === 'online' && app.you < 0) exitToMenu(); if (m.msg) toast(m.msg); if (window.Lobby) Lobby.render(); break;
       case 'chat': addChat(m.name, m.text); if (m.name && window.Lobby) Lobby.say(m.id, m.text); break;
       case 'challenge':
-        showPanel('<div class="panel"><h2>¡Reto!</h2><p><b>' + esc(m.name) + '</b> te reta a un 1v1 ' + (m.sport === 'court' ? 'en la pista «' + esc(m.track) + '»' : 'de ' + (m.sport === 'crazy' ? 'modo loco: ' + (Sim.MODES[m.crazy] ? Sim.MODES[m.crazy].name.toLowerCase() : 'sorpresa') : m.sport === 'mix' && m.mix ? 'uno de estos deportes, al azar: ' + Sports.names(m.mix) : m.sport === 'race' ? 'una carrera' : Sports.LIST[Sports.of(m.sport)].low)) + (m.sport === 'race' || m.sport === 'mix' ? '.' : ', ' + m.dur + ' s.') + '</p>' +
+        showPanel('<div class="panel"><h2>¡Reto!</h2><p><b>' + esc(m.name) + '</b> te reta a un 1v1 ' + (m.sport === 'court' ? 'en la pista «' + esc(m.track) + '»' : 'de ' + (m.sport === 'crazy' ? 'modo loco: ' + (Sim.MODES[m.crazy] ? Sim.MODES[m.crazy].name.toLowerCase() : 'sorpresa') : m.sport === 'mix' && m.mix ? 'uno de estos deportes, al azar: ' + Sports.names(m.mix) : m.sport === 'race' ? 'una carrera' : Sports.LIST[Sports.of(m.sport)].low)) + (m.daily ? ' con el modo de hoy' : '') + (m.sport === 'race' || m.sport === 'mix' ? '.' : ', ' + m.dur + ' s.') + '</p>' +
           '<button class="btn primary" data-act="chal-yes" data-id="' + m.from + '">Aceptar</button><button class="btn" data-act="chal-no" data-id="' + m.from + '">Rechazar</button></div>');
         break;
       case 'rematch_req': { const el = $('#rmInfo'); if (el) el.textContent = 'Tu rival quiere la revancha.'; else toast('Tu rival quiere la revancha.'); break; }
@@ -923,7 +923,7 @@
 
   // ----------------------------------------------------------- partida online
   function startOnlineMatch(m) {
-    if (m.sport === 'race') { hidePanel(); stopSearch(); if (m.you >= 0 && !m.again) send({ t: 'played', k: m.kind === 'quick' ? 'online' : 'party', g: 'race' }); return Race.online(m); }
+    if (m.sport === 'race') { hidePanel(); stopSearch(); if (m.you >= 0 && !m.again) send({ t: 'played', k: m.kind === 'quick' ? 'online' : 'party', g: 'race', x: m.mode }); return Race.online(m); }
     if (app.screen === 'race') Race.stop();
     hidePanel(); stopSearch(); app.looking = false;
     beginMatch(m.players.length, m.you < 0 || m.again ? null : { k: m.kind === 'quick' ? 'online' : 'party', g: m.sport, x: m.mode });
@@ -1024,7 +1024,7 @@
     const fc = fxCtx();
     if (app.tracker) app.tracker.frame(s.p[app.you], s.b.h >= 0 && s.b.h !== app.you, (m.k || 2) / 60);
     for (const e of s.ev) { if (app.tracker) app.tracker.event(e, s.p[app.you].x, app.you, (p) => p === app.you); recordShopEvent(e); playEvent(e, app.sport, fc); }
-    if (s.ph !== 'countdown') { Replay.record(app.rec, (m.k || 2) / 60, s.ev, () => s); ClipsUI.tap((m.k || 2) / 60, s.ev, () => s); }
+    if (s.ph !== 'countdown') { Replay.record(app.rec, (m.k || 2) / 60, s.ev, () => s); if (window.ClipsUI) ClipsUI.tap((m.k || 2) / 60, s.ev, () => s); }
     app.snap = s; if (app.net) app.net.snap(s, m.n, performance.now() / 1000);
   }
 
@@ -1186,7 +1186,7 @@
   function startLocal(o) {
     hidePanel();
     if (o.sport === 'mix' && !o.mode) o = Object.assign({}, o, { sport: Sports.any(localMix()) }); // partido suelto: uno de los elegidos
-    if (o.sport === 'race' && !o.mode) return Race.local(o);
+    const dayRace = Sim.MODES[o.mode] && Sim.MODES[o.mode].sport === 'race'; if (dayRace || (o.sport === 'race' && !o.mode)) return Race.local(o);
     const mode = Sim.resolveMode(o.mode), wanted = mode ? Sim.MODES[mode].sport || 'basketball' : o.sport || app.sport;
     if (app.screen === 'race') Race.stop();
     const sport = ballSport(wanted), venue = sport !== 'basketball' ? 'arena' : Sim.resolveVenue(o.venue);
@@ -1749,7 +1749,7 @@
   }
   // ---- selectores de modo loco y pista
   function buildPickers() {
-    const modes = '<option value="random">🎲 Sorpresa</option>' + Object.entries(Sim.MODES).map(([id, m]) => '<option value="' + id + '">' + m.icon + ' ' + m.name + '</option>').join('');
+    const modes = '<option value="random">🎲 Sorpresa</option>' + Object.entries(Sim.MODES).filter((e) => !e[1].day).map(([id, m]) => '<option value="' + id + '">' + m.icon + ' ' + m.name + '</option>').join('');
     const venues = Object.entries(Sim.VENUES).map(([id, name]) => '<option value="' + id + '">' + name + '</option>').join('') + '<option value="random">🎲 Al azar</option>';
     $('#localCrazy').innerHTML = $('#pCrazy').innerHTML = modes; $('#localVenue').innerHTML = $('#pVenue').innerHTML = venues;
     const sync = () => {

@@ -48,7 +48,7 @@
     if (lost || !can()) { toast(lost ? 'No se ha podido descargar la carrera. Mira tu conexión y prueba otra vez.' : 'Este navegador no puede mostrar las carreras en 3D. Prueba con otro o actualízalo.'); if (s.online) send({ t: s.you < 0 ? 'unspectate' : 'leave_match' }); if (app.screen !== 'menu') Game.exitToMenu(); else { app.mode = null; app.match = null; } return; }
     stop(); S = s; hud = {}; S.acc = 0; S.camYaw = null; S.last = []; S.msgT = 0; S.shake = 0; S.cam = store('racecam') | 0; for (const k in keys) keys[k] = false; for (const k in touch) touch[k] = false; for (const K of keys2) for (const k in K) K[k] = false;
     app.paused = false; app.ended = false; app.local = null; Game.showScreen('race'); root.classList.toggle('spec', s.you < 0); root.classList.toggle('free', !!s.free); $('#raceView').prepend(glCv); twoOpen();
-    show('rcLoad', true); show('rcTouch', isTouch && s.you >= 0 && !s.two); show('rcMsg', false); $('#rcLights').className = ''; $('#rcName').textContent = Cars.MAPS[s.g.map].name; $('#rcSky').textContent = s.g.wet ? 'Con lluvia: frena un poco antes' : Cars.MAPS[s.g.map].text;
+    show('rcLoad', true); show('rcTouch', isTouch && s.you >= 0 && !s.two); show('rcMsg', false); $('#rcLights').className = ''; $('#rcName').textContent = Cars.MAPS[s.g.map].name; $('#rcSky').textContent = s.g.mod ? s.g.mod.name + ': ' + s.g.mod.text : s.g.wet ? 'Con lluvia: frena un poco antes' : Cars.MAPS[s.g.map].text;
     show('rcHelp', !s.free && !s.two && s.you >= 0 && (store('raceseen') | 0) < 3); if (s.you >= 0) store('raceseen', (store('raceseen') | 0) + 1); drawMap();
     const mine = S; load().then(() => requestAnimationFrame(() => setTimeout(() => { if (S !== mine) return; const g = engine(); if (!g) { ok = false; return open(s); } g.quality(level()); g.world(s.g.map, s.g.wet); shot = s.g.map; S.ready = true; resize(); show('rcLoad', false); }, 40)), () => { if (S === mine) open(s, true); });
   }
@@ -60,8 +60,8 @@
     const mapId = pickMap(o.map), ids = o.ids || null, free = !!o.free, n = free ? 1 : ids ? ids.length : o.two ? clamp(2 + (o.two.more ? o.rivals || 5 : 0), 2, 8) : clamp((o.rivals || 5) + 1, 2, 8), names = [], look = [], diff = o.diff || 2, list = ids ? [0, ...ids.filter((i) => i !== 0)] : null, pool = NAMES.slice().sort(() => Math.random() - 0.5);
     for (let i = 0; i < n; i++) { const name = !i ? app.name || 'Tú' : o.two && i === 1 ? o.two.name : list ? o.names[list[i]] : pool[i] + ' (CPU)'; names.push(name); look.push(Shop.carLook(i ? Shop.botCar(name + (list ? '' : i)) : app.customization)); }
     const grid = [...names.keys()]; if (list) grid.sort(() => Math.random() - 0.5); else if (o.two) grid.reverse(); else grid.unshift(grid.pop()); // solo: sales el último, para adelantar
-    const g = Cars.create({ map: mapId, cars: n, laps: o.laps || 3, rain: pickRain(o.sky, mapId), seed: (Math.random() * 1e9) | 0, you: 0, free, grid, intro: free ? 0 : 2.6, level: names.map((_, i) => (!i || (o.two && i === 1) ? 0 : diff === 1 ? 1 : diff === 3 ? 3 + (i % 2) : 1 + (i % 3))) }); if (free) g.pt = 1.2;
-    Game.hidePanel(); app.mode = 'local'; app.match = null; app.you = 0; app.sport = ids ? app.sport : 'race'; send({ t: 'played', k: free ? 'training' : ids ? 'tourney' : o.two ? 'duo' : 'cpu', g: 'race' });
+    const g = Cars.create({ mod: Sim.MODES[o.mode], map: mapId, cars: n, laps: o.laps || 3, rain: pickRain(o.sky, mapId), seed: (Math.random() * 1e9) | 0, you: 0, free, grid, intro: free ? 0 : 2.6, level: names.map((_, i) => (!i || (o.two && i === 1) ? 0 : diff === 1 ? 1 : diff === 3 ? 3 + (i % 2) : 1 + (i % 3))) }); if (free) g.pt = 1.2;
+    Game.hidePanel(); app.mode = 'local'; app.match = null; app.you = 0; app.sport = ids ? app.sport : 'race'; send({ t: 'played', k: free ? 'training' : ids ? 'tourney' : o.two ? 'duo' : 'cpu', g: 'race', x: o.mode || '' });
     open({ g, names, look, you: 0, two: o.two ? [{ car: 0 }, { car: 1 }] : null, free, ghost: free ? loadGhost(mapId) : null, list, opts: Object.assign({}, o, { map: o.map }), key: 'race:' + Date.now(), pass: o.pass || 0, final: !!o.final });
   }
   // ---- fantasma: la mejor vuelta de cada circuito queda grabada y corre a tu lado cuando entrenas
@@ -88,7 +88,7 @@
   }
   // ---- carrera online: mi coche lo muevo yo; los demás llegan del servidor
   function online(m) {
-    const g = Cars.create({ map: m.map, cars: m.players.length, laps: m.laps, rain: m.rain, you: m.you }); g.you = m.you; g.pt = 2.6 + Cars.COUNT; app.mode = 'online'; app.match = m; app.you = m.you; app.snap = null;
+    const g = Cars.create({ mod: Sim.MODES[m.mode], map: m.map, cars: m.players.length, laps: m.laps, rain: m.rain, you: m.you }); g.you = m.you; g.pt = 2.6 + Cars.COUNT; app.mode = 'online'; app.match = m; app.you = m.you; app.snap = null;
     open({ g, names: m.players.map((p) => p.name), look: m.players.map((p) => Shop.carLook(p.customization)), you: m.you, online: true, again: m.again, pass: m.pass, buf: m.players.map(() => []), sent: 0, follow: 0, key: 'online:' + m.mid, mid: m.mid });
   }
   function snap(m) {
@@ -157,7 +157,7 @@
   }
   function results(order, times, actions) {
     const pos = order.indexOf(S.you) + 1, spec = S.you < 0, coins = spec ? 0 : Game.rewardMatch(pos === 1, S.key), pass = S.pass && !spec && (pos <= S.pass ? 'Pasas de ronda' : 'No te clasificas'); app.ended = true; $('#rcMsg').classList.remove('go');
-    Game.showPanel('<div class="panel rc-end"><h2>' + (spec ? 'Gana ' + esc(S.names[order[0]]) : pos === 1 ? '¡Has ganado!' : 'Has quedado ' + pos + '.º') + '</h2><p>' + esc(Cars.MAPS[S.g.map].name) + (S.g.wet ? ' con lluvia' : '') + (pass && !S.final ? ' · <b>' + pass + '</b>' : '') + (coins ? ' · +' + coins + ' 🪙 y +' + app.lastXp + ' XP' : '') + '</p>' + table(order, times) + '<div class="end-actions">' + actions + '</div></div>');
+    Game.showPanel('<div class="panel rc-end"><h2>' + (spec ? 'Gana ' + esc(S.names[order[0]]) : pos === 1 ? '¡Has ganado!' : 'Has quedado ' + pos + '.º') + '</h2><p>' + esc(Cars.MAPS[S.g.map].name) + (S.g.wet ? ' con lluvia' : '') + (S.g.mod ? ' · ' + S.g.mod.name : '') + (pass && !S.final ? ' · <b>' + pass + '</b>' : '') + (coins ? ' · +' + coins + ' 🪙 y +' + app.lastXp + ' XP' : '') + '</p>' + table(order, times) + '<div class="end-actions">' + actions + '</div></div>');
   }
   function endLocal() {
     const order = Cars.finish(S.g), times = S.g.cars.map((c) => [c.fin, c.best, 0]); S.over = true;

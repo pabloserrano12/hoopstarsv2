@@ -263,7 +263,7 @@ setInterval(() => {
 const identity = (c) => (c.user ? 'u:' + c.user : c.gid ? 'g:' + c.gid : '');
 // Deporte y modo de un partido: 'crazy' usa el modo loco elegido (o uno al azar).
 function rulesOf(set) {
-  const mode = set.sport === 'crazy' ? Sim.resolveMode(set.crazy) || Sim.resolveMode('random') : '';
+  const mode = set.sport === 'crazy' ? Sim.resolveMode(set.crazy) || Sim.resolveMode('random') : set.daily && ENGINES[set.sport] ? Sim.modeOfDay(set.sport) : '';
   const sport = mode ? Sim.MODES[mode].sport || 'basketball' : set.sport;
   if (set.sport === 'mix') return rulesOf(Object.assign({}, set, { sport: Sports.any(set.mix) })); // partido suelto: uno de los elegidos
   if (set.sport === 'race') return raceRules(set);
@@ -273,8 +273,9 @@ function rulesOf(set) {
 // Carrera: circuito, vueltas y tiempo. Lo que quede al azar se decide aquí para que todos vean lo mismo.
 function raceRules(set) {
   const map = Cars.MAPS[set.map] ? set.map : Cars.MAP_IDS[Math.floor(Math.random() * Cars.MAP_IDS.length)];
-  return { sport: 'race', mode: '', venue: '', map, laps: LAPS.includes(set.laps) ? set.laps : 3, rain: set.sky === 'rain' || (set.sky !== 'dry' && Math.random() < Cars.MAPS[map].rain) };
+  return { sport: 'race', mode: set.daily ? Sim.modeOfDay('race') : '', venue: '', map, laps: LAPS.includes(set.laps) ? set.laps : 3, rain: set.sky === 'rain' || (set.sky !== 'dry' && Math.random() < Cars.MAPS[map].rain) };
 }
+const dailyOn = (set) => !!set.daily && set.sport !== 'crazy' && set.sport !== 'court'; // esos ya traen sus propias reglas
 const elimOnly = (sport) => sport === 'mix' || sport === 'race';
 const PARTY_SPORTS = [...Sports.IDS, 'mix', 'crazy'], squadMax = (sport) => (sport === 'football' ? Football.MAX_PLAYERS : sport === 'volley' ? Volley.MAX_PLAYERS : 0); // partidos por equipos
 const parties = new Map();
@@ -481,6 +482,7 @@ function handle(c, m) {
       const p = c.party;
       if (!p || p.host !== c.id || (p.t && p.t.status === 'running')) return;
       if (typeof m.open === 'boolean') p.settings.open = m.open;
+      if (typeof m.daily === 'boolean') p.settings.daily = m.daily;
       if (DURS.includes(m.dur | 0)) p.settings.dur = m.dur | 0;
       if (m.fmt === 'elim' || m.fmt === 'liga') p.settings.fmt = m.fmt;
       if (m.foot === 'duel' || m.foot === 'teams') p.settings.foot = m.foot;
@@ -500,7 +502,7 @@ function handle(c, m) {
         }).catch((e) => console.error('Pista:', e.message));
         return;
       }
-      if (m.crazy === 'random' || Sim.resolveMode(m.crazy)) p.settings.crazy = m.crazy;
+      if (m.crazy === 'random' || (Sim.resolveMode(m.crazy) && !Sim.MODES[m.crazy].day)) p.settings.crazy = m.crazy;
       if (m.venue === 'random' || Object.prototype.hasOwnProperty.call(Sim.VENUES, m.venue)) p.settings.venue = m.venue;
       if (elimOnly(p.settings.sport)) p.settings.fmt = 'elim';
       broadcastParty(p);
@@ -521,7 +523,7 @@ function handle(c, m) {
       const to = p.members.get(m.to | 0);
       if (!to || to === c || !isFree(to)) return c.send({ t: 'error', msg: 'Ese jugador no está disponible.' });
       p.chals.set(to.id, { from: c.id, exp: Date.now() + 20000 });
-      to.send({ t: 'challenge', from: c.id, name: c.name, dur: durOf(p.settings.dur), sport: p.settings.sport, mix: p.settings.sport === 'mix' ? p.settings.mix : undefined, crazy: p.settings.crazy, track: p.settings.sport === 'court' && p.settings.track ? p.settings.track.name : '' });
+      to.send({ t: 'challenge', from: c.id, name: c.name, dur: durOf(p.settings.dur), sport: p.settings.sport, mix: p.settings.sport === 'mix' ? p.settings.mix : undefined, crazy: p.settings.crazy, track: p.settings.sport === 'court' && p.settings.track ? p.settings.track.name : '', daily: dailyOn(p.settings) ? 1 : 0 });
       c.send({ t: 'toast', msg: 'Reto enviado a ' + to.name + '.' });
       break;
     }
@@ -700,10 +702,10 @@ function startRace(conns, o) {
   if (conns.some((c) => !c || !c.alive || c.match || c.spec)) throw new Error('All match players must be available.');
   const info = conns.map((c, i) => ({ name: c.name, char: c.char, team: c.team, customization: c.customization, side: i }));
   const m = {
-    id: nextMatch++, sport: 'race', engine: Cars.Host, kind: o.kind, label: o.label, dur: o.laps * 90, party: o.party || null, onEnd: o.onEnd || null, mode: '', venue: '', skips: new Set(), ids: conns.map(identity), map: o.map, laps: o.laps, rain: o.rain,
+    id: nextMatch++, sport: 'race', engine: Cars.Host, kind: o.kind, label: o.label, dur: o.laps * 90, party: o.party || null, onEnd: o.onEnd || null, mode: o.mode || '', venue: '', skips: new Set(), ids: conns.map(identity), map: o.map, laps: o.laps, rain: o.rain,
     conns, users: conns.map((c) => c.user), stats: { p: [] }, specs: new Set(), pass: o.pass || 0, ended: false, endSent: false, rematch: new Set(), teamSize: 1, info, at: Date.now(),
   };
-  m.g = Cars.Host.createGame({ map: o.map, laps: o.laps, rain: o.rain, players: info });
+  m.g = Cars.Host.createGame({ mod: Sim.MODES[o.mode], map: o.map, laps: o.laps, rain: o.rain, players: info });
   matches.set(m.id, m);
   conns.forEach((c, i) => { stopSpectating(c); leaveQueue(c); c.match = m; c.slot = i; c.away = false; });
   for (const c of conns) c.send(startMsg(m, c.slot));
@@ -841,7 +843,7 @@ function genCode() {
 }
 
 function createParty(c) {
-  const p = { code: genCode(), host: c.id, members: new Map(), settings: { dur: 60, fmt: 'elim', mode: 1, foot: 'duel', sport: 'basketball', mix: Sports.IDS.slice(), crazy: 'random', venue: 'arena', map: 'random', laps: 3, sky: 'random', cut: 'half', open: false }, t: null, chals: new Map(), asks: new Map(), timers: [], looks: 0, dirty: null, tick: '' };
+  const p = { code: genCode(), host: c.id, members: new Map(), settings: { dur: 60, fmt: 'elim', mode: 1, foot: 'duel', sport: 'basketball', mix: Sports.IDS.slice(), crazy: 'random', venue: 'arena', map: 'random', laps: 3, sky: 'random', cut: 'half', open: false, daily: false }, t: null, chals: new Map(), asks: new Map(), timers: [], looks: 0, dirty: null, tick: '' };
   p.members.set(c.id, c); c.party = p;
   parties.set(p.code, p);
   broadcastParty(p);
@@ -996,7 +998,7 @@ function startTourney(p) {
   if (t.fmt === 'elim') t.rounds.push(roundOf(t, 0, entries));
   p.settings.fmt = t.fmt;
   p.t = t;
-  t.rules = { sport: selectedSport, crazy: p.settings.crazy, venue: p.settings.venue, track: p.settings.track, map: p.settings.map, laps: p.settings.laps, sky: p.settings.sky };
+  t.rules = { sport: selectedSport, crazy: p.settings.crazy, venue: p.settings.venue, track: p.settings.track, map: p.settings.map, laps: p.settings.laps, sky: p.settings.sky, daily: p.settings.daily };
   if (t.plan) sys(p, '¡Empieza el torneo ' + (t.sport === 'race' ? 'de carreras' : 'mixto de ' + Sports.names(mix)) + '! (' + (t.plan.length === 1 ? (t.sport === 'race' ? 'una sola carrera' : 'una sola ronda') : t.plan.length + ' rondas') + ')');
   const sportLabel = t.sport === 'court' ? 'en la pista «' + p.settings.track.name + '»' : t.sport === 'crazy' ? 'de modos locos' : Sports.LIST[Sports.of(t.sport)].low;
   if (!t.plan) sys(p, '¡Empieza el torneo ' + (t.sport === 'crazy' || t.sport === 'court' ? '' : 'de ') + sportLabel + ' ' + (t.foot === 'teams' && t.rounds[0][0].team ? 'por equipos' : mode === 2 ? '2v2' : '1v1') + '! (' + (t.fmt === 'elim' ? 'eliminatoria' : 'liga') + ')');
@@ -1037,7 +1039,7 @@ function runRound(p, idx) {
   }
   const slots = t.rounds[idx];
   // En los torneos locos, todos los partidos de una ronda comparten modo.
-  const rules = t.plan ? (t.plan[idx].s === 'race' ? raceRules(t.rules) : rulesOf({ sport: t.plan[idx].s, venue: t.rules.venue })) : rulesOf(t.rules), roundSport = rules.sport;
+  const rules = t.plan ? (t.plan[idx].s === 'race' ? raceRules(t.rules) : rulesOf({ sport: t.plan[idx].s, venue: t.rules.venue, daily: t.rules.daily })) : rulesOf(t.rules), roundSport = rules.sport;
   t.roundSports[idx] = roundSport;
   if (roundSport === 'race') return raceRound(p, idx, rules);
   if (slots[0].team) return squadRound(p, idx, rules);
@@ -1067,7 +1069,7 @@ function runRound(p, idx) {
 function squadRound(p, idx, rules) {
   const t = p.t, slot = t.rounds[idx][0], owner = [], seats = (list) => list.flatMap((id) => tournamentPlayers(p, t, id).map((c) => { owner.push(id); stopSpectating(c); leaveQueue(c); return c; }));
   const conns = [...seats(slot.ga), ...seats(slot.gb)], half = conns.length / 2;
-  const { icon, low, name } = Sports.LIST[rules.sport]; sys(p, 'Ronda ' + (idx + 1) + ' · ' + icon + ' ' + low + ' por equipos: ' + half + ' contra ' + half + '. Pasa el equipo que gane.');
+  const { icon, low, name } = Sports.LIST[rules.sport]; sys(p, 'Ronda ' + (idx + 1) + ' · ' + icon + ' ' + low + ' por equipos: ' + half + ' contra ' + half + '. Pasa el equipo que gane.' + (rules.mode ? ' · ' + Sim.MODES[rules.mode].name : ''));
   const m = startMatch(conns, null, {
     kind: 'tourney', squad: true, party: p, dur: t.dur, sport: rules.sport, mode: rules.mode, venue: rules.venue, label: 'Ronda ' + (idx + 1) + ' · ' + name + ' por equipos',
     onEnd: (side, sc, mt) => {
@@ -1081,7 +1083,7 @@ function squadRound(p, idx, rules) {
 // Ronda de carreras: corren todos los que quedan y pasan los primeros. En parejas cuenta el puesto medio.
 function raceRound(p, idx, rules) {
   const t = p.t, slot = t.rounds[idx][0], last = idx === t.plan.length - 1, runners = [];
-  sys(p, (last ? 'Final' : 'Ronda ' + (idx + 1)) + ' · 🏎️ ' + Cars.MAPS[rules.map].name + (rules.rain ? ' con lluvia' : '') + (last ? ' (gana el primero)' : ' (pasan ' + slot.q + ' de ' + slot.ids.length + ')'));
+  sys(p, (last ? 'Final' : 'Ronda ' + (idx + 1)) + ' · 🏎️ ' + Cars.MAPS[rules.map].name + (rules.rain ? ' con lluvia' : '') + (rules.mode ? ' · ' + Sim.MODES[rules.mode].name : '') + (last ? ' (gana el primero)' : ' (pasan ' + slot.q + ' de ' + slot.ids.length + ')'));
   for (const id of slot.ids) for (const c of tournamentPlayers(p, t, id)) { stopSpectating(c); leaveQueue(c); if (c.alive && !c.match) runners.push({ c, id }); }
   const settle = (rank) => { // rank: entradas en el orden de llegada de sus coches
     const sum = new Map(); rank.forEach((id, i) => { const v = sum.get(id) || [0, 0]; v[0] += i; v[1]++; sum.set(id, v); }); const avg = (id) => (sum.has(id) ? sum.get(id)[0] / sum.get(id)[1] : 1e9);

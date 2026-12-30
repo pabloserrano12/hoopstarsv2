@@ -6,10 +6,14 @@
   else root.VolleySim = factory(root.Sim);
 })(typeof self !== 'undefined' ? self : this, function (Base) {
   'use strict';
-  const W = 960, H = 540, DT = 1 / 60, FLOOR = 470, NET = 480, TOP = 336, LEFT = 70, RIGHT = 890, BR = 13;
-  const G = 820, PG = 1500, JUMP = 625, POINT_T = 1.25, MAX_PLAYERS = 12; // hasta 6 contra 6
+  const W = 960, H = 540, DT = 1 / 60, FLOOR = 470, NET = 480, LEFT = 70, RIGHT = 890;
+  const PG = 1500, POINT_T = 1.25, MAX_PLAYERS = 12; // hasta 6 contra 6
   const { abs, max, min, sqrt, random: rnd } = Math;
   const clamp = (v, a, b) => max(a, min(b, v)), sideX = (side, d) => (side ? NET + d : NET - d), sideOf = (x) => (x < NET ? 0 : 1);
+
+  // Lo que puede cambiar el modo de hoy: gravedad del balón, altura de la red, tamaño del balón y salto. Cada función pública lo fija al entrar.
+  let G = 820, TOP = 336, BR = 13, JUMP = 625, MOD = {};
+  function use(mode) { const m = Base.MODES[mode]; MOD = m && m.sport === 'volley' ? m : {}; G = 820 * (MOD.gravity || 1); TOP = 336 - (MOD.net || 0); BR = 13 * (MOD.ball || 1); JUMP = 625 * (MOD.jump || 1); }
 
   function playerStats(info) {
     const preset = Base.CHARS[info.char | 0] || {}, b = info.customBuild && info.build ? info.build : null, of = (k) => clamp(b ? 0.84 + (Number(b[k]) || 5) * 0.035 : preset[k] || 1, 0.84, 1.16);
@@ -22,11 +26,11 @@
   }
 
   function createGame(o) {
-    o = o || {}; const list = Array.isArray(o.players) && o.players.length >= 2 && o.players.length <= MAX_PLAYERS && o.players.length % 2 === 0 ? o.players : [{ name: 'Jugador', team: 0 }, { name: 'CPU', team: 1 }];
+    o = o || {}; use(o.mode); const list = Array.isArray(o.players) && o.players.length >= 2 && o.players.length <= MAX_PLAYERS && o.players.length % 2 === 0 ? o.players : [{ name: 'Jugador', team: 0 }, { name: 'CPU', team: 1 }];
     const players = list.map((raw, i) => { const h = home(list.length, i); return { i, name: String(raw.name || 'Jugador ' + (i + 1)), side: h.side, x: h.x, y: FLOOR, z: h.z, vx: 0, vy: 0, gr: true, f: h.side ? -1 : 1, m: 0, inp: {}, prev: {}, stats: playerStats(raw), buf: null, cd: 0, dive: 0, diveCd: 0, an: 0, at: 9, charged: 0 }; });
     const countdown = o.countdown == null ? 3 : max(0, Number(o.countdown) || 0), secs = o.training ? Infinity : max(10, Number(o.duration) || 60);
     const g = { sport: 'volley', players, scores: [0, 0], ball: { x: NET, y: 200, vx: 0, vy: 0, last: -1, hot: 0, sp: 0 }, phase: countdown > 0 ? 'countdown' : 'play', phaseT: countdown, remaining: secs, duration: secs, training: !!o.training, intro: max(0, Number(o.introSeconds) || 0),
-      t: 0, overT: 0, winner: null, overtime: false, ev: [], flash: 0, serve: null, turn: [0, 0], touch: { side: 0, n: 0 }, rally: 0, hits: 0, sup: null, last: null, mode: '' };
+      t: 0, overT: 0, winner: null, overtime: false, ev: [], flash: 0, serve: null, turn: [0, 0], touch: { side: 0, n: 0 }, rally: 0, hits: 0, sup: null, last: null, mode: MOD.name ? o.mode : '' };
     g.wall = o.training ? { n: 0, best: max(0, Number(o.best) || 0), y: 250, kind: '', pts: 0, at: 9, hy: 250, rec: 0 } : null; // entrenar es jugar contra una pared
     setServe(g, g.wall || rnd() < 0.5 ? 0 : 1); return g;
   }
@@ -99,7 +103,7 @@
   function reach(b, y) { const d = b.vy * b.vy + 2 * G * (y - b.y); if (d < 0) return null; const t = (-b.vy + sqrt(d)) / G; return t < 0 ? null : { t, x: b.x + b.vx * t }; }
 
   function movePlayer(g, p, dt) {
-    const q = p.inp, a = (q.r ? 1 : 0) - (q.l ? 1 : 0), top = 262 * p.stats.speed; p.cd = max(0, p.cd - dt); p.diveCd = max(0, p.diveCd - dt); p.at += dt; p.charged = max(0, p.charged - dt); if (p.buf && (p.buf.t -= dt) <= 0) p.buf = null;
+    const q = p.inp, a = (q.r ? 1 : 0) - (q.l ? 1 : 0), top = 262 * p.stats.speed * (MOD.speed || 1); if (MOD.charge && g.phase === 'play' && !g.serve) p.m = min(100, p.m + MOD.charge * dt); p.cd = max(0, p.cd - dt); p.diveCd = max(0, p.diveCd - dt); p.at += dt; p.charged = max(0, p.charged - dt); if (p.buf && (p.buf.t -= dt) <= 0) p.buf = null;
     if (g.serve && g.serve.i === p.i) { p.vx = 0; return; }
     if (q.dash && !p.dashed && p.gr && p.diveCd <= 0) { p.dive = 0.4; p.diveCd = 1; p.vx = Math.sign(q.dash) * 540; p.f = Math.sign(q.dash); p.an = 5; p.at = 0; event(g, { e: 'dive', p: p.i }); } p.dashed = q.dash ? 1 : 0; q.dash = 0;
     if (p.dive > 0) { p.dive -= dt; p.vx *= Math.pow(0.12, dt); } else { const goal = a * top * (p.gr ? 1 : 0.8), k = (p.gr ? 1900 : 900) * dt; p.vx += clamp(goal - p.vx, -k, k); p.f = p.side ? -1 : 1; }
@@ -140,7 +144,7 @@
   }
 
   function step(g, dt) {
-    dt = clamp(Number(dt) || DT, 0, 0.05); g.t += dt; g.flash = max(0, g.flash - dt * 1.4); g.ev = g.ev.slice(-24); const b = g.ball;
+    use(g.mode); dt = clamp(Number(dt) || DT, 0, 0.05); g.t += dt; g.flash = max(0, g.flash - dt * 1.4); g.ev = g.ev.slice(-24); const b = g.ball;
     if (g.phase === 'over') { g.overT += dt; return; }
     if (g.phase === 'countdown') { g.phaseT -= dt; for (const p of g.players) p.prev = Object.assign({}, p.inp); if (g.phaseT <= 0) { g.phase = 'play'; g.phaseT = 0; event(g, { e: 'kickoff' }); } return; }
     if (g.sup) { // el súper: todo se para, el jugador sube y remata un balón que nadie puede tocar
@@ -166,7 +170,7 @@
   const LEVEL = [null, { err: 58, wait: 0.36, set: 0.35, wall: 0, dive: 0, slow: 0.8 }, { err: 30, wait: 0.2, set: 0.65, wall: 0.4, dive: 0.4, slow: 1 }, { err: 11, wait: 0.07, set: 0.85, wall: 0.75, dive: 0.9, slow: 1 }];
   function newAI(v) { const n = Number(v); return { difficulty: Number.isFinite(n) ? clamp(Math.round(n), 0, 3) : 2, seen: '', wait: 0, off: 0 }; }
   function aiStep(g, i, ai) {
-    const p = g.players[i]; if (!p || !ai) return; const L = LEVEL[ai.difficulty], q = {}; if (!L || (g.phase !== 'play' && g.phase !== 'scored')) { setInput(p.inp, {}); return; } const b = g.ball, h = home(g.players.length, i), go = (x, slack) => { if (abs(x - p.x) > (slack || 9)) { if (x < p.x) q.l = 1; else q.r = 1; } };
+    use(g.mode); const p = g.players[i]; if (!p || !ai) return; const L = LEVEL[ai.difficulty], q = {}; if (!L || (g.phase !== 'play' && g.phase !== 'scored')) { setInput(p.inp, {}); return; } const b = g.ball, h = home(g.players.length, i), go = (x, slack) => { if (abs(x - p.x) > (slack || 9)) { if (x < p.x) q.l = 1; else q.r = 1; } };
     if (g.serve) { if (g.serve.i === i) { if (ai.wait <= 0) ai.wait = 0.7 + rnd() * 0.7; if (g.serve.t > ai.wait) { q.c = !p.prev.c; if (rnd() < 0.5) q[rnd() < 0.5 ? 'l' : 'r'] = 1; } } else go(h.x); setInput(p.inp, q); return; }
     const key = b.last + ':' + g.hits; if (ai.seen !== key) { ai.seen = key; ai.wait = b.last === i ? 0.05 : (L.wait + max(0, g.rally - 8) * 0.012) * (0.7 + rnd() * 0.6); ai.off = (rnd() * 2 - 1) * L.err * (b.hot ? 1.9 : 1) * (1 + max(0, g.rally - 6) * 0.07); ai.set = rnd() < L.set; ai.wall = rnd() < L.wall; ai.dive = rnd() < L.dive; ai.aim = rnd(); }
     ai.wait -= DT; if (ai.wait > 0 || b.sp) { if (!b.sp) go(h.x, 60); setInput(p.inp, q); return; }
@@ -190,8 +194,8 @@
 
   const r1 = (v) => Math.round(v * 10) / 10, r2 = (v) => Math.round(v * 100) / 100;
   function snapshot(g) {
-    const b = g.ball, fall = !g.serve && !g.sup && g.phase === 'play' ? reach(b, FLOOR - BR) : null;
-    const s = { sport: 'volley', t: r2(g.t), ph: g.phase, pt: r2(g.phaseT), ot: g.overT, sc: g.scores.slice(), w: g.winner, tm: g.remaining, md: '', intro: g.phase === 'countdown' && g.intro && g.phaseT > 3 ? 1 : 0, tp: g.phase === 'countdown' ? 1 : 0, overtime: g.overtime ? 1 : 0, flash: r2(g.flash),
+    use(g.mode); const b = g.ball, fall = !g.serve && !g.sup && g.phase === 'play' ? reach(b, FLOOR - BR) : null;
+    const s = { sport: 'volley', t: r2(g.t), ph: g.phase, pt: r2(g.phaseT), ot: g.overT, sc: g.scores.slice(), w: g.winner, tm: g.remaining, md: g.mode, intro: g.phase === 'countdown' && g.intro && g.phaseT > 3 ? 1 : 0, tp: g.phase === 'countdown' ? 1 : 0, overtime: g.overtime ? 1 : 0, flash: r2(g.flash),
       p: g.players.map((p) => ({ x: r1(p.x), y: r1(p.y), z: p.z, vx: Math.round(p.vx), vy: Math.round(p.vy), f: p.f, side: p.side, m: Math.round(p.m), an: p.an, at: r2(min(9, p.at)), gr: p.gr ? 1 : 0, dv: p.dive > 0 ? 1 : 0, ch: p.charged > 0 ? 1 : 0 })),
       b: { x: r1(b.x), y: r1(b.y), vx: Math.round(b.vx), vy: Math.round(b.vy), o: b.last, hot: b.hot ? 1 : 0, sp: b.sp ? 1 : 0 }, land: fall ? Math.round(fall.x) : null, sv: g.serve ? g.serve.i : -1, tc: [g.touch.side, g.touch.n], lp: g.last, su: g.sup ? { i: g.sup.i, t: r2(g.sup.t), d: g.sup.dur } : null, ev: g.ev.slice() };
     if (g.wall) s.wl = Object.assign({}, g.wall, { at: r2(g.wall.at) }); g.ev = []; return s;
@@ -228,9 +232,8 @@
     const far = FLOOR - 42, near = FLOOR + 30; poly(x, [[LEFT + 26, far], [END - (solo ? -30 : 26), far], [END + (solo ? -30 : 16), near], [LEFT - 16, near]], 'rgba(255,244,206,.55)'); for (let i = 0; i < 90; i++) { const a = X0 + (i * 7919 % 1000) / 1000 * w, b = 412 + (i * 104729 % 997) / 997 * (Y1 - 412); oval(x, a, b, 5 + i % 5, 1.8, i % 2 ? 'rgba(180,120,50,.2)' : 'rgba(255,255,255,.35)'); }
     x.strokeStyle = '#1b6fe0'; x.lineWidth = 5; x.lineJoin = 'round'; x.beginPath(); x.moveTo(LEFT + 26, far); x.lineTo(END - (solo ? -30 : 26), far); x.lineTo(END + (solo ? -30 : 16), near); x.lineTo(LEFT - 16, near); x.closePath(); x.stroke();
   }
-  const HI = FLOOR - TOP; // altura de la red
   function net(x, front, shake) {
-    const a = [NET + 13, FLOOR - 42], b = [NET - 13, FLOOR + 30], post = (p, h) => { x.lineCap = 'round'; x.strokeStyle = '#8f1d2e'; x.lineWidth = 9; x.beginPath(); x.moveTo(p[0], p[1]); x.lineTo(p[0], p[1] - h); x.stroke(); x.strokeStyle = '#ff5a6b'; x.lineWidth = 4; x.beginPath(); x.moveTo(p[0] - 1.5, p[1]); x.lineTo(p[0] - 1.5, p[1] - h); x.stroke(); };
+    const HI = FLOOR - TOP, a = [NET + 13, FLOOR - 42], b = [NET - 13, FLOOR + 30], post = (p, h) => { x.lineCap = 'round'; x.strokeStyle = '#8f1d2e'; x.lineWidth = 9; x.beginPath(); x.moveTo(p[0], p[1]); x.lineTo(p[0], p[1] - h); x.stroke(); x.strokeStyle = '#ff5a6b'; x.lineWidth = 4; x.beginPath(); x.moveTo(p[0] - 1.5, p[1]); x.lineTo(p[0] - 1.5, p[1] - h); x.stroke(); };
     if (!front) { oval(x, a[0], a[1], 13, 4, 'rgba(110,60,10,.35)'); post(a, HI + 4); return; }
     const s = Math.sin(shake * 40) * shake * 5, ta = a[1] - HI, tb = b[1] - HI, low = 62; x.save(); poly(x, [[a[0] + s, ta], [b[0] + s, tb], [b[0], b[1] - low], [a[0], a[1] - low]], 'rgba(20,40,90,.22)'); x.strokeStyle = 'rgba(255,255,255,.75)'; x.lineWidth = 1.1; x.beginPath(); for (let i = 0; i <= 6; i++) { const u = i / 6, px = a[0] + (b[0] - a[0]) * u, y0 = ta + (tb - ta) * u, y1 = a[1] - low + (b[1] - a[1]) * u; x.moveTo(px + s, y0); x.lineTo(px, y1); } for (let i = 1; i < 7; i++) { const u = i / 7; x.moveTo(a[0] + s * (1 - u), ta + (a[1] - low - ta) * u); x.lineTo(b[0] + s * (1 - u), tb + (b[1] - low - tb) * u); } x.stroke();
     x.strokeStyle = '#ffd34d'; x.lineWidth = 7; x.lineCap = 'butt'; x.beginPath(); x.moveTo(a[0] + s, ta); x.lineTo(b[0] + s, tb); x.stroke(); x.restore(); oval(x, b[0], b[1], 13, 4, 'rgba(110,60,10,.35)'); post(b, HI + 4);
@@ -271,7 +274,7 @@
 
   // `view.clean`: solo la jugada, sin marcador ni letreros (para el anuncio).
   function drawScene(x, view, dt) {
-    const s = view.s, info = view.info || [], t = view.t || s.t || 0, RR = window.R, scr = RR.view, n = s.p.length; dt = dt || 0.016; RR.setHype(s); RR.updateFx(dt); if (s.ph === 'play') RR.endCelebrations();
+    use(view.s.md); const s = view.s, info = view.info || [], t = view.t || s.t || 0, RR = window.R, scr = RR.view, n = s.p.length; dt = dt || 0.016; RR.setHype(s); RR.updateFx(dt); if (s.ph === 'play') RR.endCelebrations();
     if (s.ph === 'countdown' && s.intro && info.length) { RR.drawIntro(x, { s, info, t, h2h: view.h2h, venue: view.venue, skipHint: view.skipHint }, 3); return; }
     const b = s.b, me = view.you >= 0 && s.p[view.you], wl = s.wl, z0 = wl ? min(1.15, scr.VW / (scr.portrait ? 596 : 530)) : scr.portrait ? 0.8 : 1, half = scr.VW / 2 / z0, want = clamp(me && n > 2 ? b.x * 0.6 + me.x * 0.4 : b.x * 0.75 + (me ? me.x * 0.25 : NET * 0.25), half - 60, W + 60 - half); if (abs(want - smoothX) > 500) smoothX = want; smoothX += (want - smoothX) * (1 - Math.exp(-dt * 4)); scr.fx = scr.portrait && !wl ? smoothX : NET; const C = wl ? (scr.portrait ? 250 : 290) : scr.fx; // contra la pared, la cámara mira solo tu lado
     RR.worldIn(x); x.save(); const su = s.su, sp = su && s.p[su.i], v = { X0: C - half - 40, X1: C + half + 40, Y0: FLOOR - (FLOOR + scr.yo) / z0 - 40, Y1: FLOOR + (scr.VH - scr.yo - FLOOR) / z0 + 40 }; if (z0 !== 1 || wl) { x.translate(scr.fx, FLOOR); x.scale(z0, z0); x.translate(-C, -FLOOR); } // en vertical se aleja un poco: hay que ver los dos campos
@@ -279,7 +282,7 @@
     if (RR.fx.shake > 0 && RR.opts.shake) x.translate((rnd() - 0.5) * RR.fx.shake, (rnd() - 0.5) * RR.fx.shake);
     const col = (i) => RR.teamColors(info[i] || {}); beach(x, t, s.flash || 0, col(0), col(n / 2), v, !!wl); const floorOf = (z) => FLOOR + (n > 2 ? z * 17 : 0);
     if (s.land != null && !b.sp) { const out = s.land < LEFT - 8 || s.land > RIGHT + 8, pulse = 1 + Math.sin(t * 9) * 0.12; x.strokeStyle = out ? '#e8203f' : '#1b6fe0'; x.lineWidth = 3.5; x.beginPath(); x.ellipse(s.land, FLOOR + 2, 24 * pulse, 7 * pulse, 0, 0, TAU); x.stroke(); oval(x, s.land, FLOOR + 2, 7, 2.4, out ? '#e8203f' : '#1b6fe0'); }
-    if (wl) drawWall(x, wl, t); else net(x, false, 0); const sh = clamp(1 - (FLOOR - b.y) / 420, 0.35, 1); oval(x, b.x, FLOOR + 3, 13 * sh, 4 * sh, 'rgba(90,50,10,.4)'); const size = n > 4 ? 0.84 : 1;
+    if (wl) drawWall(x, wl, t); else net(x, false, 0); const sh = clamp(1 - (FLOOR - b.y) / 420, 0.35, 1); oval(x, b.x, FLOOR + 3, BR * sh, 4 * sh, 'rgba(90,50,10,.4)'); const size = n > 4 ? 0.84 : 1;
     s.p.map((p, i) => i).filter((i) => !wl || !s.p[i].side).sort((a, c) => s.p[a].z - s.p[c].z).forEach((i) => {
       const p = s.p[i], fy = floorOf(p.z), mood = s.ph === 'over' && s.w != null ? (s.w === p.side ? 'joy' : 'sad') : s.ph === 'scored' && s.lp ? (s.lp.side === p.side ? 'joy' : 'sad') : ''; oval(x, p.x, fy + 1.5, 25 * size, 5, 'rgba(90,50,10,.38)');
       if (n > 2 || view.you === i || view.two === i) { x.strokeStyle = view.you === i ? '#ffd34d' : view.two === i ? '#5dc8ff' : col(p.side ? n / 2 : 0).c1; x.lineWidth = 3; x.beginPath(); x.ellipse(p.x, fy + 1.5, 30 * size, 7.5, 0, 0, TAU); x.stroke(); }
@@ -294,17 +297,17 @@
     RR.viewIn(x); const VW = scr.VW, VH = scr.VH, ui = min(1, VW / 700); if (view.clean) return;
     const nm = (i) => String((info[i] || {}).name || '').replace(/\s*\(CPU\)/, '').toUpperCase();
     if (view.replay) { RR.replayTag(x, t); return; }
-    const hud = { p: s.p, sc: s.sc, t: Number.isFinite(s.tm) ? s.tm : 0, tr: !Number.isFinite(s.tm), ot: s.overtime, ph: s.ph }; if (wl) wallHud(x, wl, s.p[0].m, scr.VW / 2, scr.portrait ? 58 : 10); else { RR.drawTension(x, hud); RR.drawHUD(x, hud, info, { sport: 'VOLEIBOL', gold: 'PUNTO DE ORO · QUIEN LO GANE, GANA', t, you: view.you }); } RR.viewIn(x); const mid = VW / 2, ty = scr.portrait ? max(190, scr.yo - 10) : VH * 0.29;
+    const hud = { p: s.p, sc: s.sc, t: Number.isFinite(s.tm) ? s.tm : 0, tr: !Number.isFinite(s.tm), ot: s.overtime, ph: s.ph }; if (wl) wallHud(x, wl, s.p[0].m, scr.VW / 2, scr.portrait ? 58 : 10); else { RR.drawTension(x, hud); RR.drawHUD(x, hud, info, { sport: MOD.name ? MOD.name.toUpperCase() : 'VOLEIBOL', gold: 'PUNTO DE ORO · QUIEN LO GANE, GANA', t, you: view.you }); } RR.viewIn(x); const mid = VW / 2, ty = scr.portrait ? max(190, scr.yo - 10) : VH * 0.29;
     // Toques que lleva cada campo: tres puntos, para saber cuándo hay que pasarla
     if (s.ph === 'play' && s.sv < 0 && !su) { const y = scr.portrait ? 146 : s.overtime ? 112 : 84, on = s.tc[1]; for (let i = 0; i < 3; i++) { oval(x, mid - 22 + i * 22, y, 7.5, 7.5, 'rgba(8,24,60,.75)'); if (i < on) oval(x, mid - 22 + i * 22, y, 5.4, 5.4, on === 3 ? '#ff5a6b' : '#ffd34d'); } }
     if (su) title(x, mid, ty, '¡SÚPER REMATE!', 56 * ui, nm(su.i), 1); else if (wl && s.ph === 'scored') title(x, mid, ty, wl.rec ? '¡NUEVO RÉCORD!' : '¡AL SUELO!', 54 * ui, wl.n === 1 ? '1 punto' : wl.n + ' puntos', 1);
     else if (s.ph === 'scored' && s.lp) { const a = (POINT_T - s.pt) / 0.18; title(x, mid, ty, WORD[s.lp.kind], 62 * ui, s.lp.own ? '' : nm(s.lp.i), 1 + max(0, 1 - a) * 0.7); }
     else if (s.ph === 'play' && view.two && s.sv <= 1) title(x, mid, ty, 'SACA ' + nm(s.sv), 40 * ui, '', 1);
     else if (s.ph === 'play' && s.sv === view.you && view.you >= 0) title(x, mid, ty, '¡TE TOCA SACAR!', 40 * ui, 'Pulsa REMATAR', 1);
-    if (s.ph === 'countdown') { x.fillStyle = 'rgba(0,0,0,.34)'; x.fillRect(0, 0, VW, VH); title(x, mid, VH / 2 + 20, String(max(1, Math.ceil(s.pt))), 92, wl ? 'Que no toque el suelo · La diana vale 3' : n > 4 ? n / 2 + ' CONTRA ' + n / 2 : '', wl ? min(1, VW / 780) : 1); }
+    if (s.ph === 'countdown') { x.fillStyle = 'rgba(0,0,0,.34)'; x.fillRect(0, 0, VW, VH); title(x, mid, VH / 2 + 20, String(max(1, Math.ceil(s.pt))), 92, wl ? 'Que no toque el suelo · La diana vale 3' : MOD.name ? MOD.text : n > 4 ? n / 2 + ' CONTRA ' + n / 2 : '', wl || MOD.name ? min(1, VW / 780) : 1); }
     if (s.ph === 'over') { x.fillStyle = 'rgba(0,0,0,.36)'; x.fillRect(0, 0, VW, VH); title(x, mid, VH / 2, '¡FINAL!', 72 * ui, '', 1); }
   }
 
   const SPAN = (side) => [side ? NET + 22 : 12, side ? W - 12 : NET - 22]; // por dónde puede ir cada equipo
-  return { SPAN, W, H, DT, FLOOR, NET, TOP, LEFT, RIGHT, createGame, step, snapshot, setInput, newAI, aiStep, skipIntro, drawScene, reach, MAX_PLAYERS };
+  return { SPAN, W, H, DT, FLOOR, NET, TOP: 336, LEFT, RIGHT, createGame, step, snapshot, setInput, newAI, aiStep, skipIntro, drawScene, reach, MAX_PLAYERS };
 });

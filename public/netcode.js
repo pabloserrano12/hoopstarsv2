@@ -51,12 +51,12 @@
     function walk(dt, now) {
       const s = last.s, p = s.p[you], ax = (inp.r ? 1 : 0) - (inp.l ? 1 : 0), ay = (inp.d ? 1 : 0) - (inp.u ? 1 : 0), M = mod(s);
       if (sport === 'football') {
-        const m = Math.hypot(ax, ay) || 1, top = 205 * solo.speed, acc = 1050 * solo.speed * (s.md === 'icefoot' || mode === 'icefoot' ? 0.45 : 1);
-        if (ax || ay) { me.vx += ax / m * acc * dt; me.vy += ay / m * acc * dt; } else { const k = Math.pow(mode === 'icefoot' ? 0.62 : 0.08, dt); me.vx *= k; me.vy *= k; }
+        const m = Math.hypot(ax, ay) || 1, top = 205 * solo.speed * (M.speed || 1), acc = 1050 * solo.speed * (M.speed || 1) * (M.grip || 1);
+        if (ax || ay) { me.vx += ax / m * acc * dt; me.vy += ay / m * acc * dt; } else { const k = Math.pow(M.grip ? 0.62 : 0.08, dt); me.vx *= k; me.vy *= k; }
         const v = Math.hypot(me.vx, me.vy); if (v > top) { me.vx *= top / v; me.vy *= top / v; } const B = Football.BOUNDS; me.x += me.vx * dt; me.y += me.vy * dt; if (B) { me.x = clamp(me.x, B[0], B[2]); me.y = clamp(me.y, B[1], B[3]); } if (ax) me.f = ax; else me.f = p.f; return;
       }
       if (sport === 'volley') {
-        const air = !p.gr, goal = ax * 262 * solo.speed * (air ? 0.8 : 1), k = (air ? 900 : 1900) * dt; me.vx += clamp(goal - me.vx, -k, k); const B = Volley.SPAN(p.side); me.x = clamp(me.x + me.vx * dt, B[0], B[1]); me.y = p.y; me.f = p.f; return;
+        const air = !p.gr, goal = ax * 262 * solo.speed * (M.speed || 1) * (air ? 0.8 : 1), k = (air ? 900 : 1900) * dt; me.vx += clamp(goal - me.vx, -k, k); const B = Volley.SPAN(p.side); me.x = clamp(me.x + me.vx * dt, B[0], B[1]); me.y = p.y; me.f = p.f; return;
       }
       const dir = ax * (p.iv ? -1 : 1), J = me.jump, air = !!J || !p.gr && !me.landed, top = 235 * solo.speed * (p.b ? 0.93 : 1) * (p.fk ? 0.3 : 1) * (p.sl ? 0.5 : 1) * (p.sa ? 0.65 : 1) * (M.speed || 1);
       if (me.dash > 0) { me.dash -= dt; me.vx = me.dashDir * 560 * max(0.9, solo.speed); me.f = me.dashDir; }

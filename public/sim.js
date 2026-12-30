@@ -385,10 +385,31 @@
     bighead: { name: 'Cabezones', icon: '🗿', text: 'Cabezas gigantes que también taponan.', head: 2.1, reach: 1.3 },
     dark: { name: 'Apagón', icon: '🔦', text: 'Se va la luz: solo se ve cerca del balón y de los jugadores.', dark: 1 },
     icefoot: { name: 'Fútbol sobre hielo', icon: '⛸️', text: 'Fútbol en una pista de patinaje.', sport: 'football', grip: 0.45 },
+    // Los que siguen (`day`) solo salen como modo de hoy de su deporte, no en la lista de modos locos.
+    biggoal: { name: 'Porterías gigantes', icon: '🥅', text: 'El portero no llega a todo: chuta desde donde quieras.', sport: 'football', goal: 1.55, day: 1 },
+    nokeeper: { name: 'Sin porteros', icon: '🚪', text: 'Porterías pequeñas y vacías: puntería.', sport: 'football', goal: 0.6, keeper: 0, day: 1 },
+    pinball: { name: 'Balón de goma', icon: '🪀', text: 'El balón rebota en las paredes y no se frena.', sport: 'football', bounce: 1, day: 1 },
+    fastfoot: { name: 'Fútbol turbo', icon: '⚡', text: 'Todos corren mucho más.', sport: 'football', speed: 1.4, charge: 4, day: 1 },
+    superfoot: { name: 'Lluvia de súpers', icon: '🌟', text: 'La SUPER se carga en unos segundos.', sport: 'football', charge: 16, day: 1 },
+    floaty: { name: 'Balón flotante', icon: '🎈', text: 'El balón cae muy despacio.', sport: 'volley', gravity: 0.55, day: 1 },
+    highnet: { name: 'Red gigante', icon: '🧱', text: 'La red está mucho más alta.', sport: 'volley', net: 40, day: 1 },
+    lownet: { name: 'Red baja', icon: '📏', text: 'Con la red tan baja, todo son remates.', sport: 'volley', net: -38, day: 1 },
+    bigball: { name: 'Balón gigante', icon: '🏐', text: 'Un balón enorme. Ojo con la red.', sport: 'volley', ball: 1.9, day: 1 },
+    fastvolley: { name: 'Voleibol turbo', icon: '⚡', text: 'Todos corren más y la SUPER se carga sola.', sport: 'volley', speed: 1.4, charge: 7, day: 1 },
+    highjump: { name: 'Supersaltos', icon: '🦘', text: 'Saltas altísimo: remata desde las nubes.', sport: 'volley', jump: 1.25, day: 1 },
+    nitro: { name: 'Nitro infinito', icon: '🚀', text: 'El nitro no se gasta nunca.', sport: 'race', nitro: 1, day: 1 },
+    icerace: { name: 'Asfalto helado', icon: '🧊', text: 'La pista resbala: frena mucho antes.', sport: 'race', grip: 0.62, day: 1 },
+    fastrace: { name: 'Motores trucados', icon: '🔥', text: 'Los coches corren mucho más.', sport: 'race', speed: 1.22, grip: 1.25, day: 1 },
+    bumpers: { name: 'Coches de choque', icon: '💥', text: 'Los golpes entre coches son el triple de fuertes.', sport: 'race', bump: 3, day: 1 },
+    drifters: { name: 'Reyes del derrape', icon: '🌀', text: 'El nitro solo se llena derrapando, pero muy deprisa.', sport: 'race', drift: 1, day: 1 },
   };
+  // El modo de hoy: uno por deporte, el mismo para todo el mundo. El día cambia a medianoche en España.
+  const dayModes = (sport) => Object.keys(MODES).filter((id) => (MODES[id].sport || 'basketball') === sport);
+  const gameDay = (at) => new Date(at == null ? Date.now() : at).toLocaleDateString('en-CA', { timeZone: 'Europe/Madrid' });
+  function modeOfDay(sport, day) { const l = dayModes(sport), n = Math.round(Date.parse((day || gameDay()) + 'T12:00:00Z') / 864e5); return l.length ? l[n * (l.length % 5 ? 5 : 3) % l.length] : ''; } // a saltos: no se repite hasta pasar por todos
   // 'random' elige uno distinto en cada partido. Devuelve '' si no hay modo.
   function resolveMode(id) {
-    if (id === 'random') { const all = Object.keys(MODES); return all[Math.floor(rnd() * all.length)]; }
+    if (id === 'random') { const all = Object.keys(MODES).filter((k) => !MODES[k].day); return all[Math.floor(rnd() * all.length)]; }
     return Object.prototype.hasOwnProperty.call(MODES, id) ? id : '';
   }
   const VENUES = { arena: 'Pabellón', beach: 'Playa', rooftop: 'Azotea de noche', street: 'Barrio', space: 'Espacio', volcano: 'Volcán' };
@@ -1640,7 +1661,7 @@
 
   return {
     W, H, FLOOR, PH, G, BR, HOOP_Y, THREE, DT, CHARS, BASE_CHARS, TEAMS, HOOPS, INTRO_ENTRY_SECONDS, INTRO_PLAYER_SECONDS, introSeconds,
-    MODES, resolveMode, hoopsOf, VENUES, resolveVenue, newTally, tally, skipIntro,
+    MODES, dayModes, gameDay, modeOfDay, resolveMode, hoopsOf, VENUES, resolveVenue, newTally, tally, skipIntro,
     ANIMATION_PACKS, HOOP_STYLES, SPECIAL_SAY, soccerBallRel, COMMENTARY_CALLS, SHOP_CATALOG, ANIMATION_OPTIONS, DEFAULT_ANIMATIONS, normalizeAnimations, animationPack, packAnimation, packMoment,
     BUILD_STATS, BUILD_POINTS, BUILD_MIN, BUILD_MAX, DEFAULT_BUILD, normalizeBuild, buildStats,
     DEFAULT_CUSTOMIZATION, normalizeCustomization, normalizeIdentity, normalizeStands, resolveTeam, jerseyNumber, separateTeams,

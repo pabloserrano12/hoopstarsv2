@@ -41,6 +41,7 @@
   const at = (T, s) => { const u = ((s / T.step) % T.n + T.n) % T.n, i = floor(u), f = u - i, a = T.S[i], b = T.S[(i + 1) % T.n], m = (k) => a[k] + (b[k] - a[k]) * f; return { i, x: m('x'), z: m('z'), y: m('y'), w: m('w'), tx: m('tx'), tz: m('tz'), h: atan2(m('tx'), m('tz')) }; };
 
   // ------------------------------------------------------------------ coche
+  const PLAIN = {}, mod = (c) => c.mod || PLAIN; // modo de hoy: { nitro, grip, speed, bump, drift }
   const VMAX = 58, VNITRO = 74, GRIP = 31, HALF = 1.0, LONG = 2.25;
   function newCar(T, slot) { // parrilla de dos en dos, detrás de la meta
     const s = -9 - slot * 5.2, p = at(T, s), d = (slot % 2 ? 1 : -1) * p.w * 0.42;
@@ -49,16 +50,16 @@
   const speed = (c) => c.vx * sin(c.h) + c.vz * cos(c.h);
   function respawn(T, c) { const p = at(T, c.prog); c.x = p.x; c.z = p.z; c.y = p.y; c.h = p.h; c.i = p.i; c.d = 0; c.vx = sin(p.h) * 12; c.vz = cos(p.h) * 12; c.stuck = c.wrong = 0; c.ghost = 2.5; c.st = 0; }
   function drive(T, c, dt, wet) {
-    const I = c.inp, f0 = speed(c), on = abs(c.d) <= T.S[c.i].w + 0.6; c.off = on ? 0 : 1;
+    const I = c.inp, M = mod(c), f0 = speed(c), on = abs(c.d) <= T.S[c.i].w + 0.6; c.off = on ? 0 : 1;
     c.st += (clamp(I.st, -1, 1) - c.st) * min(1, dt * (abs(I.st) < 0.05 ? 11 : 7));
-    c.boost = I.nitro && c.nitro > 0.01 && I.gas ? 1 : 0; c.nitro = clamp(c.nitro + (c.boost ? -0.36 : 0.028 + (c.slip ? 0.13 : 0)) * dt, 0, 1);
-    const top = (c.boost ? VNITRO : VMAX) * (c.pow || 1) * (on ? 1 : 0.5), sl = I.drift && f0 > 13 ? 1 : 0; c.drift += (sl - c.drift) * min(1, dt * 9);
-    const grip = GRIP * (wet ? 0.86 : 1) * (on ? 1 : 0.75) * (c.hold || 1);
+    c.boost = I.nitro && c.nitro > 0.01 && I.gas ? 1 : 0; c.nitro = clamp(c.nitro + (c.boost ? -0.36 : (M.drift ? 0 : 0.028) + (c.slip ? 0.13 : 0)) * dt, 0, 1); if (M.nitro) c.nitro = 1;
+    const top = (c.boost ? VNITRO : VMAX) * (M.speed || 1) * (c.pow || 1) * (on ? 1 : 0.5), sl = I.drift && f0 > 13 ? 1 : 0; c.drift += (sl - c.drift) * min(1, dt * 9);
+    const grip = GRIP * (wet ? 0.86 : 1) * (on ? 1 : 0.75) * (c.hold || 1) * (M.grip || 1);
     c.h = wrapA(c.h - c.st * min(abs(f0) / 7.5, grip / max(abs(f0), 6)) * (1 + 0.42 * c.drift) * (f0 < -0.5 ? -1 : 1) * dt);
     let fx = sin(c.h), fz = cos(c.h), f = c.vx * fx + c.vz * fz, r = c.vx * -fz + c.vz * fx; const r0 = r;
     r *= exp(-dt * (9.5 - 7.1 * c.drift) * (wet ? 0.72 : 1)); f += (abs(r0) - abs(r)) * (0.62 - 0.2 * c.drift) * (f > 0 ? 1 : 0);
-    if (c.drift > 0.5 && abs(r) > 3.5 && on) c.nitro = min(1, c.nitro + dt * 0.2);
-    if (I.gas) f += (c.boost ? 30 : 17) * I.gas * (f < top ? 1 - Math.pow(max(0, f) / top, 2.2) : 0) * dt;
+    if (c.drift > 0.5 && abs(r) > 3.5 && on) c.nitro = min(1, c.nitro + dt * (M.drift ? 0.75 : 0.2));
+    if (I.gas) f += (c.boost ? 30 : 17) * (M.speed || 1) * I.gas * (f < top ? 1 - Math.pow(max(0, f) / top, 2.2) : 0) * dt;
     if (I.brake) f = f > 0.6 ? max(0, f - 34 * dt) : max(-9, f - 9 * dt); else if (!I.gas) f -= f * 0.35 * dt;
     if (f > top) f -= (f - top) * min(1, dt * (on ? 1.4 : 3)); f -= f * 0.02 * dt; if (c.drift > 0.5) f -= f * 0.11 * dt;
     c.vx = fx * f - fz * r; c.vz = fz * f + fx * r; c.x += c.vx * dt; c.z += c.vz * dt; c.lat = r;
@@ -78,7 +79,7 @@
     for (const i of [1, -1]) for (const j of [1, -1]) {
       const ax = a.x + sin(a.h) * i * 1.2, az = a.z + cos(a.h) * i * 1.2, bx = b.x + sin(b.h) * j * 1.2, bz = b.z + cos(b.h) * j * 1.2, dx = bx - ax, dz = bz - az, d = hypot(dx, dz) || 0.01, over = 2.15 - d; if (over <= 0) continue;
       const nx = dx / d, nz = dz / d, k = both ? 0.5 : 1; a.x -= nx * over * k; a.z -= nz * over * k; if (both) { b.x += nx * over * 0.5; b.z += nz * over * 0.5; }
-      const vn = (a.vx - b.vx) * nx + (a.vz - b.vz) * nz; if (vn > 0) { const q = vn * (both ? 0.55 : 0.6); a.vx -= nx * q; a.vz -= nz * q; if (both) { b.vx += nx * q; b.vz += nz * q; } hit = max(hit, vn); }
+      const vn = (a.vx - b.vx) * nx + (a.vz - b.vz) * nz; if (vn > 0) { const q = vn * (both ? 0.55 : 0.6) * (mod(a).bump || 1); a.vx -= nx * q; a.vz -= nz * q; if (both) { b.vx += nx * q; b.vz += nz * q; } hit = max(hit, vn); }
     }
     return hit;
   }
@@ -93,16 +94,16 @@
     goal = clamp(goal, -(g.w - 1.7), g.w - 1.7);
     const tx = g.x - g.tz * goal, tz = g.z + g.tx * goal, err = wrapA(c.h - atan2(tx - c.x, tz - c.z)); I.st = clamp(err * 3.4, -1, 1);
     // Velocidad que permiten las curvas de delante, frenando a tiempo. Si va muy por delante del jugador, afloja un poco.
-    const gap = lead == null ? 0 : clamp((lead - c.prog) / 120, -1, 1), A = GRIP * (wet ? 0.86 : 1) * 0.93 * b.k * b.k; let lim = 99;
+    const gap = lead == null ? 0 : clamp((lead - c.prog) / 120, -1, 1), A = GRIP * (mod(c).grip || 1) * (wet ? 0.86 : 1) * 0.93 * b.k * b.k; let lim = 99;
     for (let j = 1; j < 70; j++) { const q = S[(c.i + j) % n], vc = sqrt(A / max(q.lk, 0.0015)); lim = min(lim, sqrt(vc * vc + 2 * 25 * b.brave * j * T.step)); }
-    c.pow = min(1.05, (0.86 + 0.14 * b.k) * (1 + gap * 0.05)); I.gas = v < lim ? 1 : 0; I.brake = v > lim + 2.5 ? 1 : 0; I.drift = 0; I.nitro = I.gas && lim > 70 && (c.boost ? c.nitro > 0.05 : c.nitro > b.nit) && c.t > 3 ? 1 : 0;
+    if (mod(c).drift) c.nitro = min(1, c.nitro + dt * 0.06); c.pow = min(1.05, (0.86 + 0.14 * b.k) * (1 + gap * 0.05)); I.gas = v < lim ? 1 : 0; I.brake = v > lim + 2.5 ? 1 : 0; I.drift = 0; I.nitro = I.gas && lim > (mod(c).nitro ? 50 : 70) && (c.boost ? c.nitro > 0.05 : c.nitro > b.nit) && c.t > 3 ? 1 : 0;
   }
 
   // ------------------------------------------------------------------ carrera completa (contra bots, en el navegador)
   const COUNT = 3.6;
   function create(o) {
-    const T = track(o.map), rnd = rng(o.seed || 1), n = clamp(o.cars | 0, 1, MAX), g = { T, map: T.id, laps: o.laps || 3, wet: !!o.rain, cars: [], bots: [], t: 0, phase: 'count', pt: (o.intro || 0) + COUNT, free: !!o.free, ev: [], over: 0, you: o.you || 0 };
-    for (let i = 0; i < n; i++) { g.cars.push(newCar(T, o.grid ? o.grid[i] : i)); g.bots.push(o.level && o.level[i] ? newBot(o.level[i], rnd) : null); } return g;
+    const T = track(o.map), rnd = rng(o.seed || 1), n = clamp(o.cars | 0, 1, MAX), g = { T, map: T.id, laps: o.laps || 3, wet: !!o.rain, cars: [], bots: [], t: 0, phase: 'count', pt: (o.intro || 0) + COUNT, free: !!o.free, ev: [], over: 0, you: o.you || 0, mod: o.mod || null };
+    for (let i = 0; i < n; i++) { g.cars.push(Object.assign(newCar(T, o.grid ? o.grid[i] : i), { mod: o.mod || null })); g.bots.push(o.level && o.level[i] ? newBot(o.level[i], rnd) : null); } return g;
   }
   const lapOf = (g, c) => clamp(floor(c.prog / g.T.len) + 1, 1, g.free ? 999 : g.laps);
   const order = (g) => g.cars.map((c, i) => i).sort((a, b) => { const A = g.cars[a], B = g.cars[b]; if (A.fin && B.fin) return A.fin - B.fin; if (A.fin || B.fin) return A.fin ? -1 : 1; return (A.gone ? 1 : 0) - (B.gone ? 1 : 0) || B.prog - A.prog; });
@@ -136,13 +137,13 @@
   // ------------------------------------------------------------------ carrera online: cada uno mueve su coche y el servidor vigila que sea posible
   const Host = {
     DT, setInput() {}, skipIntro(g) { g.pt = min(g.pt, COUNT); },
-    createGame(o) { const T = track(o.map), n = o.players.length; return { T, map: T.id, laps: o.laps || 3, wet: !!o.rain, cars: o.players.map((_, i) => Object.assign(newCar(T, i), { heard: 0, f: 0 })), players: o.players.map((p, i) => ({ inp: {}, side: i })), n, t: 0, pt: 2.6 + COUNT, phase: 'countdown', scores: [0, 0], ev: [], overT: 0, winner: 0, first: 0 }; },
+    createGame(o) { const T = track(o.map), n = o.players.length; return { T, map: T.id, laps: o.laps || 3, wet: !!o.rain, top: VNITRO * 1.15 * ((o.mod && o.mod.speed) || 1), cars: o.players.map((_, i) => Object.assign(newCar(T, i), { heard: 0, f: 0 })), players: o.players.map((p, i) => ({ inp: {}, side: i })), n, t: 0, pt: 2.6 + COUNT, phase: 'countdown', scores: [0, 0], ev: [], overT: 0, winner: 0, first: 0 }; },
     // [x, z, rumbo, velocidad, volante, señales]
     report(g, i, m) {
       const c = g.cars[i], a = m.c; if (g.phase === 'countdown' || !c || c.gone || !Array.isArray(a) || a.length < 6 || !a.every(Number.isFinite)) return;
-      const dt = max(0, g.t - c.heard), far = hypot(a[0] - c.x, a[1] - c.z); if (far > VNITRO * 1.15 * min(dt + 0.35, 3) + 4) return; // no se puede haber movido tanto
+      const dt = max(0, g.t - c.heard), far = hypot(a[0] - c.x, a[1] - c.z); if (far > g.top * min(dt + 0.35, 3) + 4) return; // no se puede haber movido tanto
       const p = locate(g.T, a[0], a[1], c.i, min(120, 14 + ceil(far / STEP))); if (abs(p.d) > g.T.S[p.i].w + SHOULDER + 2) return;
-      c.x = a[0]; c.z = a[1]; c.h = wrapA(a[2]); c.v = clamp(a[3], -20, 90); c.vx = sin(c.h) * c.v; c.vz = cos(c.h) * c.v; c.st = clamp(a[4], -1, 1); c.f = a[5] & 15; c.heard = g.t;
+      c.x = a[0]; c.z = a[1]; c.h = wrapA(a[2]); c.v = clamp(a[3], -20, 110); c.vx = sin(c.h) * c.v; c.vz = cos(c.h) * c.v; c.st = clamp(a[4], -1, 1); c.f = a[5] & 15; c.heard = g.t;
       let ds = p.s - ((c.prog % g.T.len) + g.T.len) % g.T.len; ds -= Math.round(ds / g.T.len) * g.T.len; c.prog += ds; c.i = p.i; c.d = p.d; if (!c.fin) passLine(g, c, 1 / 15); if (c.fin && !g.first) g.first = g.t;
     },
     leave(g, i) { g.cars[i].gone = 1; },

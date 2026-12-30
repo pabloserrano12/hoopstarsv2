@@ -24,7 +24,7 @@ function simulate(mode, each) {
 }
 
 test('todos los modos locos acaban y las estadísticas cuadran con el marcador', () => {
-  for (const mode of ['', ...Object.keys(Sim.MODES)]) {
+  for (const mode of ['', ...Object.keys(Sim.MODES).filter((k) => !Sim.MODES[k].day)]) {
     const T = Sim.newTally(2);
     const g = simulate(mode, (_, ev) => { for (const e of ev) Sim.tally(T, e, [{}, {}]); });
     assert.equal(g.phase, 'over', mode);

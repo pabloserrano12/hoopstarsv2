@@ -18,6 +18,10 @@
     { name: 'Rojo', c1: '#ff596d', c2: '#7c1838' }
   ];
 
+  // Modo del partido: tamaño de la portería y lo que cambie. Cada función pública lo fija al entrar.
+  let goalA = GOAL_TOP, goalB = GOAL_BOTTOM, MOD = {};
+  function use(mode) { const m = Base && Base.MODES && Base.MODES[mode]; MOD = m && m.sport === 'football' ? m : {}; const half = (GOAL_BOTTOM - GOAL_TOP) / 2 * (MOD.goal || 1), mid = (GOAL_TOP + GOAL_BOTTOM) / 2; goalA = mid - half; goalB = mid + half; }
+
   function playerStats(info) {
     const preset = Base && Base.CHARS ? Base.CHARS[info.char | 0] : null;
     const build = info.customBuild && info.build ? info.build : null;
@@ -45,7 +49,7 @@
   }
 
   function createGame(options) {
-    options = options || {};
+    options = options || {}; use(options.mode);
     const info = Array.isArray(options.players) && options.players.length >= 2 && options.players.length <= MAX_PLAYERS && options.players.length % 2 === 0
       ? options.players : [{ name: 'Jugador', team: 0 }, { name: 'CPU', team: 1 }];
     const players = info.map((raw, i) => {
@@ -61,11 +65,11 @@
     });
     const countdown = options.countdown == null ? 3 : Math.max(0, Number(options.countdown) || 0);
     const game = {
-      sport: 'football', players, scores: [0, 0], keepers: [{ side: 0, x: LEFT + 14, y: CENTER_Y }, { side: 1, x: RIGHT - 14, y: CENTER_Y }], ball: { x: W / 2, y: CENTER_Y, vx: 0, vy: 0, owner: 0, guaranteedGoal: false },
+      sport: 'football', players, scores: [0, 0], keepers: MOD.keeper === 0 ? [] : [{ side: 0, x: LEFT + 14, y: CENTER_Y }, { side: 1, x: RIGHT - 14, y: CENTER_Y }], ball: { x: W / 2, y: CENTER_Y, vx: 0, vy: 0, owner: 0, guaranteedGoal: false },
       phase: countdown > 0 ? 'countdown' : 'play', phaseT: countdown, remaining: options.training ? Infinity : Math.max(10, Number(options.duration) || 60),
       duration: options.training ? Infinity : Math.max(10, Number(options.duration) || 60),
       elapsed: 0, overT: 0, winner: null, overtime: false, training: !!options.training,
-      ev: [], flash: 0, t: 0, grip: options.mode === 'icefoot' ? 0.45 : 1, mode: options.mode === 'icefoot' ? 'icefoot' : '',
+      ev: [], flash: 0, t: 0, grip: MOD.grip || 1, mode: MOD.name ? options.mode : '',
       intro: Math.max(0, Number(options.introSeconds) || 0), big: info.length > SQUAD, k: crowd(info.length), safe: 0,
     };
     const first = players[game.big ? pick(players.length) : 0];
@@ -87,7 +91,7 @@
   function kick(game, player, special) {
     const ball = game.ball, dir = player.side === 0 ? 1 : -1;
     const skill = player.special || 'soccer';
-    const targetY = player.y < CENTER_Y ? GOAL_TOP + 18 : GOAL_BOTTOM - 18;
+    const targetY = player.y < CENTER_Y ? goalA + 18 : goalB - 18;
     let power = 510 * player.stats.shoot;
     let lift = (targetY - ball.y) * 1.55;
     if (special) {
@@ -184,7 +188,7 @@
   }
 
   function step(game, dt) {
-    dt = clamp(Number(dt) || DT, 0, 0.05);
+    use(game.mode); dt = clamp(Number(dt) || DT, 0, 0.05);
     game.t += dt;
     game.flash = Math.max(0, game.flash - dt * 1.8);
     if (game.phase === 'over') { game.overT += dt; game.ev = []; return; }
@@ -247,8 +251,8 @@
       const [mx, my] = norm(ax, ay);
       const moving = !!(ax || ay);
       const boost = (inp.dash ? 1.22 : 1) * (p.skillT > 0 ? (p.special === 'antman' ? 1.42 : p.special === 'herrer' ? 1.32 : 1.22) : 1);
-      const max = 205 * p.stats.speed * boost * (0.55 + 0.45 * k);
-      const accel = 1050 * p.stats.speed * game.grip;
+      const max = 205 * p.stats.speed * (MOD.speed || 1) * boost * (0.55 + 0.45 * k);
+      const accel = 1050 * p.stats.speed * (MOD.speed || 1) * game.grip;
       if (moving) {
         p.vx += mx * accel * dt;
         p.vy += my * accel * dt;
@@ -261,6 +265,7 @@
       if (speed > max) { p.vx = p.vx / speed * max; p.vy = p.vy / speed * max; }
       p.x = clamp(p.x + p.vx * dt, LEFT + 16, RIGHT - 16);
       p.y = clamp(p.y + p.vy * dt, TOP + 16, BOTTOM - 16);
+      if (MOD.charge) p.meter = Math.min(100, p.meter + MOD.charge * dt);
       if (p.meter < 100 && ball.owner === p.i) p.meter = Math.min(100, p.meter + dt * 3.2 * k);
 
       // X: robo mediante entrada; combina alcance y desplazamiento de la antigua entrada.
@@ -292,10 +297,10 @@
       const teamInputs = game.players.filter((p) => p.side === keeper.side).map((p) => p.inp || {});
       const manual = teamInputs.reduce((value, inp) => value + (inp.keeperDown ? 1 : 0) - (inp.keeperUp ? 1 : 0), 0);
       if (manual) {
-        keeper.y = clamp(keeper.y + Math.sign(manual) * 230 * dt, GOAL_TOP + 14, GOAL_BOTTOM - 14);
+        keeper.y = clamp(keeper.y + Math.sign(manual) * 230 * dt, goalA + 14, goalB - 14);
       } else {
         const approaching = ball.owner < 0 && (keeper.side === 0 ? ball.vx < 0 : ball.vx > 0) && Math.abs(keeper.x - ball.x) < 120;
-        const targetY = clamp(approaching ? ball.y : CENTER_Y, GOAL_TOP + 14, GOAL_BOTTOM - 14);
+        const targetY = clamp(approaching ? ball.y : CENTER_Y, goalA + 14, goalB - 14);
         keeper.y += clamp(targetY - keeper.y, -95 * dt, 95 * dt);
       }
     }
@@ -315,7 +320,7 @@
       }
       ball.x += ball.vx * dt;
       ball.y += ball.vy * dt;
-      const keeper = ball.vx > 0 ? game.keepers[1] : ball.vx < 0 ? game.keepers[0] : null;
+      const wall = MOD.bounce ? 1 : 0.72, keeper = ball.vx > 0 ? game.keepers[1] : ball.vx < 0 ? game.keepers[0] : null;
       const inKeeperLane = keeper && (keeper.side === 1 ? ball.x >= RIGHT - 32 && ball.x <= RIGHT + 14 : ball.x <= LEFT + 32 && ball.x >= LEFT - 14);
       if (!ball.guaranteedGoal && inKeeperLane && Math.abs(ball.y - keeper.y) < 19) {
         ball.x = keeper.side === 1 ? RIGHT - 26 : LEFT + 26;
@@ -323,19 +328,19 @@
         ball.vy += (ball.y - keeper.y) * 5;
         event(game, { e: 'goal_save', side: keeper.side });
       }
-      const drag = game.grip < 1 ? 0.7 : 0.28;
+      const drag = MOD.bounce ? 0.75 : game.grip < 1 ? 0.7 : 0.28;
       ball.vx *= Math.pow(drag, dt);
       ball.vy *= Math.pow(drag, dt);
-      if (ball.y < TOP + 8 || ball.y > BOTTOM - 8) { ball.y = clamp(ball.y, TOP + 8, BOTTOM - 8); ball.vy *= -0.72; }
+      if (ball.y < TOP + 8 || ball.y > BOTTOM - 8) { ball.y = clamp(ball.y, TOP + 8, BOTTOM - 8); ball.vy *= -wall; }
       if (ball.x < LEFT + 6 || ball.x > RIGHT - 6) {
-        if (!ball.guaranteedGoal && (ball.y < GOAL_TOP || ball.y > GOAL_BOTTOM)) { ball.x = clamp(ball.x, LEFT + 6, RIGHT - 6); ball.vx *= -0.72; }
+        if (!ball.guaranteedGoal && (ball.y < goalA || ball.y > goalB)) { ball.x = clamp(ball.x, LEFT + 6, RIGHT - 6); ball.vx *= -wall; }
       }
-      if (ball.x <= LEFT + 3 && (ball.guaranteedGoal || (ball.y >= GOAL_TOP && ball.y <= GOAL_BOTTOM))) {
-        if (ball.guaranteedGoal) ball.y = clamp(ball.y, GOAL_TOP + 8, GOAL_BOTTOM - 8);
+      if (ball.x <= LEFT + 3 && (ball.guaranteedGoal || (ball.y >= goalA && ball.y <= goalB))) {
+        if (ball.guaranteedGoal) ball.y = clamp(ball.y, goalA + 8, goalB - 8);
         const scorer = ball.vx < 0 ? game.players.find((p) => p.side === 1)?.i : null;
         awardGoal(game, 1, scorer);
-      } else if (ball.x >= RIGHT - 3 && (ball.guaranteedGoal || (ball.y >= GOAL_TOP && ball.y <= GOAL_BOTTOM))) {
-        if (ball.guaranteedGoal) ball.y = clamp(ball.y, GOAL_TOP + 8, GOAL_BOTTOM - 8);
+      } else if (ball.x >= RIGHT - 3 && (ball.guaranteedGoal || (ball.y >= goalA && ball.y <= goalB))) {
+        if (ball.guaranteedGoal) ball.y = clamp(ball.y, goalA + 8, goalB - 8);
         const scorer = ball.vx > 0 ? game.players.find((p) => p.side === 0)?.i : null;
         awardGoal(game, 0, scorer);
       }
@@ -373,7 +378,7 @@
 
   function newAI(difficulty) { const value = Number(difficulty); return { difficulty: Number.isFinite(value) ? clamp(value, 0, 3) : 2, think: 0 }; }
   function aiStep(game, index, ai, dt) {
-    const p = game.players[index];
+    use(game.mode); const p = game.players[index];
     if (!p || !ai) return;
     if (ai.difficulty === 0) { setInput(p.inp, {}); return; }
     ai.think -= dt;
@@ -476,7 +481,7 @@
     const s = view.s, info = view.info || [], tNow = view.t || s.t || 0;
     const RR = typeof window !== 'undefined' ? window.R : null;
     const scr = RR ? RR.view : { VW: W, VH: H, portrait: false }, VW = scr.VW, VH = scr.VH;
-    if (RR) { RR.setHype(s); RR.updateFx(dt || 0.016); if (s.ph === 'play' && RR.endCelebrations) RR.endCelebrations(); if (s.ph === 'countdown' && s.intro && info.length) { RR.drawIntro(ctx, { s, info, t: tNow, h2h: view.h2h, venue: view.venue, skipHint: view.skipHint }, 3); return; } RR.viewIn(ctx); }
+    use(s.md); if (RR) { RR.setHype(s); RR.updateFx(dt || 0.016); if (s.ph === 'play' && RR.endCelebrations) RR.endCelebrations(); if (s.ph === 'countdown' && s.intro && info.length) { RR.drawIntro(ctx, { s, info, t: tNow, h2h: view.h2h, venue: view.venue, skipHint: view.skipHint }, 3); return; } RR.viewIn(ctx); }
     const colors = (i) => { const p = info[i] || {}; return RR && RR.teamColors ? RR.teamColors(p) : (teams[(p.team | 0) % teams.length] || teams[0]); };
     const cel = s.ph === 'scored' && s.lg; // cinemática de gol
     const cv = updateCamera(s, dt);
@@ -586,7 +591,7 @@
     const goalH = 44, sway = Math.sin(tNow * 18) * cheer * 5;
     const drawGoal = (dir, front) => {
       const gx = dir < 0 ? LEFT : RIGHT, bx = gx + dir * 26;
-      const a = proj(gx, GOAL_TOP), b = proj(gx, GOAL_BOTTOM), c = proj(bx + sway * dir, GOAL_TOP), d = proj(bx + sway * dir, GOAL_BOTTOM);
+      const a = proj(gx, goalA), b = proj(gx, goalB), c = proj(bx + sway * dir, goalA), d = proj(bx + sway * dir, goalB);
       const h = (o) => goalH * o.sc * 0.9, hb = (o) => goalH * 0.85 * o.sc * 0.9;
       if (!front) {
         ctx.fillStyle = 'rgba(225,245,255,.13)';
@@ -747,12 +752,13 @@
     if (view.clean) return; // solo la jugada, para los vídeos del anuncio
     if (view.replay) { RR.replayTag(ctx, tNow); return; }
     // Mismo marcador que el baloncesto.
-    if (RR) { const hs = { p: s.p, sc: s.sc || [0, 0], t: Number.isFinite(s.tm) ? s.tm : 0, tr: !Number.isFinite(s.tm), ot: s.overtime, ph: s.ph }; RR.drawTension(ctx, hs); RR.drawHUD(ctx, hs, info, { football: true, t: tNow, you: view.you }); RR.viewIn(ctx); }
+    if (RR) { const hs = { p: s.p, sc: s.sc || [0, 0], t: Number.isFinite(s.tm) ? s.tm : 0, tr: !Number.isFinite(s.tm), ot: s.overtime, ph: s.ph }; RR.drawTension(ctx, hs); RR.drawHUD(ctx, hs, info, { football: true, sport: MOD.name ? MOD.name.toUpperCase() : '', t: tNow, you: view.you }); RR.viewIn(ctx); }
     ctx.save(); ctx.textBaseline = 'alphabetic';
     if (s.ph === 'countdown') {
       ctx.fillStyle = 'rgba(0,0,0,.38)'; ctx.fillRect(0, 0, VW, VH);
       ctx.textAlign = 'center'; ctx.font = '900 62px Arial Black, Arial'; ctx.fillStyle = '#fff';
       ctx.fillText(Math.max(1, Math.ceil(s.pt)), VW / 2, VH / 2 + 20);
+      if (MOD.name) { ctx.font = 'italic 800 ' + Math.min(27, VW / 21) + 'px "Barlow Condensed",Arial'; ctx.fillStyle = '#ffd34d'; ctx.fillText(MOD.text, VW / 2, VH / 2 + (many ? 122 : 66), VW - 30); }
       if (many) {
         ctx.font = '900 30px Arial Black, Arial'; ctx.fillStyle = '#ffd34d'; ctx.fillText(count / 2 + ' CONTRA ' + count / 2, VW / 2, VH / 2 - 62);
         if (me) { const c = colors(me.side ? count / 2 : 0), w = 210; ctx.fillStyle = c.c1; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.roundRect(VW / 2 - w / 2, VH / 2 + 46, w, 40, 12); ctx.fill(); ctx.stroke(); ctx.font = '900 18px Arial Black, Arial'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(5,8,22,.8)'; ctx.strokeText('TU EQUIPO', VW / 2, VH / 2 + 73); ctx.fillStyle = '#fff'; ctx.fillText('TU EQUIPO', VW / 2, VH / 2 + 73); }
