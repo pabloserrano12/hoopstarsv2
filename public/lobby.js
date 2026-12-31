@@ -141,7 +141,7 @@
   }
   document.addEventListener('submit', (e) => { if (e.target.id !== 'frForm') return; e.preventDefault(); const v = $('#frUser').value.trim(); if (v) { send({ t: 'friend_ask', user: v }); $('#frUser').value = ''; } });
   const look = () => { send({ t: 'friends' }); send({ t: 'people' }); };
-  Game.pages.friends = { render() { look(); renderFriends(); Cards.door(); } };
+  Game.pages.friends = { render() { look(); renderFriends(); Cards.door(); if (window.Bring) Bring.card(); } };
   setInterval(() => { if (app.screen === 'menu' && app.menuPage === 'friends' && !document.hidden) look(); }, 4000);
   Game.acts['friend-ask'] = (el) => { send({ t: 'friend_ask', id: +el.dataset.id }); Game.hidePanel(); };
   Game.acts['friend-invite'] = (el) => { send({ t: 'friend_invite', user: el.dataset.user }); el.disabled = true; };

@@ -780,7 +780,7 @@
   // -------------------------------------------------------------------- red
   let connP = null, pingT = null, backT = 0, tries = 0, heard = 0;
   // Cómo ha llegado: invitación, otra web (solo su nombre) o directo.
-  const cameFrom = (() => { try { return /[?&](party|clan)=/.test(location.search) ? 'invitacion' : document.referrer && new URL(document.referrer).host !== location.host ? new URL(document.referrer).hostname : ''; } catch (e) { return ''; } })();
+  const cameFrom = (() => { try { return /[?&](party|clan|amigo)=/.test(location.search) ? 'invitacion' : document.referrer && new URL(document.referrer).host !== location.host ? new URL(document.referrer).hostname : ''; } catch (e) { return ''; } })();
   function send(o) { if (app.ws && app.ws.readyState === 1) app.ws.send(JSON.stringify(o)); }
   function setStatus(t) { $('#netStatus').textContent = t || ''; }
 
@@ -899,6 +899,7 @@
         if (m.code === 'nojoin') { hidePanel(); }
         break;
       case 'toast': toast(m.msg); break;
+      case 'bring': if (window.Bring) Bring.claim(); break;
       case 'sorry': sorry = m; paySorry(); break;
       case 'need_account': if (app.screen === 'menu' && !app.account && $('#modal').classList.contains('hidden')) askAccount('<b>' + esc(m.name) + '</b> quiere ser tu amigo. Para guardar amigos hace falta una cuenta.'); else toast(m.name + ' quiere ser tu amigo. Hazte una cuenta para guardarlo.'); break;
       case 'queue':
@@ -1852,7 +1853,7 @@
   // ------------------------------------------------------------------ acciones
   function exitToMenu() {
     const wasOnline = app.mode === 'online'; Game.onLeave.forEach((f) => f()); hidePanel(); app.mode = null; app.local = null; app.match = null; app.paused = false;
-    showScreen('menu'); setTimeout(() => { nudge(); if (window.Review) Review.ask(); }, 900);
+    showScreen('menu'); setTimeout(() => { nudge(); if (window.Review) Review.ask(); if (window.Bring) Bring.ask(); }, 900);
     if (app.party) { if (wasOnline) setMenuPage('play'); renderParty(); }
   }
 

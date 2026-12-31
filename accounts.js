@@ -14,6 +14,7 @@ const { createTracks, CIRCUIT } = require('./tracks.js');
 const { createReviews } = require('./reviews.js');
 const { createRecords } = require('./records.js');
 const { createReports } = require('./reports.js');
+const { createBring } = require('./bring.js');
 const { createSorry } = require('./sorry.js');
 const { createFollow } = require('./follow.js');
 const { createIdeas } = require('./ideas.js');
@@ -107,7 +108,7 @@ function weekOf(now = new Date(), offset = 0) {
 }
 
 // ------------------------------------------------------------------ API
-function createAccounts({ dataDir, leagueMinMatch, notify }) {
+function createAccounts({ dataDir, leagueMinMatch, notify, tellId }) {
   const url = env('UPSTASH_REDIS_REST_URL').replace(/\/+$/, ''), token = env('UPSTASH_REDIS_REST_TOKEN');
   const store = url && token ? upstashStore(url, token) : fileStore(dataDir);
 
@@ -275,6 +276,7 @@ function createAccounts({ dataDir, leagueMinMatch, notify }) {
   const cards = createCards({ store, allow, need, identify: createIdentity(need), dayOf: madridDay });
   Object.assign(routes, cards.routes, createLeague({ store, allow, need, weekOf, minMatch: leagueMinMatch, beat: cards.beat }));
   const follow = createFollow({ store, allow, need, identify: createIdentity(need) }); Object.assign(routes, follow.routes);
+  Object.assign(routes, createBring({ store, allow, need, identify: createIdentity(need), tell: tellId }).routes);
   const tracks = createTracks({ store, allow, need, identify: createIdentity(need), follow });
   const circuits = createTracks({ store, allow, need, identify: createIdentity(need), follow }, CIRCUIT);
   Object.assign(routes, tracks.routes, circuits.routes);
