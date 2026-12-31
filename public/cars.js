@@ -18,6 +18,8 @@
   const guests = [];
   function custom(id, def) { if (MAP_IDS.includes(id) || !/^[A-Z0-9]{4,12}$/.test(id)) return MAP_IDS.includes(id) ? id : 'city'; if (!guests.includes(id)) guests.push(id); MAPS[id] = def; delete made[id]; while (guests.length > 40) { const old = guests.shift(); delete MAPS[old]; delete made[old]; } return id; }
   function track(id) { return made[id] || (made[id] = build(id, MAPS[id] || MAPS.city)); }
+  // Objetos de los circuitos creados: medio ancho y medio largo en metros. Los que no están aquí solo adornan.
+  const GEAR = { boost: [2.2, 3.4], nitro: [1.6, 1.6], ramp: [2.6, 3], oil: [1.9, 1.9], mud: [2.6, 5], ice: [3, 8], bumps: [50, 3.4], cones: [1.8, 0.7], tyre: [1.25, 1.25] }, RAMP = 1.15, AVOID = { oil: 1, mud: 1, cones: 1, tyre: 1 }, SEEK = { boost: 1, nitro: 1 };
   function build(id, def) {
     const P = def.pts, m = P.length, fine = [];
     for (let i = 0; i < m; i++) for (let k = 0; k < 60; k++) { const t = k / 60, q = [0, 1, 2, 3].map((j) => cr(P[(i + m - 1) % m][j], P[i][j], P[(i + 1) % m][j], P[(i + 2) % m][j], t)); fine.push(q); }
@@ -32,7 +34,9 @@
     const lk = new Float64Array(n), hd = (i) => atan2(px((i + 3) % n) - px(i), pz((i + 3) % n) - pz(i));
     for (let i = 0; i < n; i++) lk[i] = abs(wrapA(hd(i) - hd((i + n - 3) % n))) / (3 * step);
     for (let i = 0; i < n; i++) { S[i].o = o[i]; S[i].lk = max(lk[i], lk[(i + 1) % n], lk[(i + n - 1) % n]); }
-    return { id, name: def.name, n, step, len: total, S };
+    const T = { id, name: def.name, n, step, len: total, S, items: [] };
+    for (const [k, u, d] of def.items || []) { const g = GEAR[k], s = u * total, p = at(T, s), w = g ? max(0, p.w - g[0]) : p.w, D = d * w; T.items.push({ k, s, d: D, hw: g ? g[0] : 0, hl: g ? g[1] : 0, x: p.x - p.tz * D, z: p.z + p.tx * D, i: p.i, g: d < 0 ? -1 : 1 }); }
+    T.gear = T.items.filter((q) => GEAR[q.k] && q.k !== 'ramp'); T.ramps = T.items.filter((q) => q.k === 'ramp'); return T;
   }
 
   // Dónde está un punto respecto a la pista, buscando cerca del último sitio conocido.
@@ -48,25 +52,45 @@
   const VMAX = 58, VNITRO = 74, GRIP = 31, HALF = 1.0, LONG = 2.25;
   function newCar(T, slot) { // parrilla de dos en dos, detrás de la meta
     const s = -9 - slot * 5.2, p = at(T, s), d = (slot % 2 ? 1 : -1) * p.w * 0.42;
-    return { x: p.x - p.tz * d, z: p.z + p.tx * d, y: p.y, h: p.h, vx: 0, vz: 0, st: 0, i: p.i, d, prog: s, lap: 0, nitro: 0.35, boost: 0, drift: 0, slip: 0, stuck: 0, ghost: 0, wrong: 0, off: 0, hit: 0, t: 0, fin: 0, best: 0, lapAt: 0, inp: { st: 0, gas: 0, brake: 0, drift: 0, nitro: 0 } };
+    return { x: p.x - p.tz * d, z: p.z + p.tx * d, y: p.y, h: p.h, vx: 0, vz: 0, st: 0, i: p.i, d, prog: s, lap: 0, nitro: 0.35, boost: 0, drift: 0, slip: 0, stuck: 0, ghost: 0, wrong: 0, off: 0, hit: 0, hop: 0, vh: 0, zip: 0, slick: 0, pin: -1, pad: '', t: 0, fin: 0, best: 0, lapAt: 0, inp: { st: 0, gas: 0, brake: 0, drift: 0, nitro: 0 } };
   }
   const speed = (c) => c.vx * sin(c.h) + c.vz * cos(c.h);
   function respawn(T, c) { const p = at(T, c.prog); c.x = p.x; c.z = p.z; c.y = p.y; c.h = p.h; c.i = p.i; c.d = 0; c.vx = sin(p.h) * 12; c.vz = cos(p.h) * 12; c.stuck = c.wrong = 0; c.ghost = 2.5; c.st = 0; }
+  const ahead = (T, a, b) => { const d = a - b; return d - Math.round(d / T.len) * T.len; };
+  // Altura del coche: sube por la rampa, vuela y cae. También sirve para los coches de los demás en línea.
+  function rise(T, c, dt, f) {
+    let on = 0; for (const q of T.ramps) { const ds = ahead(T, c.prog, q.s), h = RAMP * (ds + q.hl) / (2 * q.hl); if (f > 2 && abs(ds) <= q.hl && abs(c.d - q.d) < q.hw && (c.hop || 0) < h + 0.5) { c.hop = h; c.vh = 0; c.ramp = on = 1; } }
+    if (!on) { if (c.ramp) { c.ramp = 0; c.vh = clamp(f * 0.15, 0, 7); c.pad = 'jump'; } if (c.hop > 0 || c.vh > 0) { c.vh -= 20 * dt; c.hop += c.vh * dt; if (c.hop <= 0) { c.hop = c.vh = 0; c.pad = 'land'; } } }
+    c.y += c.hop || 0;
+  }
+  // Lo que pisa: devuelve cuánto le frena.
+  function tread(T, c, dt, f) {
+    c.zip = max(0, (c.zip || 0) - dt); c.slick = max(0, (c.slick || 0) - dt); if (!T.gear.length) return 1; let slow = 1, pin = -1;
+    for (let i = 0; i < T.gear.length; i++) {
+      const q = T.gear[i], ds = ahead(T, c.prog, q.s); if (abs(ds) > q.hl + 2.6 || abs(c.d - q.d) > q.hw + 2.6) continue;
+      if (q.k === 'tyre') { if (c.hop > 1 || c.ghost > 0) continue; for (const e of [1, -1]) { const dx = c.x + sin(c.h) * e * 1.2 - q.x, dz = c.z + cos(c.h) * e * 1.2 - q.z, d = hypot(dx, dz) || 0.01, over = 2.25 - d; if (over <= 0) continue; const nx = dx / d, nz = dz / d, vn = -(c.vx * nx + c.vz * nz); c.x += nx * over; c.z += nz * over; if (vn > 0) { c.vx += nx * vn * 1.4; c.vz += nz * vn * 1.4; if (vn > 4) { c.hit = 1; c.bang = min(1, vn / 22); } } } continue; }
+      if (c.hop > 0.2 || abs(ds) > q.hl + 1 || abs(c.d - q.d) > q.hw + 0.5) continue; const fresh = c.pin !== i; pin = i;
+      if (q.k === 'boost') c.zip = 0.7; else if (q.k === 'nitro') { if (fresh) c.nitro = min(1, c.nitro + 0.45); } else if (q.k === 'oil') c.slick = 0.75; else if (q.k === 'ice') c.slick = 0.2; else if (q.k === 'mud') slow = 0.5; else if (q.k === 'bumps') { if (f > 30) slow = 0.55; } else if (q.k === 'cones' && fresh) { c.vx *= 0.8; c.vz *= 0.8; }
+      if (fresh && (q.k !== 'bumps' || f > 30)) c.pad = q.k;
+    }
+    c.pin = pin; return slow;
+  }
   function drive(T, c, dt, wet) {
-    const I = c.inp, M = mod(c), f0 = speed(c), on = abs(c.d) <= T.S[c.i].w + 0.6; c.off = on ? 0 : 1;
+    const I = c.inp, M = mod(c), slow = tread(T, c, dt, speed(c)), air = c.hop > 0.2 && !c.ramp ? 1 : 0, f0 = speed(c), on = air || abs(c.d) <= T.S[c.i].w + 0.6; c.off = on ? 0 : 1;
     c.st += (clamp(I.st, -1, 1) - c.st) * min(1, dt * (abs(I.st) < 0.05 ? 11 : 7));
     c.boost = I.nitro && c.nitro > 0.01 && I.gas ? 1 : 0; c.nitro = clamp(c.nitro + (c.boost ? -0.36 : (M.drift ? 0 : 0.028) + (c.slip ? 0.13 : 0)) * dt, 0, 1); if (M.nitro) c.nitro = 1;
-    const top = (c.boost ? VNITRO : VMAX) * (M.speed || 1) * (c.pow || 1) * (on ? 1 : 0.5), sl = I.drift && f0 > 13 ? 1 : 0; c.drift += (sl - c.drift) * min(1, dt * 9);
-    const grip = GRIP * (wet ? 0.86 : 1) * (on ? 1 : 0.75) * (c.hold || 1) * (M.grip || 1);
+    const top = (c.zip ? VNITRO : (c.boost ? VNITRO : VMAX) * (c.pow || 1)) * (M.speed || 1) * (on ? 1 : 0.5) * slow, hold = air ? 0.25 : c.slick ? 0.4 : 1, sl = I.drift && f0 > 13 ? 1 : 0; c.drift += (sl - c.drift) * min(1, dt * 9);
+    const grip = GRIP * (wet ? 0.86 : 1) * (on ? 1 : 0.75) * (c.hold || 1) * (M.grip || 1) * hold;
     c.h = wrapA(c.h - c.st * min(abs(f0) / 7.5, grip / max(abs(f0), 6)) * (1 + 0.42 * c.drift) * (f0 < -0.5 ? -1 : 1) * dt);
     let fx = sin(c.h), fz = cos(c.h), f = c.vx * fx + c.vz * fz, r = c.vx * -fz + c.vz * fx; const r0 = r;
-    r *= exp(-dt * (9.5 - 7.1 * c.drift) * (wet ? 0.72 : 1)); f += (abs(r0) - abs(r)) * (0.62 - 0.2 * c.drift) * (f > 0 ? 1 : 0);
+    r *= exp(-dt * (9.5 - 7.1 * c.drift) * (wet ? 0.72 : 1) * hold); f += (abs(r0) - abs(r)) * (0.62 - 0.2 * c.drift) * (f > 0 ? 1 : 0);
     if (c.drift > 0.5 && abs(r) > 3.5 && on) c.nitro = min(1, c.nitro + dt * (M.drift ? 0.75 : 0.2));
-    if (I.gas) f += (c.boost ? 30 : 17) * (M.speed || 1) * I.gas * (f < top ? 1 - Math.pow(max(0, f) / top, 2.2) : 0) * dt;
-    if (I.brake) f = f > 0.6 ? max(0, f - 34 * dt) : max(-9, f - 9 * dt); else if (!I.gas) f -= f * 0.35 * dt;
-    if (f > top) f -= (f - top) * min(1, dt * (on ? 1.4 : 3)); f -= f * 0.02 * dt; if (c.drift > 0.5) f -= f * 0.11 * dt;
+    if (c.zip && f < top) f = min(top, f + 45 * dt);
+    if (air) ; else if (I.gas) f += (c.boost ? 30 : 17) * (M.speed || 1) * I.gas * (f < top ? 1 - Math.pow(max(0, f) / top, 2.2) : 0) * dt;
+    if (air) ; else if (I.brake) f = f > 0.6 ? max(0, f - 34 * dt) : max(-9, f - 9 * dt); else if (!I.gas) f -= f * 0.35 * dt;
+    if (f > top) f -= (f - top) * min(1, dt * (on && slow === 1 ? 1.4 : 3)); f -= f * 0.02 * dt; if (c.drift > 0.5) f -= f * 0.11 * dt;
     c.vx = fx * f - fz * r; c.vz = fz * f + fx * r; c.x += c.vx * dt; c.z += c.vz * dt; c.lat = r;
-    settle(T, c, dt); c.hit = max(0, c.hit - dt * 3); c.ghost = max(0, c.ghost - dt);
+    settle(T, c, dt); rise(T, c, dt, f); c.hit = max(0, c.hit - dt * 3); c.ghost = max(0, c.ghost - dt);
     // Atascado o en dirección contraria: vuelve solo a la pista.
     c.stuck = I.gas && abs(speed(c)) < 3 ? c.stuck + dt : 0; const way = c.vx * T.S[c.i].tx + c.vz * T.S[c.i].tz; c.wrong = way < -4 ? c.wrong + dt : 0; if (c.stuck > 2.2 || c.wrong > 4) respawn(T, c);
   }
@@ -95,6 +119,10 @@
     let goal = g.o * 0.92 + b.side + sin(b.wob * 0.7) * 0.4;
     for (const o of cars) { if (o === c) continue; let ds = o.prog - c.prog; ds -= Math.round(ds / T.len) * T.len; if (ds > 0 && ds < 6 + v * 0.35 && abs(o.d - c.d) < 2.6 && speed(o) < v + 2) goal = o.d + (o.d > 0 ? -3.2 : 3.2); else if (abs(ds) < 5 && abs(o.d - c.d) < 3.4) goal += o.d > c.d ? -1.2 : 1.2; }
     goal = clamp(goal, -(g.w - 1.7), g.w - 1.7);
+    if (T.gear.length) { // esquiva lo que estorba y busca lo que ayuda
+      const bad = []; for (const q of T.gear) { const ds = ahead(T, q.s, c.prog); if (ds < -q.hl - 2 || ds > 10 + v * 0.95) continue; if (AVOID[q.k]) bad.push(q); else if (SEEK[q.k] && abs(q.d - goal) < 4 && lead !== undefined) goal = q.d; }
+      if (bad.length) { const lim = g.w - 1.3, ok = (x) => abs(x) <= lim && bad.every((q) => abs(x - q.d) >= q.hw + 1.45), l = [goal]; for (const q of bad) l.push(q.d - q.hw - 1.5, q.d + q.hw + 1.5); const free = l.filter(ok).sort((a, z) => abs(a - goal) - abs(z - goal)); if (free.length) goal = free[0]; }
+    }
     const tx = g.x - g.tz * goal, tz = g.z + g.tx * goal, err = wrapA(c.h - atan2(tx - c.x, tz - c.z)); I.st = clamp(err * 3.4, -1, 1);
     // Velocidad que permiten las curvas de delante, frenando a tiempo. Si va muy por delante del jugador, afloja un poco.
     const gap = lead == null ? 0 : clamp((lead - c.prog) / 120, -1, 1), A = GRIP * (mod(c).grip || 1) * (wet ? 0.86 : 1) * 0.93 * b.k * b.k; let lim = 99;
@@ -120,7 +148,7 @@
     g.t += dt; const me = g.cars[g.you], cars = g.cars; slips(g);
     for (let i = 0; i < cars.length; i++) {
       const c = cars[i]; c.t = g.t; if (g.bots[i]) think(g.T, c, g.bots[i], cars, dt, g.wet, i !== g.you && me ? me.prog : null);
-      if (c.fin && !g.bots[i]) { c.inp.gas = 0; c.inp.nitro = 0; } if (c.fin && g.bots[i]) { c.inp.nitro = 0; c.pow = 0.7; } drive(g.T, c, dt, g.wet); if (c.bang) { g.ev.push({ e: 'hit', i, v: c.bang }); c.bang = 0; }
+      if (c.fin && !g.bots[i]) { c.inp.gas = 0; c.inp.nitro = 0; } if (c.fin && g.bots[i]) { c.inp.nitro = 0; c.pow = 0.7; } drive(g.T, c, dt, g.wet); if (c.bang) { g.ev.push({ e: 'hit', i, v: c.bang }); c.bang = 0; } if (c.pad) { g.ev.push({ e: 'pad', i, k: c.pad }); c.pad = ''; }
     }
     for (let i = 0; i < cars.length; i++) for (let j = i + 1; j < cars.length; j++) { const v = bump(cars[i], cars[j], true); if (v > 4) g.ev.push({ e: 'hit', i, j, v: min(1, v / 20) }); }
     for (let i = 0; i < cars.length; i++) { const c = cars[i], was = c.fin, L = passLine(g, c, dt); if (L) g.ev.push({ e: c.fin && !was ? 'fin' : 'lap', i, time: L.time, best: L.first, lap: c.lap }); }
@@ -176,5 +204,5 @@
   }
   const clock = (t) => { if (!t) return '—'; const m = floor(t / 60), s = t - m * 60; return m + ':' + (s < 10 ? '0' : '') + s.toFixed(2).replace('.', ','); };
 
-  return { DT, MAPS, MAP_IDS, MAX, SHOULDER, VMAX, VNITRO, HALF, LONG, COUNT, track, build, custom, locate, at, newCar, drive, settle, bump, speed, respawn, newBot, think, create, step, finish, order, lapOf, passLine, slips, checkLap, Host, plan, clock, rng, clamp, wrapA };
+  return { GEAR, RAMP, rise, ahead, DT, MAPS, MAP_IDS, MAX, SHOULDER, VMAX, VNITRO, HALF, LONG, COUNT, track, build, custom, locate, at, newCar, drive, settle, bump, speed, respawn, newBot, think, create, step, finish, order, lapOf, passLine, slips, checkLap, Host, plan, clock, rng, clamp, wrapA };
 });

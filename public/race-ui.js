@@ -106,7 +106,7 @@
   const begin = () => { S.g.phase = 'go'; S.g.ev.push({ e: 'go' }); };
   function stepOnline(dt) {
     const g = S.g; if (g.phase === 'count') { g.pt -= dt; if (g.pt <= -1.5) begin(); return; } g.t += dt; const c = g.cars[S.you]; if (!c) return; c.t = g.t; Cars.slips(g); if (g.bots[S.you]) { Cars.think(g.T, c, g.bots[S.you], g.cars, dt, g.wet, null); c.pow = 0.7; c.inp.nitro = 0; }
-    Cars.drive(g.T, c, dt, g.wet); if (c.bang) { g.ev.push({ e: 'hit', i: S.you, v: c.bang }); c.bang = 0; } g.cars.forEach((o, i) => { if (i === S.you || o.gone || !S.buf[i].length) return; const v = Cars.bump(c, o, false); if (v > 4) g.ev.push({ e: 'hit', i: S.you, j: i, v: min(1, v / 20) }); });
+    Cars.drive(g.T, c, dt, g.wet); if (c.bang) { g.ev.push({ e: 'hit', i: S.you, v: c.bang }); c.bang = 0; } if (c.pad) { g.ev.push({ e: 'pad', i: S.you, k: c.pad }); c.pad = ''; } g.cars.forEach((o, i) => { if (i === S.you || o.gone || !S.buf[i].length) return; const v = Cars.bump(c, o, false); if (v > 4) g.ev.push({ e: 'hit', i: S.you, j: i, v: min(1, v / 20) }); });
     const L = c.fin ? null : Cars.passLine(g, c, dt); if (L) { g.ev.push({ e: c.fin ? 'fin' : 'lap', i: S.you, time: L.time, best: L.first, lap: c.lap }); if (c.fin) done(c, c.fin); }
   }
   // Los demás se pintan con un pequeño retraso, entre las dos últimas posiciones recibidas.
@@ -114,7 +114,7 @@
     const g = S.g, at = now - 0.14; g.cars.forEach((c, i) => {
       if (i === S.you) return; const b = S.buf[i]; if (!b.length) return; let k = b.length - 1; while (k > 0 && b[k][0] > at) k--; const a = b[k], n = b[k + 1]; let x, z, h, v;
       if (n) { const u = clamp((at - a[0]) / (n[0] - a[0]), 0, 1); x = a[1] + (n[1] - a[1]) * u; z = a[2] + (n[2] - a[2]) * u; h = a[3] + wrapA(n[3] - a[3]) * u; v = a[4] + (n[4] - a[4]) * u; } else { const e = clamp(at - a[0], 0, 0.35); x = a[1] + sin(a[3]) * a[4] * e; z = a[2] + cos(a[3]) * a[4] * e; h = a[3]; v = a[4]; }
-      const s = 1 - exp(-dt * 24), jump = hypot(x - c.x, z - c.z) > 14; c.x = jump ? x : c.x + (x - c.x) * s; c.z = jump ? z : c.z + (z - c.z) * s; c.h = wrapA(jump ? h : c.h + wrapA(h - c.h) * s); c.vx = sin(c.h) * v; c.vz = cos(c.h) * v; c.st = a[5]; c.inp.brake = a[6] & 1; c.boost = a[6] & 2 ? 1 : 0; c.drift = a[6] & 4 ? 1 : 0; c.lat = c.drift ? 6 : 0; const p = Cars.locate(g.T, c.x, c.z, jump ? null : c.i, 16); c.i = p.i; c.d = p.d; c.y = p.y;
+      const s = 1 - exp(-dt * 24), jump = hypot(x - c.x, z - c.z) > 14; c.x = jump ? x : c.x + (x - c.x) * s; c.z = jump ? z : c.z + (z - c.z) * s; c.h = wrapA(jump ? h : c.h + wrapA(h - c.h) * s); c.vx = sin(c.h) * v; c.vz = cos(c.h) * v; c.st = a[5]; c.inp.brake = a[6] & 1; c.boost = a[6] & 2 ? 1 : 0; c.drift = a[6] & 4 ? 1 : 0; c.lat = c.drift ? 6 : 0; const p = Cars.locate(g.T, c.x, c.z, jump ? null : c.i, 16); c.i = p.i; c.d = p.d; c.y = p.y; if (g.T.ramps.length && dt > 0) { const was = c.prog; c.prog = p.s; Cars.rise(g.T, c, min(0.05, dt), v); c.prog = was; c.pad = ''; }
     });
   }
 
@@ -141,8 +141,16 @@
     else if (e.e === 'lap') { R.sfx('score'); sayTwo(i, e.lap === g.laps - 1 ? 'ÚLTIMA VUELTA' : 'Vuelta ' + e.lap + ' · ' + Cars.clock(e.time), 2.2); }
     else if (e.e === 'fin') { const pos = Cars.order(g).indexOf(e.i) + 1; g.bots[e.i] = Cars.newBot(2, Math.random); sayTwo(i, pos === 1 ? '¡VICTORIA!' : '¡META! ' + pos + '.º', 99); R.sfx(S.finished ? 'level' : 'win', 0.9); if (++S.finished === 2) S.endIn = 2.4; }
   }
+  // Objetos de los circuitos creados.
+  function padFx(e) {
+    const c = S.g.cars[e.i], mine = e.i === S.you || (S.two && S.two.some((w) => w.car === e.i)), me = S.g.cars[S.focus] || c, d = hypot(c.x - me.x, c.z - me.z); if (d > 45) return; const v = mine ? 1 : 0.35, n = calm ? 4 : 12, r = () => Math.random() - 0.5;
+    const F = { boost: ['super_release', 'fire', [1.2, 5, 14]], nitro: ['coin', 'fire', [2, 12, 4]], jump: ['jump', '', 0], land: ['slam', 'smoke', [0.8, 0.8, 0.8]], oil: ['boing', 'smoke', [0.12, 0.1, 0.14]], mud: ['smack', 'smoke', [0.35, 0.2, 0.1]], ice: ['slipstream', 'spray', 0], bumps: ['slam', '', 0], cones: ['smack', 'fire', [9, 2.6, 0.4]] }[e.k]; if (!F) return;
+    R.sfx(F[0], v); if (F[1]) for (let k = 0; k < n; k++) G.puff(F[1], c.x + r() * 2, c.y + 0.3, c.z + r() * 2, c.vx * 0.5 + r() * 6, 1 + Math.random() * 3, c.vz * 0.5 + r() * 6, 0.3, 0.6, F[2] || undefined);
+    if (mine) { if (['land', 'bumps', 'cones'].includes(e.k)) S.shake = max(S.shake, 0.35); if (e.k === 'boost' && S.you === e.i) say('¡TURBO!', 'good', 0.7); }
+  }
   function events(evs) {
     const g = S.g; for (const e of evs) {
+      if (e.e === 'pad') { padFx(e); continue; }
       if (S.two && e.e !== 'go') { twoEvent(e); if (e.e !== 'hit') continue; }
       if (e.e === 'go') { R.sfx('go'); $('#rcLights').className = 'go'; show('rcHelp', false); say('¡YA!', 'big', 1); }
       else if (e.e === 'hit') { const c = g.cars[e.i], d = S.two ? min(...S.two.map((w) => hypot(c.x - g.cars[w.car].x, c.z - g.cars[w.car].z))) : S.you >= 0 ? hypot(c.x - g.cars[S.you].x, c.z - g.cars[S.you].z) : 99, mine = e.i === S.you || e.j === S.you; if (mine) { S.shake = max(S.shake, e.v); if (navigator.vibrate && isTouch) try { navigator.vibrate(round(20 + e.v * 40)); } catch (_) { /* da igual */ } } if (d < 25) { R.sfx('crash', 0.3 + e.v * 0.7); for (let k = 0; k < 7; k++) G.puff('spark', c.x + (Math.random() - 0.5) * 2, c.y + 0.5, c.z + (Math.random() - 0.5) * 2, c.vx * 0.5 + (Math.random() - 0.5) * 9, 2 + Math.random() * 4, c.vz * 0.5 + (Math.random() - 0.5) * 9, 0.07, 0.5); } }

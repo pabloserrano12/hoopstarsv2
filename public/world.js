@@ -4,28 +4,44 @@
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.World = factory();
 })(this, function () {
-  const W = 960, FLOOR = 470, PH = 86, BR = 13, MAX = 14;
+  const W = 960, FLOOR = 470, PH = 86, BR = 13, MAX = 18;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), num = (v, a, b, d) => (Number.isFinite(v) ? clamp(v, a, b) : d), rnd = Math.random;
   // Tipos de objeto que se pueden colocar en una pista. `floor`: va pegado al suelo.
   const KINDS = {
-    spring: { name: 'Muelle', icon: '🌀', floor: true, w: 62, text: 'Lanza hacia arriba. En el aire puedes tirar o machacar.' },
-    platform: { name: 'Plataforma', icon: '🟦', w: 150, min: 80, max: 260, text: 'Súbete para tirar desde lo alto.' },
-    ice: { name: 'Hielo', icon: '🧊', floor: true, w: 170, min: 80, max: 400, text: 'Aquí no se frena.' },
-    mud: { name: 'Barro', icon: '🟤', floor: true, w: 140, min: 80, max: 300, text: 'Te frena a la mitad.' },
-    belt: { name: 'Cinta', icon: '➡️', floor: true, w: 180, min: 100, max: 400, dir: true, text: 'Te arrastra hacia un lado.' },
-    bumper: { name: 'Rebotador', icon: '🔴', w: 52, text: 'El balón sale disparado al tocarlo.' },
-    wall: { name: 'Panel', icon: '🧱', w: 90, min: 40, max: 200, text: 'Tapa el paso del balón, pero no el tuyo.' },
-    portal: { name: 'Portales', icon: '🟣', w: 50, pair: true, text: 'Lo que entra por uno sale por el otro.' },
-    laser: { name: 'Láser', icon: '⚡', floor: true, w: 26, text: 'Se enciende cada pocos segundos. Si te da, pierdes el balón.' },
-    orb: { name: 'Energía', icon: '⭐', w: 36, text: 'Cógela y tu SUPER sube un tercio.' },
+    spring: { g: 'move', mv: true, name: 'Muelle', icon: '🌀', floor: true, w: 62, text: 'Lanza hacia arriba. En el aire puedes tirar o machacar.' },
+    platform: { g: 'move', mv: true, name: 'Plataforma', icon: '🟦', w: 150, min: 80, max: 260, text: 'Súbete para tirar desde lo alto.' },
+    ice: { g: 'floor', name: 'Hielo', icon: '🧊', floor: true, w: 170, min: 80, max: 400, text: 'Aquí no se frena.' },
+    mud: { g: 'floor', name: 'Barro', icon: '🟤', floor: true, w: 140, min: 80, max: 300, text: 'Te frena a la mitad.' },
+    belt: { g: 'floor', name: 'Cinta', icon: '➡️', floor: true, w: 180, min: 100, max: 400, dir: true, text: 'Te arrastra hacia un lado.' },
+    bumper: { g: 'ball', mv: true, name: 'Rebotador', icon: '🔴', w: 52, text: 'El balón sale disparado al tocarlo.' },
+    wall: { g: 'ball', mv: true, name: 'Panel', icon: '🧱', w: 90, min: 40, max: 200, text: 'Tapa el paso del balón, pero no el tuyo.' },
+    portal: { g: 'move', name: 'Portales', icon: '🟣', w: 50, pair: true, text: 'Lo que entra por uno sale por el otro.' },
+    laser: { g: 'trap', name: 'Láser', icon: '⚡', floor: true, w: 26, text: 'Se enciende cada pocos segundos. Si te da, pierdes el balón.' },
+    orb: { g: 'prize', mv: true, name: 'Energía', icon: '⭐', w: 36, text: 'Cógela y tu SUPER sube un tercio.' },
+    cloud: { g: 'move', mv: true, name: 'Nube', icon: '☁️', w: 130, min: 80, max: 220, text: 'Se deshace al poco de pisarla y luego vuelve.' },
+    fan: { g: 'move', floor: true, name: 'Ventilador', icon: '🌬️', w: 90, min: 60, max: 180, text: 'Salta encima y el aire te sube. También levanta el balón suelto.' },
+    bubble: { g: 'move', mv: true, name: 'Burbuja', icon: '🫧', w: 170, min: 110, max: 280, text: 'Dentro casi no hay gravedad: caes muy despacio.' },
+    turbo: { g: 'floor', floor: true, name: 'Acelerador', icon: '⏩', w: 130, min: 80, max: 260, text: 'Písalo y corres mucho más durante un segundo.' },
+    gate: { g: 'ball', mv: true, name: 'Muro fantasma', icon: '👻', w: 100, min: 40, max: 200, text: 'Aparece y desaparece. Tira cuando no esté.' },
+    magnet: { g: 'ball', mv: true, name: 'Imán', icon: '🧲', w: 56, text: 'Atrae el balón cuando nadie lo tiene.' },
+    gold: { g: 'ball', mv: true, name: 'Anillo de oro', icon: '🟡', w: 84, text: 'Si tu tiro lo atraviesa y entra, vale un punto más.' },
+    flame: { g: 'trap', floor: true, name: 'Llamarada', icon: '🔥', w: 70, text: 'Sale fuego cada pocos segundos. Sáltala.' },
+    hammer: { g: 'trap', name: 'Péndulo', icon: '🔨', w: 60, text: 'Se balancea de lado a lado. Si te da, pierdes el balón.' },
+    bolt: { g: 'prize', mv: true, name: 'Zapatillas rápidas', icon: '👟', w: 36, text: 'Quien las coge corre más durante cinco segundos.' },
+    flake: { g: 'prize', mv: true, name: 'Copo helado', icon: '❄️', w: 36, text: 'Quien lo coge congela un momento a sus rivales.' },
   };
+  const GROUPS = { move: 'Para moverse', floor: 'Suelos', ball: 'Para el balón', trap: 'Trampas', prize: 'Premios' };
+  // El péndulo cuelga de su sitio y se mueve solo con el tiempo.
+  const swing = (it, t) => { const a = Math.sin(t * 1.9 + (it.ox == null ? it.x : it.ox) * 0.01) * 1.05; return [it.x + Math.sin(a) * 170, it.y + Math.cos(a) * 170]; };
+  const gateOn = (t, x) => (t + x * 0.003) % 4.4 < 2.4, flameAt = (t, x) => (t + x * 0.005) % 3.6;
   // Deja una pista creada por alguien en valores que siempre se pueden jugar.
   function cleanItem(v) {
     const D = v && KINDS[v.k]; if (!D) return null;
     const w = num(Math.round(v.w), D.min || D.w, D.max || D.w, D.w), o = { k: v.k, x: Math.round(num(v.x, 60, W - 60, W / 2)), y: D.floor ? FLOOR : Math.round(num(v.y, 90, FLOOR - 40, 300)), w };
     if (D.dir) o.dir = v.dir === -1 ? -1 : 1;
     if (D.pair) { o.x2 = Math.round(num(v.x2, 60, W - 60, W - o.x)); o.y2 = Math.round(num(v.y2, 90, FLOOR - 40, o.y)); }
-    if (v.mv && ['platform', 'bumper', 'wall', 'orb', 'spring'].includes(v.k)) { o.mv = { dx: Math.round(num(v.mv.dx, 0, 220, 0)), dy: D.floor ? 0 : Math.round(num(v.mv.dy, 0, 120, 0)), sp: num(v.mv.sp, 0.3, 3, 1) }; if (!o.mv.dx && !o.mv.dy) delete o.mv; }
+    if (v.k === 'hammer') o.y = clamp(v.y == null ? 250 : o.y, 215, 260);
+    if (v.mv && D.mv) { o.mv = { dx: Math.round(num(v.mv.dx, 0, 220, 0)), dy: D.floor ? 0 : Math.round(num(v.mv.dy, 0, 120, 0)), sp: num(v.mv.sp, 0.3, 3, 1) }; if (!o.mv.dx && !o.mv.dy) delete o.mv; }
     return o;
   }
   const cleanItems = (list) => (Array.isArray(list) ? list.slice(0, MAX).map(cleanItem).filter(Boolean) : []);
@@ -53,25 +69,41 @@
     w.step = (g, dt) => {
       const free = !g.special && g.phase !== 'over';
       w.t += dt;
-      for (const p of g.players) { p.slip = 1; p.slow = 1; p.safeT = Math.max(0, (p.safeT || 0) - dt); p.airT = p.ground ? 0 : Math.max(0, (p.airT || 0) - dt); p.portT = Math.max(0, (p.portT || 0) - dt); }
+      for (const p of g.players) { p.slip = 1; p.slow = 1; p.safeT = Math.max(0, (p.safeT || 0) - dt); p.airT = p.ground ? 0 : Math.max(0, (p.airT || 0) - dt); p.portT = Math.max(0, (p.portT || 0) - dt); p.rushT = Math.max(0, (p.rushT || 0) - dt); if (p.rushT > 0) p.slow = 1.5; }
+      if (g.ball.held >= 0) g.ball.gold = 0;
       g.ball.portT = Math.max(0, (g.ball.portT || 0) - dt);
       for (const it of w.items) {
         const px = it.x; it.at = Math.max(0, it.at - dt);
         if (it.mv) { it.x = clamp(it.ox + Math.sin(w.t * it.mv.sp) * it.mv.dx, 30, W - 30); it.y = it.oy + Math.sin(w.t * it.mv.sp + 0.9) * it.mv.dy; }
         const dx = it.x - px;
         if (it.k === 'laser') { it.pt = (w.t + it.ox * 0.004) % 4.2; it.on = it.pt > 3.1 ? 1 : 0; it.warn = !it.on && it.pt > 2.3 ? 1 : 0; }
-        if (it.k === 'orb' && !it.on && it.at <= 0) it.on = 1;
+        if (['orb', 'bolt', 'flake'].includes(it.k) && !it.on && it.at <= 0) it.on = 1;
+        if (it.k === 'gate') it.on = gateOn(w.t, it.ox) ? 1 : 0;
+        if (it.k === 'flame') { it.pt = flameAt(w.t, it.ox); it.on = it.pt > 2.7 ? 1 : 0; it.warn = !it.on && it.pt > 1.9 ? 1 : 0; }
+        if (it.k === 'hammer') [it.x2, it.y2] = swing(it, w.t);
+        if (it.k === 'cloud') { if (!it.on && it.at <= 0) { it.on = 1; it.hold = 0; } if (it.hold > 0 && (it.hold -= dt) <= 0) { it.on = 0; it.at = 2.6; it.hold = 0; g.ev.push({ e: 'poof', x: it.x, y: it.y }); } it.warn = it.on && it.hold > 0 ? 1 : 0; }
         for (const p of g.players) {
           const near = Math.abs(p.x - it.x), half = it.w / 2;
-          if (it.k === 'platform') {
+          if (it.k === 'platform' || (it.k === 'cloud' && it.on)) {
             // De un solo sentido: se atraviesa al subir y se pisa al bajar. Con ↓ (sin balón) te dejas caer.
             const under = p.py0 == null ? p.y : p.py0;
-            if (near < half + 8 && p.vy >= 0 && under <= it.y + 6 && p.y >= it.y - 2 && !(p.inp.d && !p.ball) && it.y < FLOOR - 20) { p.y = it.y; p.vy = 0; p.ground = true; p.x = clamp(p.x + dx, 26, W - 26); p.plat = 1; }
+            if (near < half + 8 && p.vy >= 0 && under <= it.y + 6 && p.y >= it.y - 2 && !(p.inp.d && !p.ball) && it.y < FLOOR - 20) { p.y = it.y; p.vy = 0; p.ground = true; p.x = clamp(p.x + dx, 26, W - 26); p.plat = 1; if (it.k === 'cloud' && !it.hold) it.hold = 0.95; }
           } else if (it.k === 'spring') {
             if (free && near < half && p.y >= FLOOR - 4 && it.at <= 0 && !p.shoot && p.stunT <= 0 && (Math.abs(p.vx) > 20 || p.ground) && !p.special) { p.vy = -900; p.ground = false; p.airT = 1.3; it.at = 0.55; g.ev.push({ e: 'spring', x: it.x, y: FLOOR, p: p.i }); }
           } else if (it.k === 'ice') { if (near < half && p.y >= FLOOR - 4) p.slip = 0.1; }
           else if (it.k === 'mud') { if (near < half && p.y >= FLOOR - 4) p.slow = 0.5; }
           else if (it.k === 'belt') { if (near < half && p.y >= FLOOR - 4) p.x = clamp(p.x + it.dir * 135 * dt, 26, W - 26); }
+          else if (it.k === 'turbo') { if (near < half && p.y >= FLOOR - 4) { if (!p.rushT && Math.abs(p.vx) > 60) g.ev.push({ e: 'rush', x: p.x, y: FLOOR }); p.rushT = Math.max(p.rushT, 1); p.slow = 1.5; } }
+          else if (it.k === 'fan') { if (free && near < half && !p.ground && p.y > FLOOR - 235 && !p.shoot && p.dunkT <= 0) { p.vy = Math.max(-330, p.vy - 3300 * dt); p.airT = Math.max(p.airT, 0.3); it.at = 0.2; } }
+          else if (it.k === 'bubble') { if (free && !p.ground && p.vy > 60 && p.dunkT <= 0 && Math.hypot(p.x - it.x, p.y - 46 - it.y) < half) { p.vy = 60; p.airT = Math.max(p.airT, 0.2); } }
+          else if (it.k === 'flame') { if (free && it.on && near < half && p.y > FLOOR - 74) w.hit(g, p, it.x, 'lava'); }
+          else if (it.k === 'hammer') { if (free && Math.abs(p.x - it.x2) < 34 && it.y2 > p.y - PH - 22 && it.y2 < p.y + 12) w.hit(g, p, it.x, 'hammer'); }
+          else if (it.k === 'bolt' || it.k === 'flake') {
+            if (it.on && near < 40 && it.y > p.y - PH - 26 && it.y < p.y + 10) {
+              it.on = 0; it.at = 11; g.ev.push({ e: it.k === 'bolt' ? 'rush' : 'chill', x: it.x, y: it.y, p: p.i, big: 1 }); if (it.k === 'bolt') p.rushT = 5;
+              else for (const o of g.players) if (o.side !== p.side && !o.special && !(o.safeT > 0) && o.dunkT <= 0) { o.stunT = Math.max(o.stunT, 0.9); o.safeT = 1.7; if (g.ball.held !== o.i) o.shoot = null; g.ev.push({ e: 'chill', x: o.x, y: o.y - 50 }); }
+            }
+          }
           else if (it.k === 'laser') { if (free && it.on && near < 20) w.hit(g, p, it.x, 'laser'); }
           else if (it.k === 'orb') { if (it.on && near < 40 && it.y > p.y - PH - 26 && it.y < p.y + 10) { it.on = 0; it.at = 9; p.meter = Math.min(100, p.meter + 34); g.ev.push({ e: 'orb', x: it.x, y: it.y, p: p.i }); } }
           else if (it.k === 'portal' && !p.portT && !p.special && !p.shoot && p.dunkT <= 0) {
@@ -90,13 +122,17 @@
         if (it.k === 'bumper') {
           const dx = b.x - it.x, dy = b.y - it.y, d = Math.hypot(dx, dy) || 1;
           if (d < BR + 26) { const nx = dx / d, ny = dy / d, s = Math.max(430, Math.hypot(b.vx, b.vy) * 0.95); b.x = it.x + nx * (BR + 27); b.y = it.y + ny * (BR + 27); b.vx = nx * s; b.vy = ny * s; b.flight = false; if (it.at <= 0) g.ev.push({ e: 'bumper', x: it.x, y: it.y }); it.at = 0.25; }
-        } else if (it.k === 'wall' || (it.k === 'platform' && b.vy > 0)) {
-          const half = it.w / 2, h = it.k === 'wall' ? 24 : 6, cx = clamp(b.x, it.x - half, it.x + half), cy = clamp(b.y, it.y - (it.k === 'wall' ? h : 0), it.y + h), dx = b.x - cx, dy = b.y - cy, d2 = dx * dx + dy * dy;
-          if (d2 < BR * BR && (it.k === 'wall' || b.py <= it.y + 2)) {
+        } else if (it.k === 'wall' || (it.k === 'gate' && it.on) || ((it.k === 'platform' || (it.k === 'cloud' && it.on)) && b.vy > 0)) {
+          const solid = it.k === 'wall' || it.k === 'gate', half = it.w / 2, h = solid ? 24 : 6, cx = clamp(b.x, it.x - half, it.x + half), cy = clamp(b.y, it.y - (solid ? h : 0), it.y + h), dx = b.x - cx, dy = b.y - cy, d2 = dx * dx + dy * dy;
+          if (d2 < BR * BR && (solid || b.py <= it.y + 2)) {
             const d = Math.sqrt(d2) || 0.01, nx = d2 ? dx / d : 0, ny = d2 ? dy / d : -1, vn = b.vx * nx + b.vy * ny; b.x = cx + nx * BR; b.y = cy + ny * BR;
             if (vn < 0) { b.vx -= 1.62 * vn * nx; b.vy -= 1.62 * vn * ny; if (vn < -150) g.ev.push({ e: 'board', x: b.x, y: b.y }); b.flight = false; }
           }
         } else if (it.k === 'spring') { if (b.y > FLOOR - 22 && Math.abs(b.x - it.x) < it.w / 2 && b.vy > 60) { b.vy = -780; b.y = FLOOR - 24; it.at = 0.4; g.ev.push({ e: 'spring', x: it.x, y: FLOOR }); } }
+        else if (it.k === 'fan') { if (!b.flight && b.y > FLOOR - 235 && Math.abs(b.x - it.x) < it.w / 2) b.vy = Math.max(-300, b.vy - 30); }
+        else if (it.k === 'bubble') { if (!b.flight && b.vy > 90 && Math.hypot(b.x - it.x, b.y - it.y) < it.w / 2) b.vy = 90; }
+        else if (it.k === 'magnet') { const dx = it.x - b.x, dy = it.y - b.y, d = Math.hypot(dx, dy); if (!b.flight && d < 210 && d > 24 && !(b.noPickT > 0)) { b.vx += dx / d * 13; b.vy += dy / d * 13; } }
+        else if (it.k === 'gold') { if (b.flight && !b.gold && b.shotBy >= 0 && Math.hypot(b.x - it.x, b.y - it.y) < it.w / 2) { b.gold = 1; it.at = 0.5; g.ev.push({ e: 'ring', x: it.x, y: it.y }); } }
         else if (it.k === 'belt') { if (b.y > FLOOR - 12 && Math.abs(b.x - it.x) < it.w / 2) b.vx += it.dir * 14; }
         else if (it.k === 'portal' && !b.portT) for (const [x, y, tx, ty] of [[it.x, it.y, it.x2, it.y2], [it.x2, it.y2, it.x, it.y]]) if (Math.hypot(b.x - x, b.y - y) < 30) { b.x = tx; b.y = ty; b.py = ty; b.portT = 0.6; b.flight = false; g.ev.push({ e: 'portal', x: tx, y: ty }); break; }
       }
@@ -159,7 +195,7 @@
 
     const r1 = (v) => Math.round(v * 10) / 10;
     w.view = () => ({
-      it: w.items.map((i) => Object.assign({ k: i.k, x: r1(i.x), y: r1(i.y), w: i.w, on: i.on, at: r1(i.at) }, i.dir ? { dir: i.dir } : 0, i.x2 != null ? { x2: i.x2, y2: i.y2 } : 0, i.warn ? { warn: 1 } : 0)),
+      it: w.items.map((i) => Object.assign({ k: i.k, x: r1(i.x), y: r1(i.y), w: i.w, on: i.on, at: r1(i.at) }, i.dir ? { dir: i.dir } : 0, i.x2 != null ? { x2: r1(i.x2), y2: r1(i.y2) } : 0, i.warn ? { warn: 1 } : 0)),
       hz: w.hazards.map((h) => ({ k: h.k, x: r1(h.x || 0), y: r1(h.y || 0), w: h.w || 0, r: h.r || 0, on: h.on ? 1 : 0, t: Math.round(h.t * 100) / 100, wn: h.warn || 0, lv: h.live || 0, look: h.look, tall: h.tall ? 1 : 0, vx: h.vx || 0, id: h.id })),
       ef: w.effects.map((f) => ({ k: f.k, left: r1(f.left), v: f.v || 0 })), cast: w.cast ? { name: w.cast.name, t: r1(w.cast.t) } : null,
       boss: w.boss ? { id: w.boss.id, hp: w.boss.hp, max: w.boss.max, hearts: w.boss.hearts, mh: w.boss.maxHearts, ph: w.boss.phase, n: w.boss.def.phases.length, hurt: r1(w.boss.hurt) } : null,
@@ -198,5 +234,5 @@
   };
   // El barro del jefe se seca: se queda como mucho uno viejo.
   function setTimeoutItem(w) { const mud = w.items.filter((i) => i.k === 'mud'); if (mud.length > 1) w.items = w.items.filter((i) => i !== mud[0]); }
-  return { KINDS, MAX, cleanItem, cleanItems, create, ATTACKS };
+  return { KINDS, GROUPS, swing, gateOn, flameAt, MAX, cleanItem, cleanItems, create, ATTACKS };
 });

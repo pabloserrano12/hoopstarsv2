@@ -8,7 +8,7 @@ const need = (ok, status, msg) => { if (!ok) throw Object.assign(new Error(msg),
 const rnd = (seed) => { let a = seed; return () => { a = (a * 16807) % 2147483647; return a / 2147483647; }; };
 
 test('un circuito de jugador se limpia, se comprueba y se corre', () => {
-  const c = Circuit.normalize({ name: ' <b>Mío</b> ', theme: 'luna', wide: 9, hills: -3, pts: [[1, 2]] }); assert.equal(c.theme, 'city'); assert.equal(c.wide, 2); assert.equal(c.hills, 0); assert.ok(!/[<>]/.test(c.name)); assert.ok(c.pts.length >= Circuit.MIN);
+  const c = Circuit.normalize({ name: ' <b>Mío</b> ', theme: 'luna', wide: 9, hills: -3, pts: [[1, 2]] }); assert.equal(c.theme, 'city'); assert.equal(c.wide, 3); assert.equal(c.hills, 0); assert.ok(!/[<>]/.test(c.name)); assert.ok(c.pts.length >= Circuit.MIN);
   assert.ok(Circuit.check(Circuit.normalize({})).ok, 'el de partida vale');
   const eight = Circuit.check(Circuit.normalize({ pts: [[-250, 20], [0, 180], [250, 340], [330, 180], [250, 20], [0, 182], [-250, 340], [-330, 180]] })); assert.ok(!eight.ok); assert.ok(eight.bad.length, 'enseña dónde está el fallo');
   for (let i = 1; i <= 6; i++) { const r = Circuit.random(rnd(i * 77)); assert.ok(Circuit.check(r).ok); const id = Circuit.use(r, 'PRUEBA' + i), g = Cars.create({ map: id, cars: 4, laps: 1, seed: i, you: 9, level: [2, 2, 3, 3] }); for (let k = 0; k < 60 * 150 && g.cars.some((q) => !q.fin); k++) { Cars.step(g, 1 / 60); g.ev = []; } assert.ok(g.cars.every((q) => q.fin), 'los bots acaban ' + i); }

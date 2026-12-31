@@ -6,12 +6,12 @@ const Circuit = require('./public/circuit.js');
 
 // Lo que cambia entre una cosa y otra: dónde se guarda, cómo se limpia, qué se exige y qué se enseña.
 const COURT = {
-  key: 'courts', route: 'court', clean: Maker.normalize, show: (c) => ({ venue: c.venue, params: c.params, items: c.items }), house: Maker.HOUSE,
+  key: 'courts', route: 'court', clean: Maker.normalize, show: (c) => ({ venue: c.venue, params: c.params, items: c.items, look: c.look }), house: Maker.HOUSE,
   check: (c) => (c.items.length || Object.keys(Maker.rules(c)).length ? '' : 'La pista está vacía. Añade algo.'),
   say: { gone: 'Esta pista ya no existe.', held: 'Esta pista está en revisión.', full: 'No caben más pistas ahora mismo.', own: 'No puedes votar tu propia pista.', other: 'Esta pista no es tuya.', each: (n) => 'Ya tienes ' + n + ' pistas publicadas. Borra una para subir otra.', fast: 'Has publicado muchas seguidas. Espera un rato.' },
 };
 const CIRCUIT = {
-  key: 'circuits', route: 'circuit', clean: Circuit.normalize, show: (c) => ({ theme: c.theme, wide: c.wide, hills: c.hills, pts: c.pts }), house: [],
+  key: 'circuits', route: 'circuit', clean: Circuit.normalize, show: (c) => ({ theme: c.theme, wide: c.wide, hills: c.hills, pts: c.pts, items: c.items, look: c.look }), house: [],
   check: (c) => Circuit.check(c).why,
   say: { gone: 'Este circuito ya no existe.', held: 'Este circuito está en revisión.', full: 'No caben más circuitos ahora mismo.', own: 'No puedes votar tu propio circuito.', other: 'Este circuito no es tuyo.', each: (n) => 'Ya tienes ' + n + ' circuitos publicados. Borra uno para subir otro.', fast: 'Has publicado muchos seguidos. Espera un rato.' },
 };

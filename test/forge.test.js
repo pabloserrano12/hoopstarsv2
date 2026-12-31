@@ -7,7 +7,7 @@ test('habilidad creada: cualquier cosa que llegue se queda en algo que se puede 
   for (const raw of [null, 5, [], 'x', { steps: 'no' }, { n: '<b>'.repeat(40), steps: Array.from({ length: 90 }, () => ({ k: 'rocket', s: 99, p: -4, fx: 'constructor', w: '<i>'.repeat(20) })) }, { steps: [{ k: '__proto__' }], end: 'toString', sky: {}, c1: 'url(x)' }]) {
     const f = Forge.normalize(raw); if (!f) continue; assert.ok(f.steps.length <= Forge.MAX_STEPS); assert.ok(Forge.spent(f) <= Forge.BUDGET + 1e-6, 'cabe en el tiempo'); assert.ok(f.n.length <= 18); assert.ok(!/[<>]/.test(JSON.stringify(f))); assert.ok(JSON.stringify(f).length < 900); assert.deepEqual(Forge.normalize(f), f, 'normalizar dos veces no cambia nada');
   }
-  assert.ok(Forge.shelf({ list: Array.from({ length: 9 }, () => Forge.random()) }).list.length <= 3); assert.notEqual(Sim.normalizeCustomization({ special: 'custom' }).special, 'custom', 'sin habilidad creada no se puede llevar');
+  assert.ok(Forge.shelf({ list: Array.from({ length: 9 }, () => Forge.random()) }).list.length <= Forge.MAX_SKILLS); assert.notEqual(Sim.normalizeCustomization({ special: 'custom' }).special, 'custom', 'sin habilidad creada no se puede llevar');
 });
 test('habilidad creada: 120 al azar acaban en canasta y valen 2 o 3', () => {
   for (let k = 0; k < 120; k++) {

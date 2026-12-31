@@ -335,6 +335,9 @@
       case 'portal': R.sfx('emote'); R.puff(e.x, e.y, 10, 1); break;
       case 'poof': R.sfx('whoosh'); R.puff(e.x, e.y, 18, 1.6); break;
       case 'splat': R.sfx('smack'); R.puff(e.x, e.y, 9, 1.2); f.shake = Math.max(f.shake, e.look === 'meteor' ? 9 : 4); break;
+      case 'ring': R.sfx('coin'); R.addText(e.x, e.y - 30, '+1', '#ffd34d', 34); R.puff(e.x, e.y, 10, 1); break;
+      case 'rush': R.sfx('whoosh'); if (e.big) R.addText(e.x, e.y - 20, '¡A CORRER!', '#7fe6ff', 24); R.puff(e.x, e.y, 8, 1.1); break;
+      case 'chill': R.sfx('zap'); if (e.big) R.addText(e.x, e.y - 20, '¡CONGELADOS!', '#a9ecff', 24); R.puff(e.x, e.y, 12, 1.2); break;
       case 'orb': R.sfx('coin'); R.addText(e.x, e.y - 20, '+SUPER', '#ffd34d', 24); break;
       case 'hurt': R.sfx('smack'); R.sfx('zap'); f.shake = 12; f.stop = 0.07; f.flash = 0.25; f.flashCol = '#ff3b3b'; R.addText(e.x, e.y - 40, '¡AY!', '#ff6b6b', 34); break;
       case 'strike': if (e.k === 'beam') R.sfx('zap'); else if (e.k === 'zone' || e.k === 'floor') { R.sfx('boom'); f.shake = Math.max(f.shake, 9); } else if (e.k === 'wave') { R.sfx('slam'); f.shake = Math.max(f.shake, 7); } else R.sfx('whoosh'); break;
@@ -672,7 +675,7 @@
     ctx.save(); ctx.setTransform(cw / W, 0, 0, ch / H, 0, 0);
     if (part !== 'items') { ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip(); R.drawCourt(ctx, t, info, spec.venue, ''); }
     if (part !== 'court') {
-      const w = World.create(spec.world); for (const it of w.items) { if (it.mv) { it.x = it.ox + Math.sin(t * it.mv.sp) * it.mv.dx; it.y = it.oy + Math.sin(t * it.mv.sp + 0.9) * it.mv.dy; } if (it.k === 'laser') it.on = t % 4.2 > 3.1 || !part ? 1 : 0; }
+      const w = World.create(spec.world); for (const it of w.items) { if (it.mv) { it.x = it.ox + Math.sin(t * it.mv.sp) * it.mv.dx; it.y = it.oy + Math.sin(t * it.mv.sp + 0.9) * it.mv.dy; } if (it.k === 'laser') it.on = t % 4.2 > 3.1 || !part ? 1 : 0; if (it.k === 'gate') it.on = World.gateOn(t, it.ox) || !part ? 1 : 0; if (it.k === 'flame') { const u = World.flameAt(t, it.ox); it.on = u > 2.7 || !part ? 1 : 0; it.warn = !it.on && u > 1.9 ? 1 : 0; } if (it.k === 'hammer') [it.x2, it.y2] = World.swing(it, t); if (it.k === 'fan') it.at = 0.2; }
       const s = { wd: w.view(), rl: spec.rules, p: [] };
       R.drawHoopBack(ctx, 0); R.drawHoopBack(ctx, 1); window.WorldArt.under(ctx, s, t); R.drawHoopFront(ctx, 0, 0); R.drawHoopFront(ctx, 1, 0); window.WorldArt.over(ctx, s, t);
       if (spec.rules.dark) { ctx.fillStyle = 'rgba(2,3,16,.55)'; ctx.fillRect(0, 0, W, H); }

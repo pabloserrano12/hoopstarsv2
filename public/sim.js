@@ -597,7 +597,7 @@
     const defender = g.players
       .filter((other) => other.side !== p.side)
       .sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
-    const pts = !dunk && b.shotThree ? 3 : 2;
+    const pts = (!dunk && b.shotThree ? 3 : 2) + (!dunk && b.gold ? 1 : 0); b.gold = 0; // el anillo de oro de las pistas creadas suma uno
     const kind = dunk ? 'dunk' : b.shotThree ? 'three' : 'two';
     p.score += pts;
     g.scores[p.side] += pts;

@@ -141,3 +141,6 @@ body.live-home .menu-nav { max-width: 880px; }
 /* Mi Club: estadísticas por encima de 100, diez niveles y marcador de la simulación */
 .cl-bar.over { background: #1b86ff; } .cl-bar.over u { background: #ffb400; } .cl-pips i { min-width: 0; } .cl-lvl { display: block; margin: 4px 0 0; color: #48628f; font: 600 14px/1.2 Barlow, Arial, sans-serif; }
 #clOut { transition: opacity .25s; } .cl-simd.live #clOut { opacity: 0; } #clSc { min-width: 3.6em; text-align: center; font-variant-numeric: tabular-nums; }
+.ed-kinds { margin: 10px 0 0; } .ed-kinds button, .ed-parts button { white-space: nowrap; flex: none; } .ed-kinds button { padding: 7px 12px; font-size: 20px; } .ed-parts button { padding: 7px 12px; font-size: 20px; } .ed-kinds + .ed-bar { margin-top: 9px; }
+@media (min-width: 861px) { .ed-stage #edCv, .ed-stage #ccCv { max-height: 56vh; width: auto; max-width: 100%; margin: 0 auto; } }
+.ed-side .cc-row .seg button { padding-left: 5px; padding-right: 5px; font-size: 13px; }
