@@ -198,7 +198,7 @@
     const x = cv.getContext('2d'), k = cv.width / 360; x.save(); x.scale(k, k); const H = cv.height / k;
     if (c.pet) Cosmetics.pet(x, c.pet, 304, H - 22, still ? 0 : t, -1, 1.7);
     if (c.ball || c.trail) { const p = Array.from({ length: 12 }, (_, i) => { const u = (still ? 2 : t * 2) - (11 - i) * 0.11; return { x: 50 + Math.sin(u) * 22, y: H * 0.42 + Math.cos(u * 1.3) * 66 }; }), e = p[11]; if (c.trail) Cosmetics.trail(x, c.trail, p, 1.5); x.translate(e.x, e.y); if (!Cosmetics.ball(x, c.ball, 20, t)) { x.fillStyle = '#f58220'; x.strokeStyle = '#7a3300'; x.lineWidth = 2; x.beginPath(); x.arc(0, 0, 20, 0, 7); x.fill(); x.stroke(); } x.translate(-e.x, -e.y); }
-    if (c.title || c.frame || c.ink) Cosmetics.nameTag(x, app.name || 'Jugador', 180, 46, c, 1.55);
+    if (c.title || c.frame || c.ink || c.streak > 1) { const k = c.title && c.streak > 1 ? 1.25 : 1.55; Cosmetics.nameTag(x, app.name || 'Jugador', 180, Math.max(46, Cosmetics.tagRise(c, k) + 4), c, k); }
     x.restore();
   }
   let celAt = 0;

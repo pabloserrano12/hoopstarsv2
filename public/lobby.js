@@ -220,8 +220,14 @@
     const me = Object.assign({ id: 'me' }, Game.myInfo()), p = app.party; if (!p) return [me];
     me.id = p.you; return [me, ...p.members.filter((m) => m.id !== p.you).sort((a, b) => (b.id === p.host) - (a.id === p.host))];
   }
+  const tagSize = (h) => Math.max(10, Math.min(15, h * 0.062)), crownOf = (m) => (m.customization && m.customization.hat ? 1.17 : 1.0);
+  // Si el título, la racha y el nombre no caben encima de alguien de la primera fila, esa fila se encoge lo justo.
+  function fitTags(list, place) {
+    let k = 1; list.forEach((m, i) => { const q = place[i], c = m.customization || {}; if (q.row || !window.Cosmetics || !(c.title || c.streak > 1 || c.frame)) return; const s = tagSize(q.h); k = Math.min(k, (q.y - 10 - Cosmetics.tagRise(c, s / 13) - s * 0.1) / (q.h * crownOf(m))); });
+    if (k < 1) for (const q of place) if (!q.row) q.h *= Math.max(0.7, k);
+  }
   function label(x, m, q, d) {
-    const size = Math.max(10, Math.min(15, q.h * 0.062)), y = q.y - q.h * (m.customization && m.customization.hat ? 1.17 : 1.0) - 8, host = app.party && m.id === app.party.host && group();
+    const size = tagSize(q.h), y = q.y - q.h * crownOf(m) - 8, host = app.party && m.id === app.party.host && group();
     x.font = '800 ' + size + 'px Barlow, Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
     let name = String(m.name || 'Jugador'); const room = Math.max(44, Math.min(q.room - 6, 190)) - (host ? size : 0); if (x.measureText(name).width > room - 12) { while (name.length > 1 && x.measureText(name + '…').width > room - 12) name = name.slice(0, -1); name += '…'; }
     const w = x.measureText(name).width + 14 + (host ? size * 1.1 : 0), talks = says.has(m.id);
@@ -251,7 +257,7 @@
     const W = cv.clientWidth, H = cv.clientHeight, n0 = app.party ? app.party.members.length : 1, dpr = Math.min(3, Math.max(n0 > 12 ? 1.25 : 1.5, window.devicePixelRatio || 1), Math.sqrt(3.2e6 / Math.max(1, W * H))); if (W < 60 || H < 60) return;
     if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
     const list = crowd(), n = list.length, x = cx, now = performance.now() / 1000; let free = [];
-    const place = Lineup.place(n > 1 && n < 5 ? n + 1 : n, W, H); feet = Math.round(place[0].y); paintSky(t, place[place.length - 1].y);
+    const place = Lineup.place(n > 1 && n < 5 ? n + 1 : n, W, H); fitTags(list, place); feet = Math.round(place[0].y); paintSky(t, place[place.length - 1].y);
     if (n === 1) { const q = place[0], far = Math.min(W * 0.39, q.h * 0.74); free = [-1, 1].map((g) => ({ x: q.x + g * far, y: q.y - q.h * 0.05, h: Math.min(q.h * 0.62, W * 0.42), room: 90 })); } else if (n < 5) free = [place[n]];
     x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, W, H);
     if (racing() && n < 5 && window.Race) { const q = place[0], k = q.h * (n > 1 ? 0.9 : 1.24) / 240; x.save(); x.translate(q.x, q.y - q.h * 0.05 - 51 * k); x.scale(k, k); Race.side(x, Shop.carLook(app.customization), 0); x.restore(); }

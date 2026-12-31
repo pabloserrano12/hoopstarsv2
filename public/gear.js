@@ -267,6 +267,8 @@
     }
     if (id === 'flames') for (let i = 0; i < 8; i++) { const u = L + (i + 0.5) * w / 8, q = (4 + Math.sin(t * 9 + i * 2) * 2) * k; poly(x, [[u - 3 * k, top + h + 1], [u, top + h + q + 2 * k], [u + 3 * k, top + h + 1]], i % 2 ? '#ff9d1a' : '#ff4d00'); }
   }
+  // Lo que sube la placa por encima de `y`: el nombre, la racha y el título. Quien la dibuja reserva ese hueco.
+  C.tagRise = (look, k) => (13 + (look && look.streak > 1 ? 17 : 0) + (look && look.title ? 14 : 0)) * (k || 1);
   // Placa sobre la cabeza. (a, y) = centro de la línea de texto del nombre.
   C.nameTag = function (x, name, a, y, look, k) {
     k = k || 1; const t = performance.now() / 1000;

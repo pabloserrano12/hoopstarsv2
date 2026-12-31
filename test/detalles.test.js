@@ -34,3 +34,7 @@ test('portada: los adornos vuelven siempre a su sitio y el choque de manos es so
   for (let i = 0; i < 400; i++) { clock += 16; T.paint(x); } assert.ok(!T.on); assert.equal(T.sync({}), ''); assert.ok(sounds.includes('smack'));
   assert.equal(T.arrivals(null, ['me']), null); const p = { code: 'A' }; assert.equal(T.arrivals(p, [1]), null); assert.equal(T.arrivals(p, [1, 2]).id, 2); clock += 3000; assert.equal(T.arrivals(p, [1, 2]), null); assert.equal(T.arrivals(p, [1, 2, 3]).id, 3); assert.equal(T.arrivals(p, [1, 2]), null, 'si se va, se corta');
 });
+test('la placa del nombre reserva sitio para la racha y el título, en la portada y en la tienda', () => {
+  const src = pub('gear.js'), line = src.split('\n').find((l) => l.includes('C.tagRise = ')), C = {}; vm.runInNewContext(line, { C }); assert.equal(C.tagRise({}, 1), 13); assert.equal(C.tagRise({ streak: 1, title: 'x' }, 1), 27); assert.equal(C.tagRise({ streak: 9, title: 'x' }, 2), 88);
+  for (const f of ['lobby.js', 'shop-ui.js']) assert.ok(pub(f).includes('Cosmetics.tagRise('), f);
+});
