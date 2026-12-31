@@ -12,7 +12,7 @@
   async function copy(el) {
     const text = I18n.t('¡Juega conmigo a HoopStars!'); el.disabled = true;
     try {
-      const u = await link(); keep({ sent: 1 });
+      const u = await link(); keep({ sent: 1 }); Game.did('share');
       if (navigator.share && matchMedia('(pointer:coarse)').matches) { await navigator.share({ title: 'HoopStars', text, url: u }); return; }
       await navigator.clipboard.writeText(u); R.sfx('coin'); el.textContent = '✓ ¡Copiado! Pásaselo'; toast('Enlace copiado. ¡Pégalo donde quieras!');
     } catch (e) { if (e.name !== 'AbortError') toast(code ? 'Enlace: ' + url() : e.message); } finally { el.disabled = false; }

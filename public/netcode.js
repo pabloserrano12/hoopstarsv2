@@ -31,7 +31,7 @@
 
   function create({ players, you, sport, mode }) {
     const buf = [], late = [], hist = [], pings = [], none = { l: false, r: false, u: false, d: false };
-    let last = null, offset = null, delay = 0.09, ballLag = 0.09, rtt = 0.08, heard = 0, gap = 1 / 30, inp = none, me = null;
+    let last = null, offset = null, delay = 0.09, ballLag = 0.09, rtt = 0.08, heard = 0, gap = 1 / 30, inp = none, me = null, swipe = -9, held = 0;
     const fast = sport === 'turbo' ? turboAhead(you, mode) : null, solo = !fast && you >= 0 && players[you] && players.length <= 4 ? (sport === 'football' ? Football : sport === 'volley' ? Volley : Sim).createGame({ players: players.map((p) => Object.assign({}, p)), duration: 60, countdown: 3 }).players[you].stats : null;
     const predicts = !!solo, holds = (b) => !!b && you >= 0 && (sport === 'football' ? b.owner : b.h) === you; // en voleibol nadie lleva el balón
 
@@ -56,17 +56,20 @@
       me.x += ex * f; if (sport === 'football') me.y += ey * f; for (const h of hist) { h.x += ex * f; h.y += ey * f; }
     }
     function input(s, dash, now) {
-      if (fast) return fast.keys(s, now); const was = inp; inp = s; if (!me || !last || !free(last.s)) return; const p = last.s.p[you];
+      held = 0; if (fast) return fast.keys(s, now); const was = inp; inp = s; if (!me || !last || !free(last.s)) return; const p = last.s.p[you];
       if (sport === 'basketball') {
+        if (s.x && !was.x && !p.b && !p.sh && !p.sn && now - swipe > 0.85) swipe = now; // el gesto de robar sale al pulsar
         const M = mod(last.s), ground = me.y >= FLOOR - 0.5 && !me.jump && now - (me.landed || -9) > 0.02;
         if (dash && ground && now - (me.dashAt || -9) > 1.1 && !p.sh) { me.dash = 0.2; me.dashDir = p.iv ? -dash : dash; me.dashAt = now; }
         if (s.u && !was.u && ground && (p.gr || me.landed)) {
           if (!p.b) me.jump = { at: now, vy: -JUMP_V * solo.jump * (M.jump || 1) };
           else if (!p.sh && abs(Sim.HOOPS[sideOf()].cx - me.x) > 172 && !last.s.wd) { me.jump = { at: now, vy: -SHOT_V * solo.jump * (M.jump || 1), shot: true }; me.vx *= 0.4; me.dash = 0; }
         }
-        if (!s.u && was.u && me.jump && me.jump.shot && !me.jump.off) me.jump.off = max(now, me.jump.at + 0.06);
+        if (!s.u && was.u && me.jump && me.jump.shot && !me.jump.off) { me.jump.off = max(now, me.jump.at + 0.06); held = me.jump.off - me.jump.at; }
       }
     }
+    // Lo que acompaña a cada pulsación: qué instante del partido se estaba viendo y cuánto se mantuvo el tiro.
+    function stamp(now) { const o = {}; if (last && !fast) o.a = Math.round((now - offset - delay) * 60); if (held) o.h = Math.round(held * 1000); return o; }
     const sideOf = () => (players.length === 4 ? you >> 1 : you);
     function walk(dt, now) {
       const s = last.s, p = s.p[you], ax = (inp.r ? 1 : 0) - (inp.l ? 1 : 0), ay = (inp.d ? 1 : 0) - (inp.u ? 1 : 0), M = mod(s);
@@ -105,7 +108,7 @@
         const o = out.p[you] = Object.assign({}, p, { x: me.x, y: me.y, f: me.f });
         if (ok) {
           if (sport !== 'volley') o.vx = Math.round(me.vx); if (sport === 'football') o.vy = Math.round(me.vy); if (me.dash > 0) o.dh = 1; const J = me.jump;
-          if (sport === 'basketball') { if (J) { o.gr = 0; o.vy = Math.round(J.vy); if (J.shot) { const h = now - J.at; o.sh = p.sh || 1; o.st = h; o.sm = J.off ? -1 : clamp(0.5 + 0.5 * Math.sin(h * 2.6), 0, 1); if (!(p.sg > 0)) o.sg = greenSize(abs(Sim.HOOPS[sideOf()].cx - me.x)); } } else if (me.landed) { o.gr = 1; o.vy = 0; o.sh = 0; o.sm = -1; } }
+          if (sport === 'basketball') { if (now - swipe < 0.25) o.sl = 1; if (J) { o.gr = 0; o.vy = Math.round(J.vy); if (J.shot) { const h = now - J.at; o.sh = p.sh || 1; o.st = h; o.sm = J.off ? -1 : clamp(0.5 + 0.5 * Math.sin(h * 2.6), 0, 1); if (!(p.sg > 0)) o.sg = greenSize(abs(Sim.HOOPS[sideOf()].cx - me.x)); } } else if (me.landed) { o.gr = 1; o.vy = 0; o.sh = 0; o.sm = -1; } }
         }
         if (mine) { const dx = me.x - p.x, dy = sport === 'football' ? me.y - p.y : 0; out.b = Object.assign({}, L.b, { x: L.b.x + dx, y: L.b.y + dy }); }
       }
@@ -114,7 +117,7 @@
     const greenSize = (d) => { const b = clamp(0.22 - d * 0.00025, 0.08, 0.22); return clamp(b * (d > W * 0.42 ? 0.82 : 1), 0.065, 0.22); };
     // Calidad de la señal: de 0 (sin señal) a 4 barras.
     function signal(now) { const jit = delay - gap * 1.25, ms = Math.round(rtt * 1000), quiet = heard && now - heard > 1.2; return { ms, bars: quiet ? 0 : ms < 90 && jit < 0.05 ? 4 : ms < 160 && jit < 0.09 ? 3 : ms < 280 && jit < 0.16 ? 2 : 1 }; }
-    return { snap, pong, input, view, signal, get last() { return last && last.s; }, get delay() { return delay; }, get rtt() { return rtt; } };
+    return { snap, pong, input, stamp, view, signal, get last() { return last && last.s; }, get delay() { return delay; }, get rtt() { return rtt; } };
   }
   // Calidad sin partido delante (carreras): solo con los tiempos de ida y vuelta.
   const barsOf = (ms, quiet) => (quiet ? 0 : ms < 90 ? 4 : ms < 160 ? 3 : ms < 280 ? 2 : 1);

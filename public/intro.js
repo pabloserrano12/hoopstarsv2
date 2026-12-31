@@ -1,16 +1,11 @@
-/* Intro para quien entra por primera vez: cuatro pantallas cortas con jugadas animadas. Se puede saltar en cualquier momento. */
+/* Intro para quien entra por primera vez: una sola pantalla con los tres controles en marcha, y a jugar.
+   Durante ese primer partido salen además avisos cortos en el momento justo (Intro.coach). */
 (function () {
   'use strict';
   const { app, $, esc, R } = Game, { W, H, FLOOR } = Sim, NOTE = 'Usa un apodo, no tu nombre real.';
   const touch = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches), noName = () => /^Jugador\d*$/.test(app.name || 'Jugador');
   const cap = (k, t) => (touch ? '<b class="in-key">' + t + '</b>' : k.split(' ').map((x) => '<kbd class="in-key">' + x + '</kbd>').join(' '));
   const RULES = [[cap('← →', 'Mando'), 'Muévete por la pista'], [cap('↑', 'TIRO'), 'Mantén para tirar y suelta en lo verde'], [cap('X', 'ROBAR'), 'Quítale el balón al rival']];
-  const SLIDES = [
-    { title: 'Mete más que tu rival', text: () => 'Partidos de <b>un minuto</b>, de baloncesto o de fútbol. Contra la máquina, tus amigos o gente de internet.' },
-    { title: 'Solo tres controles', text: () => '<ul class="in-rules">' + RULES.map((r, i) => '<li data-rule="' + i + '"><span>' + r[0] + '</span>' + r[1] + '</li>').join('') + '</ul>' },
-    { title: 'Gana y viste a tu jugador', text: () => 'Cada partido te da <b>monedas</b>. En la <b>Tienda</b> las cambias por ropa, balones y mascotas.' },
-    { title: '¿Listo?', text: () => (noName() ? '<label class="in-name">¿Cómo te llamas?<input id="introName" maxlength="14" placeholder="Tu apodo" autocomplete="off"></label><small>' + NOTE + '</small>' : 'Empieza con un partido fácil o deja que te lo enseñemos paso a paso.') },
-  ];
   let at = -1, scene = null, last = 0, before = null;
 
   // ------------------------------------------------ escenas: partidos de verdad, con las entradas escritas
@@ -41,48 +36,25 @@
     if (s.flash > 0) { s.flash -= dt; x.save(); x.globalAlpha = Math.min(1, s.flash * 3); x.textAlign = 'center'; x.font = 'italic 800 62px "Barlow Condensed", Arial'; x.lineWidth = 9; x.lineJoin = 'round'; x.strokeStyle = '#0a1c4e'; const word = s.word || '¡CANASTA!', px = s.word ? n.p[0].x : n.b.x > W / 2 ? 760 : 200, py = s.word ? 330 : 230; x.strokeText(word, px, py); x.fillStyle = '#ffd34d'; x.fillText(word, px, py); x.restore(); }
     return n;
   }
-  function football(x, u, t) {
-    x.fillStyle = '#1c3f8f'; x.fillRect(0, 0, W, H); x.fillStyle = '#0c1a45'; x.fillRect(0, 230, W, 60); for (let i = 0; i < 12; i++) { x.fillStyle = i % 2 ? '#3fa356' : '#48b061'; x.fillRect(i * 80, 290, 80, 250); }
-    x.strokeStyle = '#fff'; x.lineWidth = 4; x.beginPath(); x.moveTo(0, 296); x.lineTo(W, 296); x.moveTo(700, 296); x.lineTo(700, 540); x.stroke();
-    x.lineWidth = 1.5; x.strokeStyle = 'rgba(255,255,255,.5)'; x.beginPath(); for (let i = 0; i <= 8; i++) { x.moveTo(850 + i * 13, 300); x.lineTo(850 + i * 13, 474); } for (let i = 0; i <= 10; i++) { x.moveTo(850, 300 + i * 17.4); x.lineTo(954, 300 + i * 17.4); } x.stroke();
-    const kick = 1.5, px = u < kick ? 180 + u * 230 : 525, fly = Math.max(0, Math.min(1, (u - kick) / 0.55)), bx = u < kick ? px + 26 : 551 + fly * 340, by = FLOOR - 6 - Math.sin(fly * 2.1) * 105, me = Game.myInfo();
-    const body = (a, vx, f, info, y) => { x.save(); x.translate(a, y); x.scale(1.25, 1.25); x.translate(0, -FLOOR); R.drawPlayer(x, { x: 0, y: FLOOR, vx, vy: 0, f, b: 0, sh: 0, st: 0, du: 0, fk: 0, dh: 0, sl: 0, sn: 0, sa: 0, m: 0, sm: -1, gr: true }, info, t, { noTag: true, football: true }); x.restore(); };
-    body(780, 0, -1, Object.assign({}, rival, { team: (app.team + 3) % Sim.TEAMS.length }), FLOOR); body(px, u < kick ? 230 : 0, 1, me, FLOOR + 8);
-    x.save(); x.translate(bx, by); x.rotate(bx * 0.05); x.fillStyle = '#fff'; x.strokeStyle = '#16203a'; x.lineWidth = 2; x.beginPath(); x.arc(0, 0, 13, 0, 7); x.fill(); x.stroke(); x.fillStyle = '#16203a'; for (let i = 0; i < 5; i++) { const a = i * 1.257; x.beginPath(); x.arc(Math.cos(a) * 9, Math.sin(a) * 9, 3, 0, 7); x.fill(); } x.beginPath(); x.arc(0, 0, 4, 0, 7); x.fill(); x.restore();
-    x.lineWidth = 9; x.strokeStyle = '#fff'; x.beginPath(); x.moveTo(850, 474); x.lineTo(850, 300); x.lineTo(954, 300); x.stroke();
-    if (u > kick + 0.5) { x.textAlign = 'center'; x.font = 'italic 800 84px "Barlow Condensed", Arial'; x.lineWidth = 10; x.lineJoin = 'round'; x.strokeStyle = '#0a1c4e'; x.strokeText('¡GOL!', 480, 180); x.fillStyle = '#ffd34d'; x.fillText('¡GOL!', 480, 180); }
-  }
-  const LOOKS = [{}, { hat: 'cap', jersey: 'dots', shoes: 'orange', pet: 'dog' }, { hat: 'pirate', face: 'patch', back: 'cape', jersey: 'hoops', pet: 'duck' }, { hat: 'wizard', jersey: 'flames', shorts: 'flames', shoes: 'gold', pet: 'unicorn' }, { hat: 'headphones', jersey: 'pixel', shoes: 'rainbow', arm: 'sleeve', pet: 'robot' }];
-  function shopScene(x, t0, t) {
-    const n = Math.floor(t0 / 1.5) % LOOKS.length, u = (t0 / 1.5) % 1, me = Game.myInfo(), c = Object.assign({}, me.customization, LOOKS[n]); backdrop(x);
-    x.save(); x.translate(480, FLOOR + 14); const k = 3.1 * (1 + Math.max(0, 0.12 - u) * 0.8); x.scale(k, k); x.translate(0, -FLOOR);
-    R.drawPlayer(x, { x: 0, y: FLOOR, vx: 0, vy: 0, f: 1, b: 0, sh: 0, st: 0, du: 0, fk: 0, dh: 0, sl: 0, sn: 0, sa: 0, m: 0, sm: -1, gr: true }, Object.assign({}, me, { customization: c }), t, { noTag: true }); x.restore();
-    if (c.pet) Cosmetics.pet(x, c.pet, 700, FLOOR + 10, t, -1, 2.3);
-    for (let i = 0; i < 9; i++) { const q = (t0 * 0.45 + i * 0.37) % 1, a = 70 + ((i * 97) % 260), y = -30 + q * (FLOOR + 20), w = Math.abs(Math.cos(t * 4 + i)) * 17 + 3; x.fillStyle = '#b87400'; x.beginPath(); x.ellipse(a, y, w + 2, 20, 0, 0, 7); x.fill(); x.fillStyle = '#ffd34d'; x.beginPath(); x.ellipse(a, y, w, 17, 0, 0, 7); x.fill(); }
-  }
   function draw(ts) {
     if (at < 0) return; requestAnimationFrame(draw);
     const cv = $('#introCv'); if (!cv) return; const dt = Math.min(0.05, (ts - last) / 1000 || 0), t = ts / 1000, x = cv.getContext('2d'); last = ts;
     scene.time += dt; x.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0); x.clearRect(0, 0, W, H); x.save();
-    if (at === 0 || at === 3) {
-      const u = scene.time % 9.5;
-      if (u < 6 || at === 3) { if (!scene.s || scene.s.t > (at === 3 ? 40 : 6)) { scene.s = game(420, 560, 0); const ai = [Sim.newAI(3, { dunk: 0.7 }), Sim.newAI(1)]; scene.s.run = (s) => ai.forEach((a, i) => Sim.aiStep(s.g, i, a, Sim.DT)); } play(x, scene.s, dt, t); } else { scene.s = null; football(x, u - 6, t); }
-    } else if (at === 1) {
-      const P = PHASES[scene.n || 0]; if (!scene.s) { scene.s = P.make(); scene.s.run = P.run; scene.cam = 0; paintRule(scene.n || 0); }
+    { const P = PHASES[scene.n || 0]; if (!scene.s) { scene.s = P.make(); scene.s.run = P.run; scene.cam = 0; paintRule(scene.n || 0); }
       const b = scene.s.g.players[0].x, want = scene.n === 1 ? 710 : Math.max(320, Math.min(640, b)); scene.cam = scene.cam ? scene.cam + (want - scene.cam) * Math.min(1, dt * 4) : want;
-      const z = 1.5; x.translate(W / 2, H); x.scale(z, z); x.translate(-scene.cam, -FLOOR - 32); play(x, scene.s, dt, t, true); if (scene.s.t > P.len) { scene.s = null; scene.n = ((scene.n || 0) + 1) % PHASES.length; }
-    } else shopScene(x, scene.time, t);
+      const z = 1.5; x.translate(W / 2, H); x.scale(z, z); x.translate(-scene.cam, -FLOOR - 32); play(x, scene.s, dt, t, true); if (scene.s.t > P.len) { scene.s = null; scene.n = ((scene.n || 0) + 1) % PHASES.length; } }
     x.restore();
   }
   function paintRule(n) { document.querySelectorAll('.in-rules li').forEach((li) => li.classList.toggle('on', +li.dataset.rule === n)); }
 
   // ------------------------------------------------ pantallas
   function paint() {
-    const S = SLIDES[at], end = at === SLIDES.length - 1, el = $('#intro'); scene = { time: 0 };
-    el.innerHTML = '<div class="in-card' + (end ? ' end' : '') + '"><button type="button" class="in-skip" data-act="intro-skip">Saltar intro</button><canvas id="introCv" width="960" height="540" aria-hidden="true"></canvas><div class="in-body"><h2 id="introTitle">' + S.title + '</h2><div class="in-text">' + S.text() + '</div>' +
-      (end ? '<div class="in-end"><button type="button" class="btn primary" data-act="intro-play">Jugar<small>Contra un rival fácil</small></button><button type="button" class="btn" data-act="intro-learn">Enséñame<small>2 minutos' + (app.progress.tuto ? '' : ' y ganas 200 monedas') + '</small></button></div>' : '') +
-      '<div class="in-nav">' + (at ? '<button type="button" class="in-back" data-act="intro-back">← Atrás</button>' : '<span></span>') + '<div class="in-dots" aria-label="Paso ' + (at + 1) + ' de ' + SLIDES.length + '">' + SLIDES.map((_, i) => '<i class="' + (i === at ? 'on' : '') + '"></i>').join('') + '</div>' + (end ? '<span></span>' : '<button type="button" class="btn primary in-next" data-act="intro-next">Siguiente</button>') + '</div></div></div>';
-    const f = el.querySelector('.in-next, .in-end .btn'); if (f) f.focus({ preventScroll: true });
+    const el = $('#intro'), back = !fresh(); scene = { time: 0 };
+    el.innerHTML = '<div class="in-card"><button type="button" class="in-skip" data-act="intro-skip">' + (back ? 'Cerrar' : 'Ver el menú') + '</button><canvas id="introCv" width="960" height="540" aria-hidden="true"></canvas><div class="in-body"><h2 id="introTitle">Mete más que tu rival</h2>' +
+      '<ul class="in-rules">' + RULES.map((r, i) => '<li data-rule="' + i + '"><span>' + r[0] + '</span>' + r[1] + '</li>').join('') + '</ul>' +
+      (noName() ? '<label class="in-name"><input id="introName" maxlength="14" placeholder="Tu apodo (si quieres)" aria-label="Tu apodo" autocomplete="off"><small>' + NOTE + '</small></label>' : '') +
+      '<div class="in-end"><button type="button" class="btn primary" data-act="intro-play">Jugar<small>Un minuto, contra un rival fácil</small></button><button type="button" class="btn" data-act="intro-learn">Enséñame<small>2 minutos' + (app.progress.tuto ? '' : ' y ganas 200 monedas') + '</small></button></div></div></div>';
+    el.querySelector('.in-end .btn').focus({ preventScroll: true });
   }
   function open() {
     if (at >= 0) return; before = document.activeElement; let el = $('#intro'); if (!el) { el = document.createElement('div'); el.id = 'intro'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'introTitle'); document.body.appendChild(el); }
@@ -93,12 +65,12 @@
     at = -1; scene = null; app.introOpen = false; app.progress.intro = 1; $('#intro').remove(); Game.saveProfile(); Game.renderMenu(); if (before && before.isConnected) before.focus({ preventScroll: true });
   }
   Object.assign(Game.acts, {
-    'intro-open': open, 'intro-skip': close, 'intro-next': () => { at++; paint(); }, 'intro-back': () => { at--; paint(); },
-    'intro-play': () => { close(); Game.firstMatch(); }, 'intro-learn': () => { close(); Game.acts['tuto-start'](); },
+    'intro-open': open, 'intro-skip': () => { Game.did('skip'); close(); },
+    'intro-play': () => { close(); Game.firstMatch(); }, 'intro-learn': () => { Game.did('learn'); close(); Game.acts['tuto-start'](); },
   });
   document.addEventListener('keydown', (e) => {
     if (at < 0) return; const typing = e.target.id === 'introName';
-    if (e.key === 'Escape') close(); else if (e.key === 'ArrowRight' && !typing && at < SLIDES.length - 1) Game.acts['intro-next'](); else if (e.key === 'ArrowLeft' && !typing && at) Game.acts['intro-back'](); else if (e.key === 'Enter' && typing) Game.acts['intro-play']();
+    if (e.key === 'Escape') close(); else if (e.key === 'Enter' && typing) Game.acts['intro-play']();
     else if (e.key === 'Tab') { const l = [...$('#intro').querySelectorAll('button, input')], i = l.indexOf(document.activeElement); e.preventDefault(); l[(i + (e.shiftKey ? -1 : 1) + l.length) % l.length].focus(); return; } else return;
     e.preventDefault(); e.stopPropagation();
   }, true);
@@ -106,5 +78,33 @@
   const q = new URLSearchParams(location.search), fresh = () => !app.progress.intro && !app.progress.tuto && !app.shop.stats.matches && !app.account && !app.accountToken;
   // La llama plus-ad.js: al entrar o, si sale el anuncio, justo cuando se cierra.
   const first = () => { if (fresh() && !app.back && !app.invited && (app.menuPage || 'play') === 'play' && (!q.has('e2e') || q.has('intro'))) open(); };
-  window.Intro = { first, fresh, open, close, SLIDES };
+
+  // ------------------------------------------------ avisos del primer partido
+  // Uno cada vez y solo mientras hace falta: en cuanto lo haces, no vuelve a salir.
+  const key = (k, word) => (touch ? '<b class="in-key">' + word + '</b>' : '<kbd class="in-key" translate="no">' + Controls.first('ball', k) + '</kbd>');
+  function coach() {
+    const did = { ball: 0, walk: 0, shots: 0, steal: 0, seen: 0 }; let last = 0, now = '';
+    const show = (id, html, btn) => {
+      if (now === id) return; now = id; let el = $('#firstTip'); if (!el) { el = document.createElement('div'); el.id = 'firstTip'; el.setAttribute('role', 'status'); $('#stage').appendChild(el); }
+      el.classList.toggle('hidden', !id); if (id) el.innerHTML = html;
+      for (const b of document.querySelectorAll('#touch .hint')) b.classList.remove('hint');
+      const b = !id ? null : btn === 'pad' ? $('#touch .pad') : document.querySelector('#touch .basketball-only[data-k="' + btn + '"]'); if (b) b.classList.add('hint');
+    };
+    return (L, dt, ev) => {
+      const g = L.g, me = g.players[0], held = g.ball.held;
+      for (const e of ev) { if (e.e === 'shot' && e.p === 0) did.shots++; if (e.e === 'steal' && e.p === 0) did.steal = 1; }
+      if (g.phase !== 'play') { show(''); last = me.x; return; }
+      if (!did.ball) { did.ball = 1; if (g.ball.held !== 0) Sim.giveBall(g, 0); return; } // empieza atacando: es lo divertido y lo más fácil de entender
+      did.walk += Math.abs(me.x - last); last = me.x;
+      if (held === 0 && did.shots < 2) {
+        if (me.shoot) show('drop', '¡Suelta cuando pise lo verde!', 'u');
+        else if (me.x < 520) show('go', 'Tu canasta es la de la derecha: ve hacia allí', 'pad');
+        else show('shoot', 'Mantén ' + key('u', 'TIRO') + ' y suelta en lo verde', 'u');
+      } else if (held === 1 && !did.steal && did.seen < 9) { did.seen += dt; show('steal', 'Pégate a tu rival y pulsa ' + key('x', 'ROBAR'), 'x'); }
+      else if (did.walk < 150) show('walk', 'Muévete con ' + (touch ? key('', 'el mando') : key('l') + ' ' + key('r')), 'pad');
+      else show('');
+    };
+  }
+  Game.onLeave.push(() => { const el = $('#firstTip'); if (el) el.remove(); document.querySelectorAll('#touch .hint').forEach((b) => b.classList.remove('hint')); });
+  window.Intro = { first, fresh, open, close, coach };
 })();

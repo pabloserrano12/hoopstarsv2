@@ -247,6 +247,7 @@
     if (e) return toast(e);
     toast('¡Tuyo! Ya llevas: ' + (tryOn.bundle ? 'conjunto ' + tryOn.bundle.name : Shop.CATS[tryOn.it.cat].one.toLowerCase() + ' «' + tryOn.it.name + '»'));
     last = { until: Date.now() + BACK, paid: was.coins - app.shop.coins, list: app.shop.owned.filter((k) => !was.owned.includes(k)).map((k) => Shop.BY_KEY[k]), name: (tryOn.bundle || tryOn.it).name, was, now: JSON.stringify(look()) }; tryOn = { back: true }; done('win');
+    Game.send({ t: 'bought', i: last.list.map((x) => x.key), c: last.paid });
   }
   function giveBack() {
     const b = canBack(); tryOn = null; last = null; if (!b) { toast('Ya ha pasado el rato para devolverlo.'); return render(); }

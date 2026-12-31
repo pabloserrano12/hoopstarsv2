@@ -120,6 +120,7 @@ class Conn {
   }
   // Se ha cortado sin despedirse: se le espera si tenía grupo o partido.
   onLost() {
+    if (!this.lost && this.match && !this.match.ended && this.slot >= 0) accounts.visits.dropped(this);
     if (!this.alive || this.lost) return;
     if (!this.party && !this.match) { this.onClose(); return; }
     this.lost = true; leaveQueue(this); try { this.socket.destroy(); } catch (e) { /* */ }
@@ -363,6 +364,10 @@ function handle(c, m) {
     case 'sorry_ok': if (c.gid) accounts.sorry.done(c.gid, String(m.id)).catch(() => {}); break;
     case 'alone': accounts.visits.alone(c); break;
     case 'plus': accounts.visits.plus(c); break;
+    case 'ended': accounts.visits.ended(c, m); break;
+    case 'did': accounts.visits.did(c, m.w); break;
+    case 'bought': accounts.visits.bought(c, m); break;
+    case 'oops': accounts.visits.oops(c, m); break;
     case 'profile': profile(c, m); accounts.visits.rename(c); if (c.party) broadcastParty(c.party); break;
     case 'ping': c.pinged = true; c.send({ t: 'pong', n: Number.isFinite(m.n) ? m.n : 0 }); break;
     case 'resume': {
@@ -379,7 +384,9 @@ function handle(c, m) {
     case 'in': {
       const mt = c.match;
       if (mt && !mt.ended && c.slot >= 0) {
-        mt.engine.setInput(mt.g.players[c.slot].inp, { l: m.l, r: m.r, u: m.u, d: m.d, x: m.x, z: m.z, c: m.c, pass: m.pass, f: m.f, keeperUp: m.keeperUp, keeperDown: m.keeperDown, dash: Math.sign(m.dash | 0) });
+        // Con retraso se juzga lo que veía al pulsar: `a` es el instante que tenía en pantalla y `h`, lo que mantuvo el tiro.
+        const p = mt.g.players[c.slot]; if (Number.isInteger(m.a)) { p.back = Math.max(0, Math.min(Sim.BACK, tick - m.a)); if (p.back && !mt.g.past) mt.g.past = []; }
+        mt.engine.setInput(p.inp, { hold: Number.isFinite(m.h) ? Math.max(0, Math.min(2, m.h / 1000)) : 0, l: m.l, r: m.r, u: m.u, d: m.d, x: m.x, z: m.z, c: m.c, pass: m.pass, f: m.f, keeperUp: m.keeperUp, keeperDown: m.keeperDown, dash: Math.sign(m.dash | 0) });
       }
       break;
     }
@@ -921,7 +928,7 @@ setInterval(() => {
     if (tick % 60 === 0) for (const c of [...conns.values()]) if (c.match && !c.match.ended && !c.lost && c.pinged && Date.now() - c.heard > QUIET) c.onLost(); // en pleno partido el navegador da señales cada segundo y medio
     for (const m of matches.values()) {
       if (m.ended || (m.still = frozen(m))) continue;
-      try { cover(m); if (m.bots) for (const [i, ai] of m.bots) m.engine.aiStep(m.g, i, ai, DT); m.engine.step(m.g, DT); if (m.party && m.g.ko && m.outs !== m.g.outs) { m.outs = m.g.outs; broadcastParty(m.party); } } catch (e) { close(m, e.stack); continue; }
+      try { cover(m); if (m.bots) for (const [i, ai] of m.bots) m.engine.aiStep(m.g, i, ai, DT); m.engine.step(m.g, DT); if (m.g.past) Sim.remember(m.g); if (m.party && m.g.ko && m.outs !== m.g.outs) { m.outs = m.g.outs; broadcastParty(m.party); } } catch (e) { close(m, e.stack); continue; }
       if (m.g.phase === 'over' && m.g.overT > (m.g.cine ? m.g.cine.d + 0.8 : 2.5)) endMatch(m, m.g.winner, false);
     }
     broadcastSnaps();

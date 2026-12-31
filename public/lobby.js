@@ -178,6 +178,7 @@
   const put = (id, text) => { const el = $('#' + id); if (el && el.textContent !== I18n.t(text)) el.textContent = text; };
   function render() {
     const root = $('#homeCard'), fresh = Game.isNew(), s = season(), d = day(), lv = Pass.level(app.pass), top = lv >= Pass.LEVELS, xp = top ? Pass.LEVEL_XP : app.pass.xp % Pass.LEVEL_XP, p = group();
+    root.classList.toggle('starter', fresh && !p); // antes del primer partido, solo lo imprescindible
     put('lbLevel', String(lv)); put('lbXp', top ? 'Nivel máximo' : xp + ' / ' + Pass.LEVEL_XP + ' XP'); Detail.coins([$('#lbCoins'), $('#pgCoins')], app.shop.coins);
     for (const el of root.querySelectorAll('.lb-xp u')) el.style.width = xp / Pass.LEVEL_XP * 100 + '%';
     const left = Pass.daysLeft(d); put('lbSeason', s.name + (Pass.seasonOpen(d) ? ' · ' + (left === 1 ? 'último día' : 'quedan ' + few(left, 'día')) : ''));

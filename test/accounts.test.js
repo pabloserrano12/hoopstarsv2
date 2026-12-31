@@ -109,6 +109,16 @@ async function scenario(remote) {
   assert.strictEqual(after.total['p:ES'], 1);
   assert.ok(!JSON.stringify(after).includes('1.2.3.4') && !JSON.stringify(after).includes('a'.repeat(32)), 'ni IP ni código secreto');
 
+  // El camino de alguien nuevo: gana uno, deja otro a medias, compra, y su aparato avisa de un fallo.
+  const V = accounts.visits, novo = { gid: 'e'.repeat(32), name: 'Nora', user: '' }; V.enter(novo, Object.assign({}, from, { from: 'invitacion' })); await new Promise((r) => setTimeout(r, 150));
+  V.at(novo, 'intro'); V.did(novo, 'learn'); V.did(novo, 'learn'); V.did(novo, 'loquesea'); V.played(novo, { k: 'cpu', g: 'basketball' }); V.at(novo, 'partido'); V.ended(novo, { r: 'w', s: 70, f: 60, p: 40 }); V.ended(novo, { r: 'l' });
+  novo.playedAt = 0; V.played(novo, { k: 'online', g: 'race' }); V.dropped(novo); V.at(novo, 'player'); V.bought(novo, { i: ['__proto__', 'nada'], c: 9 }); const thing = Object.keys(require('../public/shop.js').BY_KEY)[0]; V.bought(novo, { i: [thing], c: 60 });
+  for (let i = 0; i < 9; i++) V.oops(novo, { m: 'TypeError: roto (https://hoopstarsv2.onrender.com/client.js?v=abc:12:3)' }); V.leave(novo); await V.flush();
+  const est = await call('account/stats', null, token), W = est.week; Object.assign(after, { total: est.total, days: est.days, log: est.log, players: est.players });
+  assert.deepStrictEqual(['n:in', 'n:play', 'n:end', 'n:two', 'n:three', 'n:firstw', 'a:learn', 'a:loquesea', 'e:w', 'e:l', 'e:q', 'eq:online', 'gq:race', 'ew:cpu', 'e:s', 'f:movil:bien', 'drop', 'buys', 'spent', 'i:' + thing, 'i:nada', 'rn:invitacion', 'rp:invitacion', 's:player', 'oops'].map((k) => W[k]), [2, 2, 1, 2, undefined, 1, 1, undefined, 1, undefined, 3, 1, 1, 1, 70, 1, 1, 1, 60, 1, undefined, 1, 1, 1, 5]);
+  assert.deepStrictEqual([est.oops.length, est.oops[0].n, est.oops[0].m], [1, 5, 'TypeError: roto (client.js:12:3)']); assert.deepStrictEqual(est.log[0].r, ['intro', 'partido', 'player']); assert.strictEqual(est.heat.flat().reduce((a, b) => a + b), 3); assert.deepStrictEqual([est.keep.day, est.keep.week, est.cold], [[0, 0], [0, 0], []]);
+  const card = est.players.top.find((p) => p.n === 'Nora'); assert.deepStrictEqual([card.g, card.w, card.q, card.dd], [{ basketball: 1, race: 1 }, 1, 1, 1]);
+
   // El dueño y las pruebas no cuentan, aunque su nombre o su cuenta lleguen después de entrar.
   const same = async (why) => { const s = await call('account/stats', null, token); assert.deepStrictEqual([s.total, s.days, s.log, s.players, s.online], [after.total, after.days, after.log, after.players, []], why); };
   const mine = { gid: 'c'.repeat(32), name: ' Claude ' }, late = { gid: 'd'.repeat(32), name: 'Jugador1', user: '' };

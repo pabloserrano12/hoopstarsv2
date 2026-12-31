@@ -540,6 +540,7 @@
       inp[k] = v;
     }
     if (s.dash === -1 || s.dash === 1) inp.dash = s.dash;
+    if (s.u) inp.hold = 0; else if (s.hold > 0) inp.hold = s.hold;
   }
 
   function startPlay(g) {
@@ -722,11 +723,20 @@
     scored(g, p.i, true);
   }
 
+  /* ---- Justicia con mala conexión: quien juega lejos del servidor ve a los demás donde estaban hace un instante.
+     El servidor apunta por dónde ha pasado cada uno (remember) y, al robar o taponar, mira también dónde los veía él.
+     `p.back` son los pasos de retraso de cada jugador, como mucho BACK. Sin retraso no cambia nada. */
+  const BACK = 15;
+  function remember(g) {
+    const l = g.past || (g.past = []); l.push(g.players.map((p) => ({ x: p.x, y: p.y }))); if (l.length > BACK + 1) l.shift();
+  }
+  function seen(g, p, o) { const l = g.past, h = p.back > 0 && l && l[l.length - 1 - p.back]; return h ? h[o.i] : o; }
+
   // ------------------------------------------------------------ jugadores
   function doSteal(g, p, o) {
     p.stealCd = 0.85; p.stealT = 0.25;
-    const dx = (o.x - p.x) * p.face;
-    const reach = dx > -14 && dx < 66 * (p.size > 1 ? 1.15 : 1) && Math.abs(o.y - p.y) < 55;
+    const near = (q, dir) => { const dx = (q.x - p.x) * dir; return dx > -14 && dx < 66 * (p.size > 1 ? 1.15 : 1) && Math.abs(q.y - p.y) < 55; }, was = seen(g, p, o);
+    const reach = near(o, p.face) || (was !== o && near(was, was.x >= p.x ? 1 : -1));
     if (reach && o.ball && !o.shoot && o.stunT <= 0) {
       const chance = clamp(0.5 * p.stats.steal, 0.2, 0.85);
       if (rnd() < chance) {
@@ -1041,6 +1051,30 @@
 
   // ¿Se soltó pronto o tarde? La marca pasa por lo verde al subir (0,13 s) y otra vez al bajar (1,08 s): cuenta la pasada más cercana.
   const timing = (sh) => { const a = Math.asin(1 / 3) / 2.6, b = Math.PI / 2.6 - a; return !sh.forceMiss && (sh.t < a || (sh.t > (a + b) / 2 && sh.t < b)) ? 'soon' : 'late'; };
+  // ¿Llega la mano del defensor `o` al tiro que sale de `at`?
+  function reaches(o, at) {
+    const bonus = o.stanceT > 0 ? 1.25 : 1;
+    const reach = (at.sup ? 42 : 62) * (0.9 + 0.1 * o.stats.block) * bonus * (MOD.reach || 1) * (o.wall ? 1.1 * o.size : o.size > 1 ? 1.1 : 1);
+    const handY = o.y - PH - 22 * o.stats.block - (o.stanceT > 0 ? 18 : 0) - (o.wall ? PH * (o.size - 1) : 0);
+    const front = (o.x - at.x) * at.face > (o.wall ? -60 : -14); // con esos brazos llegan también desde atrás
+    return o.stunT <= 0 && o.y < FLOOR - 16 && Math.abs(o.x - at.rx) < reach && front && handY <= at.ry + at.tall + 16;
+  }
+  // Tapón: el balón sale rebotado desde donde está.
+  function blocked(g, p, o) {
+    const b = g.ball;
+    p.shoot = null; p.ball = false; b.held = -1;
+    b.vx = -p.face * (240 + rnd() * 120); b.vy = -120 - rnd() * 100;
+    b.flight = false; b.live = false; b.shotBy = -1; b.sup = false;
+    b.gravityScale = 1; b.specialKind = ''; b.specialPhase = '';
+    b.noPickT = 0.3; b.noPickPlayer = -2;
+    p.stunT = 0.35;
+    o.meter = Math.min(100, o.meter + 25); const far = swat(g, o, -p.face);
+    g.ev.push({ e: 'block', swat: far, p: o.i, fxIndex: nextFxIndex(g, o.i, 'block'), x: o.x, y: o.y - 90 });
+  }
+  function lateBlocks(g) {
+    const l = g.late, b = g.ball; if (!l || !l.length) return; if (!b.flight || !b.live || b.held >= 0) { g.late = null; return; }
+    for (const q of l) if (--q.n === 0 && reaches(q.o, q.from)) { g.late = null; blocked(g, g.players[b.shotBy], q.o); return; }
+  }
   function release(g, p, defenders) {
     const sh = p.shoot, b = g.ball, hoop = hoopFor(p), special = sh.special || '';
     sh.rel = true;
@@ -1059,24 +1093,10 @@
     const airborne = defenders.some((o) => o.y < FLOOR - 16);
     // Los rivales altos de Supervivencia (`wall`: de 0 a 1) sí llegan a veces al tiro perfecto si están encima.
     for (const o of (guaranteedSpecial ? [] : perfectAim ? defenders.filter((d) => d.wall && rnd() < d.wall) : defenders)) {
-      const bonus = o.stanceT > 0 ? 1.25 : 1;
-      const reach = (sh.sup ? 42 : 62) * (0.9 + 0.1 * o.stats.block) * bonus * (MOD.reach || 1) * (o.wall ? 1.1 * o.size : o.size > 1 ? 1.1 : 1);
-      const handY = o.y - PH - 22 * o.stats.block - (o.stanceT > 0 ? 18 : 0) - (o.wall ? PH * (o.size - 1) : 0);
-      const front = (o.x - p.x) * p.face > (o.wall ? -60 : -14); // con esos brazos llegan también desde atrás
-      if (o.stunT <= 0 && o.y < FLOOR - 16 && Math.abs(o.x - rx) < reach && front && handY <= ry + tall + 16) {
-        p.shoot = null; p.ball = false;
-        b.held = -1; b.x = rx; b.y = ry; b.py = ry;
-        b.vx = -p.face * (240 + rnd() * 120); b.vy = -120 - rnd() * 100;
-        b.flight = false; b.live = false; b.shotBy = -1; b.sup = false;
-        b.gravityScale = 1; b.specialKind = ''; b.specialPhase = '';
-        b.noPickT = 0.3; b.noPickPlayer = -2;
-        p.stunT = 0.35;
-        if (special) beginSpecialRecovery(g, p);
-        o.meter = Math.min(100, o.meter + 25); const far = swat(g, o, -p.face);
-        g.ev.push({ e: 'block', swat: far, p: o.i, fxIndex: nextFxIndex(g, o.i, 'block'), x: o.x, y: o.y - 90 });
-        return;
-      }
+      if (reaches(o, { x: p.x, face: p.face, rx, ry, tall, sup: sh.sup })) { b.x = rx; b.y = ry; b.py = ry; blocked(g, p, o); return; }
     }
+    // Quien juega con retraso aún no ha visto salir este tiro: el tapón se decide cuando su salto llegue aquí.
+    g.late = guaranteedSpecial || perfectAim ? null : defenders.filter((o) => o.back > 0).map((o) => ({ o, n: o.back, from: { x: p.x, face: p.face, rx, ry, tall, sup: sh.sup } }));
 
     // La precisión depende de dónde se suelte la barra. Dentro del verde es canasta,
     // y fuera la probabilidad cae progresivamente cuanto más lejos quede la línea.
@@ -1265,7 +1285,11 @@
             p.shoot.forceMiss = true;
           }
           release(g, p, defenders);
-        } else if (!p.shoot.special && !inp.u && p.shoot.t >= 0.06) release(g, p, defenders);
+        } else if (!p.shoot.special && !inp.u && p.shoot.t >= 0.06) {
+          // Lo que mantuvo pulsado en su aparato: si la red ha estirado o encogido el tiro, vale lo que vio en su barra.
+          if (inp.hold > 0) p.shoot.aim = 0.5 + 0.5 * Math.sin(clamp(inp.hold, p.shoot.t - 0.12, p.shoot.t + 0.12) * 2.6);
+          release(g, p, defenders);
+        }
         else if (!p.shoot.special) p.shoot.aim = 0.5 + 0.5 * Math.sin(p.shoot.t * 2.6);
       } else if (p.ground) p.shoot = null;
       if (p.shoot && !p.shoot.rel && !p.shoot.special && p.shoot.t > 1.35) release(g, p, defenders);
@@ -1669,7 +1693,7 @@
     if (g.cw) { g.cw.t += rdt; if (g.cw.t > 18 || g.phase === 'over') g.cw = null; }
     const slow = updateBeat(g, rdt);
     const time0 = g.time, n0 = g.ev.length;
-    stepCore(g, rdt * slow);
+    stepCore(g, rdt * slow); lateBlocks(g);
     if (g.beat) g.time = time0;
     for (let i = n0; i < g.ev.length; i++) onCineEvent(g, g.ev[i]);
     for (const side of [0, 1]) g.maxDef[side] = Math.max(g.maxDef[side], g.scores[1 - side] - g.scores[side]);
@@ -1844,6 +1868,6 @@
     BUILD_STATS, BUILD_POINTS, BUILD_MIN, BUILD_MAX, DEFAULT_BUILD, normalizeBuild, buildStats,
     DEFAULT_CUSTOMIZATION, normalizeCustomization, normalizeIdentity, normalizeStands, resolveTeam, jerseyNumber, separateTeams,
     SAVED_SLOTS, PASS_KEYS, normalizePlayer, normalizeSavedPlayers,
-    createGame, giveBall, step, snapshot, PERSONAS, LINES, setInput, newAI, aiStep,
+    createGame, giveBall, step, remember, seen, BACK, snapshot, PERSONAS, LINES, setInput, newAI, aiStep,
   };
 });

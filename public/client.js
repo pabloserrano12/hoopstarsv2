@@ -137,6 +137,7 @@
   }
   function rewardMatch(won, key, close) { // `close`: no ha ganado, pero la racha no se corta (podio en una carrera)
     if (app.rewardGuard === key) return 0;
+    endRun(won ? 'w' : 'l');
     app.rewardGuard = key;
     if (app.tracker) { app.progress.style = League.learn(app.progress.style, app.tracker); app.tracker = null; }
     const titles = Shop.earned({ shop: app.shop, pass: app.pass, progress: app.progress });
@@ -469,7 +470,7 @@
   // Si bajarla no acelera nada (hay móviles que se limitan solos a 30), se recupera la nitidez.
   // Lo que haya funcionado se recuerda una semana, para no empezar cada vez a tirones.
   const SHARP = 'hoopstars.nitidez', sharp0 = (() => { try { const o = JSON.parse(localStorage.getItem(SHARP) || 'null'); return o && Date.now() - o.at < 6048e5 && o.q >= 0.5 && o.q <= 1 ? o.q : 1; } catch (e) { return 1; } })();
-  const keepSharp = (told) => { try { if (quality < 1) localStorage.setItem(SHARP, JSON.stringify({ q: quality, at: Date.now() })); else localStorage.removeItem(SHARP); if (told && !localStorage.getItem(SHARP + '.dicho')) { localStorage.setItem(SHARP + '.dicho', '1'); toast('He simplificado un poco los gráficos para que vaya fluido. Puedes cambiarlo en Ajustes.'); } } catch (e) { /* sin guardar */ } };
+  const keepSharp = (told) => { try { if (quality < 1) localStorage.setItem(SHARP, JSON.stringify({ q: quality, at: Date.now() })); else localStorage.removeItem(SHARP); if (told && !isNew() && !localStorage.getItem(SHARP + '.dicho')) { localStorage.setItem(SHARP + '.dicho', '1'); toast('He simplificado un poco los gráficos para que vaya fluido. Puedes cambiarlo en Ajustes.'); } } catch (e) { /* sin guardar */ } };
   let quality = sharp0, slowT = 0, slowN = 0, slowFps = 0, slowFixed = false, slowRun = 0;
   function fit() {
     if (app.screen === 'race') return;
@@ -500,7 +501,7 @@
   // -------------------------------------------------------------------- menú
   // Recordatorio de la portada: ponerse nombre y entrar con cuenta. Se puede cerrar hasta la próxima visita.
   const isNew = () => !app.shop.stats.matches && !app.account && !app.accountToken;
-  function firstMatch() { if (app.sport === 'race') return Race.local({ map: 'city', rivals: 5, diff: 1, laps: 2, sky: 'dry' }); startLocal({ kind: 'quick', sport: pickedSport(), diff: 1, size: 1, venue: 'random' }); }
+  function firstMatch() { if (app.sport === 'race') return Race.local({ map: 'city', rivals: 5, diff: 1, laps: 2, sky: 'dry' }); const sport = pickedSport(); startLocal({ kind: 'quick', sport, diff: 1, size: 1, venue: 'random', first: true, onStep: sport === 'basketball' ? Intro.coach() : null }); }
   function renderHomeHint() {
     const box = $('#homeHint'); if (!box || !app.restored) return; // hasta saber si hay sesión, nada
     if (isNew()) { box.dataset.state = ''; box.classList.add('hidden'); return; } // la primera vez, solo lo justo
@@ -669,78 +670,6 @@
   }
 
   const isOwned = (category, id) => Shop.has({ shop: app.shop, pass: app.pass, progress: app.progress }, Shop.find(category, id));
-  // ------------------------------------------- panel de visitas (código EST)
-  const DEVICES = { movil: 'Móvil', tablet: 'Tablet', ordenador: 'Ordenador' };
-  const KIND_NAMES = { duo: 'Dos en un aparato', online: 'JUGAR online', party: 'Grupo con amigos', career: 'Carrera', league: 'Liga de Copias', boss: 'Jefes finales', club: 'Mi Club', court: 'Pistas creadas', survival: 'Supervivencia', tourney: 'Torneo local', cpu: 'Contra la CPU', training: 'Entrenamiento' };
-  const STAT_TABS = { resumen: 'Resumen', juegan: 'Qué juegan', gente: 'Jugadores', visitas: 'Visitas', resenas: 'Reseñas', denuncias: 'Denuncias', ideas: 'Ideas' };
-  function placeName(p) {
-    if (!p || p === '?') return 'Sin datos';
-    if (p.length === 2) { try { return String.fromCodePoint(...[...p].map((c) => 127397 + c.charCodeAt(0))) + ' ' + new Intl.DisplayNames('es', { type: 'region' }).of(p); } catch (e) { return p; } }
-    return 'Zona ' + p.split('/').pop().replace(/_/g, ' ');
-  }
-  const PLACE_NAMES = { anuncio: 'Anuncio', intro: 'Intro', partido: 'En un partido', carrera: 'En una carrera', play: 'Portada', adventures: 'Aventuras', bosses: 'Jefes', career: 'Modo Carrera', circuits: 'Circuitos', clans: 'Clanes', clips: 'Clips', club: 'Mi Club', courts: 'Crear pistas', create: 'Crear', forge: 'Crear habilidad', friends: 'Amigos', group: 'Grupo', league: 'Liga', modes: 'Elegir modo', pass: 'Hoop Pass', player: 'Mi jugador', survival: 'Supervivencia', options: 'Ajustes' };
-  const sourceName = (r) => (r === 'invitacion' ? 'Enlace de un amigo' : r === 'directo' ? 'Directo (sin saber de dónde)' : r);
-  const spent = (s) => (s < 60 ? s + ' s' : s < 3600 ? Math.round(s / 60) + ' min' : Math.floor(s / 3600) + ' h ' + Math.floor(s % 3600 / 60) + ' min');
-  const pct = (a, b) => (b ? Math.round(a / b * 100) : 0);
-  async function openStats() {
-    if (!app.account) { toast('Inicia sesión con tu cuenta y vuelve a poner el código.'); return; }
-    let d; try { d = await api('account/stats'); } catch (e) { toast(e.message); return; }
-    if (d.claimed) toast('Listo: este panel es solo de tu cuenta.');
-    app.statsData = d; renderStats();
-  }
-  const statGroup = (data, prefix) => Object.entries(data).filter(([k]) => k.startsWith(prefix)).map(([k, n]) => [k.slice(prefix.length), n]).sort((a, b) => b[1] - a[1]);
-  // Lista con barras: cada fila lleva su cantidad y su porcentaje.
-  function statList(rows, name) {
-    const sum = rows.reduce((n, r) => n + r[1], 0), max = rows.length ? rows[0][1] : 1;
-    return '<ul class="sv-list">' + (rows.slice(0, 9).map(([k, n]) => '<li><span>' + esc(name(k)) + '</span><b>' + n + ' <small>' + pct(n, sum) + '%</small></b><i><u style="width:' + n / max * 100 + '%"></u></i></li>').join('') || '<li>Todavía no hay datos</li>') + '</ul>';
-  }
-  // Lo más importante, en frases. Con pocos datos no se saca ninguna conclusión.
-  function statTips(d) {
-    const w = d.week, b = d.before, tips = [], people = d.players, W = w.people || 0, B = b.people || 0;
-    if ((d.total.new || 0) < 10) tips.push('🌱 Aún ha entrado poca gente para sacar conclusiones. Comparte el enlace y vuelve en unos días.');
-    if (B >= 10) tips.push(W > B * 1.1 ? '📈 Entra más gente que la semana pasada.' : W < B * 0.9 ? '📉 Entra menos gente que la semana pasada. Es buen momento para compartir el juego.' : '➡️ Entra más o menos la misma gente que la semana pasada.');
-    if (people.count >= 10) { const p = pct(people.back, people.count); tips.push(p >= 30 ? '💙 El ' + p + '% de la gente vuelve. ¡Engancha!' : '🔁 Solo vuelve el ' + p + '% de la gente. Faltan motivos para entrar otro día.'); }
-    if ((w.ended || 0) >= 10) { const p = pct(w.played || 0, w.ended); tips.push(p >= 70 ? '✅ En el ' + p + '% de las visitas se juega al menos un partido.' : '🚪 En el ' + (100 - p) + '% de las visitas no se juega ningún partido: se van desde el menú.'); }
-    if ((w.alone || 0) >= 3) tips.push('🔎 ' + w.alone + ' veces alguien pulsó JUGAR esta semana y no encontró rival. Quedar a una hora con gente ayudaría.');
-    const hours = statGroup(d.total, 'h:'); if ((d.total.visits || 0) >= 20 && hours.length) tips.push('⏰ La mejor hora es sobre las ' + +hours[0][0] + ':00. Anuncia tus novedades un poco antes.');
-    const kinds = statGroup(w, 'k:').filter((k) => k[0] !== 'training'); if ((w.matches || 0) >= 10 && kinds.length) tips.push('🏀 Lo que más se juega esta semana: ' + (KIND_NAMES[kinds[0][0]] || kinds[0][0]) + '.');
-    return tips;
-  }
-  function renderStats() {
-    const d = app.statsData; if (!d) return;
-    const T = d.total, w = d.week, b = d.before, days = d.days, today = days[13], tab = STAT_TABS[app.statsTab] ? app.statsTab : 'resumen';
-    const when = (t) => new Date(t).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-    const num = (v, label, extra, cls) => '<div class="' + (cls || '') + '"><b>' + v + '</b><small>' + label + '</small>' + (extra || '') + '</div>';
-    const change = (k) => { const was = b[k] || 0, is = w[k] || 0; if (!was) return ''; const p = Math.round((is - was) / was * 100); return '<em class="' + (p > 0 ? 'up' : p < 0 ? 'down' : '') + '">' + (p > 0 ? '▲ ' + p : p < 0 ? '▼ ' + -p : '= 0') + '% que la anterior</em>'; };
-    const who = (v) => esc(v.u || v.n) + (v.u && v.u === d.owner ? ' (tú)' : '');
-    let html = '';
-    if (tab === 'resumen') {
-      const max = Math.max(1, ...days.map((x) => x.people));
-      html = '<div class="sv-nums">' + num(d.online.length, 'jugando ahora', '', 'live') + num(today.people, 'personas hoy', '<em>' + today.fresh + (today.fresh === 1 ? ' nueva' : ' nuevas') + '</em>') + num(today.matches, 'partidos hoy') + num(T.new || 0, 'personas en total') + num(T.peak || 0, 'récord a la vez') + num(T.accounts || 0, 'cuentas nuevas') + '</div>' +
-        '<h3>Qué significa</h3><ul class="sv-tips">' + statTips(d).map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>' +
-        '<h3>Últimos 7 días</h3><div class="sv-nums">' + num(w.new || 0, 'personas nuevas', change('new')) + num(w.visits || 0, 'visitas', change('visits')) + num(w.matches || 0, 'partidos', change('matches')) + num(w.visits ? spent(Math.round((w.seconds || 0) / w.visits)) : '—', 'por visita') + '</div>' +
-        '<h3>Personas cada día</h3><div class="sv-bars">' + days.map((x) => '<div><span>' + (x.people || '') + '</span><i style="height:' + x.people / max * 72 + '%"></i><small>' + +x.day.slice(8) + '/' + +x.day.slice(5, 7) + '</small></div>').join('') + '</div>';
-    } else if (tab === 'juegan') {
-      const hours = Array.from({ length: 24 }, (_, i) => T['h:' + i] || 0), max = Math.max(1, ...hours);
-      html = '<div class="sv-nums">' + num(w.ended ? pct(w.played || 0, w.ended) + '%' : '—', 'de las visitas juega') + num(w.visits ? ((w.matches || 0) / w.visits).toFixed(1).replace('.', ',') : '—', 'partidos por visita') + num(w.alone || 0, 'veces sin encontrar rival') + '</div>' +
-        '<div class="sv-two"><div><h3>Tipo de partido</h3>' + statList(statGroup(w, 'k:'), (k) => KIND_NAMES[k] || k) + '</div><div><h3>Deporte</h3>' + statList(statGroup(w, 'g:'), (k) => Sports.LIST[Sports.of(k)].name) + '<h3>Modos locos</h3>' + statList(statGroup(w, 'x:'), (k) => (Sim.MODES[k] ? Sim.MODES[k].name : k)) + '</div></div>' +
-        '<h3>Dónde se va quien no juega</h3>' + statList(statGroup(w, 'w:'), (k) => PLACE_NAMES[k] || k) +
-        '<p class="sv-note">Datos de los últimos 7 días.</p><h3>A qué hora entran (hora de España, desde siempre)</h3><div class="sv-bars hours">' + hours.map((n, i) => '<div><span>' + (n || '') + '</span><i class="' + (n && n === max ? 'best' : '') + '" style="height:' + n / max * 70 + '%"></i><small>' + i + 'h</small></div>').join('') + '</div>';
-    } else if (tab === 'gente') {
-      const p = d.players;
-      html = '<div class="sv-nums">' + num(p.count, 'personas con ficha') + num(p.back, 'han vuelto') + num(p.count ? pct(p.back, p.count) + '%' : '—', 'vuelve') + '</div>' +
-        '<h3>Quién juega más</h3><div class="sv-scroll"><table class="tbl sv-log"><tr><th>#</th><th>Quién</th><th>Rato total</th><th>Visitas</th><th>Partidos</th><th>Última vez</th><th>Desde</th></tr>' + (p.top.map((v, i) => '<tr><td>' + (i + 1) + '</td><td>' + who(v) + '</td><td>' + spent(v.s) + '</td><td>' + v.v + '</td><td>' + v.m + '</td><td>' + when(v.last) + '</td><td>' + esc(placeName(v.p)) + '</td></tr>').join('') || '<tr><td colspan="7">Todavía no hay datos</td></tr>') + '</table></div>' +
-        '<div class="sv-two"><div><h3>De dónde son</h3>' + statList(statGroup(T, 'p:'), placeName) + '</div><div><h3>Cómo llegan</h3>' + statList(statGroup(T, 'r:'), sourceName) + '<h3>Con qué juegan</h3>' + statList(statGroup(T, 'd:'), (k) => DEVICES[k] || k) + '</div></div>';
-    } else if (tab === 'resenas') html = Review.report(d, { num, who, when });
-    else if (tab === 'denuncias') html = Social.report(d, { num, who, when });
-    else if (tab === 'ideas') html = Plus.report(d, { num, who, when, list: statList });
-    else {
-      const row = (v, on) => '<tr><td' + (on ? ' class="on">● Ahora' : '>' + when(v.at)) + '</td><td>' + who(v) + (v.f ? ' <mark>nuevo</mark>' : '') + '</td><td>' + esc(placeName(v.p)) + '</td><td>' + (DEVICES[v.d] || '') + '</td><td>' + spent(v.s) + '</td><td>' + v.m + '</td><td>' + (PLACE_NAMES[v.w] || '—') + '</td></tr>';
-      html = '<div class="sv-scroll"><table class="tbl sv-log"><tr><th>Cuándo</th><th>Quién</th><th>Desde</th><th>Aparato</th><th>Rato</th><th>Partidos</th><th>Última pantalla</th></tr>' + d.online.map((v) => row(v, true)).concat(d.log.map((v) => row(v, false))).join('') + '</table></div>';
-    }
-    showPanel('<div class="panel stats-panel real-emoji"><h2>Visitas a tu juego</h2><div class="sv-tabs">' + Object.entries(STAT_TABS).map(([k, n]) => '<button type="button" class="' + (k === tab ? 'on' : '') + '" data-act="stats-tab" data-tab="' + k + '">' + n + (k === 'ideas' && d.ideas && d.ideas.total ? ' (' + d.ideas.total + ')' : k === 'resenas' && d.reviews && d.reviews.total ? ' (' + d.reviews.total + ')' : '') + (k === 'denuncias' && d.reports && d.reports.open ? ' (' + d.reports.open + ')' : '') + '</button>').join('') + '</div>' + html +
-      '<div class="end-actions"><button class="btn" data-act="stats-refresh">Actualizar</button><button class="btn primary" data-act="close-modal">Cerrar</button></div></div>');
-  }
   function toggleUnlockCode() {
     const input = $('#hubCode');
     const code = input ? input.value.trim().toLowerCase() : '';
@@ -753,7 +682,7 @@
       toast(app.shop.booMode ? '¡GO BOOBIE!! Las gradas están cubiertas de carteles.' : 'Carteles desactivados.');
       input.value = ''; saveProfile(); renderMenu(); return;
     }
-    if (code === 'est') { input.value = ''; openStats(); return; }
+    if (code === 'est') { input.value = ''; Stats.open(); return; }
     if (code === 'reset') { input.value = ''; Game.careerBack(); return; } // devuelve la carrera de antes de la historia
     if (code !== 'xxxx') { toast('Código no válido.'); return; }
     if (app.shop.unlockAll) {
@@ -783,7 +712,13 @@
   let connP = null, pingT = null, backT = 0, tries = 0, heard = 0;
   // Cómo ha llegado: invitación, otra web (solo su nombre) o directo.
   const cameFrom = (() => { try { return /[?&](party|clan|amigo)=/.test(location.search) ? 'invitacion' : document.referrer && new URL(document.referrer).host !== location.host ? new URL(document.referrer).hostname : ''; } catch (e) { return ''; } })();
-  function send(o) { if (app.ws && app.ws.readyState === 1) app.ws.send(JSON.stringify(o)); }
+  // Para el panel del dueño: cómo acaba cada partido, si va fluido y con qué señal. Se cuenta sin saber de quién es.
+  let run = null;
+  function endRun(r) { if (!run) return; const q = run; run = null; send({ t: 'ended', r, s: Math.round((Date.now() - q.at) / 1000), f: q.t > 5 ? Math.round(q.n / q.t) : 0, p: app.mode === 'online' ? rtt : 0 }); }
+  const oops = (text) => { if (text && !/^Script error/.test(text)) send({ t: 'oops', m: String(text).slice(0, 400) }); };
+  window.addEventListener('error', (e) => { if (e.message) oops(e.message + ' (' + String(e.filename || '').split('/').pop().split('?')[0] + ':' + e.lineno + ')'); });
+  window.addEventListener('unhandledrejection', (e) => { const r = e.reason; if (r && r.stack && !/^(AbortError|NotAllowedError)$/.test(r.name)) oops(r.name + ': ' + r.message + ' ' + String(r.stack).split('\n').slice(1, 2)); });
+  function send(o) { if (o.t === 'played') { endRun('q'); run = { at: Date.now(), n: 0, t: 0 }; } if (app.ws && app.ws.readyState === 1) app.ws.send(JSON.stringify(o)); }
   function setStatus(t) { $('#netStatus').textContent = t || ''; }
 
   function connect() {
@@ -1091,6 +1026,7 @@
   }
   // Tarjeta de resultado: resultado, estadísticas y botones, con las repeticiones de fondo.
   function showEnd(o) {
+    endRun(o.win ? 'w' : 'l');
     Object.assign(o, { names: [0, 1].map((k) => esc(teamName(o.info, k).replace(/ \(CPU\)/g, ''))), sideOf: (i) => sideOfInfo(o.info, i), clean: cleanName, rows: STAT_ROWS[o.sport], mvp: -1 });
     app.endInfo = o; $('#emoteWheel').classList.add('hidden'); R.onSubtitle('');
     const title = o.title || (o.win ? '¡VICTORIA!' : 'DERROTA'), mode = Sim.MODES[o.mode];
@@ -1277,6 +1213,7 @@
     const o = { win, sc: g.scores.slice(), info: L.info, stats: app.tally.p, sport: L.sport, mode: L.mode, venue: L.venue, reward, you: 0,
       actions: '<button class="btn primary" data-act="local-rematch">Revancha</button><button class="btn" data-act="exit-local">Salir al menú</button>' };
     if (vs) { o.title = '¡GANA ' + esc(L.info[g.winner].name).toUpperCase() + '!'; o.you = -1; o.note = 'Los partidos entre vosotros dos son por diversión: no dan monedas.'; o.actions += '<button class="btn" data-act="duo-open">Cambiar de juego</button>'; }
+    if (L.opts.first && reward) { o.note = 'Tu primer partido. Con tus ' + app.shop.coins + ' monedas ya puedes estrenar algo.'; o.actions = '<button class="btn primary" data-act="first-again">Otro partido</button><button class="btn" data-act="first-shop">Ir a la tienda</button><button class="btn" data-act="exit-local">Salir al menú</button>'; }
     if (L.kind === 'tourney') { app.ltResult = { win, sc: g.scores.slice() }; o.actions = '<button class="btn primary" data-act="lt-continue">Ver el cuadro →</button>'; }
     if (L.opts.onEnd) L.opts.onEnd(o, L);
     showEnd(o);
@@ -1597,7 +1534,7 @@
     if (app.mode === 'local' && app.local && !app.paused) app.local.engine.setInput(app.local.g.players[0].inp, s);
     else if (app.mode === 'online' && app.you >= 0) {
       const k = JSON.stringify(s);
-      if (dash || k !== app.lastIn) { app.lastIn = k; if (app.net) app.net.input(s, dash || 0, performance.now() / 1000); send(Object.assign({ t: 'in' }, s)); }
+      if (dash || k !== app.lastIn) { app.lastIn = k; if (app.net) app.net.input(s, dash || 0, performance.now() / 1000); send(Object.assign({ t: 'in' }, s, app.net ? app.net.stamp(performance.now() / 1000) : null)); }
     }
   }
   const inField = (e) => /^(INPUT|SELECT|TEXTAREA)$/.test((e.target && e.target.tagName) || '');
@@ -1780,7 +1717,7 @@
   let searchT = null;
   const onlineText = () => { const n = app.lobby ? app.lobby.online : 0; return n > 1 ? '🟢 ' + n + ' jugadores conectados' : n === 1 ? '🟢 Ahora mismo solo estás tú' : '⚪ Conectando…'; };
   function quickMatch() {
-    connect().then(() => { send({ t: 'queue', size: 2, sport: app.sport, any: true }); app.looking = true; clearTimeout(searchT); searchT = setTimeout(() => { toast('No hay nadie libre: juegas contra la CPU.'); searchToCpu(); }, 20000); })
+    connect().then(() => { send({ t: 'queue', size: 2, sport: app.sport, any: true }); app.looking = true; clearTimeout(searchT); searchT = setTimeout(() => { toast('No hay nadie libre: juegas contra la CPU.'); searchToCpu(); }, app.lobby && app.lobby.online > 1 ? 20000 : 7000); }) // sin nadie más conectado no se hace esperar
       .catch(() => { toast('Sin conexión: juegas contra la CPU.'); searchToCpu(); });
   }
   function stopSearch() { clearTimeout(searchT); searchT = null; app.looking = false; $('#lobbyCall').classList.add('hidden'); }
@@ -1856,8 +1793,10 @@
 
   // ------------------------------------------------------------------ acciones
   function exitToMenu() {
+    endRun('q');
     const wasOnline = app.mode === 'online'; Game.onLeave.forEach((f) => f()); hidePanel(); app.mode = null; app.local = null; app.match = null; app.paused = false;
-    showScreen('menu'); setTimeout(() => { nudge(); if (window.Review) Review.ask(); if (window.Bring) Bring.ask(); }, 900);
+    showScreen('menu'); renderMenu(); // con lo que se acaba de ganar ya sumado
+    setTimeout(() => { nudge(); if (window.Review) Review.ask(); if (window.Bring) Bring.ask(); }, 900);
     if (app.party) { if (wasOnline) setMenuPage('play'); renderParty(); }
   }
 
@@ -1882,8 +1821,6 @@
       case 'rank-tab': app.rankTab = el.dataset.tab; renderRank(); break;
       case 'rank-prize': claimPrize(); break;
       case 'hint-close': app.hintClosed = true; renderHomeHint(); break;
-      case 'stats-refresh': openStats(); break;
-      case 'stats-tab': app.statsTab = el.dataset.tab; renderStats(); break;
       case 'emotes': $('#emoteWheel').classList.toggle('hidden'); break;
       case 'emote': doEmote(+el.dataset.i); $('#emoteWheel').classList.add('hidden'); break;
       case 'fullscreen': toggleFullscreen(); break;
@@ -1945,6 +1882,8 @@
       case 'free-training': hidePanel(); if (pickedSport() === 'race') { Race.setup(true); break; } startLocal({ kind: 'training', training: true, sport: pickedSport() }); break;
       case 'local-rematch': startLocal(app.local ? app.local.opts : { kind: 'quick', diff: 2 }); break;
       case 'exit-local': exitToMenu(); break;
+      case 'first-shop': exitToMenu(); setMenuPage('player'); break;
+      case 'first-again': startLocal(Object.assign({}, app.local && app.local.opts, { first: false, onStep: null, kind: 'quick', diff: 1, venue: 'random' })); break;
       case 'tourney-cpu': ltStart(); break;
       case 'lt-play': ltPlay(); break;
       case 'lt-exit': app.lt = null; hidePanel(); showScreen('menu'); break;
@@ -2007,7 +1946,7 @@
   function frame(ts) {
     if (pace.skip(ts)) { requestAnimationFrame(frame); return; }
     const began = performance.now();
-    const dt = Math.min(0.05, (ts - last) / 1000); last = ts;
+    const real = (ts - last) / 1000, dt = Math.min(0.05, real); last = ts; if (run && real < 0.5 && !app.paused && !app.ended) { run.n++; run.t += real; }
     const t = ts / 1000; if (window.Light) Light.tick(); R.opts.group = !!app.party;
     if (app.screen === 'game') watchSpeed(dt);
     soundtrack();
@@ -2068,7 +2007,7 @@
   });
   document.addEventListener('pointerup', endDrag); document.addEventListener('pointercancel', endDrag);
   // Puente para las pantallas que viven en su propio archivo (liga, jefes, club, creador...).
-  const Game = window.Game = { tourneyTop, askAccount, onSign: [], onLeave: [() => { Courts.floorText = ''; }], app, $, esc, toast, api, send, R, showScreen, showPanel, hidePanel, pv, powerArt, slots: { html: savedSlotsHTML, bar: slotBarHTML, draw: drawSavedSlots, store: storeSlot, action: slotAction }, startLocal, exitToMenu, setMenuPage, setMenuSubpage, isNew, saveProfile, renderMenu, myInfo, rewardMatch, duoPush, duo, tourney: () => app.lt, ltAfterRace, firstMatch, playEvent, giveGoalReward, randOpp, acts: {}, pages: {} };
+  const Game = window.Game = { did: (w) => send({ t: 'did', w }), tourneyTop, askAccount, onSign: [], onLeave: [() => { Courts.floorText = ''; }], app, $, esc, toast, api, send, R, showScreen, showPanel, hidePanel, pv, powerArt, slots: { html: savedSlotsHTML, bar: slotBarHTML, draw: drawSavedSlots, store: storeSlot, action: slotAction }, startLocal, exitToMenu, setMenuPage, setMenuSubpage, isNew, saveProfile, renderMenu, myInfo, rewardMatch, duoPush, duo, tourney: () => app.lt, ltAfterRace, firstMatch, playEvent, giveGoalReward, randOpp, acts: {}, pages: {} };
   // ------------------------------------------------------------------- inicio
   loadProfile();
   if (linkSport) { app.sport = linkSport; history.replaceState(null, '', '/' + location.search); }

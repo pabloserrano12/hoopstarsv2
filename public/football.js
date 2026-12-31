@@ -250,6 +250,8 @@
     game.keepers.forEach((keeper) => { keeper.y = CENTER_Y; });
   }
 
+  // Distancia para robar: la de ahora o la que veía quien juega con retraso (Sim.seen).
+  function tackleGap(game, p, owner) { const was = Base.seen(game, p, owner); return Math.min(len(owner.x - p.x, owner.y - p.y), len(was.x - p.x, was.y - p.y)); }
   function step(game, dt) {
     use(game.mode); dt = clamp(Number(dt) || DT, 0, 0.05);
     game.t += dt;
@@ -327,7 +329,7 @@
       // X: robo mediante entrada; combina alcance y desplazamiento de la antigua entrada.
       if (inp.x && !p.prev.x && p.stealCd <= 0) {
         const owner = ball.owner >= 0 ? game.players[ball.owner] : null;
-        if (owner && owner.side !== p.side && !(game.safe > 0) && len(owner.x - p.x, owner.y - p.y) < (p.special === 'mikel' ? 82 : p.special === 'nico' ? 88 : 70) * (0.35 + 0.65 * k)) {
+        if (owner && owner.side !== p.side && !(game.safe > 0) && tackleGap(game, p, owner) < (p.special === 'mikel' ? 82 : p.special === 'nico' ? 88 : 70) * (0.35 + 0.65 * k)) {
           const [dx, dy] = norm(owner.x - p.x, owner.y - p.y);
           p.vx += dx * 155; p.vy += dy * 95;
           ball.owner = p.i; p.stealCd = 1.05; p.meter = Math.min(100, p.meter + 24 * k);
