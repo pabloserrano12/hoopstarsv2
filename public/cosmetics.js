@@ -125,7 +125,6 @@
     else if (item.slot === 'pet') pet(ctx, item.id, 38, 70, 0, 1, 1.25);
     else if (item.slot === 'title') { ctx.fillStyle = '#10204a'; ctx.fillRect(4, 26, 72, 28); ctx.fillStyle = '#ffe27a'; ctx.font = 'italic 900 12px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(item.name.toUpperCase(), 40, 40, 68); }
     else if (item.slot === 'frame') window.Cosmetics.nameTag(ctx, 'NOMBRE', 40, 44, { frame: item.id }, 1);
-    else if (item.slot === 'court') { ctx.fillStyle = '#0a1a44'; ctx.fillRect(6, 10, 68, 60); ctx.beginPath(); ctx.rect(6, 10, 68, 60); ctx.clip(); ctx.translate(6, 0); aurora(ctx, t, 68, 0, 70); }
     else { ctx.translate(40, 44); if (item.id === 'cash') { ctx.fillStyle = '#3fbf6a'; for (const [x, y, a] of [[-16, -16, -0.4], [14, -6, 0.3], [-6, 16, 0.1]]) { ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.fillRect(-13, -7, 26, 14); dot(ctx, 0, 0, 3, '#e9ffe9'); ctx.fillStyle = '#3fbf6a'; ctx.restore(); } } else { ctx.strokeStyle = item.id === 'angel' ? '#7fc8ff' : '#ff8a1a'; ctx.lineWidth = 7; ctx.lineCap = 'round'; if (item.id === 'angel') { ctx.beginPath(); ctx.arc(0, 8, 24, Math.PI, TAU); ctx.moveTo(0, -18); ctx.lineTo(0, 20); ctx.stroke(); dot(ctx, 0, -24, 8, '#7fc8ff'); } else { ctx.beginPath(); ctx.arc(0, -4, 20, 0.4, TAU - 0.6); ctx.stroke(); poly(ctx, [[14, -26], [28, -14], [10, -8]], '#ff8a1a'); } } }
     ctx.restore();
   }

@@ -64,16 +64,17 @@
 
   // ---------------------------------------------------------------- partido
   function createGame(o) {
-    use(o.mode); const n = o.players.length / 2, players = o.players.map((info, i) => Object.assign(newCar(), { i, side: i < n ? 0 : 1, inp: {}, stats: {}, hitCd: 0 }));
-    const g = { sport: 'turbo', training: !!o.training, players, ball: { x: W / 2, y: 300, vx: 0, vy: 0, r: 0, last: -1 }, scores: [0, 0], remaining: o.training ? Infinity : Math.max(1, o.duration || 60), phase: 'countdown', phaseT: o.countdown == null ? 3 : o.countdown, intro: !!o.intro, t: 0, overT: 0, winner: null, overtime: false, ev: [], hold: 0, late: 0, last: null, touches: [-1, -1], mode: MOD.name ? o.mode : '' };
+    use(o.mode); const n = o.players.length / 2, players = o.players.map((info, i) => Object.assign(newCar(), { i, side: i < n ? 0 : 1, human: !!info.human, inp: {}, stats: {}, hitCd: 0 }));
+    const g = { sport: 'turbo', training: !!o.training, players, ball: { x: W / 2, y: 300, vx: 0, vy: 0, r: 0, last: -1 }, scores: [0, 0], remaining: o.training ? Infinity : Math.max(1, o.duration || 60), phase: 'countdown', phaseT: o.countdown == null ? 3 : o.countdown, intro: !!o.intro, t: 0, overT: 0, winner: null, overtime: false, ev: [], hold: 0, late: 0, turn: 0, last: null, touches: [-1, -1], mode: MOD.name ? o.mode : '' };
     kickoff(g); g.hold = 0; return g;
   }
   function setInput(to, s) { if (!to) return; s = s || {}; for (const k of ['l', 'r', 'u', 'd', 'x', 'z', 'c', 'pass']) to[k] = !!s[k]; }
   const keys = (q) => ({ l: q.l, r: q.r, c: q.u || q.c || q.pass, x: q.z || q.x }); // ↑ salta y Z da turbo (C y X hacen lo mismo: son los botones del móvil y del mando)
   const event = (g, e) => g.ev.push(Object.assign({ sport: 'turbo' }, e));
+  // Cada saque, si los dos de un equipo son personas, cambian de sitio: el de detrás pasa delante.
   function kickoff(g) {
-    const n = g.players.length / 2; g.players.forEach((p) => { const k = p.i % n; Object.assign(p, newCar(), { x: p.side ? W - 250 - k * 150 : 250 + k * 150, y: H - REST, a: p.side ? PI : 0, f: p.side ? -1 : 1, hitCd: 0, m: g.training ? 100 : 60, pj: 1 }); });
-    Object.assign(g.ball, { x: W / 2, y: 330, vx: 0, vy: -60, r: 0, last: -1 }); g.touches = [-1, -1]; g.hold = HOLD; g.late = 0;
+    const n = g.players.length / 2; g.players.forEach((p) => { const k = (p.i + (n === 2 && g.players.every((o) => o.side !== p.side || o.human) ? g.turn : 0)) % n; Object.assign(p, newCar(), { x: p.side ? W - 250 - k * 150 : 250 + k * 150, y: H - REST, a: p.side ? PI : 0, f: p.side ? -1 : 1, hitCd: 0, m: g.training ? 100 : 60, pj: 1 }); });
+    Object.assign(g.ball, { x: W / 2, y: 330, vx: 0, vy: -60, r: 0, last: -1 }); g.turn++; g.touches = [-1, -1]; g.hold = HOLD; g.late = 0;
   }
   function goal(g, side) {
     const by = g.ball.last, i = by >= 0 && g.players[by].side === side ? by : g.touches[side] >= 0 ? g.touches[side] : g.players.find((p) => p.side === side).i, mine = g.touches[side] >= 0, v = Math.round(hypot(g.ball.vx, g.ball.vy) / 7); // solo es en propia si el otro equipo no la ha tocado en toda la jugada

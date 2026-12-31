@@ -721,7 +721,7 @@ function startMatch(a, b, o) {
   const teamSize = conns.length / 2;
   let info = conns.map((c, i) => ({
     name: c.name, char: c.char, team: c.team, animations: c.animations, customization: c.customization,
-    customBuild: c.customBuild, build: c.build, side: i < teamSize ? 0 : 1,
+    customBuild: c.customBuild, build: c.build, side: i < teamSize ? 0 : 1, human: true,
   }));
   for (let side = 0; side < 2; side++) {
     const sideInfo = info.filter((player) => player.side === side);

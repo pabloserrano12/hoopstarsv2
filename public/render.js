@@ -624,7 +624,6 @@
     venue = venue || 'arena';
     if (!window.Courts) return;
     window.Courts.back(ctx, t, venue, b);
-    if (window.Cosmetics) for (const id of new Set((info || []).map((p) => p && p.customization && p.customization.court).filter(Boolean))) window.Cosmetics.court(ctx, id, t, W, 178, FLOOR - 120);
     const xmas = window.Xmas && window.Xmas.active() ? window.Xmas : null;
     if (!xmas && venue === 'arena') for (let i = Math.floor((b.X0 - 20) / 40); 20 + i * 40 < b.X1; i++) {
       const px = 20 + i * 40, sag = Math.abs(Math.sin(i / 23 * Math.PI)) * 14, sw = Math.sin(t * 2 + i) * 2;
@@ -2352,7 +2351,6 @@
     ctx.save();
     // plataforma
     const cx = cv.width / 2, base = cv.height - 36, bare = view && view.bare;
-    if (view && view.court) window.Cosmetics.court(ctx, view.court, t, cv.width, 0, cv.height * 0.8);
     if (!bare) {
     const g = ctx.createRadialGradient(cx, base, 4, cx, base, cv.width * 0.42);
     g.addColorStop(0, 'rgba(27,134,255,.55)'); g.addColorStop(1, 'rgba(27,134,255,0)');

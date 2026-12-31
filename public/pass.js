@@ -17,7 +17,7 @@
     { id: 's6', n: 6, world: 'haunted', name: 'Mansión encantada', start: '2027-10-01', end: '2027-11-30', text: 'Entra si te atreves. Salir es otra cosa', zones: ['El cementerio', 'La mansión', 'La torre'], hero: 13, hints: ['No abras esa puerta…', 'Perdió la cabeza y se puso otra.'] },
   ];
   const LEVELS = 100, LEVEL_XP = 400;
-  const SLOTS = { ball: 'Balones', trail: 'Estelas', celebration: 'Celebraciones', pet: 'Mascotas', hat: 'Accesorios', title: 'Títulos', frame: 'Marcos', characters: 'Personajes', ink: 'Colores del nombre', court: 'Pistas',
+  const SLOTS = { ball: 'Balones', trail: 'Estelas', celebration: 'Celebraciones', pet: 'Mascotas', hat: 'Accesorios', title: 'Títulos', frame: 'Marcos', characters: 'Personajes', ink: 'Colores del nombre',
     uniforms: 'Camisetas', shorts: 'Pantalones', shoes: 'Zapatillas', socks: 'Calcetines', arm: 'Mangas', back: 'Alas', haircolor: 'Colores de pelo', carPaint: 'Pinturas del coche', carTrim: 'Segundos colores del coche', carRim: 'Llantas', carGlow: 'Luces del coche' };
   const item = (slot, id, name, accent) => Object.assign({ slot, id, name, key: slot + ':' + id }, accent ? { accent } : null);
   const ITEMS = [
@@ -31,7 +31,6 @@
     item('title', 'unstoppable', 'Imparable'), item('title', 'sniper', 'Francotirador'), item('title', 'hammer', 'El Martillo'), item('title', 'wall', 'La Muralla'),
     item('title', 'fortress', 'Cerrojo'), item('title', 'career', 'Campeón'), item('title', 'weekly', 'Nº1 de la semana'), item('title', 'galactic', 'Galáctico'),
     item('frame', 'ice', 'Marco de hielo'), item('frame', 'gold', 'Marco dorado'),
-    item('court', 'aurora', 'Pista aurora boreal'),
     // Solo salen en el cofre del día 7.
     item('ball', 'eight', 'Bola 8'), item('hat', 'antlers', 'Cuernos de reno'), item('title', 'early', 'Madrugador'),
     item('trail', 'hearts', 'Estela de corazones'), item('pet', 'snowman', 'Muñeco de nieve'),
@@ -44,35 +43,35 @@
     item('celebration', 'spotlight', 'Bajo los focos'), item('celebration', 'hologram', 'Holograma'),
     item('pet', 'drone', 'Dron'), item('pet', 'raccoon', 'Mapache DJ'), item('pet', 'cyberdog', 'Ciberperro'),
     item('hat', 'visor', 'Visor láser'), item('hat', 'mohawk', 'Cresta de neón'), item('hat', 'led', 'Casco LED'),
-    item('title', 'nightking', 'Rey de la noche'), item('title', 'legendtwo', 'Leyenda T2'), item('frame', 'laser', 'Marco láser'), item('ink', 'neon', 'Letrero de neón'), item('court', 'skyline', 'Pista en la azotea'),
+    item('title', 'nightking', 'Rey de la noche'), item('title', 'legendtwo', 'Leyenda T2'), item('frame', 'laser', 'Marco láser'), item('ink', 'neon', 'Letrero de neón'),
     // Temporada 3: Selva perdida.
     item('ball', 'coconut', 'Coco'), item('ball', 'jaguar', 'Balón jaguar'), item('ball', 'amber', 'Balón de ámbar'), item('ball', 'idol', 'Ídolo de oro'),
     item('trail', 'leaves', 'Hojas al viento'), item('trail', 'paws', 'Huellas de jaguar'), item('trail', 'butterflies', 'Mariposas'),
     item('celebration', 'vine', 'De liana en liana'), item('celebration', 'roar', 'El rugido'),
     item('pet', 'toucan', 'Tucán'), item('pet', 'monkey', 'Monito'), item('pet', 'jaguar', 'Cachorro de jaguar'),
     item('hat', 'explorer', 'Salacot'), item('hat', 'bananas', 'Racimo de plátanos'), item('hat', 'totem', 'Máscara del templo'),
-    item('title', 'jungleking', 'Rey de la selva'), item('title', 'legendthree', 'Leyenda T3'), item('frame', 'temple', 'Marco del templo'), item('ink', 'jungle', 'Verde selva'), item('court', 'jungle', 'Pista de la selva'),
+    item('title', 'jungleking', 'Rey de la selva'), item('title', 'legendthree', 'Leyenda T3'), item('frame', 'temple', 'Marco del templo'), item('ink', 'jungle', 'Verde selva'),
     // Temporada 4: Fondo del mar.
     item('ball', 'beach', 'Balón de playa'), item('ball', 'shell', 'Concha'), item('ball', 'puffer', 'Pez globo'), item('ball', 'pearl', 'La gran perla'),
     item('trail', 'splash', 'Salpicaduras'), item('trail', 'starfish', 'Estrellas de mar'), item('trail', 'fishes', 'Banco de peces'),
     item('celebration', 'surf', 'Coger la ola'), item('celebration', 'geyser', 'Géiser'),
     item('pet', 'crab', 'Cangrejo'), item('pet', 'turtle', 'Tortuga'), item('pet', 'shark', 'Tiburoncito'),
     item('hat', 'snorkel', 'Gafas de buceo'), item('hat', 'sharkcap', 'Gorro de tiburón'), item('hat', 'neptune', 'Corona de Neptuno'),
-    item('title', 'sealord', 'Señor de los mares'), item('title', 'legendfour', 'Leyenda T4'), item('frame', 'coral', 'Marco de coral'), item('ink', 'ocean', 'Azul océano'), item('court', 'abyss', 'Pista del abismo'),
+    item('title', 'sealord', 'Señor de los mares'), item('title', 'legendfour', 'Leyenda T4'), item('frame', 'coral', 'Marco de coral'), item('ink', 'ocean', 'Azul océano'),
     // Temporada 5: Última órbita.
     item('ball', 'meteor', 'Meteorito'), item('ball', 'goo', 'Moco alienígena'), item('ball', 'satellite', 'Satélite'), item('ball', 'blackhole', 'Agujero negro'),
     item('trail', 'thruster', 'Propulsión'), item('trail', 'stardust', 'Polvo estelar'), item('trail', 'wormhole', 'Agujeros de gusano'),
     item('celebration', 'zerog', 'Gravedad cero'), item('celebration', 'abduct', 'Abducción'),
     item('pet', 'rover', 'Róver'), item('pet', 'stardog', 'Perro astronauta'), item('pet', 'martian', 'Marcianito'),
     item('hat', 'antennae', 'Antenas'), item('hat', 'helmet', 'Casco espacial'), item('hat', 'orbit', 'Sistema solar'),
-    item('title', 'stargazer', 'Viajero estelar'), item('title', 'legendfive', 'Leyenda T5'), item('frame', 'orbit', 'Marco en órbita'), item('ink', 'nebula', 'Nebulosa'), item('court', 'station', 'Pista orbital'),
+    item('title', 'stargazer', 'Viajero estelar'), item('title', 'legendfive', 'Leyenda T5'), item('frame', 'orbit', 'Marco en órbita'), item('ink', 'nebula', 'Nebulosa'),
     // Temporada 6: Mansión encantada.
     item('ball', 'web', 'Telaraña'), item('ball', 'potion', 'Poción'), item('ball', 'skull', 'Calavera'), item('ball', 'crystal', 'Bola de cristal'),
     item('trail', 'candy', 'Caramelos'), item('trail', 'bats', 'Murciélagos'), item('trail', 'souls', 'Almas en pena'),
     item('celebration', 'coffin', 'Salir del ataúd'), item('celebration', 'broom', 'Vuelo en escoba'),
     item('pet', 'bat', 'Murcielaguito'), item('pet', 'blackcat', 'Gato negro'), item('pet', 'mummy', 'Momia'),
     item('hat', 'bolts', 'Tornillos'), item('hat', 'witch', 'Sombrero de bruja'), item('hat', 'candles', 'Candelabro'),
-    item('title', 'nightmarelord', 'Señor del miedo'), item('title', 'legendsix', 'Leyenda T6'), item('frame', 'web', 'Marco de telaraña'), item('ink', 'spectral', 'Espectral'), item('court', 'fullmoon', 'Pista de medianoche'),
+    item('title', 'nightmarelord', 'Señor del miedo'), item('title', 'legendsix', 'Leyenda T6'), item('frame', 'web', 'Marco de telaraña'), item('ink', 'spectral', 'Espectral'),
     // El personaje de cada temporada.
     item('characters', 'char-8', 'Yeti'), item('characters', 'char-9', 'Voltio'), item('characters', 'char-10', 'Balam'), item('characters', 'char-11', 'Colmillo'), item('characters', 'char-12', 'Zyx'), item('characters', 'char-13', 'Calabazo'),
     // Niveles altos: lo que no es de la colección.
@@ -97,10 +96,12 @@
     q.id = id; const [main, light, , extra] = q.c, epic = (slot, name, accent) => ITEMS.push(item(slot, 'epic' + id, name + ' ' + q.name, accent)), myth = (slot, name) => ITEMS.push(item(slot, 'myth' + id, name + ' ' + q.name));
     epic('uniforms', 'Camiseta'); epic('shorts', 'Pantalón'); epic('shoes', 'Zapatillas'); epic('socks', 'Calcetines'); epic('arm', 'Manga'); epic('back', 'Alas'); epic('haircolor', 'Pelo', main);
     epic('carPaint', 'Pintura', main); epic('carTrim', 'Detalles', light); epic('carRim', 'Llantas', extra); epic('carGlow', 'Luces', extra);
-    epic('trail', 'Estela'); myth('trail', 'Doble estela'); epic('court', 'Cielo'); epic('celebration', 'Explosión'); myth('celebration', 'Torbellino'); epic('ink', 'Color'); epic('frame', 'Marco');
+    epic('trail', 'Estela'); myth('trail', 'Doble estela'); epic('celebration', 'Explosión'); myth('celebration', 'Torbellino'); epic('ink', 'Color'); epic('frame', 'Marco');
     for (const [k, name] of q.titles) ITEMS.push(item('title', k, name));
     // El mismo objeto de la temporada, bañado en oro, diamante o arcoíris.
-    for (const slot of ['ball', 'hat', 'pet']) Object.keys(STYLES).forEach((s, i) => { const base = q[slot + 's'][i]; ITEMS.push(item(slot, s + base, ITEMS.find((x) => x.key === slot + ':' + base).name + ' · ' + STYLES[s])); });
+    const coated = (slot, s, base) => ITEMS.push(item(slot, s + base, ITEMS.find((x) => x.key === slot + ':' + base).name + ' · ' + STYLES[s]));
+    for (const slot of ['ball', 'hat', 'pet']) Object.keys(STYLES).forEach((s, i) => coated(slot, s, q[slot + 's'][i]));
+    coated('pet', 'diam', q.pets[2]); coated('hat', 'prism', q.hats[0]); // el nivel 30 y el 88
   }
   const BY_KEY = Object.fromEntries(ITEMS.map((i) => [i.key, i]));
   const CHEST = ['ball:eight', 'hat:antlers', 'title:early', 'trail:hearts', 'pet:snowman'];
@@ -108,16 +109,16 @@
   // Nivel 1..30. Los intermedios dan monedas; el resto, algo exclusivo.
   SEASONS[0].track = [coins(100), 'ball:snow', coins(150), 'hat:elf', 'trail:frost', 'frame:ice', 'celebration:croquette', 'pet:penguin', 'title:triple', 'characters:char-8',
     coins(200), 'ball:lava', coins(250), 'hat:halo', 'trail:fire', coins(250), 'celebration:angel', coins(300), 'ball:galaxy', 'pet:reindeer',
-    coins(300), 'frame:gold', 'trail:rainbow', 'hat:crown', 'celebration:cash', coins(500), 'ball:gold', 'title:legend', 'pet:dragon', 'court:aurora'];
+    coins(300), 'frame:gold', 'trail:rainbow', 'hat:crown', 'celebration:cash', coins(500), 'ball:gold', 'title:legend', 'pet:dragon', 'pet:diamdragon'];
   // El reparto es el mismo en las siguientes: algo pequeño al principio, lo mejor al final de cada tramo de diez niveles.
   const path = (hero, b, t, c, p, h, o) => [coins(100), 'ball:' + b[0], coins(150), 'hat:' + h[0], 'trail:' + t[0], coins(200), 'celebration:' + c[0], 'title:' + o[0], 'pet:' + p[0], 'characters:char-' + hero,
     'ball:' + b[1], coins(250), 'ink:' + o[2], 'trail:' + t[1], coins(250), 'hat:' + h[1], coins(300), 'frame:' + o[3], 'ball:' + b[2], 'pet:' + p[1],
-    coins(300), 'trail:' + t[2], coins(350), 'hat:' + h[2], 'celebration:' + c[1], coins(500), 'ball:' + b[3], 'title:' + o[1], 'pet:' + p[2], 'court:' + o[4]];
-  SEASONS[1].track = path(9, ['neon', 'vinyl', 'arcade', 'plasma'], ['laser', 'equalizer', 'glitch'], ['spotlight', 'hologram'], ['drone', 'raccoon', 'cyberdog'], ['visor', 'mohawk', 'led'], ['nightking', 'legendtwo', 'neon', 'laser', 'skyline']);
-  SEASONS[2].track = path(10, ['coconut', 'jaguar', 'amber', 'idol'], ['leaves', 'paws', 'butterflies'], ['vine', 'roar'], ['toucan', 'monkey', 'jaguar'], ['explorer', 'bananas', 'totem'], ['jungleking', 'legendthree', 'jungle', 'temple', 'jungle']);
-  SEASONS[3].track = path(11, ['beach', 'shell', 'puffer', 'pearl'], ['splash', 'starfish', 'fishes'], ['surf', 'geyser'], ['crab', 'turtle', 'shark'], ['snorkel', 'sharkcap', 'neptune'], ['sealord', 'legendfour', 'ocean', 'coral', 'abyss']);
-  SEASONS[4].track = path(12, ['meteor', 'goo', 'satellite', 'blackhole'], ['thruster', 'stardust', 'wormhole'], ['zerog', 'abduct'], ['rover', 'stardog', 'martian'], ['antennae', 'helmet', 'orbit'], ['stargazer', 'legendfive', 'nebula', 'orbit', 'station']);
-  SEASONS[5].track = path(13, ['web', 'potion', 'skull', 'crystal'], ['candy', 'bats', 'souls'], ['coffin', 'broom'], ['bat', 'blackcat', 'mummy'], ['bolts', 'witch', 'candles'], ['nightmarelord', 'legendsix', 'spectral', 'web', 'fullmoon']);
+    coins(300), 'trail:' + t[2], coins(350), 'hat:' + h[2], 'celebration:' + c[1], coins(500), 'ball:' + b[3], 'title:' + o[1], 'pet:' + p[2], 'pet:diam' + p[2]];
+  SEASONS[1].track = path(9, ['neon', 'vinyl', 'arcade', 'plasma'], ['laser', 'equalizer', 'glitch'], ['spotlight', 'hologram'], ['drone', 'raccoon', 'cyberdog'], ['visor', 'mohawk', 'led'], ['nightking', 'legendtwo', 'neon', 'laser']);
+  SEASONS[2].track = path(10, ['coconut', 'jaguar', 'amber', 'idol'], ['leaves', 'paws', 'butterflies'], ['vine', 'roar'], ['toucan', 'monkey', 'jaguar'], ['explorer', 'bananas', 'totem'], ['jungleking', 'legendthree', 'jungle', 'temple']);
+  SEASONS[3].track = path(11, ['beach', 'shell', 'puffer', 'pearl'], ['splash', 'starfish', 'fishes'], ['surf', 'geyser'], ['crab', 'turtle', 'shark'], ['snorkel', 'sharkcap', 'neptune'], ['sealord', 'legendfour', 'ocean', 'coral']);
+  SEASONS[4].track = path(12, ['meteor', 'goo', 'satellite', 'blackhole'], ['thruster', 'stardust', 'wormhole'], ['zerog', 'abduct'], ['rover', 'stardog', 'martian'], ['antennae', 'helmet', 'orbit'], ['stargazer', 'legendfive', 'nebula', 'orbit']);
+  SEASONS[5].track = path(13, ['web', 'potion', 'skull', 'crystal'], ['candy', 'bats', 'souls'], ['coffin', 'broom'], ['bat', 'blackcat', 'mummy'], ['bolts', 'witch', 'candles'], ['nightmarelord', 'legendsix', 'spectral', 'web']);
   // Del 31 al 100, uno de cada dos niveles da algo exclusivo; entre medias, cofres, XP doble y monedas.
   const LONG = [['icebreaker', 'aurora', 'summit', 'northbeast'], ['sleepless', 'arcade', 'avenue', 'highvoltage'], ['wildsoul', 'sunset', 'vines', 'templeguard'], ['upstream', 'lagoon', 'waves', 'seamonster'], ['weightless', 'supernova', 'stars', 'outoforbit'], ['fearless', 'pumpkin', 'bones', 'walkingfear']];
   const TOP = ['one', 'two', 'three', 'four', 'five', 'six'];
@@ -125,7 +126,7 @@
   SEASONS.forEach((s, i) => {
     const q = THEMES[s.world], [t, ink, frame, t2] = LONG[i], e = (slot) => slot + ':epic' + q.id, m = (slot) => slot + ':myth' + q.id, o = (slot, k) => slot + ':' + Object.keys(STYLES)[k] + q[slot + 's'][k], w = (k) => 'title:' + q.titles[k][0];
     const best = [w(0), e('socks'), 'ink:' + ink, e('shorts'), e('uniforms'), e('carTrim'), o('ball', 0), 'frame:' + frame, e('arm'), e('shoes'), e('haircolor'), 'title:' + t, e('trail'), o('hat', 0), o('pet', 0),
-      e('carGlow'), e('celebration'), o('ball', 1), e('carRim'), e('carPaint'), 'title:' + t2, e('ink'), o('hat', 1), m('trail'), o('pet', 1), e('frame'), w(1), o('ball', 2), e('court'), e('back'), m('celebration'), w(2), o('hat', 2), o('pet', 2), 'ball:hundred' + TOP[i]];
+      e('carGlow'), e('celebration'), o('ball', 1), e('carRim'), e('carPaint'), 'title:' + t2, e('ink'), o('hat', 1), m('trail'), o('pet', 1), e('frame'), w(1), o('ball', 2), 'hat:prism' + q.hats[0], e('back'), m('celebration'), w(2), o('hat', 2), o('pet', 2), 'ball:hundred' + TOP[i]];
     best.forEach((key, k) => s.track.push([box(k < 18 ? 1 : 2), boost(k < 18 ? 3 : 5), coins(500 + Math.floor(k / 3) * 100)][k % 3], key));
   });
   const BY_ID = Object.fromEntries(SEASONS.map((s) => [s.id, s]));

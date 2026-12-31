@@ -20,17 +20,18 @@
     return { speed: of('speed'), shoot: of('shoot'), steal: of('steal') };
   }
   // Sitio de cada uno en su campo: uno solo, en el centro; dos, uno delante y otro detrás; más, en filas de tres.
-  function home(count, i) {
-    const n = count / 2, side = i < n ? 0 : 1, k = i % n; if (n === 1) return { side, x: sideX(side, 215), z: 0 }; if (n === 2) return { side, x: sideX(side, k ? 300 : 130), z: k ? 1 : -1 };
+  // `spot`: en 2v2, 0 delante y 1 detrás.
+  function home(count, i, spot) {
+    const n = count / 2, side = i < n ? 0 : 1, k = spot == null ? i % n : spot; if (n === 1) return { side, x: sideX(side, 215), z: 0 }; if (n === 2) return { side, x: sideX(side, k ? 300 : 130), z: k ? 1 : -1 };
     const rows = Math.ceil(n / 3), row = Math.floor(k / 3); return { side, x: sideX(side, 100 + (row + (k % 3) * 0.33) * (290 / rows)), z: (k % 3) - 1 };
   }
 
   function createGame(o) {
     o = o || {}; use(o.mode); const list = Array.isArray(o.players) && o.players.length >= 2 && o.players.length <= MAX_PLAYERS && o.players.length % 2 === 0 ? o.players : [{ name: 'Jugador', team: 0 }, { name: 'CPU', team: 1 }];
-    const players = list.map((raw, i) => { const h = home(list.length, i); return { i, name: String(raw.name || 'Jugador ' + (i + 1)), side: h.side, x: h.x, y: FLOOR, z: h.z, vx: 0, vy: 0, gr: true, f: h.side ? -1 : 1, m: 0, inp: {}, prev: {}, stats: playerStats(raw), buf: null, cd: 0, dive: 0, diveCd: 0, an: 0, at: 9, charged: 0 }; });
+    const players = list.map((raw, i) => { const h = home(list.length, i); return { i, human: !!raw.human, name: String(raw.name || 'Jugador ' + (i + 1)), side: h.side, x: h.x, y: FLOOR, z: h.z, vx: 0, vy: 0, gr: true, f: h.side ? -1 : 1, m: 0, inp: {}, prev: {}, stats: playerStats(raw), buf: null, cd: 0, dive: 0, diveCd: 0, an: 0, at: 9, charged: 0 }; });
     const countdown = o.countdown == null ? 3 : max(0, Number(o.countdown) || 0), secs = o.training ? Infinity : max(10, Number(o.duration) || 60);
     const g = { sport: 'volley', players, scores: [0, 0], ball: { x: NET, y: 200, vx: 0, vy: 0, last: -1, hot: 0, sp: 0 }, phase: countdown > 0 ? 'countdown' : 'play', phaseT: countdown, remaining: secs, duration: secs, training: !!o.training, intro: max(0, Number(o.introSeconds) || 0),
-      t: 0, overT: 0, winner: null, overtime: false, ev: [], flash: 0, serve: null, turn: [0, 0], touch: { side: 0, n: 0 }, rally: 0, hits: 0, sup: null, last: null, mode: MOD.name ? o.mode : '' };
+      t: 0, overT: 0, winner: null, overtime: false, ev: [], flash: 0, serve: null, turn: [0, 0], wait: [0, 0], touch: { side: 0, n: 0 }, rally: 0, hits: 0, sup: null, last: null, mode: MOD.name ? o.mode : '' };
     g.wall = o.training ? { n: 0, best: max(0, Number(o.best) || 0), y: 250, kind: '', pts: 0, at: 9, hy: 250, rec: 0 } : null; // entrenar es jugar contra una pared
     setServe(g, g.wall || rnd() < 0.5 ? 0 : 1); return g;
   }
@@ -39,7 +40,9 @@
 
   function setServe(g, side) {
     const n = g.players.length / 2, i = side * n + (g.turn[side]++ % n);
-    g.players.forEach((p) => { const h = home(g.players.length, p.i); Object.assign(p, { x: h.x, y: FLOOR, z: h.z, vx: 0, vy: 0, gr: true, f: p.side ? -1 : 1, buf: null, cd: 0, dive: 0, charged: 0, an: 0, at: 9 }); });
+    // Dos personas en el mismo equipo se turnan: detrás va quien saca y, al recibir, una vez cada una.
+    const back = [0, 1].map((s) => (n === 2 && g.players.every((p) => p.side !== s || p.human) ? (s === side ? i : s * n + (g.wait[s]++ + 1) % n) : -1));
+    g.players.forEach((p) => { const h = home(g.players.length, p.i, back[p.side] < 0 ? null : back[p.side] === p.i ? 1 : 0); Object.assign(p, { x: h.x, y: FLOOR, z: h.z, vx: 0, vy: 0, gr: true, f: p.side ? -1 : 1, buf: null, cd: 0, dive: 0, charged: 0, an: 0, at: 9 }); });
     const p = g.players[i]; p.x = side ? RIGHT - 4 : LEFT + 4; g.serve = { i, t: 0 }; g.rally = 0; g.hits = 0; g.touch = { side, n: 0 }; Object.assign(g.ball, { x: p.x + p.f * 15, y: p.y - 52, vx: 0, vy: 0, last: i, hot: 0, sp: 0, free: 0 });
   }
 

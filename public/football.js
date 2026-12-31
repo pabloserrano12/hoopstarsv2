@@ -35,14 +35,15 @@
   const MAX_PLAYERS = 32, SQUAD = 4;
   const crowd = (count) => (count <= SQUAD ? 1 : Math.pow(SQUAD / count, 0.32));
 
-  function rosterPositions(count, index) {
+  // `spot`: en 2v2, 0 detrás y 1 delante. Sin decirlo, el primero de cada equipo va detrás.
+  function rosterPositions(count, index, spot) {
     if (count > SQUAD) { // en columnas de cinco como mucho, repartidas a lo alto de su campo
       const half = count / 2, s = index < half ? 0 : 1, n = index % half, col = Math.floor(n / 5), inCol = Math.min(5, half - col * 5);
       const dx = 75 + col * 92 + (n % 2) * 26;
       return { x: W / 2 + (s ? dx : -dx), y: TOP + (BOTTOM - TOP) * (n % 5 + 0.5) / inCol, side: s };
     }
     const side = index < count / 2 ? 0 : 1;
-    const teamIndex = index % (count / 2);
+    const teamIndex = spot == null ? index % (count / 2) : spot;
     const x = side === 0 ? (teamIndex ? 320 : 245) : (teamIndex ? 640 : 715);
     const y = CENTER_Y + (teamIndex ? 76 : -76);
     return { x, y, side };
@@ -56,7 +57,7 @@
       const start = rosterPositions(info.length, i);
       const side = raw.side == null ? start.side : raw.side;
       return {
-        i, name: String(raw.name || ('Jugador ' + (i + 1))), char: raw.char | 0,
+        i, human: !!raw.human, name: String(raw.name || ('Jugador ' + (i + 1))), char: raw.char | 0,
         team: raw.team | 0, side, x: start.x, y: start.y, vx: 0, vy: 0,
         face: side === 0 ? 1 : -1, inp: {}, prev: {}, stats: playerStats(raw),
         meter: 0, stealCd: 0, tackleCd: 0, skillT: 0, special: raw.customization && !['oop', 'custom'].includes(raw.customization.special) && raw.customization.special || 'soccer',
@@ -70,7 +71,7 @@
       duration: options.training ? Infinity : Math.max(10, Number(options.duration) || 60),
       elapsed: 0, overT: 0, winner: null, overtime: false, training: !!options.training,
       ev: [], flash: 0, t: 0, grip: MOD.grip || 1, mode: MOD.name ? options.mode : '',
-      intro: Math.max(0, Number(options.introSeconds) || 0), big: info.length > SQUAD, k: crowd(info.length), safe: 0,
+      intro: Math.max(0, Number(options.introSeconds) || 0), big: info.length > SQUAD, k: crowd(info.length), safe: 0, turns: [[1, 1], [1, 1]],
     };
     const first = players[game.big ? pick(players.length) : 0];
     game.ball.owner = first.i;
@@ -171,14 +172,15 @@
   }
 
   function resetKickoff(game, concededSide) {
-    const half = game.players.length / 2;
+    // Dos personas en el mismo equipo se turnan: quien va detrás es quien saca. La defensa lleva su propia cuenta.
+    const back = [0, 1].map((side) => { const pair = game.players.filter((p) => p.side === side); return pair.length === 2 && pair.every((p) => p.human) ? pair[game.turns[side][side === concededSide ? 1 : 0]++ % 2].i : -1; });
     game.players.forEach((p, i) => {
-      const pos = rosterPositions(game.players.length, i);
+      const pos = rosterPositions(game.players.length, i, back[p.side] < 0 ? null : back[p.side] === i ? 0 : 1);
       p.x = pos.x; p.y = pos.y; p.vx = p.vy = 0;
       p.face = p.side === 0 ? 1 : -1;
       p.prev = {};
     });
-    const theirs = game.players.filter((p) => p.side === concededSide), receiver = theirs[game.big ? pick(theirs.length) : 0] || game.players[0];
+    const theirs = game.players.filter((p) => p.side === concededSide), receiver = game.players[back[concededSide]] || theirs[game.big ? pick(theirs.length) : 0] || game.players[0];
     game.ball.owner = receiver.i; game.ball.sup = 0; game.ball.path = null;
     game.ball.x = receiver.x + receiver.face * 20;
     game.ball.y = CENTER_Y;

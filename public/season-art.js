@@ -93,24 +93,6 @@
     geyser: (x, u, k) => { const h = Math.sin(Math.min(1, u * 1.05) * Math.PI) * 84; if (h < 3) return; const g = x.createLinearGradient(0, -h * k, 0, 4 * k); g.addColorStop(0, 'rgba(235,252,255,.95)'); g.addColorStop(1, 'rgba(50,165,235,.85)'); poly(x, [[-13 * k, -h * k], [13 * k, -h * k], [21 * k, 4 * k], [-21 * k, 4 * k]], g); for (let i = 0; i < 9; i++) dot(x, ((i - 4) * 7 + Math.sin(u * 30 + i) * 2) * k, (-h + Math.sin(u * 40 + i * 2) * 3) * k, (7 - Math.abs(i - 4) * 0.7) * k, '#fff'); for (let i = 0; i < 14; i++) { const q = (u * 2.4 + i * 0.09) % 1, s = i % 2 ? 1 : -1; dot(x, s * (14 + q * 52) * k, (-h + q * q * h * 1.1 - Math.sin(q * 3) * 14) * k, (3.6 - q * 2.4) * k, i % 3 ? '#8fe6ff' : '#fff'); } },
   };
 
-  // ------------------------------------------------ ambiente de la pista
-  const COURTS = {
-    skyline(x, t, W, y0, y1) {
-      const H = y1 - y0, base = y0 + H * 0.92; for (let i = 0; i < Math.ceil(W / 54) + 1; i++) { const h = H * (0.2 + ((i * 0.618) % 1) * 0.34), a = i * 54 - 10; x.globalAlpha = 0.55; box(x, a, base - h, 46, h, '#150b3a'); for (let r = 0; r < h / 13 - 1; r++) for (let q = 0; q < 4; q++) if ((i * 7 + r * 5 + q * 3) % 4 === 0) { x.globalAlpha = 0.5 + 0.3 * Math.sin(t * 0.8 + i * 3 + r + q); box(x, a + 6 + q * 10, base - h + 7 + r * 13, 5, 6, ['#ffd98a', CY, PK][(i + r) % 3]); } }
-      for (const [k, c, v] of [[0.16, PK, 0.5], [0.52, CY, -0.4], [0.86, '#a77bff', 0.45]]) { const a = Math.sin(t * v + k * 9) * 0.45, q = W * k; x.globalAlpha = 0.16; poly(x, [[q - 4, base], [q + 4, base], [q + Math.sin(a) * H * 1.1 + 34, y0], [q + Math.sin(a) * H * 1.1 - 34, y0]], c); }
-    },
-    jungle(x, t, W, y0, y1) {
-      const H = y1 - y0; for (let i = 0; i < 4; i++) { const a = W * (0.14 + i * 0.25), g = x.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, 'rgba(255,245,170,.3)'); g.addColorStop(1, 'rgba(255,245,170,0)'); x.globalAlpha = 0.6 + Math.sin(t * 0.6 + i * 2) * 0.3; poly(x, [[a, y0], [a + 40, y0], [a - 30, y1], [a - 110, y1]], g); }
-      x.globalAlpha = 0.9; for (let i = 0; i < Math.ceil(W / 70) + 1; i++) { const a = i * 70, h = H * (0.14 + ((i * 0.618) % 1) * 0.16), s = Math.sin(t * 0.9 + i) * 5; curve(x, [a, y0], [a + 12 + s, y0 + h], [a - 12, y0 + h * 0.5], '#2f7d3a', 3); for (let j = 1; j < 4; j++) leaf(x, a + s * j / 3 + (j % 2 ? 5 : -5), y0 + h * j / 3.2, 1.1, j % 2 ? 0.6 : 2.5, '#46b85a', '#1c6a34'); }
-      for (let i = 0; i < 16; i++) { const q = ((i * 0.7548) % 1 + t * (0.03 + (i % 4) * 0.008)) % 1; leaf(x, (((i * 0.618) % 1 + Math.sin(t * 0.7 + i) * 0.02) % 1) * W, y0 + q * H, 0.9, t + i, i % 3 ? '#8fdc4a' : '#ffc83d', '#3c7a20'); }
-    },
-    abyss(x, t, W, y0, y1) {
-      const H = y1 - y0; x.globalAlpha = 0.3; box(x, 0, y0, W, H, '#063a6b'); for (let i = 0; i < 5; i++) { const a = W * (0.06 + i * 0.22) + Math.sin(t * 0.4 + i) * 18; x.globalAlpha = 0.13; poly(x, [[a, y0], [a + 46, y0], [a + 6, y1], [a - 70, y1]], '#bff6ff'); }
-      for (let i = 0; i < 6; i++) { const a = ((i * 0.618 + 0.08) % 1) * W + Math.sin(t * 0.5 + i) * 14, b = y0 + H * (0.2 + ((i * 0.7548) % 1) * 0.5) + Math.sin(t * 1.2 + i * 2) * 10, c = ['#ff9be4', '#9bf0ff', '#c9a6ff'][i % 3]; x.globalAlpha = 0.72; x.fillStyle = c; x.beginPath(); x.ellipse(a, b, 15, 13 + Math.sin(t * 2.4 + i) * 2, 0, Math.PI, TAU); x.fill(); for (let j = -2; j < 3; j++) curve(x, [a + j * 5.4, b], [a + j * 5.4 + Math.sin(t * 2 + i + j) * 5, b + 24], [a + j * 7, b + 11], c, 1.8); }
-      for (let i = 0; i < 9; i++) { const q = ((i * 0.618) % 1 + t * (0.02 + (i % 3) * 0.012)) % 1.1; x.globalAlpha = 0.85; fish(x, q * (W + 60) - 30, y0 + H * (0.12 + ((i * 0.7548) % 1) * 0.7), 1.3, ['#ff9d2e', '#ffe14d', '#36c9ff'][i % 3], ['#fff', '#ff8a1a', '#1b62d6'][i % 3], Math.sin(t * 9 + i) * 2); }
-    },
-  };
-
   // ================================================ temporadas 5 (espacio) y 6 (mansión encantada)
   const bat = (x, a, b, s, c, f) => at(x, a, b, 0, s, () => { for (const d of [-1, 1]) poly(x, [[0, -2], [d * 6, -6 - f], [d * 14, -3 - f * 1.6], [d * 11, 0], [d * 8, -1], [d * 6, 3], [d * 3, 1], [0, 4]], c); oval(x, 0, 0, 2.8, 4, c); for (const d of [-1, 1]) poly(x, [[d * 0.4, -3], [d * 2, -7], [d * 2.6, -2.6]], c); });
   const web = (x, r, c, w) => { for (let i = 0; i < 8; i++) line(x, [[0, 0], [Math.cos(i * TAU / 8) * r, Math.sin(i * TAU / 8) * r]], c, w); for (const k of [0.35, 0.65, 0.95]) for (let i = 0; i < 8; i++) { const a = i * TAU / 8, b = a + TAU / 8, m = a + TAU / 16; curve(x, [Math.cos(a) * r * k, Math.sin(a) * r * k], [Math.cos(b) * r * k, Math.sin(b) * r * k], [Math.cos(m) * r * k * 0.8, Math.sin(m) * r * k * 0.8], c, w); } };
@@ -161,17 +143,6 @@
     coffin: (x, u, k) => { const q = Math.min(1, u * 2.4), f = Math.min(1, (1 - u) * 5); x.save(); x.globalAlpha *= f; at(x, (32 + q * 34) * k, 0, q * 0.42, k, () => { poly(x, [[-16, 0], [-24, -84], [-13, -116], [13, -116], [24, -84], [16, 0]], '#4a2c1c'); poly(x, [[-12, -5], [-19, -83], [-10, -110], [10, -110], [19, -83], [12, -5]], '#6b4128'); box(x, -2.4, -98, 5, 36, '#ffc83d'); box(x, -10, -88, 20, 5, '#ffc83d'); }); for (let i = 0; i < 9; i++) bat(x, Math.cos(i * 2.3) * (18 + u * 95) * k, (-60 - Math.sin(i * 1.7) * 30 - u * 70) * k, (0.9 + i % 3 * 0.25) * k, '#4b2a7a', Math.sin(u * 60 + i) * 4); for (let i = 0; i < 8; i++) dot(x, (i * 24 - 84) * k, (-4 - Math.sin(u * 9 + i) * 4) * k, 15 * k, 'rgba(190,170,225,.35)'); x.restore(); },
     broom: (x, u, k) => { const m = Math.sin(u * TAU) * 58, y = -46 - Math.sin(u * TAU * 2) * 16; at(x, m * k, (y - 30) * k, Math.cos(u * TAU) * 0.16, k, () => { line(x, [[-26, 6], [46, -4]], '#8a5a2b', 4.4); poly(x, [[-26, 2], [-26, 10], [-58, 20], [-62, 6], [-56, -8]], '#e0a83a'); for (let i = 0; i < 4; i++) line(x, [[-28, 6], [-58, -4 + i * 7]], '#a8741c', 1.2); box(x, -30, 0, 5, 12, '#c0392b', 1); }); for (let i = 0; i < 14; i++) { const q = i / 14, v = u - q * 0.2; if (v < 0) continue; star(x, (Math.sin(v * TAU) * 58 - 40 - q * 20 + (i % 3) * 7) * k, (-70 - Math.sin(v * TAU * 2) * 16 + (i % 4) * 7) * k, (5 - q * 3.4) * k, i % 2 ? '#ffd34d' : '#c9a6ff', i); } },
   });
-  Object.assign(COURTS, {
-    station(x, t, W, y0, y1) {
-      const H = y1 - y0; for (let i = 0; i < 60; i++) { x.globalAlpha = 0.35 + 0.65 * Math.abs(Math.sin(t * 1.2 + i)); dot(x, ((i * 0.618) % 1) * W, y0 + ((i * 0.7548) % 1) * H, 0.8 + i % 3 * 0.5, '#fff'); } x.globalAlpha = 0.85; const q = W * 0.76, r = H * 0.3, v = y0 + H * 0.36; dot(x, q, v, r, '#e0704a'); x.save(); x.beginPath(); x.arc(q, v, r, 0, TAU); x.clip(); for (let i = 0; i < 4; i++) oval(x, q - r * 0.3 + i * r * 0.2, v - r * 0.6 + i * r * 0.42, r * 0.9, r * 0.09, i % 2 ? '#c4532f' : '#f09468', -0.2); x.restore(); x.strokeStyle = 'rgba(255,225,180,.8)'; x.lineWidth = r * 0.09; x.beginPath(); x.ellipse(q, v, r * 1.65, r * 0.36, -0.3, -0.35, Math.PI + 0.35); x.stroke();
-      const a = ((t * 0.03) % 1.2 - 0.1) * W, b = y0 + H * 0.2; at(x, a, b, -0.2, 1.4, () => { box(x, -30, -6, 20, 12, '#2456c9'); box(x, 10, -6, 20, 12, '#2456c9'); box(x, -10, -8, 20, 16, '#dbe2ef', 3); line(x, [[0, -8], [0, -17]], '#dbe2ef', 1.6); dot(x, 0, -18, 2.4, Math.sin(t * 6) > 0 ? '#ff4b5f' : '#7a2030'); });
-    },
-    fullmoon(x, t, W, y0, y1) {
-      const H = y1 - y0, m = W * 0.24, v = y0 + H * 0.3; x.globalAlpha = 0.9; const g = x.createRadialGradient(m, v, 10, m, v, H * 0.55); g.addColorStop(0, 'rgba(255,225,150,.55)'); g.addColorStop(1, 'rgba(255,225,150,0)'); x.fillStyle = g; x.fillRect(0, y0, W, H); dot(x, m, v, H * 0.16, '#ffeec2'); dot(x, m - H * 0.05, v - H * 0.04, H * 0.03, '#e9d49a'); dot(x, m + H * 0.06, v + H * 0.05, H * 0.022, '#e9d49a');
-      for (let i = 0; i < 12; i++) { const q = ((i * 0.618) % 1 + t * (0.03 + (i % 3) * 0.014)) % 1.1; bat(x, q * (W + 80) - 40, y0 + H * (0.08 + ((i * 0.7548) % 1) * 0.5) + Math.sin(t * 2 + i) * 9, 1.1 + i % 3 * 0.4, '#241238', Math.sin(t * 12 + i) * 4); } for (let i = 0; i < 14; i++) { x.globalAlpha = 0.13; oval(x, ((i * 0.618 + t * 0.012) % 1.2 - 0.1) * W, y1 - H * 0.08 + Math.sin(t * 0.7 + i) * 6, 120, 24, '#d8c9f5'); }
-    },
-  });
-
   // ------------------------------------------------ se añaden a los que ya había
   // El balón del nivel 100: dos colores de la temporada, borde de oro y su número.
   [['#2a62c9', '#bdf3ff'], ['#3a1160', PK], ['#1d6b3c', '#ffc83d'], ['#07477e', '#7ff0e0'], ['#1d2460', '#ff9bdf'], ['#371a5c', '#ff9f3d']].forEach(([a, b], i) => {
@@ -180,12 +151,11 @@
       x.fillStyle = '#fff'; x.font = '900 ' + r * 0.56 + 'px Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('100', 0, r * 0.03);
     };
   });
-  const old = { ball: C.ball, trail: C.trail, hat: C.hat, pet: C.pet, court: C.court };
+  const old = { ball: C.ball, trail: C.trail, hat: C.hat, pet: C.pet };
   C.ball = (x, id, r, t) => { const f = BALLS[id]; if (!f) return old.ball(x, id, r, t); x.save(); const flat = f(x, r, t); x.restore(); if (!flat) { const g = x.createRadialGradient(-r * 0.4, -r * 0.45, r * 0.1, 0, 0, r); g.addColorStop(0, 'rgba(255,255,255,.5)'); g.addColorStop(0.5, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(0,0,30,.38)'); dot(x, 0, 0, r, g); } x.strokeStyle = 'rgba(0,0,0,.5)'; x.lineWidth = 1; x.beginPath(); x.arc(0, 0, r, 0, TAU); x.stroke(); return true; };
   C.trail = (x, id, pts, k) => { const f = TRAILS[id]; if (!f) return old.trail(x, id, pts, k); x.save(); f(x, pts, k); x.restore(); };
   C.hat = (x, id, t) => { const f = HATS[id]; if (!f) return old.hat(x, id, t); x.save(); f(x, t); x.restore(); };
   C.pet = (x, id, a, b, t, f, k) => { const d = PETS[id]; if (!d) return old.pet(x, id, a, b, t, f, k); x.save(); x.translate(a, b); x.scale((f || 1) * (k || 1), k || 1); oval(x, 0, 0, 15, 4, 'rgba(0,0,0,.28)'); x.translate(0, id === 'drone' || id === 'shark' || id === 'bat' || id === 'rover' ? 0 : -Math.abs(Math.sin(t * 4)) * (id === 'turtle' ? 1.5 : 4)); d(x, t); x.restore(); };
-  C.court = (x, id, t, W, y0, y1) => { const f = COURTS[id]; if (!f) return old.court(x, id, t, W, y0, y1); x.save(); x.beginPath(); x.rect(0, y0, W, y1 - y0); x.clip(); f(x, t, W, y0, y1); x.restore(); };
   Object.assign(G.CEL_MOVE, MOVES); Object.assign(G.CEL_DRAW, DRAWS);
   Object.assign(G.FRAMES, { laser: [CY, PK], temple: ['#ffe27a', '#6b7a4a'], coral: ['#ffd9c9', '#ff6a5c'], orbit: ['#e8edff', '#6a7bd8'], web: ['#efe8ff', '#5b3a8f'] });
   Object.assign(G.FRAMES, { summit: ['#ffffff', '#4f8fe0'], avenue: ['#ffe14d', '#ff3dce'], vines: ['#d6ff8a', '#1f7a3f'], waves: ['#e6fcff', '#1390c8'], stars: ['#fff3b0', '#3b3f9e'], bones: ['#ffffff', '#6a5a86'] });

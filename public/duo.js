@@ -26,7 +26,7 @@
     const g = guest(), me = Game.myInfo(); app.sport = sport; Game.saveProfile(); Game.renderMenu();
     if (sport === 'race') { Race.setup(false, Object.assign(g, { more: way() === 'team' })); return; }
     const foe = (me.team + 1 + Math.floor(Math.random() * (Sim.TEAMS.length - 1))) % Sim.TEAMS.length, cpu = () => Object.assign(Game.randOpp(me.team), { team: foe }), mate = rival(me, g);
-    Game.startLocal({ kind: 'quick', diff: 2, sport, venue: 'random', duo: way(), players: way() === 'team' ? [me, mate, cpu(), cpu()] : [me, mate] });
+    Game.startLocal({ kind: 'quick', diff: 2, sport, venue: 'random', duo: way(), players: way() === 'team' ? [Object.assign({ human: true }, me), Object.assign({ human: true }, mate), cpu(), cpu()] : [me, mate] });
     if (phone && innerHeight > innerWidth) Game.toast('Girad el móvil: así cabéis mejor los dos.');
   }
   Object.assign(Game.acts, {

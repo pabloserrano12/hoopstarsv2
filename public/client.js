@@ -100,9 +100,10 @@
     const keys = ['matches', 'wins', 'threes', 'dunks', 'blocks'];
     const normalizedStats = {};
     for (const key of keys) normalizedStats[key] = Math.max(0, Math.floor(Number(stats[key]) || 0));
-    const owned = Array.isArray(value.owned) ? value.owned.filter((id) => typeof id === 'string').slice(0, 1200) : [];
+    const back = Shop.refund(Array.isArray(value.owned) ? value.owned.filter((id) => typeof id === 'string').slice(0, 1200) : []), owned = back.owned;
+    if (back.coins) setTimeout(() => toast('🎁 Ya no hay ambientes de pista en la tienda: te devolvemos ' + back.coins + ' monedas.'), 1500);
     for (const basic of ['uniforms:classic', 'colors:team', 'shoes:court', 'characters:char-0', 'hair:fade', 'faces:clean', 'skin:skin-light', 'crowd:colors', 'shorts:classic', 'calls:two-0', 'calls:three-0', 'calls:dunk-0', 'calls:block-0', 'specials:stick', 'specials:bird', 'specials:catapult-bomb']) if (!owned.includes(basic)) owned.push(basic);
-    return { coins: Math.max(0, Math.floor(Number(value.coins) || 0)), owned, stats: normalizedStats, unlockAll: value.unlockAll === true, wishes: Shop.wishes(value), wish: Shop.wishes(value)[0] || '', booMode: value.booMode === true };
+    return { coins: Math.max(0, Math.floor(Number(value.coins) || 0)) + back.coins, owned, stats: normalizedStats, unlockAll: value.unlockAll === true, wishes: Shop.wishes(value), wish: Shop.wishes(value)[0] || '', booMode: value.booMode === true };
   }
   function recordPassEvent(event) {
     const online = app.mode === 'online', L = app.local;

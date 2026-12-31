@@ -284,7 +284,7 @@
   }
   // El coche: carrocería, pintura, acabado, llantas... Los colores y formas viven en la tienda; aquí solo se guarda el nombre.
   const CAR_BASE = { carBody: 'gt', carPaint: 'red', carTrim: 'white', carFinish: 'gloss', carWheels: 'five', carRim: 'silver', carDecal: '', carWing: '', carGlow: '' };
-  const PASS_KEYS = ['ball', 'trail', 'celebration', 'pet', 'hat', 'title', 'frame', 'court', 'socks', 'arm', 'back', 'ink'];
+  const PASS_KEYS = ['ball', 'trail', 'celebration', 'pet', 'hat', 'title', 'frame', 'socks', 'arm', 'back', 'ink'];
   function normalizeCustomization(value) {
     value = value && typeof value === 'object' ? value : {};
     return {
@@ -317,7 +317,7 @@
 
   // Jugadores guardados: 5 ranuras con la apariencia, identidad y habilidades (no la grada ni las frases).
   const SAVED_SLOTS = 5;
-  const PLAYER_LOOK_KEYS = ['skin', 'hair', 'jersey', 'shorts', 'shoes', 'accent', 'special', 'forge', 'hairStyle', 'face', 'identity', 'fxColor', 'ball', 'trail', 'celebration', 'pet', 'hat', 'title', 'frame', 'court', 'socks', 'arm', 'back', 'ink'];
+  const PLAYER_LOOK_KEYS = ['skin', 'hair', 'jersey', 'shorts', 'shoes', 'accent', 'special', 'forge', 'hairStyle', 'face', 'identity', 'fxColor', 'ball', 'trail', 'celebration', 'pet', 'hat', 'title', 'frame', 'socks', 'arm', 'back', 'ink'];
   function normalizePlayer(value) {
     if (!value || typeof value !== 'object') return null;
     const custom = normalizeCustomization(value.customization);
@@ -454,7 +454,7 @@
     const customBuild = !!cfg.customBuild, build = normalizeBuild(cfg.build);
     const customization = normalizeCustomization(cfg.customization);
     return {
-      i, side, char, team: (cfg.team | 0) % TEAMS.length, name: cfg.name || 'J' + (i + 1),
+      i, side, human: !!cfg.human, char, team: (cfg.team | 0) % TEAMS.length, name: cfg.name || 'J' + (i + 1),
       animations: normalizeAnimations(cfg.animations), customBuild, build,
       skill: customization.special, forge: customization.forge, special: null,
       stats: customBuild ? buildStats(build) : CHARS[char],
@@ -486,18 +486,28 @@
       cine: null, beat: null, cw: null, cap: null,
       special: null, specialSeq: 0,
       fxCounters: {},
+      back: [-1, -1], turns: [[0, 1], [0, 1]],
       players: pl.map((cfg, i) => mkPlayer(i, cfg, pl.length === 4 ? (i < 2 ? 0 : 1) : i)), ball: mkBall(), ev: [],
     };
     use(g);
-    placeStart(g);
+    takeTurns(g, -1); placeStart(g);
     if (g.training) { g.tip = false; giveBall(g, 0); }
     return g;
+  }
+
+  // En 2v2, si los dos de un equipo son personas se turnan: una vez saca y empieza detrás uno, y la siguiente el otro. Quien
+  // defiende lleva su propia cuenta: si no, metiendo una canasta cada equipo le tocaría siempre al mismo.
+  function takeTurns(g, attack) {
+    for (const side of [0, 1]) {
+      const pair = g.players.filter((p) => p.side === side); if (pair.length !== 2 || !pair.every((p) => p.human)) continue;
+      g.back[side] = pair[g.turns[side][attack === side ? 1 : 0]++ % 2].i;
+    }
   }
 
   function placeStart(g) {
     g.players.forEach((p, i) => {
       const firstOnSide = g.players.findIndex((other) => other.side === p.side);
-      const slot = i === firstOnSide ? 0 : 1;
+      const slot = g.back[p.side] < 0 ? (i === firstOnSide ? 0 : 1) : (i === g.back[p.side] ? 0 : 1);
       p.x = p.side === 0 ? (slot === 0 ? 330 : 420) : (slot === 0 ? 630 : 540);
       p.y = FLOOR; p.vx = 0; p.vy = 0; p.face = p.side === 0 ? 1 : -1; p.ground = true;
       p.shoot = null; p.dunkT = 0; p.dunkResolved = false;
@@ -542,8 +552,8 @@
     }
   }
 
-  function restart(g, conceder) {
-    placeStart(g);
+  function restart(g, side) {
+    takeTurns(g, side); placeStart(g); const conceder = g.back[side] < 0 ? firstPlayerOnSide(g, side).i : g.back[side];
     g.tip = false;
     if (g.press && conceder === 0) { g.players[1].x = g.players[0].x + g.press; g.players[1].stealCd = 0.6; } // presión: te espera encima al sacar, pero te deja un momento antes de robar
     giveBall(g, conceder);
@@ -556,7 +566,7 @@
     const a = g.scores[0], b = g.scores[1];
     if (a === b) {
       g.ot = true; g.buzz = false; g.time = 0; g.tip = true;
-      placeStart(g);
+      takeTurns(g, -1); placeStart(g);
       g.phase = 'countdown'; g.phaseT = 2.5;
       g.ev.push({ e: 'ot' });
     } else {
@@ -573,7 +583,7 @@
       return;
     }
     if (g.buzz) { finishRegulation(g); return; }
-    restart(g, firstPlayerOnSide(g, 1 - g.last).i);
+    restart(g, 1 - g.last);
   }
 
   function firstPlayerOnSide(g, side) {

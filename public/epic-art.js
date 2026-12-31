@@ -33,7 +33,7 @@
     }), X, Y, W, H);
     const m = ((t * 0.35) % 1.8) * W * 1.5 - W * 0.4; poly(x, [[X + m, Y], [X + m + 4, Y], [X + m - 5, Y + H], [X + m - 9, Y + H]], 'rgba(255,255,255,.3)');
   };
-  const old = { cloth: G.cloth, shorts: G.shorts, shoe: G.shoe, extra: G.shoeExtra, sock: G.sock, arm: G.arm, back: G.back, strap: G.strap, ball: C.ball, hat: C.hat, pet: C.pet, trail: C.trail, court: C.court };
+  const old = { cloth: G.cloth, shorts: G.shorts, shoe: G.shoe, extra: G.shoeExtra, sock: G.sock, arm: G.arm, back: G.back, strap: G.strap, ball: C.ball, hat: C.hat, pet: C.pet, trail: C.trail };
   G.cloth = (x, id, X, Y, W, H, tm, ac, t) => { const q = theme(id); if (!q) return old.cloth(x, id, X, Y, W, H, tm, ac, t); fabric(x, q, X, Y, W, H, t); return true; };
   G.shorts = (x, id, tm, ac, t) => { const q = theme(id); if (!q) return old.shorts(x, id, tm, ac, t); fabric(x, q, -14, -48, 28, 27, t); return true; };
   G.shoe = (id, t) => { const q = theme(id); return q ? q.c[0] : old.shoe(id, t); };
@@ -85,14 +85,6 @@
     G.CORNERS['epic' + q.id] = (x, e, m, d, h, k) => { dot(x, e + d * 5 * k, m, 9 * k, q.c[2]); x.strokeStyle = q.c[3]; x.lineWidth = 1.5 * k; x.stroke(); sign(x, q, e + d * 5 * k, m, 5.6 * k); };
     G.STOPS['epic' + q.id] = [q.c[3], '#ffffff', q.c[0] === '#6a4be0' ? '#b49bff' : q.c[0], '#ffffff', q.c[3]];
   }
-  C.court = (x, id, t, W, y0, y1) => {
-    const q = theme(id); if (!q) return old.court(x, id, t, W, y0, y1);
-    const H = y1 - y0; x.save(); x.beginPath(); x.rect(0, y0, W, H); x.clip();
-    for (let n = 0; n < 3; n++) { const c = q.c[[0, 3, 1][n]], b = y0 + H * (0.1 + n * 0.13), g = x.createLinearGradient(0, b - 20, 0, b + H * 0.5); g.addColorStop(0, c + '00'); g.addColorStop(0.3, c + '66'); g.addColorStop(1, c + '00'); x.fillStyle = g; x.beginPath(); const w = (a) => Math.sin(a * 0.008 + t * 0.6 + n * 2) * 24 + Math.sin(a * 0.021 - t * 0.4 + n) * 9; for (let a = 0; a <= W + 24; a += 24) x.lineTo(a, b + w(a) - 20); for (let a = W + 24; a >= 0; a -= 24) x.lineTo(a, b + w(a) + H * 0.5); x.closePath(); x.fill(); }
-    for (let i = 0; i < 26; i++) { const a = (i * 0.618) % 1, v = (i * 0.755 + t * (0.02 + (i % 4) * 0.009)) % 1; x.globalAlpha = Math.sin(v * Math.PI) * 0.9; sign(x, q, a * W + Math.sin(t * 0.7 + i) * 14, y0 + v * H, 4 + (i % 4) * 1.8, i + t * 0.5); }
-    x.restore();
-  };
-
   // ------------------------------------------------ oro, diamante y arcoíris: el mismo dibujo, bañado
   const K = 3, cvs = [0, 1].map(() => document.createElement('canvas'));
   const COAT = { gold: ['#fff0a0', '#f0b21c', '#a86a00'], diam: ['#ffffff', '#8fe6ff', '#4f8fe8'] };

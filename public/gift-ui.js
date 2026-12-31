@@ -38,7 +38,7 @@
     if (opening) return; opening = true; const list = got.slice(); got = []; bar();
     for (const g of list) {
       try { await api('account/gift-open', { id: g.id }); } catch (e) { toast(e.message); if (!/abierto/.test(e.message)) got.push(g); continue; }
-      const it = Shop.BY_KEY[g.key]; if (!it) continue; const had = Shop.has({ shop: app.shop, pass: app.pass, progress: app.progress }, it), o = { skin: 'gift', title: 'Regalo de ' + g.name };
+      const it = Shop.BY_KEY[g.key]; if (!it) { const n = Shop.refund([g.key]).coins; if (n) { app.shop.coins += n; Game.saveProfile(); toast('🎁 Ya no hay ambientes de pista en la tienda: te devolvemos ' + n + ' monedas.'); } continue; } const had = Shop.has({ shop: app.shop, pass: app.pass, progress: app.progress }, it), o = { skin: 'gift', title: 'Regalo de ' + g.name };
       if (had && !app.shop.unlockAll) { app.shop.coins += it.price; o.coins = it.price; o.note = 'Ya tenías «' + it.name + '»: te llevas su precio en monedas.'; } else { if (!app.shop.owned.includes(it.key)) app.shop.owned.push(it.key); o.item = it; if (Game.shop.wear) o.wear = () => { Game.shop.wear(it); }; }
       Shop.dropWish(app.shop, it.key); Game.saveProfile(); Chest.open(o);
     }

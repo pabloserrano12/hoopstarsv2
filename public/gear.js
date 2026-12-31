@@ -224,21 +224,6 @@
   const celBefore = (x, c, k) => { const f = CEL_MOVE[c.id]; if (f) f(x, c.u, k); return !!(f || CEL_DRAW[c.id]); };
   const celAfter = (x, c, a, b, k) => { const f = CEL_DRAW[c.id]; if (!f) return false; x.save(); x.translate(a, b); f(x, c.u, k); x.restore(); return true; };
 
-  // ------------------------------------------------ ambiente de la pista: detrás del juego, suave
-  function court(x, id, t, W, y0, y1) {
-    if (id === 'aurora') return C.aurora(x, t, W, y0, y1);
-    const H = y1 - y0; x.save();
-    const each = (n, fn) => { for (let i = 0; i < n; i++) fn(i, (i * 0.6180339) % 1, (i * 0.7548777 + 0.1) % 1); };
-    if (id === 'petals') each(26, (i, a, b) => { const q = (b + t * (0.05 + a * 0.04)) % 1; x.globalAlpha = 0.85; oval(x, ((a + Math.sin(t * 0.6 + i) * 0.02 + q * 0.12) % 1) * W, y0 + q * H, 5, 2.6, i % 2 ? '#ff9bbb' : '#ffd9e6', t + i); });
-    else if (id === 'fireflies') each(24, (i, a, b) => { x.globalAlpha = 0.25 + 0.75 * Math.abs(Math.sin(t * 1.6 + i * 1.7)); const u = a * W + Math.sin(t * 0.7 + i) * 26, v = y0 + b * H + Math.cos(t * 0.9 + i) * 16; dot(x, u, v, 6, 'rgba(255,225,90,.25)'); dot(x, u, v, 2.2, '#fff3a6'); });
-    else if (id === 'balloons') each(9, (i, a, b) => { const q = (b + t * 0.045) % 1, u = a * W + Math.sin(t + i) * 9, v = y1 - q * (H + 60) + 30; x.globalAlpha = 0.9; x.strokeStyle = 'rgba(255,255,255,.6)'; x.lineWidth = 1; x.beginPath(); x.moveTo(u, v + 17); x.quadraticCurveTo(u + 5, v + 28, u, v + 38); x.stroke(); oval(x, u, v, 13, 16, PARTY[i % 5]); oval(x, u - 4, v - 6, 3, 5, 'rgba(255,255,255,.5)', 0.4); });
-    else if (id === 'bubbles') each(20, (i, a, b) => { const q = (b + t * (0.05 + a * 0.05)) % 1, u = a * W + Math.sin(t * 1.2 + i) * 12, v = y1 - q * H, r = 5 + (i % 4) * 3.5; x.globalAlpha = 0.75 * Math.min(1, (1 - q) * 4); x.strokeStyle = '#dff6ff'; x.lineWidth = 1.6; x.beginPath(); x.arc(u, v, r, 0, TAU); x.stroke(); oval(x, u - r * 0.35, v - r * 0.4, r * 0.25, r * 0.13, '#fff', -0.7); });
-    else if (id === 'lanterns') each(12, (i, a, b) => { const q = (b + t * 0.022) % 1, u = a * W + Math.sin(t * 0.5 + i) * 14, v = y1 - q * H; x.globalAlpha = Math.min(1, (1 - q) * 3); dot(x, u, v, 24, 'rgba(255,150,40,.2)'); poly(x, [[u - 8, v - 10], [u + 8, v - 10], [u + 6, v + 9], [u - 6, v + 9]], '#ff9d3a'); box(x, u - 4, v + 1, 8, 7, '#ffe98a'); });
-    else if (id === 'shooting') { each(30, (i, a, b) => { x.globalAlpha = 0.3 + 0.7 * Math.abs(Math.sin(t * 1.5 + i)); dot(x, a * W, y0 + b * H * 0.7, 1.4, '#fff'); }); for (let i = 0; i < 2; i++) { const q = (t * 0.28 + i * 0.5) % 1; if (q > 0.35) continue; const k = q / 0.35, n = Math.floor(t * 0.28 + i * 0.5), u = ((n * 0.37 + i * 0.4) % 0.7 + 0.25) * W - k * 220, v = y0 + 10 + k * 110; x.globalAlpha = 1 - k; const g = x.createLinearGradient(u, v, u + 80, v - 40); g.addColorStop(0, '#fff'); g.addColorStop(1, 'rgba(255,255,255,0)'); line(x, [[u, v], [u + 80, v - 40]], g, 3); } }
-    else if (id === 'rainbow') { x.globalAlpha = 0.42; ['#ff4d4d', '#ff9d2e', '#ffe14d', '#4be07a', '#36a2ff', '#9a5cff'].forEach((c, i) => { x.strokeStyle = c; x.lineWidth = 11; x.beginPath(); x.arc(W / 2, y1 + 60, W * 0.36 - i * 11, Math.PI * 1.03, Math.PI * 1.97); x.stroke(); }); }
-    x.restore();
-  }
-
   // ------------------------------------------------ nombre: título, color y marco
   const INKS = { gold: '#ffd34d', sky: '#7fd4ff', mint: '#7ff0c0', rose: '#ff9bcf', orange: '#ffb066', violet: '#c9a6ff', red: '#ff8080' };
   // Colores con degradado y remates de marco; season-art.js añade los suyos.
@@ -296,6 +281,5 @@
   C.trail = (x, id, pts, k) => { if (id === 'lightning') { x.save(); lightningTrail(x, pts, k); x.restore(); return; } const f = TRAILS[id]; if (!f) return old.trail(x, id, pts, k); x.save(); pts.forEach((p, i) => { const q = (i + 1) / pts.length; x.globalAlpha = q * 0.9; f(x, p, i, q, k); }); x.restore(); };
   C.hat = (x, id, t) => { const f = HATS[id]; if (!f) return old.hat(x, id, t); x.save(); f(x, t); x.restore(); };
   C.pet = (x, id, a, b, t, f, k) => { const d = PETS[id]; if (!d) return old.pet(x, id, a, b, t, f, k); x.save(); x.translate(a, b); x.scale((f || 1) * (k || 1), k || 1); oval(x, 0, 0, 15, 4, 'rgba(0,0,0,.28)'); x.translate(0, -Math.abs(Math.sin(t * 4)) * (id === 'slime' || id === 'cactus' || id === 'ghost' ? 0 : 5)); d(x, t); x.restore(); };
-  C.court = court;
   window.Gear = { cloth, shorts, shoe, shoeExtra, sock, arm, back, strap, hair, face, celBefore, celAfter, CEL_DRAW, CEL_MOVE, FRAMES, STOPS, CORNERS, inkFill };
 })();

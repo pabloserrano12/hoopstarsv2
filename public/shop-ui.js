@@ -63,7 +63,6 @@
       else if (it.cat === 'ball') { g.translate(S / 2, S / 2); Cosmetics.ball(g, it.id, S * (it.id === 'planet' ? 0.24 : 0.33), t); }
       else if (it.cat === 'trail') { const p = Array.from({ length: 13 }, (_, i) => ({ x: S * (0.1 + i * 0.062), y: S * (0.8 - Math.sin(i / 12 * 1.7) * 0.55) })); Cosmetics.trail(g, it.id, p, S / 90); const e = p[12]; g.fillStyle = '#f58220'; g.strokeStyle = '#7a3300'; g.lineWidth = 2; g.beginPath(); g.arc(e.x, e.y, S * 0.1, 0, 7); g.fill(); g.stroke(); }
       else if (it.cat === 'pet') Cosmetics.pet(g, it.id, S * 0.48, S * 0.9, 0, 1, S / 74);
-      else if (it.cat === 'court') { const q = g.createLinearGradient(0, 0, 0, S); q.addColorStop(0, '#101c4a'); q.addColorStop(1, '#3a56a6'); g.fillStyle = q; g.fillRect(0, 0, S, S); g.scale(S / 260, S / 260); Cosmetics.court(g, it.id, it.id === 'shooting' ? 0.5 : 3, 260, 10, 230); }
       else if (it.cat === 'ink' || it.cat === 'frame') { g.fillStyle = '#1a2a5e'; g.fillRect(0, 0, S, S); Cosmetics.nameTag(g, (app.name || 'Jugador').slice(0, 8), S / 2, S * 0.54, { [it.cat]: it.id }, S / 88); }
       thumbs.set(key, img);
     }
@@ -154,7 +153,7 @@
     if (cat === 'form:saved') return Game.slots.html();
     const chips = '<div class="sh-chips" role="group">' + s.cats.map((x) => '<button type="button" class="' + (x === cat ? 'on' : '') + '" data-cat="' + x + '">' + nameOf(x) + '</button>').join('') + '</div>';
     const fx = cat === 'effects' ? '<canvas id="fxPv" width="480" height="150"></canvas><div class="editor-field">Color del efecto' + swatches('data-fx-color', look().fxColor, '<button type="button" class="swatch team' + (!look().fxColor ? ' on' : '') + '" data-fx-color="">Auto</button>') + '</div>' : '';
-    const note = { characters: 'Cada personaje juega distinto. Los de temporada salen en el Hoop Pass y traen su propia cara.', specials: 'Llena la barra SUPER en el partido y lánzalo. Todos son gratis.', title: 'Sale encima de tu nombre en los partidos.', court: 'Lo ven todos en la pista cuando juegas tú.', effects: 'Sale en el aro cuando metes una canasta.', pet: 'Te acompaña al borde de la pista.', carBody: 'Solo cambia el aspecto: todos los coches corren lo mismo.', carGlow: 'Luz de neón debajo del coche. De noche se ve muchísimo.' }[cat];
+    const note = { characters: 'Cada personaje juega distinto. Los de temporada salen en el Hoop Pass y traen su propia cara.', specials: 'Llena la barra SUPER en el partido y lánzalo. Todos son gratis.', title: 'Sale encima de tu nombre en los partidos.', effects: 'Sale en el aro cuando metes una canasta.', pet: 'Te acompaña al borde de la pista.', carBody: 'Solo cambia el aspecto: todos los coches corren lo mismo.', carGlow: 'Luz de neón debajo del coche. De noche se ve muchísimo.' }[cat];
     return '<div class="hub-panel sh-panel">' + chips + (note ? '<p class="hint">' + note + '</p>' : '') + (s.id === 'garage' ? '<button type="button" class="btn small ghost" data-shuffle>🔀 Mezclar con lo que tengo</button>' : '') + (cat === 'form:team' ? teamHTML() : cat === 'form:stands' ? standsHTML() : cat === 'calls' ? callsHTML() : cat === 'builds' ? buildHTML() : fx + catalog(cat)) + '</div>';
   }
   // Lo último que se ha comprado se puede devolver un rato: el botón de comprar pasa a ser el de devolver, en el mismo sitio.
@@ -208,7 +207,7 @@
     let move = null; if (cel) { const u = (t % 2.4) / 1.6; if (u < 1) move = { id: cel.id, u }; celAt = t; }
     const kk = 0.9 * 3.48, base = cv.height - 36;
     if (move) { x.clearRect(0, 0, cv.width, cv.height); x.save(); x.translate(180, base); x.save(); const known = window.Gear.CEL_MOVE[move.id]; if (known) known(x, move.u, kk * 0.8); else if (move.id === 'croquette') { x.translate(Math.sin(move.u * 6.283) * 60, -70); x.rotate(move.u * 18.85); x.translate(0, 140); } else if (move.id === 'angel') { x.translate(130, -50); x.rotate(-Math.PI / 2); } x.scale(kk, kk); x.translate(0, -Sim.FLOOR); R.drawPlayer(x, { x: 0, y: Sim.FLOOR, vx: 0, vy: 0, f: 1, b: 0, sh: 0, st: 0, du: 0, fk: 0, dh: 0, sl: 0, sn: 0, sa: 1, m: 0 }, { char: L.char, team: app.team, name: '', animations: app.animations, customization: c }, t, { noTag: true }); x.restore(); window.Gear.celAfter(x, move, 0, 0, 2); x.restore(); }
-    else R.drawPreview(cv, L.char, app.team, t, app.animations, c, Object.assign({}, pv, { k: 0.9, court: c.court }));
+    else R.drawPreview(cv, L.char, app.team, t, app.animations, c, Object.assign({}, pv, { k: 0.9 }));
     extras(cv, c, t); return L;
   }
   function draw(t) {
