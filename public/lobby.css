@@ -6,7 +6,7 @@ body.live-home #menu { overflow: hidden; background: #0c1c52; }
 .lobby button { font-family: inherit; color: inherit; cursor: pointer; }
 .lobby button:focus-visible, #lbStage:focus-visible { outline: 4px solid #fff; outline-offset: 2px; }
 .lobby .ico { vertical-align: -.14em; }
-#lbSky { position: absolute; inset: 0; width: 100%; height: 100%; }
+#lbSky, #lbToys { position: absolute; inset: 0; width: 100%; height: 100%; }
 .lb-shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(6,14,52,.62) 0, transparent 22%, transparent 66%, rgba(6,14,52,.8) 100%); }
 #lbStage { position: absolute; top: 104px; bottom: 132px; left: 50%; width: min(calc(100% - 280px), 1120px); height: calc(100% - 236px); transform: translateX(-50%); cursor: grab; touch-action: none; }
 #lbStage:active { cursor: grabbing; } #lbStage:focus-visible { outline-offset: -6px; border-radius: 30px; }

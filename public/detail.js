@@ -6,7 +6,8 @@
   const { sin, cos, abs, min, max, exp, PI } = Math, clamp = (v, a, b) => max(a, min(b, v)), soft = (u) => u * u * (3 - 2 * u), lerp = (a, b, k) => a + (b - a) * k;
 
   // ------------------------------------------------ portada: tu personaje bota, se estira, bosteza y mira el puntero
-  const REST = [[27, -40], [-27, -40]], mouse = { x: 0, y: 0, at: -99 }, me = { act: '', at: 0, next: 4, touch: 0, gx: 0, gy: 0, last: '' }, LAST = { dribble: 5.2, stretch: 3, yawn: 2.6 };
+  const REST = [[27, -40], [-27, -40]], mouse = { x: 0, y: 0, at: -99 }, me = { act: '', at: 0, next: 1.2, touch: 0, gx: 0, gy: 0, last: '', want: '', flip: false, rage: 0, turn: 0, hits: [] };
+  const LAST = { dribble: 5.2, stretch: 3, yawn: 2.6, wave: 2.4, spin: 4.6, juggle: 5.4, dance: 4.4, shoes: 3.8, sit: 9, throw: 0.75, angry: 2.2, dizzy: 3.6 };
   const now = () => performance.now() / 1000;
   if (!calm) for (const n of ['pointermove', 'pointerdown', 'keydown']) document.addEventListener(n, (e) => { me.touch = now(); if (e.clientX != null) { mouse.x = e.clientX; mouse.y = e.clientY; mouse.at = me.touch; } }, { passive: true });
   // `at`: dónde está la cara en la ventana. `busy`: lo están girando o celebra algo. Devuelve lo que hay que pedirle a drawFigure.
@@ -14,14 +15,39 @@
     if (calm) return null; const n = now();
     const fresh = n - mouse.at < 5, dx = fresh ? clamp((mouse.x - at.x) / 260, -1, 1) : sin(t * 0.37) * 0.35, dy = fresh ? clamp((mouse.y - at.y) / 220, -1, 1) : 0, k = 1 - exp(-dt * 7); me.gx += (dx - me.gx) * k; me.gy += (dy - me.gy) * k;
     const out = { gaze: [me.gx, me.gy], blink: t % 3.7 < 0.13 || (t % 11.3 > 6 && t % 11.3 < 6.12) };
-    if (o.busy) { me.act = ''; me.next = t + 2.5; return out; }
-    if (!me.act && t > me.next) { const list = ['stretch'].concat(o.ball ? ['dribble', 'dribble'] : [], n - me.touch > 12 ? ['yawn', 'yawn', 'yawn'] : ['yawn']).filter((q) => q !== me.last || q === 'dribble'); me.act = list[Math.floor(Math.random() * list.length)] || 'stretch'; me.last = me.act; me.at = t; }
-    if (!me.act) return out; const u = t - me.at, all = LAST[me.act]; if (u > all || u < 0) { me.act = ''; me.next = t + 3 + Math.random() * 4; return out; }
-    const on = soft(clamp(min(u, all - u) / 0.45, 0, 1)), mix = (a, b) => [0, 1].map((i) => [lerp(REST[i][0], [a, b][i][0], on), lerp(REST[i][1], [a, b][i][1], on)]);
-    if (me.act === 'dribble') { const h = abs(cos(u * PI * 1.75)); out.hands = mix([30, -44 - h * 9], [-22, -44]); if (on > 0.96) out.ball = [33, -10 - h * 27]; }
-    else if (me.act === 'stretch') { const s = sin(u * 2.1) * 5; out.hands = mix([20 + s, -119], [-20 + s, -117]); out.armsBack = on > 0.25; } // los dos brazos arriba, por detrás de la cabeza
-    else { out.hands = mix([33, -58 - sin(u * 2.4) * 3], [-31, -62 - sin(u * 2.4) * 3]); out.yawn = on; out.blink = on > 0.5; }
-    return out;
+if (o.busy) { me.act = ''; me.next = t + 2.5; return out; }
+    if (me.want) { me.act = me.last = me.want; me.at = t; me.want = ''; }
+    if (!me.act && t > me.next) { // el primero, siempre un saludo; si llevas un rato quieto, bosteza o se sienta
+      const quiet = n - me.touch, list = ['stretch', 'yawn', 'wave', 'dance', 'shoes'].concat(o.ball ? ['dribble', 'dribble', 'spin', 'spin'] : [], o.soccer ? ['juggle', 'juggle', 'juggle'] : [], quiet > 12 ? ['yawn', 'yawn'] : [], quiet > 25 && (o.ball || o.soccer) ? ['sit', 'sit', 'sit', 'sit', 'sit'] : []).filter((q) => q !== me.last);
+      me.act = me.last ? list[Math.floor(Math.random() * list.length)] : 'wave'; me.last = me.act; me.at = t; me.flip = false;
+    }
+    if (!me.act) return out; const u = t - me.at, all = LAST[me.act]; if (u > all || u < 0) { me.act = ''; me.next = t + 2.5 + Math.random() * 3.5; return out; }
+    const on = soft(clamp(min(u, all - u) / (me.act === 'throw' ? 0.16 : 0.45), 0, 1)), mix = (a, b) => [0, 1].map((i) => [lerp(REST[i][0], [a, b][i][0], on), lerp(REST[i][1], [a, b][i][1], on)]), legs = (a, b) => { out.legs = [lerp(0.3, a, on), lerp(-0.3, b, on)]; }; out.kind = o.soccer ? 'soccer' : 'ball';
+    ACTS[me.act](out, u, on, mix, legs); return out;
+  }
+  // Cada gesto: manos [cercana, lejana], piernas, balón y cara. armsBack: el brazo de delante pasa por detrás de la cabeza y no la tapa.
+  const ACTS = {
+    dribble(o, u, on, mix) { const h = abs(cos(u * PI * 1.75)); o.hands = mix([30, -44 - h * 9], [-22, -44]); if (on > 0.96) o.ball = [33, -10 - h * 27]; },
+    stretch(o, u, on, mix) { const s = sin(u * 2.1) * 5; o.hands = mix([20 + s, -119], [-20 + s, -117]); o.armsBack = on > 0.25; },
+    yawn(o, u, on, mix) { const s = sin(u * 2.4) * 3; o.hands = mix([33, -58 - s], [-31, -62 - s]); o.yawn = on; o.blink = on > 0.5; },
+    wave(o, u, on, mix) { o.hands = mix([28 + sin(u * 11) * 7, -104], [-25, -42]); o.armsBack = on > 0.25; },
+    spin(o, u, on, mix) { o.hands = mix([33, -70], [-24, -44]); if (on > 0.96) { o.ball = [41, -88 + sin(u * 5) * 0.8]; o.turn = u * 13; o.gaze = [1, -0.6]; } },
+    juggle(o, u, on, mix, legs) { const q = u * 1.55, h = abs(sin(q * PI)), near = Math.floor(q) % 2 === 0, kick = max(0, 1 - h * 2.2); o.hands = mix([28, -52], [-30, -54]); legs(near ? 0.35 + kick * 0.6 : 0.3, near ? -0.3 : -0.3 + kick * 1.1); if (on > 0.96) { o.ball = [25, -19 - h * 48]; o.turn = u * 4; } o.gaze = [0.8, 1 - h * 1.6]; },
+    dance(o, u, on, mix, legs) { const s = sin(u * 8.4), side = floorOf(u * 1.34) % 2 ? 1 : -1; o.hands = mix(side > 0 ? [24 + s * 4, -100 - s * 8] : [26, -48 + s * 8], side > 0 ? [-26, -48 - s * 8] : [-24 + s * 4, -100 + s * 8]); o.armsBack = side > 0 && on > 0.25; legs(0.3 + s * 0.3, -0.3 + s * 0.3); o.bob = -abs(s) * 5 * on; o.lean = s * 0.07 * on; },
+    shoes(o, u, on, mix) { const s = sin(u * 13) * 2.2 * (u > 0.7 && u < 3 ? 1 : 0); o.squat = on; o.hands = mix([25 + s, -40], [19 - s, -38]); o.gaze = [0.7, 1]; },
+    sit(o, u, on, mix, legs) { o.squat = on; legs(1.05, 0.7); o.hands = mix([22, -47], [8, -46]); if (on > 0.5) { o.ball = [-9, -11]; o.under = true; } o.bob = -abs(sin(u * 2.2)) * 1.2 * on; if (u > 4 && u < 6) { o.yawn = soft(clamp(min(u - 4, 6 - u) / 0.4, 0, 1)); o.blink = true; } },
+    throw(o, u, on, mix) { const k = clamp(u / 0.28, 0, 1); o.flip = me.flip; o.hands = mix([lerp(-6, 33, k * k), lerp(-112, -72, k * k)], [-22, -56]); o.armsBack = k < 0.7; },
+    angry(o, u, on, mix) { o.expression = 'angry'; o.hands = mix([19, -39], [-19, -39]); o.bob = -max(0, sin(u * 15)) * 2.5 * on; o.steam = u; },
+    dizzy(o, u, on, mix, legs) { const s = sin(u * 4.2); o.expression = 'dizzy'; o.lean = s * 0.13 * on; o.hands = mix([27, -50 + s * 9], [-27, -50 - s * 9]); legs(0.42, -0.42); o.stars = u; },
+  };
+  const floorOf = Math.floor;
+  // Le tocas muchas veces seguidas: primero se enfada y, si sigues, se marea. También si lo giras como una peonza.
+  function poke() { if (calm) return ''; const n = now(); me.hits = me.hits.filter((q) => n - q < 5).concat(n); const k = me.hits.length; if (k === 5) { me.want = 'angry'; R.sfx('growl'); } else if (k >= 10) { me.hits = []; me.want = 'dizzy'; R.sfx('boing'); } return me.want; }
+  function whirl(rad, dt) { me.turn = max(0, me.turn + abs(rad) - dt * 2.2); if (me.turn > 24 && !calm) { me.turn = 0; me.want = 'dizzy'; R.sfx('boing'); } }
+  // Estrellas alrededor de la cabeza o humo por las orejas.
+  function over(x, q, o) {
+    if (!o) return; const h = q.h, y = q.y - h * 0.86; if (o.stars != null) for (let i = 0; i < 5; i++) { const a = o.stars * 4 + i * TAU / 5, r = h * (0.028 + 0.008 * sin(a)); x.fillStyle = i % 2 ? '#ffd34d' : '#fff'; x.strokeStyle = 'rgba(10,20,60,.6)'; x.lineWidth = 1.2; x.beginPath(); for (let j = 0; j < 10; j++) { const b = j * PI / 5 - PI / 2, d = j % 2 ? r * 0.45 : r; x.lineTo(q.x + cos(a) * h * 0.17 + cos(b) * d, y + sin(a) * h * 0.045 + sin(b) * d); } x.closePath(); x.fill(); x.stroke(); }
+    if (o.steam != null) for (const d of [-1, 1]) for (let i = 0; i < 3; i++) { const u = (o.steam * 1.5 + i / 3) % 1; x.fillStyle = 'rgba(255,255,255,' + 0.75 * (1 - u) + ')'; x.beginPath(); x.arc(q.x + d * h * (0.1 + u * 0.12), y + h * 0.06 - u * h * 0.1, h * (0.014 + u * 0.026), 0, TAU); x.fill(); }
   }
 
   // ------------------------------------------------ banquillo: dos suplentes por equipo tras una valla, solo en el pabellón
@@ -92,5 +118,5 @@
   const WHEEL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10" stroke-width="3.500"/><circle cx="12" cy="12" r="2.200"/><path d="M12 3.500v6M12 14.500v6M3.900 9.400l5.800 1.800M14.300 12.900l5.800 1.800M6.900 19l3.600-5M13.500 10l3.600-5"/></svg>';
   function curtain(w, sport) { const id = ART[sport] ? sport : 'basketball', em = w.querySelector('em'); w.dataset.sport = id; if (em && window.Icons) em.innerHTML = ART[id] === 'wheel' ? WHEEL : Icons.svg(ART[id]); }
 
-  window.Detail = { life, bench, shot, rim, tire, sweat, net, nets, netStep, goalNet, goalPush, goalStep: (dt) => { bulge.t += dt; }, deciding, final, shade, get last() { return last; }, get live() { return live; }, get tired() { return tired; }, coins, card, roll, curtain, do: (act) => { me.act = act; me.at = now() - 0.2; } };
+  window.Detail = { life, poke, whirl, over, ACTS: Object.keys(ACTS), bench, shot, rim, tire, sweat, net, nets, netStep, goalNet, goalPush, goalStep: (dt) => { bulge.t += dt; }, deciding, final, shade, get last() { return last; }, get live() { return live; }, get tired() { return tired; }, coins, card, roll, curtain, do: (act, flip) => { if (!calm && ACTS[act]) { me.want = act; me.flip = !!flip; } } };
 })();

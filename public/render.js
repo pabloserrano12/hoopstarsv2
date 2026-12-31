@@ -817,7 +817,7 @@
       ctx.translate(0, -hop); ctx.scale(1 + q * 0.13 - rise * 0.7, 1 - q * 0.16 + rise);
     }
     // Postura de defensa: baja el culo, abre las piernas y echa el pecho adelante mientras se mantiene la tecla de abajo.
-    const low = p.gd && !air && !p.ss && !p.kd && !p.sn && !joyful && !crushed ? 1 : 0; let squat = low; if (pose) { pose.low = (pose.low || 0) + (low - (pose.low || 0)) * (1 - Math.exp(-frameDt * 18)); if (pose.low < 0.01) pose.low = 0; squat = air || p.ss ? 0 : pose.low; }
+    const low = p.gd && !air && !p.ss && !p.kd && !p.sn && !joyful && !crushed ? 1 : 0; let squat = opt.squat != null ? opt.squat : low; if (pose) { pose.low = (pose.low || 0) + (low - (pose.low || 0)) * (1 - Math.exp(-frameDt * 18)); if (pose.low < 0.01) pose.low = 0; squat = air || p.ss ? 0 : pose.low; }
     if (p.cr && p.b && !air && !p.ss) squat = Math.max(squat, 0.55 * Math.min(1, Math.min(p.cr, 1 - p.cr) * 6));
     let lean = 0;
     if (pose && !p.ss) lean = moving ? 0.11 * pace * (Math.sign(p.vx) === p.f ? 1 : -0.7) : crushed ? [0.16, 0.44, 0.1, 0.24][style] : joyful ? [0, -0.1, 0, Math.sin(t * 6 + p.x) * 0.12][style] : 0;
@@ -856,12 +856,12 @@
       if (p.sh) { a1 = 0.15; a2 = -0.1; }
     }
     else if (opt.cine) { a1 = opt.cine.a1; a2 = -opt.cine.a1; }
-    else if (opt.apose) { a1 = 0.3; a2 = -0.3; }
+    else if (opt.apose && !opt.legs) { a1 = 0.3; a2 = -0.3; }
     else if (opt.legs) { a1 = opt.legs[0]; a2 = opt.legs[1]; }
     else if (moving) { a1 = Math.sin(ph) * runAmp; a2 = -a1; } else if (brake > 0.2) { a1 = 0.7 * brake; a2 = -0.34 * brake; } else if (joyful && style === 3) { a1 = Math.sin(t * 6 + p.x) * 0.5; a2 = -a1; } else if (joyful && style) { a1 = 0.34; a2 = -0.34; } else if (crushed && style === 1) { a1 = 0.3; a2 = -0.24; } else if (crushed && style === 3) { a1 = 0.1 + Math.max(0, Math.sin(t * 3.4)) * 0.6; a2 = -0.1; } else if (opt.guard) { a1 = 0.5; a2 = -0.42; } else { a1 = 0.08; a2 = -0.08; }
     if (pose && !opt.cine && !p.ss && !moving) { const q = 1 - Math.exp(-frameDt * 18); pose.a1 = pose.a1 == null ? a1 : pose.a1 + (a1 - pose.a1) * q; pose.a2 = pose.a2 == null ? a2 : pose.a2 + (a2 - pose.a2) * q; a1 = pose.a1; a2 = pose.a2; } else if (pose) { pose.a1 = a1; pose.a2 = a2; }
     if (cross) { a1 += (0.92 - a1) * cross.open; a2 += (-0.8 - a2) * cross.open; }
-    if (squat) { const step = moving ? Math.sin(ph) * 0.28 : 0; a1 += (0.78 + step - a1) * squat; a2 += (-0.62 + step - a2) * squat; }
+    if (squat && !opt.legs) { const step = moving ? Math.sin(ph) * 0.28 : 0; a1 += (0.78 + step - a1) * squat; a2 += (-0.62 + step - a2) * squat; }
     // Al correr, la pierna que avanza se dobla y levanta el pie.
     const liftOf = (near) => (moving && !p.ss && !opt.cine ? Math.max(0, Math.cos(near ? ph : ph + Math.PI)) * pace * 15 * (1 - squat * 0.7) : 0);
     const leg = (a, hx, shade) => {
@@ -1216,6 +1216,11 @@
       ctx.fillStyle = '#501527'; ctx.beginPath(); ctx.ellipse(7, -76, 3.8, 5.3, 0, 0, TAU); ctx.fill();
     } else if (opt.yawn > 0.2 && !opt.rear) {
       ctx.fillStyle = '#501527'; ctx.beginPath(); ctx.ellipse(7, -75, 3.5, 4.6 * opt.yawn, 0, 0, TAU); ctx.fill(); ctx.fillStyle = '#e8707a'; ctx.beginPath(); ctx.ellipse(7, -75 + 2.6 * opt.yawn, 2.1, 1.4 * opt.yawn, 0, 0, TAU); ctx.fill();
+    } else if (opt.expression === 'angry' && !opt.rear) { // ceño y boca torcida
+      ctx.strokeStyle = '#3a1a12'; ctx.lineCap = 'round'; ctx.lineWidth = 1.9; ctx.beginPath(); ctx.moveTo(0.4, -86.6); ctx.lineTo(6.1, -84); ctx.moveTo(12.8, -86.4); ctx.lineTo(8.3, -84); ctx.stroke(); ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(4.2, -73.8); ctx.quadraticCurveTo(7.6, -77.4, 11, -74); ctx.stroke(); ctx.fillStyle = 'rgba(255,50,40,.22)'; ctx.beginPath(); ctx.ellipse(3, -77.5, 3.2, 2, 0, 0, TAU); ctx.ellipse(11, -77.5, 2.4, 2, 0, 0, TAU); ctx.fill();
+    } else if (opt.expression === 'dizzy' && !opt.rear) { // ojos en espiral
+      for (const [ex, r] of [[3.4, 3.1], [9.7, 2.7]]) { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(ex, eyeY, r, 0, TAU); ctx.fill(); ctx.strokeStyle = '#1c1c2a'; ctx.lineWidth = 0.75; ctx.beginPath(); for (let i = 0; i <= 22; i++) { const q = i / 22, w = q * TAU * 1.8 + t * 7; ctx.lineTo(ex + Math.cos(w) * r * 0.88 * q, eyeY + Math.sin(w) * r * 0.88 * q); } ctx.stroke(); }
+      ctx.strokeStyle = '#552b23'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(3.6, -75); ctx.quadraticCurveTo(5.4, -77, 7.2, -75); ctx.quadraticCurveTo(9, -73.2, 10.8, -75.2); ctx.stroke();
     } else if (opt.expression === 'smug') {
       ctx.strokeStyle = '#552b23'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(5, -77); ctx.quadraticCurveTo(10, -73, 15, -78); ctx.stroke();
     }
@@ -2369,10 +2374,10 @@
   // Un jugador de pie en (x, y) con `h` píxeles de alto, girado `angle`. Se usa en la sala de la portada.
   // Con `o.flip` mira hacia la izquierda.
   R.drawFigure = function (ctx, x, y, h, angle, info, t, o) {
-    o = o || {}; const k = h / 112, g = o.flip ? -1 : 1; let c = Math.cos(angle); const rear = c < 0; if (Math.abs(c) < 0.3) c = rear ? -0.3 : 0.3;
-    ctx.save(); ctx.translate(x, y); ctx.scale(k * c * g, k); ctx.fillStyle = 'rgba(4,10,40,.36)'; ctx.beginPath(); ctx.ellipse(0, -1, 27, 5, 0, 0, TAU); ctx.fill(); ctx.translate(0, -FLOOR);
-    R.drawPlayer(ctx, { x: 0, y: FLOOR, vx: 0, vy: 0, f: 1, b: 0, sh: 0, st: 0, du: 0, fk: 0, dh: 0, sl: 0, sn: 0, sa: 0, m: 0 }, info, t, { noTag: true, noShadow: true, apose: !o.joy, rear, mirror: c * g < 0, art: o.art, football: !!o.football, mood: o.joy ? 'joy' : '', hands: o.hands, armsBack: o.armsBack, gaze: o.gaze && [o.gaze[0] * (c * g < 0 ? -1 : 1), o.gaze[1]], blink: o.blink, yawn: o.yawn });
-    if (o.ball && !rear) R.drawBall(ctx, { x: o.ball[0], y: FLOOR + o.ball[1] }, 0, o.skin);
+    o = o || {}; const k = h / 112, g = o.flip ? -1 : 1, orb = () => { if (!o.ball || Math.cos(angle) < 0) return; const [bx, by] = o.ball; if (o.kind === 'soccer' && window.Venue) { ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(bx, FLOOR - 1, 9, 2.6, 0, 0, TAU); ctx.fill(); Venue.orb(ctx, bx, FLOOR + by, 10.5, 'soccer', o.turn || 0); } else R.drawBall(ctx, { x: bx, y: FLOOR + by }, (o.turn || 0) / 3, o.skin); }; let c = Math.cos(angle); const rear = c < 0; if (Math.abs(c) < 0.3) c = rear ? -0.3 : 0.3;
+    ctx.save(); ctx.translate(x, y); ctx.scale(k * c * g, k); ctx.fillStyle = 'rgba(4,10,40,.36)'; ctx.beginPath(); ctx.ellipse(0, -1, 27, 5, 0, 0, TAU); ctx.fill(); if (o.bob) ctx.translate(0, o.bob); if (o.lean) ctx.rotate(o.lean); ctx.translate(0, -FLOOR); if (o.under) orb();
+    R.drawPlayer(ctx, { x: 0, y: FLOOR, vx: 0, vy: 0, f: 1, b: 0, sh: 0, st: 0, du: 0, fk: 0, dh: 0, sl: 0, sn: 0, sa: 0, m: 0 }, info, t, { noTag: true, noShadow: true, apose: !o.joy, rear, mirror: c * g < 0, art: o.art, football: !!o.football, mood: o.joy ? 'joy' : '', hands: o.hands, armsBack: o.armsBack, legs: o.legs, squat: o.squat, expression: o.expression, gaze: o.gaze && [o.gaze[0] * (c * g < 0 ? -1 : 1), o.gaze[1]], blink: o.blink, yawn: o.yawn });
+    if (!o.under) orb();
     ctx.restore();
   };
   // El balón vuelve a estar en juego: se acaba cualquier festejo.

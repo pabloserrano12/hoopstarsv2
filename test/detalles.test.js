@@ -20,3 +20,17 @@ test('la red se mueve distinto con un mate y con un tiro limpio, y siempre se pa
 test('los detalles están enganchados', () => {
   const html = pub('index.html'); assert.ok(html.indexOf('"detail.js') > html.indexOf('"render.js') && html.indexOf('"detail.js') < html.indexOf('"client.js')); for (const [f, w] of [['client.js', 'Detail.final('], ['client.js', 'Detail.card('], ['lobby.js', 'Detail.life('], ['lobby.js', 'Detail.coins('], ['render.js', 'Detail.bench('], ['football.js', 'goalPush(']]) assert.ok(pub(f).includes(w), f + ' ' + w);
 });
+test('portada: todos los gestos se pueden pedir, acaban solos y no dan números raros', () => {
+  const { D } = load(), at = { x: 0, y: 0 }; assert.equal(D.ACTS.length, 12);
+  for (const act of D.ACTS) { D.do(act); let seen = 0, t = 1000; for (let i = 0; i < 700; i++, t += 1 / 60) { const o = D.life(t, 1 / 60, at, { ball: true, soccer: true }); if (o.hands) seen++; for (const v of [...(o.hands || []).flat(), ...(o.legs || []), ...(o.ball || []), o.bob || 0, o.lean || 0, o.squat || 0]) assert.ok(Number.isFinite(v), act); } assert.ok(seen > 30, act); }
+});
+test('portada: si le tocas mucho se enfada y luego se marea', () => {
+  const { D } = load(), got = []; for (let i = 0; i < 10; i++) got.push(D.poke()); assert.equal(got[3], ''); assert.equal(got[4], 'angry'); assert.equal(got[9], 'dizzy');
+});
+test('portada: los adornos vuelven siempre a su sitio y el choque de manos es solo con quien entra', () => {
+  let clock = 0; const sounds = [], w = { R: { sfx: (s) => sounds.push(s) }, Detail: { do() {} }, Venue: { orb(x, a, b) { assert.ok(Number.isFinite(a) && Number.isFinite(b)); }, spots: () => ({ w: 1280, h: 700, kind: 'ball', balls: [{ x: 275, y: 560, r: 17 }], goals: [{ x: 278, y: 272, floor: 483 }, { x: 1002, y: 272, floor: 483 }], man: { x: 166, y: 539, k: 1, draw() {} } }) } };
+  vm.runInNewContext(pub('toys.js'), { window: w, Detail: w.Detail, Venue: w.Venue, performance: { now: () => clock }, Math }); const T = w.Toys, x = new Proxy({}, { get: () => () => {}, set: () => true });
+  assert.equal(T.sync({}), ''); assert.ok(!T.tap(640, 300)); assert.ok(T.tap(275, 560)); assert.ok(T.tap(166, 500)); assert.ok(!T.tap(275, 560), 'mientras vuela no se puede volver a tirar'); assert.equal(T.sync({}), 'b0,s');
+  for (let i = 0; i < 400; i++) { clock += 16; T.paint(x); } assert.ok(!T.on); assert.equal(T.sync({}), ''); assert.ok(sounds.includes('smack'));
+  assert.equal(T.arrivals(null, ['me']), null); const p = { code: 'A' }; assert.equal(T.arrivals(p, [1]), null); assert.equal(T.arrivals(p, [1, 2]).id, 2); clock += 3000; assert.equal(T.arrivals(p, [1, 2]), null); assert.equal(T.arrivals(p, [1, 2, 3]).id, 3); assert.equal(T.arrivals(p, [1, 2]), null, 'si se va, se corta');
+});
