@@ -89,9 +89,9 @@
   };
 
   // ---------------------------------------------------------- efectos
-  R.fx = { texts: [], particles: [], hoopFx: [], powerIntro: null, block: null, boardBreak: null, shake: 0, flash: 0, flashCol: '#fff', netT: [0, 0], trail: [], rim: [{ a: 0, v: 0, net: 0, nv: 0 }, { a: 0, v: 0, net: 0, nv: 0 }], dust: [], emotes: {}, joy: null, stop: 0, hype: 0, golden: false };
+  R.fx = { texts: [], particles: [], hoopFx: [], powerIntro: null, boardBreak: null, shake: 0, flash: 0, flashCol: '#fff', netT: [0, 0], trail: [], rim: [{ a: 0, v: 0, net: 0, nv: 0 }, { a: 0, v: 0, net: 0, nv: 0 }], dust: [], emotes: {}, joy: null, stop: 0, hype: 0, golden: false };
   R.addText = (x, y, txt, col, size) => R.fx.texts.push({ x, y, t: 0, txt, col: col || '#fff', size: size || 28 });
-  R.resetFx = () => { R.fx.hoopFx = []; R.fx.powerIntro = null; R.fx.texts = []; R.fx.particles = []; R.fx.block = null; R.fx.boardBreak = null; R.fx.shake = 0; R.fx.flash = 0; R.fx.netT = [0, 0]; R.fx.trail = []; R.fx.rim = [{ a: 0, v: 0, net: 0, nv: 0 }, { a: 0, v: 0, net: 0, nv: 0 }]; R.fx.dust = []; R.fx.emotes = {}; R.fx.joy = null; R.fx.stop = 0; R.fx.hype = 0; R.fx.golden = false; for (const k of Object.keys(poses)) delete poses[k]; cam.z = 1; cam.bars = 0; trailPts = []; };
+  R.resetFx = () => { R.fx.hoopFx = []; R.fx.powerIntro = null; R.fx.texts = []; R.fx.particles = []; R.fx.boardBreak = null; R.fx.shake = 0; R.fx.flash = 0; R.fx.netT = [0, 0]; R.fx.trail = []; R.fx.rim = [{ a: 0, v: 0, net: 0, nv: 0 }, { a: 0, v: 0, net: 0, nv: 0 }]; R.fx.dust = []; R.fx.emotes = {}; R.fx.joy = null; R.fx.stop = 0; R.fx.hype = 0; R.fx.golden = false; for (const k of Object.keys(poses)) delete poses[k]; cam.z = 1; cam.bars = 0; trailPts = []; };
   // Golpe al aro: `power` es el empujón; el muelle hace el resto.
   R.hitRim = (k, power) => { const r = R.fx.rim[k]; if (r) { r.v += power; r.nv += power * 26; } };
   R.puff = (x, y, n, power) => { for (let i = 0; i < n; i++) { const a = Math.PI + Math.random() * Math.PI; R.fx.dust.push({ x: x + (Math.random() - 0.5) * 16, y, vx: Math.cos(a) * 90 * power, vy: Math.sin(a) * 34 * power, t: 0, r: 3 + Math.random() * 5 * power }); } };
@@ -222,23 +222,8 @@
     }
     ctx.restore();
   };
-  function launchBlockEffect(f, e, animation, accent, momentIndex) {
-    animation = scoreLooks[animation] ? animation : 'lightning';
-    const look = scoreLooks[animation], colors = accent ? [look.colors[0], accent].concat(look.colors.slice(1)) : look.colors;
-    f.block = { t: 0, x: e.x == null ? W / 2 : e.x, y: e.y == null ? 250 : e.y, animation, colors, accent: accent || colors[1] };
-    for (let i = 0; i < 36; i++) {
-      const angle = Math.random() * TAU, speed = 140 + Math.random() * 260;
-      f.particles.push({
-        x: f.block.x, y: f.block.y, px: f.block.x, py: f.block.y,
-        vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
-        age: 0, life: 0.35 + Math.random() * 0.35, size: 4 + Math.random() * 8,
-        color: colors[i % colors.length], spin: (Math.random() - 0.5) * 14,
-        rotation: Math.random() * TAU, shape: i % 2 ? 'bolt' : look.shape,
-      });
-    }
-    R.sfx('block'); R.narrate('block', momentIndex);
-    f.shake = 11; f.flash = 0.24; f.flashCol = colors[0];
-  }
+  // Tapón: sonido, frase y una sacudida; sin animación a pantalla completa.
+  function launchBlock(f, momentIndex, shake) { R.sfx('block'); R.narrate('block', momentIndex); f.shake = shake; }
   function makeBoardBreak(e) {
     let seed = ((e.id || 1) * 2654435761) >>> 0;
     const random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
@@ -265,10 +250,6 @@
     for (const h of f.hoopFx) h.t += dt;
     f.hoopFx = f.hoopFx.filter((h) => h.t < h.dur);
     if (f.powerIntro) { f.powerIntro.t += dt; if (f.powerIntro.t > f.powerIntro.dur) f.powerIntro = null; }
-    if (f.block) {
-      f.block.t += dt;
-      if (f.block.t > 0.75) f.block = null;
-    }
     if (f.boardBreak) {
       f.boardBreak.t += dt;
       for (const shard of f.boardBreak.shards) {
@@ -289,194 +270,6 @@
     f.flash = Math.max(0, f.flash - dt * 2.5);
     f.netT[0] = Math.max(0, f.netT[0] - dt); f.netT[1] = Math.max(0, f.netT[1] - dt);
   };
-
-  function starPath(ctx, x, y, outer, inner, points) {
-    ctx.beginPath();
-    for (let i = 0; i < points * 2; i++) {
-      const a = -Math.PI / 2 + i * Math.PI / points, radius = i % 2 ? inner : outer;
-      if (i === 0) ctx.moveTo(x + Math.cos(a) * radius, y + Math.sin(a) * radius);
-      else ctx.lineTo(x + Math.cos(a) * radius, y + Math.sin(a) * radius);
-    }
-    ctx.closePath();
-  }
-  function drawScreenEffect(ctx, c) {
-    const duration = c.duration || 1.55;
-    const fade = Math.max(0, Math.min(1, c.t * 8, (duration - c.t) * 4));
-    ctx.save();
-    switch (c.animation) {
-      case 'confetti':
-        ctx.globalAlpha = fade * 0.68;
-        for (let i = 0; i < 62; i++) {
-          const x = (i * 157 + Math.sin(c.t * 3 + i) * 24 + W) % W;
-          const y = (i * 83 + c.t * (110 + i % 5 * 28)) % H;
-          ctx.save(); ctx.translate(x, y); ctx.rotate(c.t * 4 + i);
-          ctx.fillStyle = c.colors[i % c.colors.length]; ctx.fillRect(-3, -7, 6, 14); ctx.restore();
-        }
-        break;
-      case 'arcade':
-        ctx.globalAlpha = fade * 0.18; ctx.fillStyle = '#171044'; fillAll(ctx);
-        ctx.globalAlpha = fade * 0.48; ctx.strokeStyle = '#00f5ff'; ctx.lineWidth = 2;
-        for (let x = 0; x < W; x += 48) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
-        for (let y = 0; y < H; y += 42) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
-        ctx.globalAlpha = fade * 0.35; ctx.fillStyle = '#ff3cf7'; ctx.fillRect(0, (c.t * 380) % H, W, 9);
-        break;
-      case 'starburst':
-        ctx.globalAlpha = fade * 0.55; ctx.strokeStyle = '#ffe34d'; ctx.lineWidth = 4;
-        for (let i = 0; i < 30; i++) {
-          const a = i * TAU / 30 + c.t * 0.25;
-          ctx.beginPath(); ctx.moveTo(W / 2 + Math.cos(a) * 100, H / 2 + Math.sin(a) * 70);
-          ctx.lineTo(W / 2 + Math.cos(a) * 720, H / 2 + Math.sin(a) * 520); ctx.stroke();
-        }
-        break;
-      case 'rainbow': {
-        ctx.globalAlpha = fade * 0.27;
-        const gradient = ctx.createLinearGradient(0, 0, W, H);
-        c.colors.forEach((color, i) => gradient.addColorStop(i / (c.colors.length - 1), color));
-        ctx.fillStyle = gradient; fillAll(ctx);
-        ctx.globalAlpha = fade * 0.72; ctx.lineWidth = 18;
-        for (let i = 0; i < c.colors.length; i++) {
-          ctx.strokeStyle = c.colors[i]; ctx.beginPath();
-          ctx.arc(W / 2, H + 110, 180 + i * 27, Math.PI * 1.12, Math.PI * 1.88); ctx.stroke();
-        }
-        break;
-      }
-      case 'fireworks':
-        for (let burst = 0; burst < 3; burst++) {
-          const x = W * (0.18 + burst * 0.32), y = H * (0.23 + (burst % 2) * 0.2);
-          const radius = 30 + ((c.t * 320 + burst * 95) % 180);
-          ctx.globalAlpha = fade * (1 - (radius - 30) / 180) * 0.8;
-          ctx.strokeStyle = c.colors[burst % c.colors.length]; ctx.lineWidth = 4;
-          for (let ray = 0; ray < 14; ray++) {
-            const a = ray * TAU / 14;
-            ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * radius * 0.38, y + Math.sin(a) * radius * 0.38);
-            ctx.lineTo(x + Math.cos(a) * radius, y + Math.sin(a) * radius); ctx.stroke();
-          }
-        }
-        break;
-      case 'lightning':
-        ctx.globalAlpha = fade * 0.13; ctx.fillStyle = '#3979ff'; fillAll(ctx);
-        ctx.globalAlpha = fade * 0.86; ctx.strokeStyle = '#e8fdff'; ctx.lineWidth = 8; ctx.lineJoin = 'round';
-        ctx.shadowColor = '#5dd6ff'; ctx.shadowBlur = 26;
-        for (let bolt = 0; bolt < 3; bolt++) {
-          ctx.beginPath(); ctx.moveTo(W * (0.12 + bolt * 0.37), -20);
-          for (let i = 1; i <= 8; i++) {
-            const x = W * (0.12 + bolt * 0.37) + Math.sin(c.t * 35 + bolt * 2 + i * 4) * 70;
-            ctx.lineTo(x, i * (H + 40) / 8);
-          }
-          ctx.stroke();
-        }
-        ctx.shadowBlur = 0;
-        break;
-      case 'prism':
-        ctx.globalAlpha = fade * 0.24;
-        for (let i = -4; i < 12; i++) {
-          ctx.fillStyle = c.colors[(i + 4) % c.colors.length];
-          const offset = (c.t * 170) % 130;
-          ctx.beginPath(); ctx.moveTo(i * 120 + offset, 0); ctx.lineTo(i * 120 + 65 + offset, 0);
-          ctx.lineTo(i * 120 - 200 + 65 + offset, H); ctx.lineTo(i * 120 - 200 + offset, H); ctx.closePath(); ctx.fill();
-        }
-        break;
-      case 'comet': {
-        ctx.globalAlpha = fade * 0.25; ctx.fillStyle = '#08233f'; fillAll(ctx);
-        const x = -220 + (c.t / 1.55) * (W + 440), y = H * 0.35 + Math.sin(c.t * 4) * 35;
-        const gradient = ctx.createLinearGradient(x - 300, y + 100, x + 20, y - 10);
-        gradient.addColorStop(0, 'rgba(69,167,255,0)'); gradient.addColorStop(0.7, '#45a7ff'); gradient.addColorStop(1, '#fff');
-        ctx.globalAlpha = fade * 0.82; ctx.fillStyle = gradient; ctx.beginPath();
-        ctx.moveTo(x - 350, y + 85); ctx.lineTo(x + 24, y - 12); ctx.lineTo(x - 12, y + 22); ctx.closePath(); ctx.fill();
-        break;
-      }
-      case 'shockwave':
-        ctx.globalAlpha = fade * 0.14; ctx.fillStyle = '#a21c3d'; fillAll(ctx);
-        for (let i = 0; i < 4; i++) {
-          const progress = (c.t / 0.9 + i * 0.24) % 1;
-          ctx.globalAlpha = fade * (1 - progress) * 0.86; ctx.strokeStyle = c.colors[i % c.colors.length]; ctx.lineWidth = 9 - progress * 6;
-          ctx.beginPath(); ctx.arc(W / 2, H / 2, 45 + progress * 680, 0, TAU); ctx.stroke();
-        }
-        break;
-      case 'comic':
-        ctx.globalAlpha = fade * 0.38; ctx.fillStyle = '#ffe34d'; fillAll(ctx);
-        ctx.globalAlpha = fade * 0.72; ctx.fillStyle = '#ff4f8b';
-        starPath(ctx, W / 2, H / 2, 410, 250, 20); ctx.fill();
-        ctx.globalAlpha = fade * 0.88; ctx.strokeStyle = '#fff'; ctx.lineWidth = 7; ctx.stroke();
-        break;
-      case 'meteor':
-        ctx.globalAlpha = fade * 0.14; ctx.fillStyle = '#4d102a'; fillAll(ctx);
-        ctx.lineWidth = 8; ctx.lineCap = 'round';
-        for (let i = 0; i < 15; i++) {
-          const x = (i * 137 + c.t * 420) % (W + 200) - 100, y = (i * 71 + c.t * 210) % (H + 100) - 50;
-          ctx.globalAlpha = fade * (0.35 + (i % 3) * 0.18); ctx.strokeStyle = c.colors[i % c.colors.length];
-          ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 105, y - 75); ctx.stroke();
-        }
-        break;
-      case 'inferno': {
-        ctx.globalAlpha = fade; const wash = ctx.createLinearGradient(0, H, 0, 0);
-        wash.addColorStop(0, 'rgba(255,45,0,.64)'); wash.addColorStop(0.42, 'rgba(255,105,0,.22)'); wash.addColorStop(1, 'rgba(255,205,20,.04)');
-        ctx.fillStyle = wash; fillAll(ctx);
-        for (let i = 0; i < 32; i++) {
-          const x = (i + 0.5) * W / 32, flicker = Math.sin(c.t * 17 + i * 2.2);
-          const height = 50 + (0.5 + 0.5 * flicker) * 150, width = W / 32 + 13;
-          const fire = ctx.createLinearGradient(0, H, 0, H - height);
-          fire.addColorStop(0, '#ff351b'); fire.addColorStop(0.52, '#ff8b22'); fire.addColorStop(1, '#fff29a');
-          ctx.globalAlpha = fade * (0.58 + 0.2 * flicker); ctx.fillStyle = fire; ctx.beginPath();
-          ctx.moveTo(x - width / 2, H); ctx.quadraticCurveTo(x - width * 0.28, H - height * 0.34, x - width * 0.16, H - height * 0.72);
-          ctx.lineTo(x, H - height); ctx.lineTo(x + width * 0.18, H - height * 0.62);
-          ctx.quadraticCurveTo(x + width * 0.53, H - height * 0.35, x + width / 2, H); ctx.closePath(); ctx.fill();
-        }
-        break;
-      }
-      case 'coinrain': {
-        ctx.globalAlpha = fade * 0.8;
-        for (let i = 0; i < 55; i++) {
-          const x = (i * 181 + c.t * 90) % (W + 60) - 30, y = (i * 97 + c.t * (220 + i % 4 * 35)) % (H + 80) - 40;
-          ctx.save(); ctx.translate(x, y); ctx.rotate(c.t * 5 + i);
-          ctx.fillStyle = c.colors[i % c.colors.length]; ctx.beginPath(); ctx.arc(0, 0, 8, 0, TAU); ctx.fill();
-          ctx.fillStyle = '#9a6508'; ctx.fillRect(-2, -5, 4, 10); ctx.restore();
-        }
-        break;
-      }
-      case 'golden': {
-        ctx.globalAlpha = fade * 0.22; ctx.fillStyle = '#ffd34d'; fillAll(ctx);
-        ctx.globalAlpha = fade * 0.9;
-        for (let i = 0; i < 18; i++) {
-          const a = i * TAU / 18 + c.t * 0.35, x = W / 2 + Math.cos(a) * (180 + i % 3 * 35), y = H / 2 + Math.sin(a) * (130 + i % 4 * 28);
-          ctx.fillStyle = c.colors[i % c.colors.length]; ctx.beginPath(); ctx.arc(x, y, 5 + i % 4 * 3, 0, TAU); ctx.fill();
-        }
-        break;
-      }
-      case 'arctic': {
-        ctx.globalAlpha = fade * 0.25;
-        const wash = ctx.createLinearGradient(0, 0, 0, H); wash.addColorStop(0, '#baf7ff'); wash.addColorStop(1, '#376fa8');
-        ctx.fillStyle = wash; fillAll(ctx);
-        ctx.globalAlpha = fade * 0.85; ctx.strokeStyle = '#effcff'; ctx.lineWidth = 2;
-        for (let i = 0; i < 30; i++) {
-          const x = (i * 83 + c.t * 55) % (W + 40), y = (i * 47 + c.t * 30) % H;
-          ctx.beginPath(); ctx.moveTo(x, y - 12); ctx.lineTo(x, y + 12); ctx.moveTo(x - 10, y - 6); ctx.lineTo(x + 10, y + 6); ctx.moveTo(x - 10, y + 6); ctx.lineTo(x + 10, y - 6); ctx.stroke();
-        }
-        break;
-      }
-      case 'bang': {
-        ctx.globalAlpha = fade * 0.36; ctx.fillStyle = '#ff5268'; fillAll(ctx);
-        ctx.globalAlpha = fade; ctx.translate(W / 2, H / 2); ctx.fillStyle = '#ffe34d';
-        ctx.beginPath();
-        for (let i = 0; i < 32; i++) { const a = i * TAU / 32, r = i % 2 ? 120 : 260; if (!i) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r); else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
-        ctx.closePath(); ctx.fill(); break;
-      }
-      default: break;
-    }
-    ctx.restore();
-  }
-  function drawBlockEffect(ctx, block) {
-    const progress = Math.min(1, block.t / 0.75), alpha = Math.max(0, 1 - progress);
-    ctx.save();
-    ctx.globalAlpha = alpha * 0.18; ctx.fillStyle = block.colors[0]; fillAll(ctx);
-    ctx.globalAlpha = alpha * 0.88; ctx.strokeStyle = block.colors[1]; ctx.lineWidth = 10 - progress * 6;
-    ctx.shadowColor = block.colors[0]; ctx.shadowBlur = 28;
-    ctx.beginPath(); ctx.arc(block.x, block.y, 25 + progress * 760, 0, TAU); ctx.stroke();
-    ctx.globalAlpha = alpha * (1 - Math.min(1, block.t / 0.18));
-    ctx.translate(W / 2, H / 2); ctx.rotate(-0.15); ctx.fillStyle = block.colors[0];
-    ctx.fillRect(-W, -9, W * 2, 18);
-    ctx.restore();
-  }
 
   // handler común de eventos (los de la simulación)
   R.onEvent = (e, ctx) => {
@@ -499,10 +292,8 @@
         break;
       }
       case 'block': {
-        const animation = ctx.animation ? ctx.animation(e.p, 'block', e.fxIndex) : null;
-        const accent = ctx.accent ? ctx.accent(e.p) : null;
         const moment = ctx.moment ? ctx.moment(e.p, 'block', e.fxIndex) : 0;
-        launchBlockEffect(f, e, animation, accent, moment); f.stop = 0.1; f.hype = 1; R.sfx('smack'); R.addText(e.x, e.y - 20, '¡TAPÓN!', '#74e9ff', 44); break;
+        launchBlock(f, moment, 11); f.stop = 0.1; f.hype = 1; R.sfx('smack'); R.addText(e.x, e.y - 20, '¡TAPÓN!', '#74e9ff', 44); break;
       }
       case 'steal': R.sfx('steal'); R.addText(e.x, e.y, '¡ROBO!', '#5dd6ff', 30); break;
       case 'super': R.sfx('super'); R.addText(e.x, e.y, '¡SUPERTIRADA!', '#ffb02e', 32); f.flash = 0.25; f.flashCol = '#ffb02e'; break;
@@ -534,10 +325,8 @@
       case 'dunk': break;
       case 'dunk_block': {
         const blocker = Number.isInteger(e.blocker) ? e.blocker : e.p;
-        const animation = ctx.animation ? ctx.animation(blocker, 'block', e.fxIndex) : null;
-        const accent = ctx.accent ? ctx.accent(blocker) : null;
         const moment = ctx.moment ? ctx.moment(blocker, 'block', e.fxIndex) : 0;
-        launchBlockEffect(f, e, animation, accent, moment); f.stop = 0.13; f.hype = 1; f.shake = 15; R.sfx('smack'); R.addText(e.x, e.y - 20, '¡TAPONAZO!', '#74e9ff', 48); break;
+        launchBlock(f, moment, 15); f.stop = 0.13; f.hype = 1; R.sfx('smack'); R.addText(e.x, e.y - 20, '¡TAPONAZO!', '#74e9ff', 48); break;
       }
       case 'dunk_miss': break;
       case 'buzz': R.sfx('buzzer'); break;
@@ -1733,10 +1522,6 @@
       ctx.restore();
     }
     for (const h of R.fx.hoopFx) R.drawHoopFx(ctx, h);
-    if (R.fx.block) {
-      drawScreenEffect(ctx, Object.assign({ duration: 0.75 }, R.fx.block));
-      drawBlockEffect(ctx, R.fx.block);
-    }
     ctx.textAlign = 'center';
     for (const t of R.fx.texts) {
       const a = Math.max(0, 1 - t.t / 1.3), y = t.y - t.t * 40;

@@ -108,27 +108,14 @@ test('special abilities and catapult impacts create temporary synchronized effec
   assert.equal(R.fx.boardBreak, null);
 });
 
-test('blocks trigger a separate impact burst and then clear', () => {
-  R.resetFx();
-  R.onEvent({ e: 'block', x: 400, y: 200 }, {});
-  assert.equal(R.fx.block.t, 0);
-  assert.equal(R.fx.block.x, 400);
-  assert.equal(R.fx.block.y, 200);
-  assert.equal(R.fx.block.animation, 'lightning');
-  assert.equal(R.fx.particles.length, 36);
-  R.updateFx(0.8);
-  assert.equal(R.fx.block, null);
-  assert.equal(R.fx.particles.length, 0);
-});
-
-test('dunk blocks use the defender animation pack', () => {
-  R.resetFx();
-  let selectedFor = null;
-  R.onEvent({ e: 'dunk_block', p: 0, blocker: 1, fxIndex: 2, x: 400, y: 200 }, {
-    animation: (player, kind, index) => { selectedFor = [player, kind, index]; return 'inferno'; },
-  });
-  assert.deepEqual(selectedFor, [1, 'block', 2]);
-  assert.equal(R.fx.block.animation, 'inferno');
+test('blocks only play the sound, the line and a shake: no full-screen animation', () => {
+  for (const [event, text, who] of [[{ e: 'block', p: 1 }, '¡TAPÓN!', 1], [{ e: 'dunk_block', p: 0, blocker: 1 }, '¡TAPONAZO!', 1]]) {
+    let asked = null; R.resetFx();
+    R.onEvent(Object.assign({ fxIndex: 2, x: 400, y: 200 }, event), { moment: (player, kind, index) => { asked = [player, kind, index]; return 0; } });
+    assert.deepEqual(asked, [who, 'block', 2]);
+    assert.equal(R.fx.block, undefined); assert.equal(R.fx.particles.length, 0); assert.equal(R.fx.flash, 0);
+    assert.ok(R.fx.shake > 0); assert.deepEqual(R.fx.texts.map((t) => t.txt), [text]);
+  }
 });
 
 test('score and block narration prefers an English male voice with emphatic delivery', () => {
