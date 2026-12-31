@@ -43,16 +43,7 @@
   R.speaking = () => Date.now() < say.busyUntil && !muted && narratorOn;
   R.unlock = () => FX.unlock();
   R.sfx = (name, v) => { if (R.quiet < 2) FX.play(name, v); }; // v: fuerza (número) u opciones ({ force, release… })
-  const momentVisuals = {
-    two: ['bucket', 'easy', 'butter', 'magic', 'cash', 'cooking', 'crown', 'gold', 'carpet', 'referee', 'magic'],
-    three: ['downtown', 'bang', 'web', 'logo', 'meteor', 'splash', 'commentator', 'robot', 'ice', 'lights-out', 'logo'],
-    dunk: ['poster', 'wings', 'boom', 'eject', 'rubber-rim', 'clouds', 'map', 'shoe-wipe', 'rim-crack', 'replay', 'poster'],
-  };
-  const narratorMoments = Object.fromEntries(Object.entries(momentVisuals).map(([kind, visuals]) => [
-    kind, visuals.map((visual, index) => ({ line: Sim.COMMENTARY_CALLS[kind][index], visual })),
-  ]));
-  const narratorLines = { block: Sim.COMMENTARY_CALLS.block };
-  R.narratorMoments = narratorMoments;
+  const narratorLines = Sim.COMMENTARY_CALLS;
   // ---- Comentarista: voz + subtítulos. Prioridad 1 = detalle, 2 = jugada, 3 = canasta/poder (grita e interrumpe).
   const say = { busyUntil: 0, prio: 0, lastMinor: 0, lastMid: 0, timer: null };
   R.opts = { subs: true, shake: true, flash: true };
@@ -91,16 +82,16 @@
     return true;
   };
   R.narrate = (kind, momentIndex) => {
-    if (momentIndex === -1 || (!narratorMoments[kind] && !narratorLines[kind])) return;
-    const lines = narratorMoments[kind] ? narratorMoments[kind].map((moment) => moment.line) : narratorLines[kind];
+    if (momentIndex === -1 || !narratorLines[kind]) return;
+    const lines = narratorLines[kind];
     const index = Number.isInteger(momentIndex) ? Math.abs(momentIndex) % lines.length : Math.floor(Math.random() * lines.length);
     R.say(lines[index], { prio: 3, shout: true });
   };
 
   // ---------------------------------------------------------- efectos
-  R.fx = { texts: [], particles: [], hoopFx: [], powerIntro: null, celebration: null, block: null, boardBreak: null, shake: 0, flash: 0, flashCol: '#fff', netT: [0, 0], trail: [], butterTrail: [], rim: [{ a: 0, v: 0, net: 0, nv: 0 }, { a: 0, v: 0, net: 0, nv: 0 }], dust: [], emotes: {}, joy: null, stop: 0, hype: 0, golden: false };
+  R.fx = { texts: [], particles: [], hoopFx: [], powerIntro: null, block: null, boardBreak: null, shake: 0, flash: 0, flashCol: '#fff', netT: [0, 0], trail: [], rim: [{ a: 0, v: 0, net: 0, nv: 0 }, { a: 0, v: 0, net: 0, nv: 0 }], dust: [], emotes: {}, joy: null, stop: 0, hype: 0, golden: false };
   R.addText = (x, y, txt, col, size) => R.fx.texts.push({ x, y, t: 0, txt, col: col || '#fff', size: size || 28 });
-  R.resetFx = () => { R.fx.hoopFx = []; R.fx.powerIntro = null; R.fx.texts = []; R.fx.particles = []; R.fx.celebration = null; R.fx.block = null; R.fx.boardBreak = null; R.fx.shake = 0; R.fx.flash = 0; R.fx.netT = [0, 0]; R.fx.trail = []; R.fx.butterTrail = []; R.fx.rim = [{ a: 0, v: 0, net: 0, nv: 0 }, { a: 0, v: 0, net: 0, nv: 0 }]; R.fx.dust = []; R.fx.emotes = {}; R.fx.joy = null; R.fx.stop = 0; R.fx.hype = 0; R.fx.golden = false; for (const k of Object.keys(poses)) delete poses[k]; cam.z = 1; cam.bars = 0; trailPts = []; };
+  R.resetFx = () => { R.fx.hoopFx = []; R.fx.powerIntro = null; R.fx.texts = []; R.fx.particles = []; R.fx.block = null; R.fx.boardBreak = null; R.fx.shake = 0; R.fx.flash = 0; R.fx.netT = [0, 0]; R.fx.trail = []; R.fx.rim = [{ a: 0, v: 0, net: 0, nv: 0 }, { a: 0, v: 0, net: 0, nv: 0 }]; R.fx.dust = []; R.fx.emotes = {}; R.fx.joy = null; R.fx.stop = 0; R.fx.hype = 0; R.fx.golden = false; for (const k of Object.keys(poses)) delete poses[k]; cam.z = 1; cam.bars = 0; trailPts = []; };
   // Golpe al aro: `power` es el empujón; el muelle hace el resto.
   R.hitRim = (k, power) => { const r = R.fx.rim[k]; if (r) { r.v += power; r.nv += power * 26; } };
   R.puff = (x, y, n, power) => { for (let i = 0; i < n; i++) { const a = Math.PI + Math.random() * Math.PI; R.fx.dust.push({ x: x + (Math.random() - 0.5) * 16, y, vx: Math.cos(a) * 90 * power, vy: Math.sin(a) * 34 * power, t: 0, r: 3 + Math.random() * 5 * power }); } };
@@ -231,37 +222,6 @@
     }
     ctx.restore();
   };
-  function launchScoreCelebration(f, e, kind, animation, momentIndex, accent, teamMark, hoopStyle) {
-    // Canastas normales (2, 3 y mates, sin poder): solo animación pequeña en el aro. Lo grande queda para poderes y mates.
-    if (!e.special) { launchHoopFx(f, e, kind, momentIndex, accent, hoopStyle); return; }
-    const style = scoreStyles[kind], look = scoreLooks[animation] || scoreLooks[kind === 'dunk' ? 'shockwave' : kind === 'three' ? 'fireworks' : 'confetti'];
-    const hoop = HOOPS[e.p], colors = accent ? [look.colors[0], accent].concat(look.colors.slice(1)) : look.colors;
-    const moments = narratorMoments[kind], noCommentary = momentIndex === -1;
-    const selected = noCommentary ? Math.floor(Math.random() * moments.length) : Number.isInteger(momentIndex) ? Math.abs(momentIndex) % moments.length : Math.floor(Math.random() * moments.length);
-    const moment = moments[selected];
-    f.celebration = {
-      kind, animation, moment: moment.visual, momentIndex: selected, title: noCommentary ? '' : moment.line, points: style.points, t: 0,
-      x: hoop.cx, y: HOOP_Y, colors, rings: look.rings, accent: accent || colors[1],
-      scorer: e.scorer, defender: e.defender, scorerX: e.scorerX, scorerY: e.scorerY,
-      targetX: e.targetX, targetY: e.targetY, teamMark,
-    };
-    for (let i = 0; i < look.particles; i++) {
-      const angle = Math.random() * TAU, speed = 110 + Math.random() * (kind === 'dunk' ? 270 : 210);
-      const sourceX = animation === 'fireworks' || animation === 'rainbow' ? hoop.cx + (Math.random() - 0.5) * 70 : hoop.cx;
-      f.particles.push({
-        x: sourceX, y: HOOP_Y, px: sourceX, py: HOOP_Y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed - (kind === 'dunk' ? 85 : 35),
-        age: 0, life: 0.8 + Math.random() * 0.55, size: 4 + Math.random() * 7,
-        color: colors[i % colors.length], spin: (Math.random() - 0.5) * 12,
-        rotation: Math.random() * TAU, shape: look.shape,
-      });
-    }
-    R.sfx(style.sound);
-    R.narrate(kind, noCommentary ? -1 : selected);
-    f.shake = kind === 'dunk' ? 15 : kind === 'three' ? 8 : 5;
-    f.flash = kind === 'dunk' ? 0.32 : 0.2;
-    f.flashCol = kind === 'dunk' ? '#ff4f8b' : kind === 'three' ? '#5dd6ff' : '#ffe34d';
-    f.netT[e.p] = 0.9;
-  }
   function launchBlockEffect(f, e, animation, accent, momentIndex) {
     animation = scoreLooks[animation] ? animation : 'lightning';
     const look = scoreLooks[animation], colors = accent ? [look.colors[0], accent].concat(look.colors.slice(1)) : look.colors;
@@ -302,15 +262,9 @@
       p.vy += 330 * dt; p.vx *= Math.max(0, 1 - dt * 0.35); p.rotation += p.spin * dt;
     }
     f.particles = f.particles.filter((p) => p.age < p.life);
-    for (const p of f.butterTrail) p.age += dt;
-    f.butterTrail = f.butterTrail.filter((p) => p.age < 0.6);
     for (const h of f.hoopFx) h.t += dt;
     f.hoopFx = f.hoopFx.filter((h) => h.t < h.dur);
     if (f.powerIntro) { f.powerIntro.t += dt; if (f.powerIntro.t > f.powerIntro.dur) f.powerIntro = null; }
-    if (f.celebration) {
-      f.celebration.t += dt * 2; // todo el festejo, al doble de velocidad: dura la mitad
-      if (f.celebration.t > 1.55) f.celebration = null;
-    }
     if (f.block) {
       f.block.t += dt;
       if (f.block.t > 0.75) f.block = null;
@@ -511,157 +465,6 @@
     }
     ctx.restore();
   }
-  function drawMomentEffect(ctx, c) {
-    const fade = Math.max(0, Math.min(1, c.t * 8, (1.55 - c.t) * 4));
-    const x = Number.isFinite(c.scorerX) ? c.scorerX : W / 2;
-    const y = Number.isFinite(c.scorerY) ? c.scorerY : 320;
-    const tx = Number.isFinite(c.targetX) ? c.targetX : c.x;
-    const ty = Number.isFinite(c.targetY) ? c.targetY : c.y;
-    const accent = c.accent || '#36c9ff';
-    const label = (text, px, py, size, color) => {
-      if (window.Icons && Icons.draw(ctx, text, px, py, size, color || accent)) return;
-      ctx.font = '900 ' + size + 'px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.lineWidth = Math.max(2, size / 8); ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.strokeText(text, px, py);
-      ctx.fillStyle = color || accent; ctx.fillText(text, px, py);
-    };
-    const card = (px, py, w, h, color) => {
-      ctx.fillStyle = 'rgba(8,10,28,.78)'; rr(ctx, px - w / 2, py - h / 2, w, h, 14); ctx.fill();
-      ctx.lineWidth = 4; ctx.strokeStyle = color || accent; ctx.stroke();
-    };
-    ctx.save(); ctx.globalAlpha = fade;
-    switch (c.moment) {
-      case 'bucket':
-        label('🪣', c.x, c.y - 78, 64); label('+2', c.x + 42, c.y - 122, 34, '#ffe34d');
-        for (let i = 0; i < 3; i++) { ctx.fillStyle = '#ffe34d'; ctx.beginPath(); ctx.arc(c.x - 25 + i * 25, c.y - 48, 7, 0, TAU); ctx.fill(); }
-        break;
-      case 'easy':
-        ctx.save(); ctx.translate(W / 2, 210); ctx.rotate(-0.09);
-        card(0, 0, 260, 100, '#ff5268'); label('EASY', 0, 0, 54, '#fff');
-        ctx.strokeStyle = '#ff5268'; ctx.lineWidth = 9; ctx.strokeRect(-148, -62, 296, 124); ctx.restore(); break;
-      case 'butter':
-        ctx.strokeStyle = '#ffd34d'; ctx.lineWidth = 22; ctx.lineCap = 'round'; ctx.shadowColor = '#fff08a'; ctx.shadowBlur = 22;
-        ctx.beginPath(); ctx.moveTo(c.x - 220, 395); ctx.quadraticCurveTo(c.x, 330, c.x + 110, 388); ctx.stroke();
-        ctx.shadowBlur = 0; label('🧈', c.x - 130, 365, 42); break;
-      case 'magic':
-        label('🪄', tx, ty - 28, 54);
-        ctx.strokeStyle = accent; ctx.lineWidth = 4;
-        for (let i = 0; i < 8; i++) { const a = i * TAU / 8 + c.t; ctx.beginPath(); ctx.moveTo(tx + Math.cos(a) * 16, ty + Math.sin(a) * 16); ctx.lineTo(tx + Math.cos(a) * (34 + i % 2 * 8), ty + Math.sin(a) * (34 + i % 2 * 8)); ctx.stroke(); }
-        break;
-      case 'cash':
-        ctx.fillStyle = '#303d4b'; rr(ctx, c.x - 62, c.y - 118, 124, 95, 10); ctx.fill();
-        ctx.fillStyle = '#b8ee4b'; rr(ctx, c.x - 45, c.y - 103, 90, 43, 5); ctx.fill();
-        label('$$$', c.x, c.y - 82, 28, '#12321a');
-        ctx.fillStyle = '#d2d7df'; ctx.fillRect(c.x - 52, c.y - 48, 104, 8);
-        for (let i = 0; i < 4; i++) { ctx.fillStyle = accent; ctx.fillRect(c.x - 40 + i * 22, c.y - 34, 12, 9); }
-        ctx.fillStyle = '#202632'; ctx.fillRect(c.x - 58, c.y - 18, 116, 22); break;
-      case 'cooking':
-        label('🍳', x, y - 52, 62); label('🔥', x + 36, y - 94, 30, '#ff8a1a'); break;
-      case 'crown':
-        label('👑', x, y - 64, 54, '#ffe34d'); break;
-      case 'gold':
-        ctx.fillStyle = 'rgba(255,211,77,.18)'; ctx.beginPath(); ctx.arc(c.x, c.y, 100 + Math.sin(c.t * 12) * 15, 0, TAU); ctx.fill();
-        ctx.shadowColor = '#ffe34d'; ctx.shadowBlur = 30; ctx.fillStyle = '#ffd34d'; ctx.beginPath(); ctx.arc(c.x, c.y - 45, 28, 0, TAU); ctx.fill();
-        ctx.shadowBlur = 0; label('✦', c.x + 42, c.y - 84, 26, '#fff49b'); break;
-      case 'carpet':
-        ctx.fillStyle = '#d92555'; ctx.beginPath(); ctx.moveTo(x - 48, FLOOR - 2); ctx.lineTo(x + 48, FLOOR - 2); ctx.lineTo(x + 112, FLOOR - 112); ctx.lineTo(x - 112, FLOOR - 112); ctx.closePath(); ctx.fill();
-        ctx.strokeStyle = '#ffe34d'; ctx.lineWidth = 4; ctx.stroke(); label('✨', x - 76, FLOOR - 90, 20, '#fff'); label('✨', x + 75, FLOOR - 90, 20, '#fff'); break;
-      case 'referee':
-        ctx.strokeStyle = '#fff'; ctx.lineWidth = 11; ctx.lineCap = 'round';
-        ctx.beginPath(); ctx.arc(W / 2, 162, 23, 0, TAU); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(W / 2, 188); ctx.lineTo(W / 2, 262); ctx.moveTo(W / 2, 202); ctx.lineTo(W / 2 - 48, 145); ctx.moveTo(W / 2, 202); ctx.lineTo(W / 2 + 48, 145); ctx.stroke();
-        label('COUNT IT!', W / 2, 310, 29); break;
-      case 'downtown':
-        ctx.fillStyle = 'rgba(7,12,35,.52)'; fillAll(ctx);
-        for (let i = 0; i < 12; i++) {
-          const bw = 42 + (i % 3) * 15, bh = 105 + (i * 37 % 150), bx = i * 84 - 10;
-          ctx.fillStyle = i % 2 ? '#202c63' : '#303d7a'; ctx.fillRect(bx, H - bh, bw, bh);
-          ctx.fillStyle = accent; for (let wy = H - bh + 14; wy < H - 12; wy += 28) for (let wx = bx + 9; wx < bx + bw - 6; wx += 18) ctx.fillRect(wx, wy, 6, 9);
-        }
-        label('DOWNTOWN', W / 2, 86, 34, '#fff'); break;
-      case 'bang':
-      case 'boom':
-        ctx.translate(c.x, c.y - 40); ctx.rotate(c.t * 0.5); ctx.fillStyle = accent; ctx.beginPath();
-        for (let i = 0; i < 24; i++) { const a = i * Math.PI / 12, r = i % 2 ? 68 : 128; if (!i) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r); else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
-        ctx.closePath(); ctx.fill(); label(c.moment === 'bang' ? 'BANG!' : 'BOOM!', 0, 0, 38, '#fff'); break;
-      case 'web':
-        ctx.strokeStyle = '#fff'; ctx.lineWidth = 3;
-        for (let i = 0; i < 12; i++) { const a = i * TAU / 12; ctx.beginPath(); ctx.moveTo(c.x, c.y); ctx.lineTo(c.x + Math.cos(a) * 124, c.y + Math.sin(a) * 124); ctx.stroke(); }
-        for (let r = 28; r < 130; r += 25) { ctx.beginPath(); ctx.arc(c.x, c.y, r, 0, TAU); ctx.stroke(); }
-        label('🕸️', c.x, c.y, 36, '#fff'); break;
-      case 'logo':
-        ctx.fillStyle = 'rgba(8,10,28,.7)'; ctx.beginPath(); ctx.ellipse(x, FLOOR - 8, 92, 26, 0, 0, TAU); ctx.fill();
-        ctx.strokeStyle = accent; ctx.lineWidth = 6; ctx.stroke(); label(c.teamMark || '★', x, FLOOR - 10, 28, '#fff'); break;
-      case 'meteor':
-        ctx.save(); ctx.translate(-c.t * 360, 0); ctx.rotate(-0.38);
-        const mg = ctx.createLinearGradient(W * .52, 20, W * .7, H * .65);
-        mg.addColorStop(0, 'rgba(255,255,255,0)'); mg.addColorStop(.68, accent); mg.addColorStop(1, '#fff');
-        ctx.strokeStyle = mg; ctx.lineWidth = 28; ctx.shadowColor = accent; ctx.shadowBlur = 28;
-        ctx.beginPath(); ctx.moveTo(W * .9, 20); ctx.lineTo(W * .67, H * .63); ctx.stroke();
-        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(W * .67, H * .63, 23, 0, TAU); ctx.fill(); ctx.restore(); break;
-      case 'splash':
-        ctx.fillStyle = 'rgba(40,170,235,.35)';
-        for (let row = 0; row < 3; row++) { ctx.beginPath(); ctx.moveTo(0, 350 + row * 42);
-          for (let px = 0; px <= W; px += 24) ctx.lineTo(px, 350 + row * 42 + Math.sin(px * .025 + c.t * 8 + row) * 22);
-          ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath(); ctx.fill(); }
-        label('💦', W / 2, 300, 58, '#8cf5ff'); break;
-      case 'commentator':
-        ctx.fillStyle = '#f1c27d'; ctx.beginPath(); ctx.arc(W - 120, 115, 49, 0, TAU); ctx.fill();
-        ctx.fillStyle = '#fff'; for (const ex of [-19, 19]) { ctx.beginPath(); ctx.ellipse(W - 120 + ex, 107, 17, 26, 0, 0, TAU); ctx.fill(); }
-        ctx.fillStyle = '#111'; for (const ex of [-19, 19]) { ctx.beginPath(); ctx.arc(W - 120 + ex, 110, 6, 0, TAU); ctx.fill(); }
-        ctx.strokeStyle = '#7b2626'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(W - 120, 142, 17, 0, Math.PI); ctx.stroke(); break;
-      case 'robot':
-        label('🤖', W / 2, 190, 68); label('🏀', W / 2 + 65, 238, 27, '#ff8a1a'); break;
-      case 'ice':
-        ctx.fillStyle = 'rgba(92,207,255,.2)'; fillAll(ctx); label('❄️', x, y - 54, 60, '#dbfbff');
-        ctx.strokeStyle = '#baf5ff'; ctx.lineWidth = 3;
-        for (let i = 0; i < 7; i++) { const a = i * Math.PI / 3.5; ctx.beginPath(); ctx.moveTo(x, y - 45); ctx.lineTo(x + Math.cos(a) * 90, y - 45 + Math.sin(a) * 90); ctx.stroke(); } break;
-      case 'lights-out':
-        ctx.fillStyle = 'rgba(3,5,20,.67)'; fillAll(ctx);
-        const lamp = ctx.createRadialGradient(c.x, c.y - 30, 8, c.x, c.y - 30, 210);
-        lamp.addColorStop(0, 'rgba(255,239,153,.65)'); lamp.addColorStop(1, 'rgba(255,239,153,0)');
-        ctx.fillStyle = lamp; ctx.beginPath(); ctx.arc(c.x, c.y - 30, 210, 0, TAU); ctx.fill(); label('🌙', W / 2, 110, 46, '#fff'); break;
-      case 'poster':
-        card(W / 2, 210, 230, 250, accent); label('🏀', W / 2, 184, 70, '#fff'); label('POSTER', W / 2, 250, 28, '#fff');
-        ctx.strokeStyle = '#fff'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(150, 100); ctx.lineTo(280, 136); ctx.moveTo(680, 330); ctx.lineTo(810, 368); ctx.stroke(); break;
-      case 'wings':
-        label('🪽', x - 25, y - 50, 54, '#fff'); label('🪽', x + 34, y - 50, 54, '#fff'); break;
-      case 'eject':
-        ctx.save(); ctx.translate(tx + (tx < W / 2 ? -1 : 1) * c.t * 420, ty - c.t * 110); ctx.rotate(c.t * 8);
-        label('🧍', 0, 0, 58, '#fff'); ctx.restore(); break;
-      case 'rubber-rim':
-        ctx.strokeStyle = accent; ctx.lineWidth = 13; ctx.shadowColor = accent; ctx.shadowBlur = 24;
-        ctx.beginPath(); ctx.ellipse(c.x, c.y, 62 + Math.sin(c.t * 20) * 20, 15 + Math.cos(c.t * 18) * 12, 0, 0, TAU); ctx.stroke(); break;
-      case 'clouds':
-        ctx.font = '58px Arial'; ctx.textAlign = 'center';
-        for (let i = 0; i < 7; i++) Icons.draw(ctx, '☁', (i * 155 + c.t * 72) % (W + 100) - 40, 100 + i % 2 * 48, 54, 'rgba(255,255,255,.9)');
-        label('⬆', x, y - 85, 44, '#fff'); break;
-      case 'map':
-        card(tx, ty - 70, 190, 138, '#ffe34d'); ctx.save(); ctx.translate(tx - 80, ty - 126); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
-        for (let i = 0; i <= 5; i++) { ctx.beginPath(); ctx.moveTo(i * 32, 0); ctx.lineTo(i * 32, 110); ctx.moveTo(0, i * 24); ctx.lineTo(160, i * 24); ctx.stroke(); }
-        label('✕', 124, 84, 34, '#ff5268'); ctx.restore(); break;
-      case 'shoe-wipe':
-        label('👟', x, y - 25, 55, '#fff'); label('✨', x + 46, y - 58, 24, '#ffe34d'); break;
-      case 'rim-crack':
-        ctx.strokeStyle = '#fff'; ctx.lineWidth = 5; ctx.shadowColor = accent; ctx.shadowBlur = 16;
-        for (let side = -1; side <= 1; side += 2) { ctx.beginPath(); ctx.moveTo(c.x + side * 16, c.y - 13); ctx.lineTo(c.x + side * 29, c.y - 42); ctx.lineTo(c.x + side * 18, c.y - 57); ctx.lineTo(c.x + side * 42, c.y - 82); ctx.stroke(); } break;
-      case 'replay':
-        card(W - 138, 368, 230, 132, accent); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(W - 150, 334); ctx.lineTo(W - 114, 368); ctx.lineTo(W - 150, 402); ctx.closePath(); ctx.fill();
-        label('REPLAY', W - 138, 420, 22, '#fff');
-        for (let i = 0; i < 3; i++) {
-          const fx = W - 206 + i * 54;
-          ctx.fillStyle = i === 1 ? accent : '#f4f4f4'; ctx.fillRect(fx, 438, 42, 34);
-          ctx.fillStyle = '#f1c27d'; ctx.beginPath(); ctx.arc(fx + 19, 447 - i * 2, 4, 0, TAU); ctx.fill();
-          ctx.strokeStyle = '#202632'; ctx.lineWidth = 3; ctx.lineCap = 'round';
-          ctx.beginPath(); ctx.moveTo(fx + 19, 451 - i * 2); ctx.lineTo(fx + 19, 464 - i * 3);
-          ctx.lineTo(fx + 11, 468); ctx.moveTo(fx + 19, 455 - i * 2); ctx.lineTo(fx + 29, 446 - i * 2);
-          ctx.stroke(); ctx.fillStyle = '#ff8a1a'; ctx.beginPath(); ctx.arc(fx + 32, 443 - i * 2, 3.5, 0, TAU); ctx.fill();
-        }
-        break;
-      default: break;
-    }
-    ctx.restore();
-  }
-
   function drawBlockEffect(ctx, block) {
     const progress = Math.min(1, block.t / 0.75), alpha = Math.max(0, 1 - progress);
     ctx.save();
@@ -684,16 +487,14 @@
       case 'score': {
         const kind = e.dunk ? 'dunk' : e.three ? 'three' : 'two';
         const scorer = Number.isInteger(e.scorer) ? e.scorer : e.p;
-        const animation = ctx.animation ? ctx.animation(scorer, kind, e.fxIndex) : null;
         const moment = ctx.moment ? ctx.moment(scorer, kind, e.fxIndex) : null;
         const accent = ctx.accent ? ctx.accent(scorer) : null;
-        const teamMark = ctx.teamMark ? ctx.teamMark(scorer) : null;
         const hoopStyle = ctx.hoopStyle ? ctx.hoopStyle(scorer) : null;
         f.joy = { side: e.p, t: 0 }; f.hype = 1;
         R.hitRim(e.p, e.dunk ? 9 : 1.6); if (window.Detail) Detail.net(e.p, e.dunk ? 'dunk' : f.touched ? 'board' : 'swish');
         if (e.dunk) { f.stop = 0.11; f.shake = 14; f.flash = 0.3; f.flashCol = '#fff'; R.sfx('slam'); R.puff(e.scorerX == null ? e.x : e.scorerX, FLOOR + 4, 10, 1.4); }
         else if (!f.touched) R.sfx('swish'); // limpia: no ha tocado ni aro ni tablero
-        launchScoreCelebration(f, e, kind, animation, moment, accent, teamMark, hoopStyle);
+        launchHoopFx(f, e, kind, moment, accent, hoopStyle); // igual con súper que sin ella: solo el aro y la frase
         R.addText(e.x + HOOPS[e.p].dir * 120, HOOP_Y - 50, e.three ? '+3' : '+2', ctx.color(e.p), 54);
         break;
       }
@@ -1769,8 +1570,6 @@
   R.drawShotMeter = drawShotMeter;
   R.drawBall = function (ctx, b, t, skin) {
     const sh = Math.max(0.35, 1 - (FLOOR - b.y) / 420);
-    const celebration = R.fx.celebration;
-    const moment = celebration && celebration.t < 0.9 ? celebration.moment : null;
     ctx.fillStyle = 'rgba(0,0,0,.3)';
     ctx.beginPath(); ctx.ellipse(b.x, FLOOR + 8, 11 * sh, 3.5 * sh, 0, 0, TAU); ctx.fill();
     if (b.sp) {
@@ -1793,52 +1592,29 @@
       });
       ctx.globalAlpha = 1;
     } else if (R.fx.trail.length) R.fx.trail = [];
-    if (moment === 'butter') {
-     R.fx.butterTrail.push({ x: b.x, y: b.y, age: 0 });
-     if (R.fx.butterTrail.length > 18) R.fx.butterTrail.shift();
-     for (const smear of R.fx.butterTrail) {
-       ctx.globalAlpha = (1 - smear.age / 0.6) * 0.55; ctx.fillStyle = '#ffe27a';
-       ctx.beginPath(); ctx.ellipse(smear.x, smear.y + 8, 9 + smear.age * 20, 4 + smear.age * 5, -0.2, 0, TAU); ctx.fill();
-     }
-     ctx.globalAlpha = 1;
-    } else if (R.fx.butterTrail.length) R.fx.butterTrail = [];
     ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.x * 0.07 + (b.y < FLOOR - 30 ? t * 3 : 0));
     if (R.fx.golden && !b.sp) skin = 'gold';
-    if (skin && !moment && !b.sp && window.Cosmetics && window.Cosmetics.ball(ctx, skin, 11, t)) { ctx.restore(); return; }
-    if (moment === 'bucket') {
-     ctx.fillStyle = celebration.accent; ctx.fillRect(-10, -10, 20, 20);
-     ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.strokeRect(-10, -10, 20, 20);
-     ctx.fillStyle = '#ffe34d'; ctx.font = '900 10px Arial'; ctx.textAlign = 'center'; ctx.fillText('+2', 0, 4);
-    } else {
-     if (moment === 'gold') {
-       const glow = ctx.createRadialGradient(0, 0, 3, 0, 0, 26);
-       glow.addColorStop(0, '#fff5a8'); glow.addColorStop(1, 'rgba(255,211,77,0)');
-       ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(0, 0, 26, 0, TAU); ctx.fill();
-     }
-     ctx.fillStyle = moment === 'gold' ? '#ffd34d' : '#f58220'; ctx.beginPath(); ctx.arc(0, 0, 11, 0, TAU); ctx.fill();
-     const bg2 = ctx.createRadialGradient(-4, -4, 1, 0, 0, 12); bg2.addColorStop(0, 'rgba(255,255,255,.45)'); bg2.addColorStop(0.5, 'rgba(255,255,255,0)'); bg2.addColorStop(1, 'rgba(60,20,0,.45)');
-     ctx.fillStyle = bg2; ctx.beginPath(); ctx.arc(0, 0, 11, 0, TAU); ctx.fill();
-     ctx.strokeStyle = moment === 'gold' ? '#fff1a8' : '#6b2f06'; ctx.lineWidth = 1.5;
-    }
-    if (moment !== 'bucket') {
-      // Classic basketball seams: horizontal + vertical lines and two opposing curves.
-      ctx.strokeStyle = '#17120f';
-      ctx.lineWidth = 1.5;
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      ctx.beginPath();
-      ctx.moveTo(-10.5, 0); ctx.lineTo(10.5, 0);
-      ctx.moveTo(0, -10.5); ctx.lineTo(0, 10.5);
-      // Separate opposing side seams: ')' on the left and '(' on the right.
-      ctx.moveTo(-6, -9.2);
-      ctx.bezierCurveTo(-2.8, -5.2, -2.8, 5.2, -6, 9.2);
-      ctx.moveTo(6, -9.2);
-      ctx.bezierCurveTo(2.8, -5.2, 2.8, 5.2, 6, 9.2);
-      ctx.stroke();
-      ctx.strokeStyle = moment === 'gold' ? '#9a6508' : '#6b2f06';
-      ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.arc(0, 0, 11, 0, TAU); ctx.stroke();
-    }
+    if (skin && !b.sp && window.Cosmetics && window.Cosmetics.ball(ctx, skin, 11, t)) { ctx.restore(); return; }
+    ctx.fillStyle = '#f58220'; ctx.beginPath(); ctx.arc(0, 0, 11, 0, TAU); ctx.fill();
+    const bg2 = ctx.createRadialGradient(-4, -4, 1, 0, 0, 12); bg2.addColorStop(0, 'rgba(255,255,255,.45)'); bg2.addColorStop(0.5, 'rgba(255,255,255,0)'); bg2.addColorStop(1, 'rgba(60,20,0,.45)');
+    ctx.fillStyle = bg2; ctx.beginPath(); ctx.arc(0, 0, 11, 0, TAU); ctx.fill();
+    // Classic basketball seams: horizontal + vertical lines and two opposing curves.
+    ctx.strokeStyle = '#17120f';
+    ctx.lineWidth = 1.5;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-10.5, 0); ctx.lineTo(10.5, 0);
+    ctx.moveTo(0, -10.5); ctx.lineTo(0, 10.5);
+    // Separate opposing side seams: ')' on the left and '(' on the right.
+    ctx.moveTo(-6, -9.2);
+    ctx.bezierCurveTo(-2.8, -5.2, -2.8, 5.2, -6, 9.2);
+    ctx.moveTo(6, -9.2);
+    ctx.bezierCurveTo(2.8, -5.2, 2.8, 5.2, 6, 9.2);
+    ctx.stroke();
+    ctx.strokeStyle = '#6b2f06';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(0, 0, 11, 0, TAU); ctx.stroke();
     ctx.restore();
   };
 
@@ -1957,51 +1733,6 @@
       ctx.restore();
     }
     for (const h of R.fx.hoopFx) R.drawHoopFx(ctx, h);
-    const c = R.fx.celebration;
-    if (c) {
-      drawScreenEffect(ctx, c);
-      drawMomentEffect(ctx, c);
-      const intro = Math.min(1, c.t / 0.14), fade = Math.max(0, Math.min(1, (1.55 - c.t) / 0.25));
-      ctx.save(); ctx.globalAlpha = Math.max(0, fade);
-      for (let i = 0; i < c.rings; i++) {
-        const progress = (c.t / 0.85 + i / c.rings) % 1, radius = 20 + progress * 175;
-        ctx.globalAlpha = Math.max(0, 1 - progress) * fade;
-        ctx.strokeStyle = c.colors[i]; ctx.lineWidth = i ? 3 : 6;
-        ctx.beginPath(); ctx.arc(c.x, c.y, radius, 0, TAU); ctx.stroke();
-      }
-      ctx.globalAlpha = Math.max(0, fade);
-      if (c.animation === 'lightning') {
-        ctx.save(); ctx.strokeStyle = '#e8fdff'; ctx.lineWidth = 7; ctx.lineJoin = 'round'; ctx.shadowColor = '#5dd6ff'; ctx.shadowBlur = 20;
-        ctx.beginPath(); ctx.moveTo(c.x, c.y);
-        for (let i = 1; i <= 7; i++) {
-          const x = c.x + (W / 2 - c.x) * i / 7 + Math.sin(c.t * 25 + i * 2.4) * 22;
-          const y = c.y + (150 - c.y) * i / 7;
-          ctx.lineTo(x, y);
-        }
-        ctx.stroke(); ctx.restore();
-      } else if (c.animation === 'comic') {
-        ctx.save(); ctx.translate(W / 2, 174); ctx.fillStyle = 'rgba(255, 227, 77, .72)';
-        ctx.beginPath();
-        for (let i = 0; i < 24; i++) {
-          const a = -Math.PI / 2 + i * Math.PI / 12, r = i % 2 ? 145 : 208;
-          if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
-          else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-        }
-        ctx.closePath(); ctx.fill(); ctx.restore();
-      }
-      ctx.translate(view.fx, 174); ctx.scale(0.82 + intro * 0.18, 0.82 + intro * 0.18);
-      ctx.shadowColor = c.accent; ctx.shadowBlur = 22;
-      const gradient = ctx.createLinearGradient(-210, 0, 210, 0);
-      gradient.addColorStop(0, c.colors[1]); gradient.addColorStop(0.5, c.colors[0]); gradient.addColorStop(1, c.accent);
-      rr(ctx, -210, -44, 420, 88, 20); ctx.fillStyle = 'rgba(12, 15, 42, .94)'; ctx.fill();
-      ctx.lineWidth = 4; ctx.strokeStyle = gradient; ctx.stroke();
-      ctx.shadowBlur = 0; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      const titleSize = c.title.length > 25 ? 22 : c.title.length > 17 ? 27 : 35;
-      ctx.font = '900 ' + titleSize + 'px "Arial Black", Arial'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.strokeText(c.title, 0, -8);
-      ctx.fillStyle = gradient; ctx.fillText(c.title, 0, -8);
-      ctx.font = '900 15px Arial'; ctx.fillStyle = '#fff'; ctx.fillText(c.points, 0, 23);
-      ctx.restore();
-    }
     if (R.fx.block) {
       drawScreenEffect(ctx, Object.assign({ duration: 0.75 }, R.fx.block));
       drawBlockEffect(ctx, R.fx.block);
@@ -2761,10 +2492,9 @@
     const order = s.p.map((p, i) => i).sort((a, b) => s.p[b].y - s.p[a].y);
     const sideOf = (i) => (s.p.length === 4 ? i >> 1 : i), carrier = s.p.findIndex((p) => p.b);
     for (const i of order) {
-      const c = f.celebration, me = s.p[i];
+      const me = s.p[i];
       const mood = f.joy ? (f.joy.side === sideOf(i) ? 'joy' : 'sad') : s.ph === 'over' && s.w != null ? (s.w === sideOf(i) ? 'joy' : 'sad') : '';
       const guard = carrier >= 0 && sideOf(carrier) !== sideOf(i) && Math.abs(s.p[carrier].x - me.x) < 190 && me.y >= FLOOR - 1;
-      if (c && c.defender === i && c.t < 0.72 && (c.moment === 'magic' || c.moment === 'eject')) continue;
       const Mv = window.Moves; if (Mv) Mv.hotBack(ctx, me, v.info[i], v.t);
       const C = window.Cosmetics, moved = C && C.celebrationBefore(ctx, i, s.p[i].x, s.p[i].y, 1);
       R.drawPlayer(ctx, s.p[i], v.info[i], v.t, { you: v.replay || v.demo ? 0 : v.you === i ? 1 : v.two === i ? 2 : 0, ball: s.b, out: handOut, noTag: !!moved || !!(v.info[i] && v.info[i].boss) || !!v.replay || !!v.demo || !!v.clean, tagUp: tagUp(s, i, v.you, v.info), pose: poseOf(i), mood, guard, head: v.head, dust: true });
@@ -2857,7 +2587,7 @@
     ctx.restore();
   };
   // El balón vuelve a estar en juego: se acaba cualquier festejo.
-  R.endCelebrations = function () { const f = R.fx; if (f.celebration && f.celebration.t > 0.5) f.celebration = null; if (f.joy && f.joy.t > 0.25) f.joy = null; if (window.Cosmetics) window.Cosmetics.endCelebrations(); };
+  R.endCelebrations = function () { const f = R.fx; if (f.joy && f.joy.t > 0.25) f.joy = null; if (window.Cosmetics) window.Cosmetics.endCelebrations(); };
 
   window.R = R;
 })();

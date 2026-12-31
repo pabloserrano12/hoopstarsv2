@@ -40,12 +40,11 @@ test('every animation pack references a supported full-screen effect', () => {
   }
 });
 
-test('2, 3 point and dunk scores only create a small hoop animation; powers keep the big ones', () => {
+test('2, 3 point and dunk scores only create a small hoop animation, also with powers', () => {
   const ctx = { color: () => '#fff', animation: () => 'arcade', moment: () => 0, accent: () => '#36c9ff', hoopStyle: () => 'ripple' };
   for (const [event, kind] of [[{ e: 'score', p: 0, scorer: 2, fxIndex: 1 }, 'two'], [{ e: 'score', p: 1, scorer: 3, three: 1, fxIndex: 2 }, 'three']]) {
     R.resetFx();
     R.onEvent(event, ctx);
-    assert.equal(R.fx.celebration, null);
     assert.equal(R.fx.particles.length, 0);
     assert.equal(R.fx.shake, 0); assert.equal(R.fx.flash, 0);
     assert.equal(R.fx.hoopFx.length, 1);
@@ -55,10 +54,12 @@ test('2, 3 point and dunk scores only create a small hoop animation; powers keep
   }
   R.resetFx();
   R.onEvent({ e: 'score', p: 0, scorer: 2, dunk: 1, fxIndex: 0 }, ctx);
-  assert.equal(R.fx.celebration, null); assert.equal(R.fx.hoopFx[0].kind, 'dunk'); assert.equal(R.fx.particles.length, 0);
-  R.resetFx();
-  R.onEvent({ e: 'score', p: 0, scorer: 2, special: 'stick', fxIndex: 0 }, ctx);
-  assert.equal(R.fx.celebration.kind, 'two'); // un tiro con poder sí conserva la celebración grande
+  assert.equal(R.fx.hoopFx[0].kind, 'dunk'); assert.equal(R.fx.particles.length, 0);
+  // con la súper, lo mismo: nada de escenas antiguas (edificios, "DOWNTOWN"…)
+  for (const [extra, kind] of [[{}, 'two'], [{ three: 1 }, 'three'], [{ dunk: 1 }, 'dunk']]) {
+    const shot = (special) => { R.resetFx(); R.onEvent(Object.assign({ e: 'score', p: 0, scorer: 2, fxIndex: 0, special }, extra), ctx); return { shake: R.fx.shake, flash: R.fx.flash, particles: R.fx.particles.length, hoop: R.fx.hoopFx.map((h) => [h.kind, h.style, h.color]), texts: R.fx.texts.map((x) => x.txt) }; };
+    const power = shot('stick'); assert.deepEqual(power, shot(undefined)); assert.equal(power.hoop[0][0], kind); assert.equal(R.fx.celebration, undefined);
+  }
   R.resetFx();
   R.onEvent({ e: 'special_start', p: 0, kind: 'stick', x: 100, y: 200 }, ctx);
   assert.ok(R.fx.powerIntro); assert.equal(R.fx.hoopFx.length, 0);
@@ -69,22 +70,16 @@ test('every pack has a distinct hoop style', () => {
   assert.equal(new Set(styles).size, Sim.ANIMATION_PACKS.length);
 });
 
-test('all supplied commentary lines map to distinct visual moments', () => {
-  assert.deepEqual(Object.keys(R.narratorMoments).sort(), ['dunk', 'three', 'two']);
+test('the commentator has distinct lines for every kind of play', () => {
   assert.deepEqual(Sim.COMMENTARY_CALLS.block, ['REJECTED!', 'GET THAT OUTTA HERE!', 'NOT IN MY HOUSE!', 'DENIED!', 'GIMME THAT SHIT!']);
-  for (const [kind, moments] of Object.entries(R.narratorMoments)) {
-    const count = Sim.COMMENTARY_CALLS[kind].length;
-    assert.equal(moments.length, count);
-    assert.equal(new Set(moments.map((moment) => moment.line)).size, count);
-    assert.equal(new Set(moments.map((moment) => moment.visual)).size, 10);
-  }
+  for (const kind of ['two', 'three', 'dunk']) assert.equal(new Set(Sim.COMMENTARY_CALLS[kind]).size, Sim.COMMENTARY_CALLS[kind].length);
 });
 
 test('score celebration particles and banner expire cleanly', () => {
   R.resetFx();
   R.onEvent({ e: 'score', p: 1, three: 1 }, { color: () => '#fff' });
   R.updateFx(1.6);
-  assert.equal(R.fx.celebration, null);
+  assert.equal(R.fx.hoopFx.length, 0);
   assert.equal(R.fx.particles.length, 0);
 });
 
@@ -93,7 +88,7 @@ test('legacy score cinematics no longer replace normal score celebrations', () =
   R.onEvent({ e: 'score', p: 0, scorer: 0, three: 1, cinematic: 'downtown' }, { color: () => '#fff' });
   assert.equal(R.fx.cinematic, undefined);
   R.updateFx(1.6);
-  assert.equal(R.fx.celebration, null);
+  assert.equal(R.fx.hoopFx.length, 0);
 });
 
 test('special abilities and catapult impacts create temporary synchronized effects', () => {
@@ -182,10 +177,6 @@ test('garage-selected commentary is used for each scoring and block event', () =
   }
 });
 
-test('una celebración dura menos de un segundo y se corta en cuanto se vuelve a jugar', () => {
-  const ctx = { color: () => '#fff', animation: () => 'arcade', moment: () => 0, accent: () => '#36c9ff', hoopStyle: () => 'ripple' };
-  const start = () => { R.resetFx(); R.onEvent({ e: 'score', p: 0, scorer: 2, special: 'stick', fxIndex: 0 }, ctx); assert.ok(R.fx.celebration); };
-  start(); let s = 0; while (R.fx.celebration && s < 3) { R.updateFx(1 / 60); s += 1 / 60; } assert.ok(s > 0.7 && s < 0.85, 'dura ' + s);
-  start(); R.updateFx(0.3); R.endCelebrations(); assert.equal(R.fx.celebration, null);
+test('la animación del aro dura como mucho medio segundo', () => {
   assert.ok(Object.values(R.HOOP_DUR).every((d) => d <= 0.5));
 });
