@@ -197,7 +197,7 @@
 
   // ------------------------------------------------ la sala
   const cv = $('#lbStage'), cx = cv.getContext('2d'), sky = { key: '', at: 0 }, people = new Map(), says = new Map(), HOME = 0.34;
-  let slow = 0.016, feet = 0, spots = [], taken = [], held = null, budget = 0, cursor = 0;
+  let feet = 0, spots = [], taken = [], held = null, budget = 0, cursor = 0;
   // Fondo en tres capas: el paisaje de la temporada (se mueve), la pista (se dibuja una vez y se guarda) y las bombillas.
   const court = document.createElement('canvas'); let toysOn = false;
   // Lo que se mueve al tocarlo va en su propia capa: el fondo no se repinta por ello.
@@ -208,7 +208,7 @@
   function paintSky(t, back) {
     const c = $('#lbSky'), w = c.clientWidth, h = c.clientHeight, s = season().world; if (w < 60 || h < 60) return;
     const floor = cv.offsetTop + feet, horizon = Math.round(Math.min(floor - cv.clientHeight * 0.25, cv.offsetTop + back - 16)), o = { w, h, floor, horizon, world: s, football: football(), race: racing(), volley: sport() === 'volley', turbo: sport() === 'turbo', tall: cv.clientHeight, crowded: floor - horizon > cv.clientHeight * 0.3, bulbs: cv.offsetTop - 2, away: Toys.away }, key = [w, h, floor, horizon, s, sport(), Toys.sync(o)].join('|');
-    paintToys(w, h); if (sky.key === key && (calm || t - sky.at < (people.size > 9 ? 0.12 : 0.05))) return; const k = Math.min(Math.max(1.25, window.devicePixelRatio || 1), Math.sqrt(3e6 / (w * h))), W = Math.round(w * k), H = Math.round(h * k);
+    paintToys(w, h); if (sky.key === key && (calm || t - sky.at < (people.size > 9 || lazy ? 0.12 : 0.05))) return; const k = Math.min(Math.max(1.25, window.devicePixelRatio || 1), Math.sqrt(3e6 / (w * h))), W = Math.round(w * k), H = Math.round(h * k);
     if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } const x = c.getContext('2d'), fresh = sky.court !== key + k;
     if (fresh) { court.width = W; court.height = H; const v = court.getContext('2d'); v.setTransform(k, 0, 0, k, 0, 0); Venue.paint(v, o); if (window.Light) Light.stage(v, o, k); sky.court = key + k; }
     sky.key = key; sky.at = t; const land = horizon * 1.06, z = land / 400; x.setTransform(k * z, 0, 0, k * z, 0, 0); Worlds.paint(x, w / z, 400, s, Pass.level(app.pass) / Pass.LEVELS, calm ? 1 : t); if (window.Light) { x.setTransform(k, 0, 0, k, 0, 0); Light.sky(x, w, horizon, s, calm ? 1 : t); }
@@ -252,9 +252,15 @@
     if (!s.cv) s.cv = document.createElement('canvas'); if (s.cv.width !== w || s.cv.height !== h) { s.cv.width = w; s.cv.height = h; }
     s.key = key; s.at = t; s.up = !!up; s.danced = !!dance; const x = s.cv.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, w, h); x.setTransform(dpr, 0, 0, dpr, 0, 0); R.drawFigure(x, w / dpr / 2 + (dance ? (dance.dx || 0) * q.h / 112 : 0), q.h * 1.32, q.h * (dance ? 0.88 : 1), s.yaw + ((dance && dance.yaw) || 0), m, calm ? 1 : t + (m.id % 7), up ? { flip: q.flip, football: football(), hands: [[27 + 6 * up, -40 - 52 * up], [-27, -42]], armsBack: up > 0.25 } : Object.assign({ joy: joy && !dance, flip: q.flip, football: football() }, dance)); return s.cv;
   }
+  // Si la portada no va fluida, primero se deja de dibujar por encima de la resolución de la pantalla y, si aún no llega, se afloja un poco la nitidez.
+  // Se empieza a mirar pasados dos segundos: al abrir la página todo va lento un momento.
+  let lazy = 0, seenT = 0, seenN = 0, runs = 0, up = 0;
+  function watch(dt) {
+    up += dt; if (up < 2 || lazy > 1 || (window.Light && !Light.auto)) return; seenT += dt; seenN++; if (seenT < 1.5) return; const fps = seenN / seenT; seenT = seenN = 0; runs = fps < 45 ? runs + 1 : 0; if (runs > 1) { lazy++; runs = 0; }
+  }
   function draw(t, dt) {
     if (document.hidden) return;
-    const W = cv.clientWidth, H = cv.clientHeight, n0 = app.party ? app.party.members.length : 1, dpr = Math.min(3, Math.max(n0 > 12 ? 1.25 : 1.5, window.devicePixelRatio || 1), Math.sqrt(3.2e6 / Math.max(1, W * H))); if (W < 60 || H < 60) return;
+    watch(dt); const W = cv.clientWidth, H = cv.clientHeight, n0 = app.party ? app.party.members.length : 1, dpr = Math.min(3, Math.max(lazy ? 1 : n0 > 12 ? 1.25 : 1.5, window.devicePixelRatio || 1), Math.sqrt((lazy > 1 ? 1.1e6 : 3.2e6) / Math.max(1, W * H))); if (W < 60 || H < 60) return;
     if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
     const list = crowd(), n = list.length, x = cx, now = performance.now() / 1000; let free = [];
     const place = Lineup.place(n > 1 && n < 5 ? n + 1 : n, W, H); fitTags(list, place); feet = Math.round(place[0].y); paintSky(t, place[place.length - 1].y);
@@ -263,7 +269,7 @@
     if (racing() && n < 5 && window.Race) { const q = place[0], k = q.h * (n > 1 ? 0.9 : 1.24) / 240; x.save(); x.translate(q.x, q.y - q.h * 0.05 - 51 * k); x.scale(k, k); Race.side(x, Shop.carLook(app.customization), 0); x.restore(); }
     const me = place[0], glow = GLOW[season().world], pad = me.h * (n > 1 ? 0.3 : 0.42); // plataforma
     x.save(); x.translate(me.x, me.y + me.h * 0.005); x.scale(1, 0.22); x.fillStyle = 'rgba(6,14,52,.4)'; x.beginPath(); x.arc(0, 34, pad * 1.08, 0, TAU); x.fill(); x.fillStyle = '#0f3d8c'; x.beginPath(); x.arc(0, me.h * 0.07, pad, 0, Math.PI); x.lineTo(-pad, 0); x.arc(0, 0, pad, Math.PI, TAU); x.fill(); const g = x.createRadialGradient(0, 0, pad * 0.1, 0, 0, pad); g.addColorStop(0, '#ffffff'); g.addColorStop(0.25, glow); g.addColorStop(1, '#1b6fe0'); x.globalAlpha = 0.85; x.fillStyle = g; x.beginPath(); x.arc(0, 0, pad, 0, TAU); x.fill(); x.globalAlpha = 1; x.strokeStyle = '#fff'; x.lineWidth = 3; x.stroke(); x.restore();
-    if (window.Light) { Light.aura(x, me.x, me.y, me.h, season().world, calm ? 1 : t); slow = slow * 0.97 + dt * 0.03; if (Light.auto && Light.level > 1 && slow > 0.034 && !document.hidden) Light.drop(1); }
+    if (window.Light) { Light.aura(x, me.x, me.y, me.h, season().world, calm ? 1 : t); }
     for (const q of free) ghost(x, q, t);
     const hi = Toys.arrivals(app.party, list.map((m) => m.id)), mate = hi ? list.findIndex((m) => m.id === hi.id) : -1, meet = mate > 0 ? Toys.meet(place[0], place[mate]) : null;
     budget = 3; cursor = (cursor + 3) % Math.max(1, n); spots = free.map((q) => ({ q })).concat([]);

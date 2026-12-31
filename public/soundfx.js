@@ -7,14 +7,22 @@
   let ctx = null, main = null, sfxBus = null, musicBus = null, kit = null, engine = null, volume = 0.8, musicVolume = 0.5, muted = false;
   const last = {};
 
+  // ------------------------------------------------ los ruidos de base: cuatrocientos mil números. Se preparan a ratitos al abrir la página para que el primer toque no dé un parón
+  const RATE = 48000, brew = (() => {
+    const d = { w: new Float32Array(RATE * 2), p: new Float32Array(RATE * 4), l: new Float32Array(Math.floor(RATE * 1.1)), r: new Float32Array(Math.floor(RATE * 1.1)) }; let job = null, done = false;
+    function* make() {
+      const { w, p } = d; for (let i = 0; i < w.length; i++) { w[i] = Math.random() * 2 - 1; if (i % 6000 === 5999) yield; }
+      let a = 0, b = 0, c = 0; for (let i = 0; i < p.length; i++) { const n = Math.random() * 2 - 1; a = 0.99765 * a + n * 0.099; b = 0.963 * b + n * 0.2965; c = 0.57 * c + n * 1.0527; p[i] = (a + b + c + n * 0.1848) * 0.14; if (i % 6000 === 5999) yield; }
+      const fade = Math.floor(RATE * 0.05), n0 = p.length - fade; for (let i = 0; i < fade; i++) { const k = i / fade; p[n0 + i] = p[n0 + i] * (1 - k) + p[fade - 1 - i] * k; } // el final enlaza con el principio: no se nota el bucle
+      for (const q of [d.l, d.r]) for (let i = 0; i < q.length; i++) { q[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / q.length, 3.2); if (i % 6000 === 5999) yield; } // eco de pabellón: una cola corta que se apaga
+    }
+    const step = () => { if (done) return true; job = job || make(); done = job.next().done; return done; };
+    return { step, take() { while (!step()); return d; } };
+  })();
+
   // ------------------------------------------------ herramientas: tono, ruido y sala (sirven también para un contexto sin altavoz)
   function makeKit(c, out) {
-    const rate = c.sampleRate, white = c.createBuffer(1, rate * 2, rate), pink = c.createBuffer(1, rate * 4, rate), w = white.getChannelData(0), p = pink.getChannelData(0);
-    for (let i = 0; i < w.length; i++) w[i] = Math.random() * 2 - 1;
-    let a = 0, b = 0, d = 0; for (let i = 0; i < p.length; i++) { const n = Math.random() * 2 - 1; a = 0.99765 * a + n * 0.099; b = 0.963 * b + n * 0.2965; d = 0.57 * d + n * 1.0527; p[i] = (a + b + d + n * 0.1848) * 0.14; }
-    const fade = Math.floor(rate * 0.05), n0 = p.length - fade; for (let i = 0; i < fade; i++) { const k = i / fade; p[n0 + i] = p[n0 + i] * (1 - k) + p[fade - 1 - i] * k; } // el final enlaza con el principio: no se nota el bucle
-    // Eco de pabellón: una cola corta de ruido que se apaga.
-    const ir = c.createBuffer(2, Math.floor(rate * 1.1), rate); for (let ch = 0; ch < 2; ch++) { const q = ir.getChannelData(ch); for (let i = 0; i < q.length; i++) q[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / q.length, 3.2); }
+    const d = brew.take(), buf = (...ch) => { const q = c.createBuffer(ch.length, ch[0].length, RATE); ch.forEach((v, i) => q.copyToChannel(v, i)); return q; }, white = buf(d.w), pink = buf(d.p), ir = buf(d.l, d.r);
     const room = c.createConvolver(), roomGain = c.createGain(); room.buffer = ir; roomGain.gain.value = 0.5; room.connect(roomGain); roomGain.connect(out);
     // Volumen de una nota: sube en `a`, se mantiene hasta `hold` y cae hasta `d`.
     function shape(t, o) {
@@ -146,6 +154,7 @@
     setVolume(v) { volume = clamp(+v || 0, 0, 1); levels(); }, setMusicVolume(v) { musicVolume = clamp(+v || 0, 0, 1); levels(); }, setMuted(m) { muted = !!m; levels(); },
     get context() { return ctx; }, get music() { return musicBus; }, get state() { return { ctx: ctx ? ctx.state : 'none', volume, musicVolume, muted, engine: !!engine }; } };
   if (root.document) {
+    const later = () => { if (!brew.step()) (root.requestIdleCallback ? root.requestIdleCallback(later, { timeout: 300 }) : setTimeout(later, 20)); }; root.addEventListener('load', () => setTimeout(later, 600));
     for (const ev of ['pointerdown', 'pointerup', 'touchend', 'keydown', 'click']) root.addEventListener(ev, () => { if (!ctx || ctx.state !== 'running') unlock(); }, { capture: true, passive: true });
     root.document.addEventListener('visibilitychange', () => { if (!ctx) return; if (root.document.hidden) ctx.suspend().catch(() => {}); else unlock(); }); // otra pestaña o el móvil bloqueado: silencio
   }

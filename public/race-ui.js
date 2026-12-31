@@ -8,7 +8,7 @@
   const cfg = Object.assign({ map: 'random', rivals: 5, diff: 2, laps: 3, sky: 'random', ghost: 1 }, store('race') || {}), KMH = 4.4;
 
   // ------------------------------------------------ motor gráfico: uno solo, compartido con la tienda
-  const glCv = document.createElement('canvas'); glCv.id = 'raceGl'; let G = null, ok = null, top = isTouch ? 1 : 2, was = store('raceauto') || {}, auto = Number.isInteger(was.q) ? clamp(was.q, 0, top) : top, res = was.q === auto && was.r >= 0.7 && was.r <= 1 ? was.r : 1, good = 0;
+  const glCv = document.createElement('canvas'); glCv.id = 'raceGl'; let G = null, ok = null, top = isTouch ? 1 : 2, was = store('raceauto') || {}, auto = Number.isInteger(was.q) ? clamp(was.q, -1, top) : window.Light && Light.weak() ? -1 : top, res = was.q === auto && was.r >= 0.6 && was.r <= 1 ? was.r : 1, good = 0;
   // El motor y los circuitos se descargan la primera vez que hacen falta, no al abrir el juego.
   let coming = null;
   const fetchJs = (src) => new Promise((yes, no) => { const s = document.createElement('script'); s.src = src; s.onload = yes; s.onerror = () => { s.remove(); no(new Error(src)); }; document.head.appendChild(s); });
@@ -18,12 +18,13 @@
   }
   const can = () => (ok == null ? (window.RaceGL ? (ok = RaceGL.supported()) : true) : ok);
   const level = () => { const q = store('raceq'); return Number.isInteger(q) && q >= 0 ? q : auto; };
-  function engine() { if (G) return G; if (!window.RaceGL) { load(); return null; } if (!can()) return null; try { G = RaceGL.create(glCv); } catch (e) { console.error(e); G = null; } if (!G) { ok = false; return null; } G.quality(level()); return G; }
+  function engine(soon) { if (G) return soon || checked() ? G : null; if (!window.RaceGL) { load(); return null; } if (!can()) return null; try { G = RaceGL.create(glCv); if (!soon) G.check(); } catch (e) { console.error(e); G = null; } if (!G) { ok = false; return null; } G.quality(level()); return G; }
+  const checked = () => { try { G.check(); return true; } catch (e) { console.error(e); G = null; ok = false; return false; } };
   // Coche en el garaje: `cv` es un lienzo normal al que se copia. Mientras llega el motor se ve el coche de perfil (y devuelve false).
   let shot = '';
   function studio(cv, look, yaw, thumb) {
     const g = engine(), x = cv.getContext('2d'); x.clearRect(0, 0, cv.width, cv.height); if (!g || S) { const k = cv.width / 300; x.save(); x.translate(cv.width / 2, cv.height / 2); x.scale(k, k); side(x, look, 0); x.restore(); return false; }
-    if (shot !== 'studio') { g.quality(isTouch ? 1 : 2); g.world('studio', false); shot = 'studio'; } g.size(cv.width, cv.height); const far = thumb ? 7.4 : 8.1, me = { x: 0, y: 0, z: 0, h: yaw, look, steer: 0.25 };
+    if (shot !== 'studio') { g.quality(auto < 0 ? 0 : isTouch ? 1 : 2); g.world('studio', false); shot = 'studio'; } g.size(cv.width, cv.height); const far = thumb ? 7.4 : 8.1, me = { x: 0, y: 0, z: 0, h: yaw, look, steer: 0.25 };
     g.render({ cam: { p: [0, thumb ? 2.3 : 2.4, far], t: [0, thumb ? 0.55 : 0.75, 0], fov: thumb ? 0.62 : 0.8 * Math.max(1, cv.height / cv.width / 1.39) }, cars: [me], me, t: performance.now() / 1000, dt: 0, plane: 0 }); x.drawImage(glCv, 0, 0, cv.width, cv.height); return true;
   }
 
@@ -50,7 +51,15 @@
     app.paused = false; app.ended = false; app.local = null; Game.showScreen('race'); root.classList.toggle('spec', s.you < 0); root.classList.toggle('free', !!s.free); $('#raceView').prepend(glCv); twoOpen();
     show('rcLoad', true); show('rcTouch', isTouch && s.you >= 0 && !s.two); show('rcMsg', false); $('#rcLights').className = ''; $('#rcName').textContent = Cars.MAPS[s.g.map].name; $('#rcSky').textContent = s.g.mod ? s.g.mod.name + ': ' + s.g.mod.text : s.g.wet ? 'Con lluvia: frena un poco antes' : Cars.MAPS[s.g.map].text;
     show('rcHelp', !s.free && !s.two && s.you >= 0 && (store('raceseen') | 0) < 3); if (s.you >= 0) store('raceseen', (store('raceseen') | 0) + 1); drawMap();
-    const mine = S; load().then(() => requestAnimationFrame(() => setTimeout(() => { if (S !== mine) return; const g = engine(); if (!g) { ok = false; return open(s); } g.quality(level()); g.world(s.g.map, s.g.wet); shot = s.g.map; S.ready = true; resize(); show('rcLoad', false); }, 40)), () => { if (S === mine) open(s, true); });
+    // La carga va por partes, dejando respirar a la pantalla entre una y otra.
+    const mine = S, rest = () => new Promise((go) => requestAnimationFrame(() => setTimeout(go, 20)));
+    load().then(rest).then(async () => {
+      if (S !== mine) return; if (!engine(true)) { ok = false; return open(s); }
+      const g = G; for (const t = performance.now(); !g.ready() && performance.now() - t < 6000;) await rest(); if (S !== mine) return; if (!checked()) return open(s);
+      g.quality(level()); await rest(); if (S !== mine) return; g.world(s.g.map, s.g.wet); shot = s.g.map;
+      for (const l of new Set(s.look)) { await rest(); if (S !== mine) return; g.warm(l); }
+      S.ready = true; resize(); show('rcLoad', false);
+    }).catch((e) => { console.error(e); if (S === mine) open(s, true); });
   }
   function stop() { SoundFX.stopEngine(); if (S && S.two) Duo.pads(false); S = null; }
   Game.onLeave.push(stop);
@@ -195,19 +204,19 @@
     const c = S.g.cars[S.you]; if (!c || S.g.bots[S.you]) return; const I = c.inp, on = !app.ended; I.st = on ? ((keys.right || touch.right ? 1 : 0) - (keys.left || touch.left ? 1 : 0)) : 0; I.brake = on && (keys.brake || touch.brake) ? 1 : 0; I.gas = on && (keys.gas || (isTouch && !I.brake)) ? 1 : 0; I.drift = on && (keys.drift || touch.drift) ? 1 : 0; I.nitro = on && (keys.nitro || touch.nitro) ? 1 : 0; if (I.nitro && !I.brake) I.gas = 1;
   }
   function frame(dt, t) {
-    if (!S || !S.ready || G.lost) return; const g = S.g, now = performance.now() / 1000; if (S.msgT > 0 && (S.msgT -= dt) <= 0) $('#rcMsg').classList.remove('go');
+    if (!S || !S.ready || G.lost) return; const g = S.g, now = t; if (S.msgT > 0 && (S.msgT -= dt) <= 0) $('#rcMsg').classList.remove('go');
     if (!app.paused || S.online) {
-      if (S.two) twoInput(); else if (S.you >= 0) input(); S.acc = min(0.1, S.acc + dt); while (S.acc >= Cars.DT) { S.acc -= Cars.DT; if (S.online) stepOnline(Cars.DT); else if (!S.over) Cars.step(g, Cars.DT); if (g.ev.length) { const l = g.ev; g.ev = []; events(l); } if (S.free) record(); }
+      if (S.two) twoInput(); else if (S.you >= 0) input(); S.acc = min(0.1, S.acc + dt); while (S.acc > 1e-6) { S.acc -= Cars.DT; S.was = Smooth.markCars(g.cars); if (S.online) stepOnline(Cars.DT); else if (!S.over) Cars.step(g, Cars.DT); if (g.ev.length) { const l = g.ev; g.ev = []; events(l); } if (S.free) record(); }
       if (S.online) { others(now, dt); if (S.you >= 0 && !g.cars[S.you].gone && g.phase === 'go' && now - S.sent > 0.066) { S.sent = now; const c = g.cars[S.you], r = (v) => round(v * 100) / 100; send({ t: 'car', c: [r(c.x), r(c.z), r(c.h), r(Cars.speed(c)), r(c.st), (c.inp.brake ? 1 : 0) + (c.boost ? 2 : 0) + (c.drift > 0.5 ? 4 : 0)] }); } }
       if (S.endIn > 0 && (S.endIn -= dt) <= 0 && !S.online) endLocal();
     }
-    ClipsUI.tapRace(S, dt); draw(dt, t); adapt(dt);
+    ClipsUI.tapRace(S, dt); const back = Smooth.cars(g.cars, S.was, 1 + S.acc / Cars.DT, S.online ? S.you : null); draw(dt, t); back(); adapt(dt);
   }
   // Ajusta sola la nitidez y, si no basta, los efectos, según los fotogramas por segundo. Lo que funcione se recuerda.
   function adapt(dt) {
-    if (level() !== auto || store('raceq') >= 0 && store('raceq') != null) return; if (document.hidden || app.paused || dt > 0.4) { S.fpsT = S.fpsN = 0; return; } S.fpsT = (S.fpsT || 0) + dt; S.fpsN = (S.fpsN || 0) + 1; if (S.fpsT < 1.2) return;
-    const fps = S.fpsN / S.fpsT, q = auto, r = res; S.fpsT = S.fpsN = 0; S.seen = (S.seen || 0) + 1; if (S.seen < 2) return;
-    if (fps < 53) { good = 0; if (auto === 2 && fps < 40) { auto = 1; res = 0.9; } else if (res > 0.72) res = max(0.7, res * (fps < 40 ? 0.8 : 0.9)); else if (auto > 0 && fps < 45) { auto--; res = 1; } if (q !== auto || r !== res) S.capped = (S.capped || 0) + 1; }
+    if (level() !== auto || store('raceq') >= 0 && store('raceq') != null) return; if (document.hidden || app.paused || dt > 1.5) { S.fpsT = S.fpsN = 0; return; } S.fpsT = (S.fpsT || 0) + dt; S.fpsN = (S.fpsN || 0) + 1; if (S.fpsT < 1.2) return;
+    const fps = S.fpsN / S.fpsT, q = auto, r = res; S.fpsT = S.fpsN = 0; S.seen = (S.seen || 0) + 1; if (S.seen < 2) return; if (fps < 16 && auto > -1) { auto = auto > 0 && fps > 8 ? 0 : -1; res = 1; good = 0; S.capped = 1; store('raceauto', { q: auto, r: res }); G.quality(auto); resize(); return; } // aquí no hay que ir poco a poco
+    if (fps < 53) { good = 0; if (auto === 2 && fps < 40) { auto = 1; res = 0.9; } else if (res > 0.72) res = max(0.7, res * (fps < 40 ? 0.8 : 0.9)); else if (auto > 0 && fps < 45) { auto--; res = 1; } else if (auto === 0 && fps < 38) { auto = -1; res = 1; } else if (auto < 0 && res > 0.62) res = max(0.6, res * 0.9); if (q !== auto || r !== res) S.capped = (S.capped || 0) + 1; }
     else if (fps > 57 && !S.capped && ++good > 4) { good = 0; if (res < 1) res = min(1, res + 0.08); else if (auto < top) { auto++; res = 0.8; } }
     if (q !== auto || r !== res) { store('raceauto', { q: auto, r: res }); G.quality(auto); resize(); }
   }
@@ -256,9 +265,10 @@
     const at = order.indexOf(S.focus), from = clamp(at - 2, 0, max(0, order.length - 5)), key = order.slice(from, from + 5).join() + from; if (hud.list !== key) { hud.list = key; $('#rcList').innerHTML = order.slice(from, from + 5).map((i, k) => '<li class="' + (i === S.focus ? 'me' : '') + '"><b>' + (from + k + 1) + '</b>' + esc(S.names[i].replace(' (CPU)', '')) + '</li>').join(''); }
   }
   function drawMap() { const T = S.g.T, xs = T.S.map((s) => s.x), zs = T.S.map((s) => s.z), x0 = min(...xs), x1 = max(...xs), z0 = min(...zs), z1 = max(...zs); map2d = { x0, z1, k: 1 / max(x1 - x0, z1 - z0), w: x1 - x0, h: z1 - z0, pts: T.S.filter((_, i) => i % 4 === 0) }; }
+  const wide = {}; // ancho de cada nombre, medido una vez
   function paintTop(order, me) { // nombres sobre los coches y plano del circuito
     const cv = $('#rcTop'), x = cv.getContext('2d'), d = min(2, window.devicePixelRatio || 1), W = cv.width / d, H = cv.height / d, g = S.g; x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, W, H); x.textAlign = 'center'; x.textBaseline = 'middle';
-    const used = []; if (!S.over) for (const i of order) { const c = g.cars[i]; if (i === S.focus || c.gone) continue; const far = hypot(c.x - me.x, c.z - me.z); if (far > 70) continue; const p = G.project(c.x, c.y + 1.9, c.z); if (!p || p.x < 0.02 || p.x > 0.98 || p.y < 0.03 || p.y > 0.9) continue; const s = clamp(150 / p.w, 10, 15), name = S.names[i].replace(' (CPU)', ''); x.globalAlpha = clamp((70 - far) / 25, 0, 1) * 0.95; x.font = '800 ' + s + 'px "Barlow Condensed", Barlow, Arial, sans-serif'; const w = x.measureText(name).width + 12; if (used.some((u) => abs(u[0] - p.x * W) < (u[1] + w) / 2 && abs(u[2] - p.y * H) < s * 1.5)) continue; used.push([p.x * W, w, p.y * H]); x.fillStyle = 'rgba(6,12,34,.66)'; x.beginPath(); x.roundRect(p.x * W - w / 2, p.y * H - s * 0.75, w, s * 1.5, s * 0.5); x.fill(); x.fillStyle = '#fff'; x.fillText(name, p.x * W, p.y * H + 0.5); }
+    const used = []; if (!S.over) for (const i of order) { const c = g.cars[i]; if (i === S.focus || c.gone) continue; const far = hypot(c.x - me.x, c.z - me.z); if (far > 70) continue; const p = G.project(c.x, c.y + 1.9, c.z); if (!p || p.x < 0.02 || p.x > 0.98 || p.y < 0.03 || p.y > 0.9) continue; const s = clamp(150 / p.w, 10, 15), name = S.names[i].replace(' (CPU)', ''); x.globalAlpha = clamp((70 - far) / 25, 0, 1) * 0.95; x.font = '800 ' + s + 'px "Barlow Condensed", Barlow, Arial, sans-serif'; const w = (wide[name] || (wide[name] = x.measureText(name).width / s)) * s + 12; if (used.some((u) => abs(u[0] - p.x * W) < (u[1] + w) / 2 && abs(u[2] - p.y * H) < s * 1.5)) continue; used.push([p.x * W, w, p.y * H]); x.fillStyle = 'rgba(6,12,34,.66)'; x.beginPath(); x.roundRect(p.x * W - w / 2, p.y * H - s * 0.75, w, s * 1.5, s * 0.5); x.fill(); x.fillStyle = '#fff'; x.fillText(name, p.x * W, p.y * H + 0.5); }
     x.globalAlpha = 1; const M = map2d, B = min(150, W * 0.24, H * 0.36), left = W - B - 18, top = 62, X = (px) => left + B * (M.x0 + max(M.w, M.h) / 2 + (M.w - max(M.w, M.h)) / 2 + (max(M.w, M.h)) / 2 - px) * M.k, Y = (pz) => top + (M.z1 - pz) * M.k * B; x.lineJoin = 'round'; for (const [w, col] of [[7, 'rgba(6,12,34,.6)'], [3.5, '#ffffff']]) { x.lineWidth = w; x.strokeStyle = col; x.beginPath(); M.pts.forEach((s, k) => (k ? x.lineTo(X(s.x), Y(s.z)) : x.moveTo(X(s.x), Y(s.z)))); x.closePath(); x.stroke(); }
     if (S.ghost && S.phan) { x.beginPath(); x.arc(X(S.phan.x), Y(S.phan.z), 4, 0, 7); x.fillStyle = '#7fe6ff'; x.fill(); }
     for (const i of order.slice().reverse()) { const c = g.cars[i]; if (c.gone) continue; const mine = i === S.focus; x.beginPath(); x.arc(X(c.x), Y(c.z), mine ? 5.5 : 3.8, 0, 7); x.fillStyle = mine ? '#ffd21f' : i === order[0] ? '#ff3d6e' : '#36c9ff'; x.fill(); x.lineWidth = 1.5; x.strokeStyle = '#0a1230'; x.stroke(); }
@@ -345,7 +355,7 @@
       const n = isTouch ? 8 : 14, names = NAMES.slice(0, n), look = names.map((q, i) => Shop.carLook(i ? Shop.botCar(q + i) : app.customization)), g = Cars.create({ map: 'coast', cars: n, laps: 99, rain: false, seed: 7, you: 0, grid: [...names.keys()].reverse(), level: names.map((_, i) => (i ? 2 + (i % 3) : 4)) });
       while (g.phase === 'count') Cars.step(g, Cars.DT); for (let i = 0; i < 40; i++) Cars.step(g, Cars.DT); g.ev = []; D = { g, look, last: [], acc: 0, focus: 0, camYaw: null };
     }
-    const key = 'demo' + (rain ? 1 : 0); if (shot !== key) { g3.quality(isTouch ? 0 : 1); g3.world('coast', rain); shot = key; }
+    const key = 'demo' + (rain ? 1 : 0); if (shot !== key) { g3.quality(auto < 0 ? -1 : isTouch ? 0 : 1); g3.world('coast', rain); shot = key; }
     const g = D.g, list = []; g.wet = rain; D.acc = min(0.1, D.acc + dt); while (D.acc >= Cars.DT) { D.acc -= Cars.DT; Cars.step(g, Cars.DT); g.ev = []; } dt = max(0.001, dt);
     S = D; try { g.cars.forEach((o, i) => { const s = g.T.S[o.i], ov = Cars.speed(o); o.spin = ((o.spin || 0) + ov * dt / 0.35) % (PI * 2); o.lean = (o.lean || 0) + (clamp(o.st * ov * 0.0011, -0.055, 0.055) - (o.lean || 0)) * min(1, dt * 7); if (plan === 'chase' && i === D.focus && o.nitro < 0.3) o.nitro = 1; effects(o, i, D.look[i], dt); list.push({ x: o.x, y: o.y, z: o.z, h: o.h, pitch: s.g * cos(o.h - s.h), roll: -o.lean, spin: o.spin, steer: o.st, brake: o.inp.brake, look: D.look[i] }); }); } finally { S = null; }
     const c = g.cars[D.focus], v = Cars.speed(c), way = abs(v) > 6 ? Math.atan2(c.vx, c.vz) : c.h; if (D.camYaw == null) D.camYaw = way; D.camYaw += wrapA(way - D.camYaw) * (1 - exp(-dt * 6)); const tall = cv.height > cv.width, side = plan === 'grid' ? PI - 0.5 + u * 0.16 : plan === 'air' ? 0.5 + u * 0.1 : plan === 'rain' ? 0.12 : 0, far = plan === 'grid' ? 8.5 : plan === 'air' ? 19 : 6.6, high = plan === 'grid' ? 2.3 : plan === 'air' ? 10 : 2.1, yaw = D.camYaw + side;
@@ -360,7 +370,7 @@
   function film(cv, c, a, b, u, span, dt, close) {
     if (!cv) { V = null; return false; } if (S || !can()) return false; const g3 = engine(); if (!g3 || G.lost) return false; if (c.film.circuit && !Cars.MAPS[c.film.map]) Circuit.use(c.film.circuit, c.film.map); const map = Cars.MAPS[c.film.map] ? c.film.map : 'city', wet = !!c.film.wet, key = 'clip' + map + (wet ? 1 : 0);
     if (!V || V.c !== c) V = { c, last: [], camYaw: null, focus: clamp(c.film.you, 0, a.c.length - 1), g: { T: Cars.track(map), wet, cars: a.c.map(() => ({ inp: {} })) } };
-    if (shot !== key) { g3.quality(isTouch ? 0 : 1); g3.world(map, wet); shot = key; } const g = V.g, list = [], k = max(0.016, span), jump = g.cars[V.focus].x != null && hypot(g.cars[V.focus].x - a.c[V.focus][0], g.cars[V.focus].z - a.c[V.focus][1]) > 12; if (jump) { V.camYaw = null; V.last = []; }
+    if (shot !== key) { g3.quality(auto < 0 ? -1 : isTouch ? 0 : 1); g3.world(map, wet); shot = key; } const g = V.g, list = [], k = max(0.016, span), jump = g.cars[V.focus].x != null && hypot(g.cars[V.focus].x - a.c[V.focus][0], g.cars[V.focus].z - a.c[V.focus][1]) > 12; if (jump) { V.camYaw = null; V.last = []; }
     S = V; try {
       a.c.forEach((q, i) => {
         const w = b.c[i], o = g.cars[i], far = hypot(w[0] - q[0], w[1] - q[1]) > 12, m = far ? 0 : u; o.x = q[0] + (w[0] - q[0]) * m; o.z = q[1] + (w[1] - q[1]) * m; o.h = q[2] + wrapA(w[2] - q[2]) * m; o.vx = far ? 0 : (w[0] - q[0]) / k; o.vz = far ? 0 : (w[1] - q[1]) / k; o.st = q[4] + (w[4] - q[4]) * m; o.inp.brake = q[5] & 1; o.boost = !!(q[5] & 2); o.drift = q[5] & 4 ? 1 : 0; o.lat = o.vx * cos(o.h) - o.vz * sin(o.h);

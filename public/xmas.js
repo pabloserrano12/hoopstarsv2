@@ -12,17 +12,15 @@
 
   function dot(ctx, x, y, r, color) { ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); }
 
-  // Copos sin estado: su posición depende solo del tiempo. Se estampa siempre el mismo copo: 90 círculos sueltos por fotograma frenaban la gráfica.
-  let flake = null;
+  // Copos sin estado: su posición depende solo del tiempo. Cada uno es un círculo suelto: medido, cuesta la quinta parte que estampar una imagen.
   function snow(ctx, t, w, h, n, alpha) {
-    if (!flake) { flake = document.createElement('canvas'); flake.width = flake.height = 256; dot(flake.getContext('2d'), 32, 32, 28, '#fff'); }
-    ctx.save();
-    for (let i = 0; i < n; i++) {
-      const depth = (i % 3) + 1, speed = 14 + depth * 11, r = (0.7 + depth * 0.7) * 32 / 28;
-      const x = ((i * 137.508 + Math.sin(t * 0.7 + i) * 14 * depth) % w + w) % w;
-      const y = (i * 71.3 + t * speed) % (h + 12) - 6;
-      ctx.globalAlpha = alpha * (0.45 + depth * 0.18);
-      ctx.drawImage(flake, 0, 0, 64, 64, x - r, y - r, r * 2, r * 2);
+    ctx.save(); ctx.fillStyle = '#fff';
+    for (let depth = 1; depth <= 3; depth++) {
+      const speed = 14 + depth * 11, r = 0.7 + depth * 0.7; ctx.globalAlpha = alpha * (0.45 + depth * 0.18);
+      for (let i = depth - 1; i < n; i += 3) {
+        const x = ((i * 137.508 + Math.sin(t * 0.7 + i) * 14 * depth) % w + w) % w, y = (i * 71.3 + t * speed) % (h + 12) - 6;
+        ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+      }
     }
     ctx.restore();
   }
@@ -107,20 +105,31 @@
     ctx.lineTo(w + 60, y + h); ctx.closePath(); ctx.fill();
   }
 
-  // Los adornos de la pista se guardan dibujados y se renuevan unas ocho veces por segundo: solo parpadean las luces.
-  let room = null;
-  function court(ctx, t, b, k, floor, mid) {
-    const y0 = 150, h = floor - 30 - y0, key = [b.X0, b.X1, k, floor, mid].join();
-    if (!room) room = { c: document.createElement('canvas'), at: -1 };
-    if (room.key !== key || t < room.at || t - room.at > 0.12) {
-      const c = room.c, w = Math.ceil((b.X1 - b.X0) * k), hh = Math.ceil(h * k); if (c.width !== w || c.height !== hh) { c.width = w; c.height = hh; }
-      const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, hh); g.setTransform(k, 0, 0, k, -b.X0 * k, -y0 * k); room.key = key; room.at = t;
-      tree(g, t, 250, floor - 56, 112); tree(g, t + 2, 710, floor - 56, 112); tree(g, t + 4, mid, floor - 56, 150);
-      for (const [x, s, box, rib] of [[205, 24, '#e0243d', '#ffd34d'], [293, 18, '#1b86ff', '#ffffff'], [432, 22, '#22a35c', '#ff4d5e'], [530, 28, '#e0243d', '#ffffff'], [668, 19, '#8a4bd6', '#ffd34d'], [755, 25, '#1b86ff', '#ffd34d']]) gift(g, x, floor - 52, s, box, rib);
-      garland(g, t, b.X0, b.X1, 180, 18);
-    }
-    ctx.drawImage(room.c, b.X0, y0, room.c.width / k, room.c.height / k);
+  // Lo mismo para el fútbol, donde la cámara se mueve: cada adorno guarda su dibujo, se renueva por turnos y se coloca donde toque.
+  const kept = new Map(); let turn = 0;
+  function keep(ctx, id, t, x, y, w, h, ax, ay, draw) { // (ax, ay): dónde cae (x, y) dentro del dibujo
+    const m = ctx.getTransform(), k = Math.hypot(m.a, m.b); let o = kept.get(id); if (!o) { const c = document.createElement('canvas'); kept.set(id, o = { c, g: c.getContext('2d'), k: 0, at: -9 }); }
+    if (Math.abs(k * w - o.w) > o.w * 0.12 || !o.w || o.ratio !== Math.round(w / h * 20) || t < o.at || (t - o.at > 0.12 && turn !== t)) { turn = t; o.w = k * w; o.ratio = Math.round(w / h * 20); o.k = k; o.uw = w; o.uh = h; o.at = t; const cw = Math.max(256, Math.ceil(w * k)), ch = Math.max(256, Math.ceil(h * k)); if (o.c.width !== cw || o.c.height !== ch) { o.c.width = cw; o.c.height = ch; } o.g.setTransform(1, 0, 0, 1, 0, 0); o.g.clearRect(0, 0, cw, ch); o.g.setTransform(k, 0, 0, k, ax * k, ay * k); draw(o.g); }
+    const r = w / o.uw; ctx.drawImage(o.c, 0, 0, o.uw * o.k, o.uh * o.k, x - ax * r, y - ay * r, w, h);
   }
+  const pine = (ctx, id, t, x, y, h) => keep(ctx, 'pino' + id, t, x, y, h * 0.8, h * 1.2, h * 0.4, h * 1.12, (g) => tree(g, t, 0, 0, h));
+  const wreath = (ctx, t, x0, x1, y, sag) => keep(ctx, 'guirnalda', t, x0, y, x1 - x0, sag + 50, 0, 18, (g) => garland(g, t, 0, x1 - x0, 0, sag));
+
+  // Los adornos de la pista van en piezas ya dibujadas que se renuevan por turnos, unas ocho veces por segundo cada una:
+  // solo parpadean las luces y así nunca toca rehacerlo todo en el mismo fotograma.
+  const room = { list: [], key: '', at: -1, n: 0 };
+  function court(ctx, t, b, k, floor, mid) {
+    const key = [b.X0, b.X1, k, floor, mid].join(), base = floor - 56, box = (l) => (g) => { for (const [x, s, c, rib] of l) gift(g, x, floor - 52, s, c, rib); };
+    if (room.key !== key) {
+      room.key = key; room.n = 0; const old = room.list; room.list = [[b.X0, b.X1, 150, 240, (g, u) => garland(g, u, b.X0, b.X1, 180, 18)], [170, 330, base - 150, floor - 30, (g, u) => tree(g, u, 250, base, 112)], [630, 790, base - 150, floor - 30, (g, u) => tree(g, u + 2, 710, base, 112)], [mid - 100, mid + 100, base - 205, floor - 30, (g, u) => tree(g, u + 4, mid, base, 150)],
+        [185, 785, base - 40, floor - 30, box([[205, 24, '#e0243d', '#ffd34d'], [293, 18, '#1b86ff', '#ffffff'], [432, 22, '#22a35c', '#ff4d5e'], [530, 28, '#e0243d', '#ffffff'], [668, 19, '#8a4bd6', '#ffd34d'], [755, 25, '#1b86ff', '#ffd34d']])]].map(([x0, x1, y0, y1, draw], i) => {
+        const c = (old[i] && old[i].c) || document.createElement('canvas'), ox = Math.floor(x0 * k), oy = Math.floor(y0 * k); c.width = Math.ceil(x1 * k) - ox; c.height = Math.ceil(y1 * k) - oy; return { c, g: c.getContext('2d'), ox, oy, draw };
+      });
+      for (const p of room.list) paintPiece(p, t, k); room.at = t;
+    } else if (t < room.at || t - room.at > 0.03) { paintPiece(room.list[room.n], t, k); room.n = (room.n + 1) % 4; room.at = t; } // las cuatro primeras tienen luces
+    for (const p of room.list) if (window.R && R.stamp) R.stamp(ctx, p.c, p.ox, p.oy, k); else ctx.drawImage(p.c, p.ox / k, p.oy / k, p.c.width / k, p.c.height / k);
+  }
+  function paintPiece(p, t, k) { const g = p.g; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, p.c.width, p.c.height); g.setTransform(k, 0, 0, k, -p.ox, -p.oy); p.draw(g, t); }
 
   // ---- menú y party ----
   function initPage() {
@@ -154,5 +163,5 @@
   }
   if (typeof document !== 'undefined') initPage();
 
-  return { inSeason, active, snow, garland, tree, gift, santaHat, drift, court };
+  return { inSeason, active, snow, garland, tree, gift, santaHat, drift, court, pine, wreath };
 });

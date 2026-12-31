@@ -610,6 +610,7 @@
     if (roof) { // cubierta del estadio con su celosía
       ctx.strokeStyle = 'rgba(130,170,255,.2)'; ctx.lineWidth = 2; ctx.beginPath(); for (let x = -40; x < VW + 40; x += 46 * K) { ctx.moveTo(x, horizon - 86 * K); ctx.lineTo(x + 23 * K, horizon - 108 * K); ctx.lineTo(x + 46 * K, horizon - 86 * K); } ctx.moveTo(0, horizon - 86 * K); ctx.lineTo(VW, horizon - 86 * K); ctx.moveTo(0, horizon - 108 * K); ctx.lineTo(VW, horizon - 108 * K); ctx.stroke();
     }
+    const shirt = [hex(pal0.c1, '#42b8ff'), hex(pal1.c1, '#ff596d'), hex(pal0.c2, '#ffd34d'), hex(pal1.c2, '#ffd34d')]; // los colores, una vez y no por cada persona
     for (let row = 0, rows = scr.portrait ? 13 : 5; row < rows; row++) {
       const ry = horizon - 8 - row * 15 * K, cnt = 46;
       ctx.fillStyle = row % 2 ? '#141c3d' : '#19224a'; ctx.fillRect(0, ry - 9 * K, VW, 16 * K);
@@ -617,8 +618,7 @@
         const fx = ((i + row * 0.5) / cnt) * (VW + 80) - 40 - (cv.cx - W / 2) * 0.18 * (1 + row * 0.1);
         const h = Math.sin(i * 12.9898 + row * 78.233) * 43758.5453, r = h - Math.floor(h);
         const jump = Math.abs(Math.sin(tNow * 6 + i + row)) * (3 + cheer * 9);
-        ctx.fillStyle = r < 0.4 ? hex(pal0.c1, '#42b8ff') : r < 0.8 ? hex(pal1.c1, '#ff596d') : '#e9edff';
-        ctx.fillRect(fx, ry - jump * K, 7 * K, 8 * K);
+        if (fx < -9 * K || fx > VW + 2) continue; ctx.fillStyle = r < 0.4 ? shirt[0] : r < 0.8 ? shirt[1] : '#e9edff'; ctx.fillRect(fx, ry - jump * K, 7 * K, 8 * K);
         ctx.fillStyle = '#e8c4a0'; ctx.beginPath(); ctx.arc(fx + 3.5 * K, ry - 4 * K - jump * K, 2.6 * K, 0, Math.PI * 2); ctx.fill();
       }
     }
@@ -656,7 +656,7 @@
     if (window.R && R.booMode) R.drawBoo(ctx, tNow, { x: 40, y: horizon - 118, w: VW - 80, h: 104 });
     // Gradas laterales: cuatro gradas escalonadas a cada lado, con público de cada equipo
     for (const side of [-1, 1]) {
-      const pal = side < 0 ? pal0 : pal1, base = '#0f2458';
+      const base = '#0f2458';
       for (let tier = 3; tier >= 0; tier--) {
         const x = side < 0 ? LEFT - 22 - tier * 30 : RIGHT + 22 + tier * 30, rise = 10 + tier * 22;
         const a = proj(x, TOP - 30), b = proj(x, BOTTOM + 70), xo = side * 15;
@@ -668,8 +668,7 @@
           const q = proj(x + xo, gy), h = Math.sin(gy * 12.9898 + tier * 78.233 + side * 3.1) * 43758.5453, r = h - Math.floor(h);
           const jump = Math.abs(Math.sin(tNow * 6 + gy * 0.2 + tier)) * (2 + cheer * 8) * q.sc;
           const bw = 9 * q.sc, by = q.y - (rise + 6) * q.sc - jump;
-          ctx.fillStyle = r < 0.62 ? hex(pal.c1, side < 0 ? '#42b8ff' : '#ff596d') : r < 0.84 ? '#eef2ff' : hex(pal.c2, '#ffd34d');
-          ctx.fillRect(q.x - bw / 2, by - bw * 0.2, bw, bw * 1.1);
+          if (q.x < -bw || q.x > VW + bw) continue; ctx.fillStyle = r < 0.62 ? shirt[side < 0 ? 0 : 1] : r < 0.84 ? '#eef2ff' : shirt[side < 0 ? 2 : 3]; ctx.fillRect(q.x - bw / 2, by - bw * 0.2, bw, bw * 1.1);
           ctx.fillStyle = '#e8c4a0'; ctx.beginPath(); ctx.arc(q.x, by - bw * 0.55, bw * 0.34, 0, Math.PI * 2); ctx.fill();
         }
       }
@@ -714,8 +713,8 @@
     };
     if (typeof window !== 'undefined' && window.Xmas && window.Xmas.active()) {
       // abetos al fondo del campo y guirnalda colgada sobre la valla
-      [LEFT + 70, W / 2 - 150, W / 2 + 150, RIGHT - 70].forEach((x, i) => { const q = proj(x, TOP + 4); window.Xmas.tree(ctx, tNow + i, q.x, q.y, 130 * q.sc); });
-      window.Xmas.garland(ctx, tNow, -20, VW + 20, horizon - 62, 14);
+      [LEFT + 70, W / 2 - 150, W / 2 + 150, RIGHT - 70].forEach((x, i) => { const q = proj(x, TOP + 4); window.Xmas.pine(ctx, i, tNow + i, q.x, q.y, 130 * q.sc); });
+      window.Xmas.wreath(ctx, tNow, -20, VW + 20, horizon - 62, 14);
     }
     drawGoal(-1, false); drawGoal(1, false);
 

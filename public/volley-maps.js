@@ -120,11 +120,13 @@
   function draw(x, id, t, cheer, c0, c1, v, solo) {
     const M = MAPS[id] || MAPS.arena, m = x.getTransform(), k = Math.hypot(m.a, m.b), now = performance.now(), key = [id, c0.c1, c0.c2, c1.c1, c1.c2, solo ? 1 : 0, window.Light ? Light.level : 0].join(); let o = still;
     if (!o) { const cv = document.createElement('canvas'); o = still = { cv, x: cv.getContext('2d'), at: 0 }; }
-    if (o.key !== key || now - o.at > (window.Light && !Light.level ? 95 : 45) || now < o.at || v.X0 < o.X0 || v.X1 > o.X1 || v.Y0 < o.Y0 || v.Y1 > o.Y1 || k > o.k * 1.6 || k < o.k * 0.6 || abs(t - o.t) > 0.5) {
+    if (o.key !== key || now - o.at > (window.Light && (!Light.level || Light.weak()) ? 95 : 45) || now < o.at || v.X0 < o.X0 || v.X1 > o.X1 || v.Y0 < o.Y0 || v.Y1 > o.Y1 || k > o.k * 1.6 || k < o.k * 0.6 || abs(t - o.t) > 0.5) {
       const X0 = floor(v.X0 / MARGIN - 0.5) * MARGIN, X1 = Math.ceil(v.X1 / MARGIN + 0.5) * MARGIN, Y0 = floor(v.Y0), Y1 = Math.ceil(v.Y1), kk = min(k, 2600 / (X1 - X0), 2600 / (Y1 - Y0)), w = Math.ceil((X1 - X0) * kk), h = Math.ceil((Y1 - Y0) * kk);
       if (o.cv.width !== w || o.cv.height !== h) { o.cv.width = w; o.cv.height = h; } Object.assign(o, { key, at: now, t, k, X0, X1, Y0, Y1 }); o.x.setTransform(kk, 0, 0, kk, -X0 * kk, -Y0 * kk); paint(o.x, M, t, cheer, c0, c1, { X0, X1, Y0, Y1 }, solo);
     }
-    x.drawImage(o.cv, o.X0, o.Y0, o.X1 - o.X0, o.Y1 - o.Y0); if (M.front) M.front(x, v, calm ? 3 : t);
+    // Sin tarjeta gráfica, a píxel entero: cuesta la quinta parte.
+    if (window.Light && Light.weak() && abs(k - o.k) < 1e-6 && !m.b && o.cv.width === Math.ceil((o.X1 - o.X0) * k)) { x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(o.cv, Math.round(o.X0 * k + m.e), Math.round(o.Y0 * k + m.f)); x.setTransform(m); } else x.drawImage(o.cv, o.X0, o.Y0, o.X1 - o.X0, o.Y1 - o.Y0);
+    if (M.front) M.front(x, v, calm ? 3 : t);
   }
   // `r`: lo que se pinta, con un margen para que la cámara se mueva.
   function paint(x, M, t, cheer, c0, c1, r, solo) {

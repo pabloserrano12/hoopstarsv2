@@ -478,15 +478,17 @@
     target.width = Math.round(w * px); target.height = Math.round(h * px);
     R.setView(w, h, px);
   }
+  // Se mira cada segundo y pico. `busy`: lo que tarda el procesador en cada fotograma; si es él quien no llega, bajar la nitidez no arregla nada.
+  let busy = 8;
   function watchSpeed(dt) {
     slowT += dt; slowN++;
-    if (slowT < 2.5) return;
-    const fps = slowN / slowT;
-    slowRun = fps < 42 && !document.hidden ? slowRun + 1 : 0;
+    if (slowT < 1.3) return;
+    const fps = slowN / slowT, light = window.Light && Light.auto ? Light.level : 0, cpu = busy > 15;
+    slowRun = fps < 50 && !document.hidden ? slowRun + 1 : 0;
     if (!document.hidden && (slowRun !== 1 || slowFps)) { // un tirón suelto no cuenta
       // Primero se quita el resplandor; luego se prueba con menos nitidez (si no ayuda, se devuelve) y al final se quita la luz.
-      const light = window.Light && Light.auto ? Light.level : 0;
-      if (light === 2 && fps < 42) { Light.drop(1); slowRun = 0; keepSharp(true); }
+      if (light === 2 && fps < 50) { Light.drop(1); slowRun = 0; keepSharp(true); }
+      else if (light && cpu && fps < 38) { Light.drop(0); slowRun = 0; keepSharp(true); }
       else if (!slowFixed && slowFps && fps < slowFps * 1.12 && fps > 24) { quality = 1; slowFixed = true; keepSharp(); fit(); }
       else if (!slowFixed && fps < 42 && quality > 0.5) { quality = Math.max(0.5, quality - 0.25); slowFps = fps; keepSharp(true); fit(); }
       else { slowFps = 0; if (light && fps < 31) Light.drop(0); }
@@ -1035,7 +1037,7 @@
   }
 
   // Lo que se pinta sale de netcode.js: los demás, un pelín tarde y sin tirones; tu jugador, al momento.
-  function updateDisp(dt) { if (app.net) app.disp = app.net.view(performance.now() / 1000, dt); }
+  function updateDisp(dt, now) { if (app.net) app.disp = app.net.view(now, dt); } // `now`: la hora del refresco de pantalla, que va a compás
   // Barras de señal: cuánto tarda en ir y volver un mensaje.
   let barsT = 0;
   function showSignal(dt) {
@@ -1247,9 +1249,11 @@
   function stepLocal(dt) {
     const L = app.local;
     if (!L || app.paused || L.endShown) return;
+    if (R.fx.stop > 0) return; // congelado por un golpe: el tiempo tampoco se acumula
     L.acc = Math.min(0.1, L.acc + dt);
     const fc = fxCtx();
-    while (L.acc >= DT && !(R.fx.stop > 0)) {
+    while (L.acc > 1e-6 && !(R.fx.stop > 0)) { // se va siempre un paso por delante y se dibuja el punto intermedio
+      L.was = Smooth.mark(L.g);
       for (let i = 1; i < L.ai.length; i++) if (L.ai[i]) L.engine.aiStep(L.g, i, L.ai[i], DT);
       L.engine.step(L.g, DT);
       if (app.tracker) { const b = L.g.ball.held; app.tracker.frame({ sl: L.g.players[0].stealT > 0 }, b > 0, DT); }
@@ -1991,7 +1995,7 @@
   function getView(t) {
     if (app.mode === 'local' && app.local) {
       const L = app.local;
-      return { s: L.engine.snapshot(L.g), info: Access.info(L.info, 0), you: 0, two: L.duo ? 1 : undefined, sport: L.sport, venue: L.venue, h2h: L.kind === 'career' ? careerRecord(L.opts.rival) : null, final: L.opts.final, skipHint: SKIP, t, cdSub: L.training ? L.opts.label || 'Entrenamiento' : (L.opts.label || (L.kind === 'tourney' ? 'Torneo' : '¡Suerte!')) };
+      return { s: Smooth.blend(L.engine.snapshot(L.g), L.was, 1 + L.acc / DT, L.sport === 'turbo'), info: Access.info(L.info, 0), you: 0, two: L.duo ? 1 : undefined, sport: L.sport, venue: L.venue, h2h: L.kind === 'career' ? careerRecord(L.opts.rival) : null, final: L.opts.final, skipHint: SKIP, t, cdSub: L.training ? L.opts.label || 'Entrenamiento' : (L.opts.label || (L.kind === 'tourney' ? 'Torneo' : '¡Suerte!')) };
     }
     if (app.mode === 'online' && app.disp && app.match) {
       return { s: app.disp, info: Access.info(app.match.players, app.you), you: app.you, sport: app.sport, venue: app.match.venue, h2h: app.h2h, final: app.match.final, skipHint: app.you < 0 ? ' ' : app.skipText || SKIP, t, cdSub: app.you < 0 ? 'Espectador' : app.match.label };
@@ -1999,7 +2003,10 @@
     return null;
   }
 
+  const pace = Smooth.pace();
   function frame(ts) {
+    if (pace.skip(ts)) { requestAnimationFrame(frame); return; }
+    const began = performance.now();
     const dt = Math.min(0.05, (ts - last) / 1000); last = ts;
     const t = ts / 1000; if (window.Light) Light.tick(); R.opts.group = !!app.party;
     if (app.screen === 'game') watchSpeed(dt);
@@ -2010,7 +2017,7 @@
     else if (app.screen === 'game') {
       if (R.fx.stop > 0) R.fx.stop -= dt; // golpe: todo se congela un instante
       if (app.mode === 'local') stepLocal(dt);
-      else if (app.mode === 'online' && !(R.fx.stop > 0)) updateDisp(dt);
+      else if (app.mode === 'online' && !(R.fx.stop > 0)) updateDisp(dt, t);
       const v = getView(t);
       if (v) {
         if (v.s.ph === 'play') app.flowT += dt; const fl = app.flow && app.flow[app.flow.length - 1]; if (fl && v.s.sc && (v.s.sc[0] !== fl[1] || v.s.sc[1] !== fl[2]) && app.flow.length < 200) app.flow.push([app.flowT, v.s.sc[0], v.s.sc[1]]); // para la gráfica del final
@@ -2043,7 +2050,8 @@
       if (hcv && hcv.offsetParent) { const look = Game.shop.previewLook(); R.drawPreview(hcv, look.char, app.team, t, app.animations, look.cust, { angle: 0.55 + Math.sin(t * 0.7) * 0.4 }); }
     }
     if (app.screen === 'menu' && Game.shop) { Game.shop.draw(t); if (window.Scenes) Scenes.draw(t * 1000); }
-    if (pv.auto && !pv.drag) pv.angle += 0.012;
+    if (pv.auto && !pv.drag) pv.angle += 0.72 * dt;
+    busy += (Math.min(60, performance.now() - began) - busy) * 0.04;
     requestAnimationFrame(frame);
   }
 

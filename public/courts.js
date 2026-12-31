@@ -163,11 +163,31 @@
     ctx.fillStyle = grad(ctx, y, LINE, col); ctx.fillRect(b.X0, y, w, 54);
     if (id === 'volcano') { ctx.strokeStyle = 'rgba(255,120,30,.8)'; ctx.lineWidth = 2; ctx.beginPath(); for (let x = Math.floor(b.X0 / 60) * 60; x < b.X1; x += 60) { ctx.moveTo(x, y + 50); ctx.lineTo(x + 14, y + 30); ctx.lineTo(x + 8, y + 18); ctx.lineTo(x + 26, y + 4); } ctx.stroke(); }
     ctx.font = 'italic 900 25px "Barlow Condensed","Arial Narrow",Arial,sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    const words = { rooftop: ['SKY LEAGUE', 'HOOPSTARS', 'NIGHT GAME', 'HOOPSTARS'], space: ['COSMO CUP', 'HOOPSTARS', 'ZERO G', 'HOOPSTARS'], volcano: ['LAVA LEAGUE', 'HOOPSTARS', 'HOT HAND', 'HOOPSTARS'] }[id] || ['HOOPSTARS', 'ELITE LEAGUE', 'HOOPSTARS', 'PLAY LIVE'];
-    const a = { rooftop: ['#ff4fae', '#7df3ff'], space: ['#7dfff0', '#c9b0ff'], volcano: ['#ffb347', '#ffe08a'] }[id] || ['#ffffff', '#7fd0ff'], off = (t * 40) % 1160;
-    for (let i = Math.floor((b.X0 + off) / 290) - 1; i * 290 - off < b.X1; i++) { const x = i * 290 - off + 20; ctx.fillStyle = a[((i % 2) + 2) % 2]; ctx.fillText(words[((i % 4) + 4) % 4], x, FLOOR - 91); ctx.fillStyle = id === 'arena' ? '#ffb02e' : a[0]; ctx.fillRect(x + 215, FLOOR - 98, 28, 4); ctx.fillRect(x + 223, FLOOR - 90, 28, 4); }
+    const a = neon(id); if (!window.Courts.quiet) sign(ctx, id, b.X0, b.X1, (t * 40) % 1160);
     ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = id === 'arena' ? 'rgba(160,215,255,.55)' : a[0]; ctx.fillRect(b.X0, y, w, 2); ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.fillRect(b.X0, FLOOR - 66, w, 2);
+  }
+  const neon = (id) => ({ rooftop: ['#ff4fae', '#7df3ff'], space: ['#7dfff0', '#c9b0ff'], volcano: ['#ffb347', '#ffe08a'] }[id] || ['#ffffff', '#7fd0ff']);
+  // El letrero que corre por la valla.
+  function sign(ctx, id, x0, x1, off) {
+    const words = { rooftop: ['SKY LEAGUE', 'HOOPSTARS', 'NIGHT GAME', 'HOOPSTARS'], space: ['COSMO CUP', 'HOOPSTARS', 'ZERO G', 'HOOPSTARS'], volcano: ['LAVA LEAGUE', 'HOOPSTARS', 'HOT HAND', 'HOOPSTARS'] }[id] || ['HOOPSTARS', 'ELITE LEAGUE', 'HOOPSTARS', 'PLAY LIVE'];
+    const a = neon(id);
+    ctx.font = 'italic 900 25px "Barlow Condensed","Arial Narrow",Arial,sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    for (let i = Math.floor((x0 + off) / 290) - 1; i * 290 - off < x1; i++) { const x = i * 290 - off + 20; ctx.fillStyle = a[((i % 2) + 2) % 2]; ctx.fillText(words[((i % 4) + 4) % 4], x, FLOOR - 91); ctx.fillStyle = id === 'arena' ? '#ffb02e' : a[0]; ctx.fillRect(x + 215, FLOOR - 98, 28, 4); ctx.fillRect(x + 223, FLOOR - 90, 28, 4); }
+  }
+  // El mismo letrero, con su reflejo en el suelo, ya dibujado: solo hay que correrlo. Va encima de la pista guardada.
+  let tape = null;
+  function words(ctx, t, id, b, k, whole) {
+    if (id === 'beach' || id === 'street') return; const shine = window.Light && Light.level ? Light.shine : 0, key = [id, k, shine, document.fonts && document.fonts.status].join(), h = 54;
+    if (!tape || tape.key !== key) {
+      const c = (tape && tape.c) || document.createElement('canvas'), P = Math.round(1160 * k), th = Math.ceil(h * k); c.width = P; c.height = th * 2 + 2; const g = c.getContext('2d'); g.save(); g.setTransform(P / 1160, 0, 0, k, 0, -WALL * k); sign(g, id, 0, 1160, 0); g.restore();
+      if (shine) { g.save(); g.beginPath(); g.rect(0, th + 2, P, th); g.clip(); g.globalAlpha = shine * 0.75; g.setTransform(P / 1160, 0, 0, -k, 0, th + 2 + k * (2 * LINE - (LINE + 4))); sign(g, id, 0, 1160, 0); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'destination-out'; const q = g.createLinearGradient(0, th + 2 - 4 * k, 0, th + 2 + 54 * k); q.addColorStop(0, 'rgba(0,0,0,0)'); q.addColorStop(1, 'rgba(0,0,0,' + Math.min(1, shine * 1.1) + ')'); g.fillStyle = q; g.fillRect(0, th + 2, P, th); g.restore(); }
+      tape = { c, key, P, th };
+    }
+    const { c, P, th } = tape, m = ctx.getTransform(), snap = whole && Math.abs(m.a - k) < 1e-6 && !m.b, off = (t * 40) % 1160, row = (sy, y) => { for (let n = Math.floor((b.X0 + off) / 1160); n * 1160 - off < b.X1; n++) { const x = n * 1160 - off; if (snap) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(c, 0, sy, P, th, Math.round(x * k + m.e), Math.round(y * k + m.f), P, th); ctx.setTransform(m); } else ctx.drawImage(c, 0, sy, P, th, x, y, 1160, th / k); } };
+    row(0, WALL); if (!shine) return;
+    // El reflejo, solo entre las dos zonas pintadas.
+    const e = (y) => 270 * (1 + (y - FLOOR) * 0.0021), y0 = LINE + 4, y1 = LINE + 58; ctx.save(); ctx.beginPath(); if (whole) ctx.rect(W / 2 - e(y0), y0, 2 * e(y0), h); else { ctx.moveTo(W / 2 - e(y0), y0); ctx.lineTo(W / 2 + e(y0), y0); ctx.lineTo(W / 2 + e(y1), y1); ctx.lineTo(W / 2 - e(y1), y1); } ctx.clip(); row(th + 2, y0); ctx.restore();
   }
   // Las tablas, el brillo y las manchas no se mueven: en el partido se guardan dibujadas (la madera sola son casi trescientos trazos).
   // La lava sí late, así que esa se dibuja siempre.
@@ -221,5 +241,5 @@
     const f = (mode === 'ice' ? ICE : theme(id)).floor, g = ctx.createLinearGradient(0, y, 0, y + 58), c = /^#(..)(..)(..)$/.exec(f[1]).slice(1).map((v) => parseInt(v, 16)).join(','); g.addColorStop(0, 'rgba(' + c + ',0)'); g.addColorStop(1, 'rgba(' + c + ',' + k * 1.1 + ')'); ctx.fillStyle = g; ctx.fillRect(b.X0, y + 2, w, 56);
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; for (let i = -1; i < 7; i++) { const x = 70 + i * 164; if (x < b.X0 - 90 || x > b.X1 + 90) continue; ctx.save(); ctx.translate(x, FLOOR + 12); ctx.scale(0.42, 1); const q = ctx.createRadialGradient(0, 0, 2, 0, 0, 84); q.addColorStop(0, 'rgba(' + (Light.mood.beam || '255,255,255') + ',' + k * 0.62 + ')'); q.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = q; ctx.fillRect(-90, -70, 180, 160); ctx.restore(); } ctx.restore();
   }
-  window.Courts = { back, wall, floor, theme };
+  window.Courts = { back, wall, floor, theme, words, quiet: false };
 })();

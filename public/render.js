@@ -375,10 +375,12 @@
 
   // --------------------------------------------------------------- pista
   let crowd = null, crowdSignature = '';
+  // La ropa ya repasada de cada jugador: se pide varias veces por fotograma y casi nunca cambia. Se vuelve a mirar ocho veces por segundo.
+  const dressed = new WeakMap(), dress = (c) => { if (!c) return Sim.normalizeCustomization(c); const now = performance.now(), o = dressed.get(c); if (o && now - o.at < 125) return o.v; const v = Sim.normalizeCustomization(c); dressed.set(c, { at: now, v }); return v; };
   const crowdSig = (roster) => (R.booMode ? 'boo|' : '') + roster.map((player, index) => {
     const side = player.side == null ? (roster.length === 4 ? Math.floor(index / 2) : index) : player.side;
     const custom = player.customization || {};
-    return [side, player.team, custom.crowd || 'colors', player.name || '', JSON.stringify(Sim.normalizeCustomization(custom).stands), JSON.stringify(custom.identity || '')].join(':');
+    return [side, player.team, custom.crowd || 'colors', player.name || '', JSON.stringify(dress(custom).stands), JSON.stringify(custom.identity || '')].join(':');
   }).join('|');
   function buildCrowd(roster, only) {
     const list = [];
@@ -473,15 +475,30 @@
     crowd = buildCrowd(roster);
   }
 
-  function drawFan(ctx, c, t) {
-      const cheer = c.stands ? c.stands.cheer : 'normal';
-      const hype = R.fx.hype;
-      const bob = Math.sin(t * (cheer === 'wild' ? 7.5 : 5) + c.a) * (cheer === 'calm' ? 2 : cheer === 'wild' ? 6.5 : 4) - Math.abs(Math.sin(t * 8.5 + c.a * 2)) * hype * 9;
-      const mascot = (c.style === 'mascots' && c.index % 10 === 0) || (c.style === 'packed' && c.index % 7 === 0) || (c.style === 'superfans' && c.index % 8 === 0);
-      const skinTone = ['#f1c9a5', '#e0ac82', '#c98b5e', '#a8693f', '#7a4a2c', '#f6dcc2'][(c.index * 7 + (c.a * 10 | 0)) % 6];
+  // Sin tarjeta gráfica: el cuerpo de cada aficionado se dibuja una vez en una hoja de sellos y luego se estampa a píxel entero, subiendo y bajando.
+  // (Con gráfica es al revés: dibujarlo cuesta menos que estamparlo.)
+  const CELL_W = 34, CELL_H = 50; let sheet = null;
+  function crowdStamps(ctx, t, x0, x1, k) {
+    const fest = !!(window.Xmas && window.Xmas.active());
+    if (!sheet || sheet.of !== crowd || sheet.k !== k || sheet.x !== fest) { // la hoja entera se dibuja de una vez, al empezar el partido
+      const w = Math.ceil(CELL_W * k), h = Math.ceil(CELL_H * k), cols = Math.max(1, Math.floor(2040 / w)), s = (sheet && sheet.c) || document.createElement('canvas'); s.width = cols * w; s.height = Math.ceil(crowd.length / cols) * h; const g = s.getContext('2d'); sheet = { c: s, of: crowd, k, w, h, cols, x: fest };
+      crowd.forEach((c, i) => { c.at = i; g.setTransform(k, 0, 0, k, (i % cols) * w + 17 * k, Math.floor(i / cols) * h + 25 * k); if (!whole(c)) drawFan(g, Object.assign({}, c, { x: 0, y: 0 }), t, true); });
+    }
+    const S = sheet, m = ctx.getTransform(), row = [], put = (c, i) => { if (c.x <= x0 || c.x >= x1) return; if (whole(c)) { flush(); return drawFan(ctx, c, t); } const [bob, wave] = fanMove(c, t); if (wave) fanArm(ctx, c, t, bob); row.push((i % S.cols) * S.w, Math.floor(i / S.cols) * S.h, Math.round((c.x - 17) * k + m.e), Math.round((c.y + bob - 25) * k + m.f)); };
+    const flush = () => { if (!row.length) return; ctx.setTransform(1, 0, 0, 1, 0, 0); for (let i = 0; i < row.length; i += 4) ctx.drawImage(S.c, row[i], row[i + 1], S.w, S.h, row[i + 2], row[i + 3], S.w, S.h); ctx.setTransform(m); row.length = 0; };
+    crowd.forEach((c, i) => { put(c, i); put(mirrored(c), i); }); flush();
+  }
+  const whole = (c) => c.signText || (c.from && c.from.signText) || (c.style === 'ultras' && c.index % 8 === 0); // con cartel o bandera: se dibujan de verdad
+  const SKINS = ['#f1c9a5', '#e0ac82', '#c98b5e', '#a8693f', '#7a4a2c', '#f6dcc2'], isMascot = (c) => (c.style === 'mascots' && c.index % 10 === 0) || (c.style === 'packed' && c.index % 7 === 0) || (c.style === 'superfans' && c.index % 8 === 0);
+  function fanMove(c, t) {
+    const cheer = c.stands ? c.stands.cheer : 'normal', hype = R.fx.hype;
+    return [Math.sin(t * (cheer === 'wild' ? 7.5 : 5) + c.a) * (cheer === 'calm' ? 2 : cheer === 'wild' ? 6.5 : 4) - Math.abs(Math.sin(t * 8.5 + c.a * 2)) * hype * 9, (Math.sin(t * 3 + c.a * 3) > 0.55 || hype > 0.35) && !isMascot(c)];
+  }
+  function fanArm(ctx, c, t, bob) { const skin = SKINS[(c.index * 7 + (c.a * 10 | 0)) % 6]; ctx.strokeStyle = skin; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(c.x + 5, c.y + 9 + bob); ctx.lineTo(c.x + 10, c.y - 6 + bob - Math.sin(t * 9 + c.a) * 2); ctx.stroke(); ctx.fillStyle = skin; ctx.beginPath(); ctx.arc(c.x + 10, c.y - 8 + bob, 2.2, 0, TAU); ctx.fill(); }
+  function drawFan(ctx, c, t, still) {
+      const [bob, wave] = still ? [0, false] : fanMove(c, t), mascot = isMascot(c), skinTone = SKINS[(c.index * 7 + (c.a * 10 | 0)) % 6];
       const hairCol = ['#1a120c', '#3b2414', '#6b4423', '#c9a45a', '#8a3a1c', '#222'][(c.index * 5 + 2) % 6];
-      const wave = (Math.sin(t * 3 + c.a * 3) > 0.55 || hype > 0.35) && !mascot;
-      if (wave) { ctx.strokeStyle = skinTone; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(c.x + 5, c.y + 9 + bob); ctx.lineTo(c.x + 10, c.y - 6 + bob - Math.sin(t * 9 + c.a) * 2); ctx.stroke(); ctx.fillStyle = skinTone; ctx.beginPath(); ctx.arc(c.x + 10, c.y - 8 + bob, 2.2, 0, TAU); ctx.fill(); }
+      if (wave) fanArm(ctx, c, t, bob);
       ctx.fillStyle = c.c; ctx.beginPath(); ctx.moveTo(c.x - (mascot ? 8 : 7), c.y + 21 + bob); ctx.lineTo(c.x - (mascot ? 8 : 7), c.y + 10 + bob);
       ctx.quadraticCurveTo(c.x, c.y + 5 + bob, c.x + (mascot ? 8 : 7), c.y + 10 + bob); ctx.lineTo(c.x + (mascot ? 8 : 7), c.y + 21 + bob); ctx.closePath(); ctx.fill();
       ctx.fillStyle = 'rgba(0,0,30,.18)'; ctx.fillRect(c.x + 1, c.y + 9 + bob, 6, 12);
@@ -612,39 +629,56 @@
 
   // Público fuera de los 960 px de siempre: se refleja el de cada lado para que el equipo coincida.
   function mirrored(c) {
-    if (!c.mirror) { c.mirror = Object.assign({}, c, { x: c.side ? 2 * W - c.x : -c.x, signText: '' }); }
+    if (!c.mirror) { c.mirror = Object.assign({}, c, { x: c.side ? 2 * W - c.x : -c.x, signText: '', from: c }); }
     return c.mirror;
   }
-  // El fondo (paisaje y público) se guarda en una imagen y cada fotograma solo renueva
-  // una de sus franjas: el público se sigue moviendo y dibujarlo cuesta la sexta parte.
-  const STRIPS = 6;
-  let court = null;
-  function courtLayer(ctx, t, info, venue, mode) { // `view.hd`: más detalle, para cuando la cámara se acerca
-    makeCrowd(info);
-    const need = bounds(), k = view.s * view.px * (view.hd || 1), key = [crowdSignature, venue, mode, k, view.pad, view.right, window.Xmas && window.Xmas.active()].join('/');
+  // Pega una imagen guardada (hecha a escala k con el origen en el píxel ox, oy) a píxel entero siempre que se pueda:
+  // así sale nítida y, sin tarjeta gráfica, cuesta la quinta parte que estirarla.
+  R.stamp = function (ctx, c, ox, oy, k, sx, sy, sw, sh) {
+    const m = ctx.getTransform(), w = sw || c.width, h = sh || c.height; sx = sx || 0; sy = sy || 0;
+    if (Math.abs(m.a - k) < 1e-6 && !m.b && (!view.portrait || (window.Light && Light.weak()))) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(c, sx, sy, w, h, Math.round(ox + m.e), Math.round(oy + m.f), w, h); ctx.setTransform(m); }
+    else ctx.drawImage(c, sx, sy, w, h, ox / k, oy / k, w / k, h / k);
+  };
+  // El fondo son dos imágenes guardadas: la grada (paisaje, público y focos), que cada fotograma renueva solo una de sus franjas,
+  // y el suelo con la valla, que no cambia. Lo que se mueve sobre ellas (el letrero, las luces) se pone encima.
+  const STRIPS = 6, WALL = FLOOR - 118;
+  let court = null, base = null, hoopKey = '', hoopAt = -9;
+  const canvasOf = (o, w, h, opts) => { const c = (o && o.c) || document.createElement('canvas'); c.width = w; c.height = h; return { c, g: (o && o.g) || c.getContext('2d', opts) }; };
+  function courtLayer(ctx, t, info, venue, mode, heat) { // `view.hd`: más detalle, para cuando la cámara se acerca
+    const low = (venue === 'street' ? FLOOR : WALL) + 2; // la reja del barrio deja ver el paisaje hasta el suelo
+    makeCrowd(info); venue = venue || 'arena'; const need = bounds(), k = view.s * view.px * (view.hd || 1), Li = window.Light, on = Li ? Li.level : 0, fest = !!(window.Xmas && window.Xmas.active()), key = [crowdSignature, venue, mode, k, view.pad, view.right, fest, on].join('/');
     if (!court || court.key !== key || need.X0 < court.b.X0 || need.X1 > court.b.X1 || need.Y0 < court.b.Y0 || need.Y1 > court.b.Y1) {
-      const room = view.portrait ? 260 : 0, b = { X0: need.X0 - room, X1: need.X1 + room, Y0: need.Y0, Y1: need.Y1 };
-      const c = (court && court.c) || document.createElement('canvas');
-      c.width = Math.ceil((b.X1 - b.X0) * k); c.height = Math.ceil((b.Y1 - b.Y0) * k);
-      court = { c, key, b, n: 0, g: c.getContext('2d', { alpha: false }), full: true };
+      const room = view.portrait ? 260 : 0, b = { X0: need.X0 - room, X1: need.X1 + room, Y0: need.Y0, Y1: need.Y1 }, ox = Math.floor(b.X0 * k), oy = Math.floor(b.Y0 * k);
+      court = Object.assign(canvasOf(court, Math.ceil(b.X1 * k) - ox, Math.ceil(low * k) - oy, { alpha: false }), { key, b, ox, oy, n: 0, at: -9, full: true });
     }
-    const { b, g } = court, cut = (n) => b.X0 + Math.round(court.c.width / STRIPS * n) / k; // cortes en píxeles enteros: sin costuras
-    g.save(); g.setTransform(k, 0, 0, k, -b.X0 * k, -b.Y0 * k);
-    if (court.full) { crowdLayer(g, t, info, venue, b, b.X0, b.X1); court.full = false; }
-    else {
-      const x = cut(court.n), w = cut(court.n + 1) - x; court.n = (court.n + 1) % STRIPS;
-      g.beginPath(); g.rect(x, b.Y0, w, b.Y1 - b.Y0); g.clip();
-      crowdLayer(g, t, info, venue, b, x - 90, x + w + 90);
+    const { b, g, ox, oy } = court, W1 = court.c.width, cut = (n) => (ox + Math.round(W1 / STRIPS * n)) / k; // cortes en píxeles enteros: sin costuras
+    if (court.full || t < court.at || t - court.at > 0.0125) {
+      let x = b.X0, w = b.X1 - b.X0; g.save(); g.setTransform(k, 0, 0, k, -ox, -oy);
+      if (!court.full) { x = cut(court.n); w = cut(court.n + 1) - x; court.n = (court.n + 1) % STRIPS; g.beginPath(); g.rect(x, b.Y0 - 2, w, low + 2 - b.Y0); g.clip(); }
+      crowdLayer(g, t, info, venue, venue === 'arena' ? { X0: Math.max(b.X0, x - 20), X1: Math.min(b.X1, x + w + 20), Y0: b.Y0, Y1: b.Y1 } : b, x - 90, x + w + 90, k, b);
+      if (on) Li.beams(g, t, b, heat || 0); g.restore(); court.full = false; court.at = t;
     }
-    g.restore();
-    ctx.drawImage(court.c, b.X0, b.Y0, court.c.width / k, court.c.height / k);
-    groundLayer(ctx, t, venue, mode, bounds());
+    R.stamp(ctx, court.c, ox, oy, k);
+    // Con la cámara cerca, el suelo se dibuja de verdad para que las líneas salgan nítidas; si no, basta la imagen.
+    const m = ctx.getTransform(), hk = HOOPS.map((h) => h.cx + ',' + h.dir).join(); if (hk !== hoopKey) { if (hoopKey) hoopAt = t; hoopKey = hk; } const moving = t >= hoopAt && t - hoopAt < 0.5, weak = Li && Li.weak();
+    if (!window.Courts || venue === 'beach' || moving || (!weak && (venue === 'volcano' || m.a > k * 1.02 || view.hd > 1))) {
+      if (on && Li.mood.beam) { groundLayer(ctx, t, venue, mode, need); ctx.save(); ctx.beginPath(); ctx.rect(need.X0, low, need.X1 - need.X0, need.Y1 - low + 2); ctx.clip(); Li.beams(ctx, t, b, heat || 0); ctx.restore(); } else groundLayer(ctx, t, venue, mode, need); return;
+    }
+    const gk = [key, hk, b.X0, b.X1, b.Y1, on ? Li.shine : 0, window.Courts.floorText || ''].join('/');
+    if (!base || base.key !== gk) {
+      const y = WALL - 32, by = Math.floor(y * k); base = Object.assign(canvasOf(base, W1, Math.ceil(b.Y1 * k) - by), { key: gk, oy: by }); const q = base.g; q.setTransform(k, 0, 0, k, -ox, -by); q.save();
+      window.Courts.quiet = true; window.Courts.wall(q, t, venue, b); window.Courts.floor(q, t, venue, b, mode, HOOPS); window.Courts.quiet = false; if (fest && b.Y1 < H + 40) { q.save(); q.translate(b.X0, 0); window.Xmas.drift(q, b.X1 - b.X0, b.Y1 - 7, 10); q.restore(); }
+      if (on) { q.beginPath(); q.rect(b.X0, low, b.X1 - b.X0, b.Y1 - low + 2); q.clip(); Li.beams(q, t, b, heat || 0); } q.restore();
+    }
+    R.stamp(ctx, base.c, ox, base.oy, k); window.Courts.words(ctx, t, venue, need, k, weak);
+    if (fest) window.Xmas.court(ctx, t, b, k, FLOOR, W / 2);
   }
   R.drawCourt = function (ctx, t, info, venue, mode) {
     const b = bounds(); makeCrowd(info);
     crowdLayer(ctx, t, info, venue, b, b.X0, b.X1); groundLayer(ctx, t, venue, mode, b);
   };
-  function crowdLayer(ctx, t, info, venue, b, x0, x1) {
+  function crowdLayer(ctx, t, info, venue, b, x0, x1, k, all) { // `k`: la escala, si se dibuja en la imagen guardada
+    all = all || b;
     venue = venue || 'arena';
     if (!window.Courts) return;
     window.Courts.back(ctx, t, venue, b);
@@ -656,7 +690,7 @@
     // Gradas separadas por equipo, con accesorios ligeros para ultras y mascotas.
     ctx.fillStyle = 'rgba(0,0,0,.42)'; ctx.fillRect(b.X0, 52, b.X1 - b.X0, 10);
     for (let sd = 0; sd < 2; sd++) {
-      const f0 = crowd.find((fan) => fan.side === sd), x0 = sd ? W / 2 : b.X0, w = (sd ? b.X1 : W / 2) - x0;
+      const f0 = crowd.find((fan) => fan.side === sd), x0 = sd ? W / 2 : all.X0, w = (sd ? all.X1 : W / 2) - x0;
       const lights = f0 && f0.stands && f0.stands.lights !== 'none' ? f0.stands.lights : null;
       ctx.fillStyle = lights || (f0 ? f0.team.c1 : (sd ? '#1f77d0' : '#e8552b')); ctx.fillRect(x0, 52, w, 4);
       if (lights) {
@@ -667,13 +701,13 @@
       }
     }
     // Público
-    for (const c of crowd) {
+    if (k && window.Light && Light.weak()) crowdStamps(ctx, t, x0, x1, k); else for (const c of crowd) {
       if (c.x > x0 && c.x < x1) drawFan(ctx, c, t);
       const m = mirrored(c); if (m.x > x0 && m.x < x1) drawFan(ctx, m, t);
     }
     // La grada se pierde en la penumbra hacia arriba.
     if (window.Light && Light.level) { const g = ctx.createLinearGradient(0, 50, 0, 190); g.addColorStop(0, 'rgba(4,7,44,.66)'); g.addColorStop(0.6, 'rgba(4,7,44,.2)'); g.addColorStop(1, 'rgba(4,7,44,0)'); ctx.fillStyle = g; ctx.fillRect(b.X0, 56, b.X1 - b.X0, 140); }
-    for (const p of crowd.banners) drawBanner(ctx, p, t);
+    for (const p of crowd.banners) if (p.x + p.w > x0 && p.x - p.w < x1) drawBanner(ctx, p, t);
     ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.fillRect(W / 2 - 1, 58, 2, 118);
   }
   function groundLayer(ctx, t, venue, mode, b) {
@@ -799,7 +833,7 @@
     opt = opt || {};
     const chBase = CHARS[info.char % CHARS.length], tm = Sim.resolveTeam(info);
     const anim = Sim.normalizeAnimations(info.animations);
-    const customization = Sim.normalizeCustomization(info.customization);
+    const customization = dress(info.customization);
     const ch = Object.assign({}, chBase, { skin: opt.art ? opt.art.skin : chBase.form ? chBase.skin : customization.skin, hair: customization.hair });
     const accent = customization.accent === '#ffffff' ? Sim.animationPack(anim.pack).accent : customization.accent;
     const air = p.y < FLOOR - 6 && !p.gr, body = info.size || 1;
@@ -1351,7 +1385,7 @@
   };
   // Nombre, título y flecha encima del jugador.
   R.drawTag = function (ctx, p, info, opt) {
-    const customization = Sim.normalizeCustomization(info.customization);
+    const customization = dress(info.customization);
     {
       ctx.save();
       ctx.font = '700 13px Arial'; ctx.textAlign = 'center';
@@ -2352,7 +2386,7 @@
     R.cineBegin(ctx, s, dt || 0.016, v);
     if (f.shake > 0 && R.opts.shake) ctx.translate((Math.random() - 0.5) * f.shake, (Math.random() - 0.5) * f.shake);
     if (f.thump && R.opts.shake) ctx.translate(0, Math.sin(f.thumpT * 34) * 13 * f.thump * f.thump * Math.exp(-f.thumpT * 6)); // el suelo acusa el mate: cuanto más fuerte, más bota la cámara
-    courtLayer(ctx, v.t, v.info, v.venue, s.md); if (Li) Li.air(ctx, v.t, v.venue, bounds(), Math.max(f.hypeMin, f.joy ? 1 : 0));
+    { const heat = Math.max(f.hypeMin, f.joy ? 1 : 0); courtLayer(ctx, v.t, v.info, v.venue, s.md, heat); if (Li) Li.air(ctx, v.t, v.venue, bounds(), heat); }
     if (!s.sp || (s.sp.k !== 'oop' && s.sp.k !== 'custom')) drawSpecialEnvironment(ctx, s.sp);
     if (s.b.sw) drawSwat(ctx, s.b, v.t, v.info); else if (f.catcher) f.catcher = null;
     R.drawHoopBack(ctx, 0, f.boardBreak && f.boardBreak.side === 0 && f.boardBreak.t < 1.05);
