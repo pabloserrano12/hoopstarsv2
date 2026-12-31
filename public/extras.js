@@ -5,7 +5,7 @@
 
   // ------------------------------------------------ rango: el mismo que en la Liga de Copias
   const RANK = 'hoopstars.rango';
-  function rankHTML(r, own) { r = r || League.START; const d = League.divisionOf(r), D = League.DIVISIONS[d], next = League.DIVISIONS[d + 1]; return '<' + (own ? 'button type="button" data-menu-page="league"' : 'div') + ' class="rk" style="--rk:' + D.color + '">' + (Game.rankBadge ? Game.rankBadge(d, 62) : '') + '<span><small>Rango</small><b>' + D.name + '</b><em>' + r + ' puntos' + (own && next ? ' · Te faltan ' + (next.min - r) + ' para ' + next.name : '') + '</em></span></' + (own ? 'button' : 'div') + '>'; }
+  function rankHTML(r, own) { r = r || League.START; const d = League.divisionOf(r), D = League.DIVISIONS[d], K = League.rankOf(r), next = K.next; return '<' + (own ? 'button type="button" data-menu-page="league"' : 'div') + ' class="rk" style="--rk:' + D.color + '">' + (Game.rankBadge ? Game.rankBadge(d, 62) : '') + '<span><small>Rango</small><b>' + K.name + '</b><em>' + r + ' puntos' + (own && next ? ' · Te faltan ' + (next.min - r) + ' para ' + next.name : '') + '</em></span></' + (own ? 'button' : 'div') + '>'; }
   window.Rank = { html: rankHTML, mine: () => Math.max(0, Number(read(RANK)) || 0), set: (r) => { if (r > 0) write(RANK, String(Math.round(r))); } };
 
   // ------------------------------------------------ accesibilidad y gráficos

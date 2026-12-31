@@ -35,3 +35,5 @@ body:has(#race:not(.hidden)) .xmas-sky { display: none; }
 /* Fútbol por equipos en el cuadro del grupo */
 .bm.sq { min-width: 220px; max-width: 320px; } .bm.sq span { overflow-wrap: anywhere; line-height: 1.35; }
 .rc-dare { grid-column: 1 / -1; justify-self: end; min-height: 40px; margin-top: 4px; padding: 0 16px; border: 0; border-radius: 10px; background: #1b86ff; color: #fff; font: italic 800 18px/1 "Barlow Condensed", Arial; cursor: pointer; } .rc-pals .seg { flex-wrap: wrap; } .rc-pals .hint { margin: 0; text-align: left; flex: 1; }
+#rcLeft.danger #rcPos { color: #ff5a4d; } #rcBest.danger { color: #ff8a7d; font-weight: 800; }
+#rcTouch.lefty .st-l { left: auto; right: calc(122px + env(safe-area-inset-right)); } #rcTouch.lefty .st-r { left: auto; right: calc(16px + env(safe-area-inset-right)); } #rcTouch.lefty .nit, #rcTouch.lefty .dri { right: auto; left: calc(16px + env(safe-area-inset-left)); } #rcTouch.lefty .bra { right: auto; left: calc(118px + env(safe-area-inset-left)); }

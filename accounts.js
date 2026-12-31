@@ -12,6 +12,9 @@ const { createClans } = require('./clans.js');
 const { createCards } = require('./cards.js');
 const { createTracks, CIRCUIT } = require('./tracks.js');
 const { createReviews } = require('./reviews.js');
+const { createRecords } = require('./records.js');
+const { createReports } = require('./reports.js');
+const { createFollow } = require('./follow.js');
 const { createIdeas } = require('./ideas.js');
 const { createLaps } = require('./laps.js');
 const { createClips, MAX_DATA, BIG } = require('./clips.js');
@@ -252,8 +255,8 @@ function createAccounts({ dataDir, leagueMinMatch, notify }) {
       let owner = fixed || await store.get('stats:owner'), claimed = false;
       if (!owner) { claimed = await store.set('stats:owner', user.username, { nx: true }); owner = claimed ? user.username : await store.get('stats:owner'); }
       need(owner === user.username, 403, 'Este panel es solo para el dueño del juego.');
-      const [seen, plus, stars] = await Promise.all([visits.report(), ideas.report(), reviews.report()]);
-      return Object.assign({ claimed, owner, ideas: plus, reviews: stars }, seen);
+      const [seen, plus, stars, bad] = await Promise.all([visits.report(), ideas.report(), reviews.report(), reports.report()]);
+      return Object.assign({ claimed, owner, ideas: plus, reviews: stars, reports: bad }, seen);
     },
     'GET me': async ({ user }) => info(user),
     'POST logout': async ({ token: t }) => { await store.del('sess:' + sha(t)); return { ok: true }; },
@@ -270,13 +273,16 @@ function createAccounts({ dataDir, leagueMinMatch, notify }) {
   };
   const cards = createCards({ store, allow, need, identify: createIdentity(need), dayOf: madridDay });
   Object.assign(routes, cards.routes, createLeague({ store, allow, need, weekOf, minMatch: leagueMinMatch, beat: cards.beat }));
-  const tracks = createTracks({ store, allow, need, identify: createIdentity(need) });
-  const circuits = createTracks({ store, allow, need, identify: createIdentity(need) }, CIRCUIT);
+  const follow = createFollow({ store, allow, need, identify: createIdentity(need) }); Object.assign(routes, follow.routes);
+  const tracks = createTracks({ store, allow, need, identify: createIdentity(need), follow });
+  const circuits = createTracks({ store, allow, need, identify: createIdentity(need), follow }, CIRCUIT);
   Object.assign(routes, tracks.routes, circuits.routes);
   const ideas = createIdeas({ store, allow, need, identify: createIdentity(need) });
   Object.assign(routes, ideas.routes);
   const reviews = createReviews({ store, allow, need, identify: createIdentity(need), isOwner: async (u) => (normalizeUsername(env('STATS_OWNER')) || await store.get('stats:owner')) === u.username });
   Object.assign(routes, reviews.routes);
+  const reports = createReports({ store, allow, need, isOwner: async (u) => (normalizeUsername(env('STATS_OWNER')) || await store.get('stats:owner')) === u.username });
+  const records = createRecords({ store }); Object.assign(routes, reports.routes, records.routes);
   Object.assign(routes, createLaps({ store, allow, need, identify: createIdentity(need), friends: (u) => friends(u) }).routes);
   Object.assign(routes, createGifts({ store, allow, need, friends: (u) => friends(u), notify, tell: (...a) => push.tell(...a) }).routes);
   const push = createPush({ store, allow, need }); Object.assign(routes, push.routes);
@@ -331,7 +337,7 @@ function createAccounts({ dataDir, leagueMinMatch, notify }) {
     const job = async () => { for (const [x, y] of [[a, b], [b, a]]) { const list = (await friends(x)).filter((u) => u !== y); if (on) list.push(y); await store.set('friends:' + x, list.slice(-100)); } };
     friendJob = friendJob.then(job, job); return friendJob;
   }
-  return { push: push.tell, canPush: push.has, clanPlay: clans.played, friends, befriend, handle, userOfToken, recordMatch, ranking, history, addHistory, visits, track: tracks.load, circuit: circuits.load, showcase: show.load, cards: cards.match };
+  return { push: push.tell, canPush: push.has, clanPlay: clans.played, friends, befriend, handle, userOfToken, recordMatch, ranking, history, addHistory, visits, track: tracks.load, circuit: circuits.load, showcase: show.load, cards: cards.match, record: records.record, report: reports.add };
 }
 
 module.exports = { createAccounts, weekOf };

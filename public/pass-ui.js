@@ -92,8 +92,8 @@
     const total = Pass.ITEMS.filter((it) => { const q = Pass.seasonOf(it.key); return !q || q.n <= now.n; }).length;
     const own = '<div class="hub-panel"><h3>Mis exclusivos <small>(' + pass.owned.length + '/' + total + ')</small></h3>' + (mine || '<p class="hint">Aún no tienes ninguno. Reclama tu recompensa diaria y juega para subir de nivel.</p>') + '</div>';
     const before = body.querySelector('.jr-scroll'), x0 = before ? before.scrollLeft : 0;
-    body.innerHTML = note + today1 + world + (window.Plus ? Plus.html() : '') + teaser(day) + daily + missions + own;
-    body.querySelectorAll('.pass-ico').forEach(paintIcon);
+    body.innerHTML = note + today1 + world + (window.Plus ? Plus.html() : '') + teaser(day) + wheelHTML(day) + daily + missions + own;
+    body.querySelectorAll('.pass-ico').forEach(paintIcon); wheelDraw(body.querySelector('#whCv'));
     const sc = body.querySelector('.jr-scroll'), me = body.querySelector('.jr-me');
     if (me) { const n = Math.min(Pass.LEVELS, r.lvl), p = n >= Pass.LEVELS ? [X(n) + 96, Y(n) + 30] : on(n, 0.34 + 0.32 * (r.xp % Pass.LEVEL_XP) / Pass.LEVEL_XP); me.style.left = p[0] + 'px'; me.style.top = p[1] + 'px'; }
     sc.scrollLeft = jump ? Math.max(0, X(r.pending[0] || r.lvl) - sc.clientWidth * 0.36) : x0; if (sc.clientWidth) jump = false;
@@ -120,6 +120,28 @@
     const cv = jr.querySelector('#jrTry'), it = cv && reward(s, pick).item; if (it) Game.shop.dress(cv, it.key, time);
   }
 
+  // ------------------------------------------------ ruleta de hoy: el premio se guarda al tirar; el giro solo lo enseña
+  let turning = 0, angle = 0; const SLICE = 360 / Pass.WHEEL.length, HUES = ['#1b86ff', '#e0243d', '#16a65a', '#ffb02e', '#8b5cf6', '#e2620e', '#0a8f97', '#ffd34d'];
+  const label = (q) => (q.coins ? String(q.coins) : q.xp ? q.xp + ' XP' : I18n.t('Cofre'));
+  function wheelHTML(day) {
+    const can = Pass.canSpin(app.pass, day) && !turning;
+    return '<div class="hub-panel wh"><div class="wh-box"><canvas id="whCv" width="520" height="520" style="transform:rotate(' + angle + 'deg)" role="img" aria-label="Ruleta de premios"></canvas><i class="wh-pin" aria-hidden="true"></i></div><div><h3>Ruleta de hoy</h3><p>Una tirada gratis cada día. Pueden salir monedas, XP, un cofre o el premio gordo de 1000 monedas.</p><button type="button" class="btn primary" data-pass="spin"' + (can ? '' : ' disabled') + '>' + (turning ? 'Girando…' : can ? '🎡 Girar gratis' : '✓ Vuelve mañana') + '</button></div></div>';
+  }
+  function wheelDraw(cv) {
+    if (!cv) return; const x = cv.getContext('2d'), n = Pass.WHEEL.length, a = Math.PI * 2 / n; x.translate(260, 260); x.fillStyle = '#0c1f56'; x.beginPath(); x.arc(0, 0, 256, 0, 7); x.fill();
+    Pass.WHEEL.forEach((q, i) => {
+      x.save(); x.rotate(i * a - Math.PI / 2); x.fillStyle = HUES[i]; x.beginPath(); x.moveTo(0, 0); x.arc(0, 0, 236, -a / 2, a / 2); x.closePath(); x.fill(); x.strokeStyle = '#fff'; x.lineWidth = 5; x.stroke(); x.fillStyle = HUES[i] === '#ffd34d' || HUES[i] === '#ffb02e' ? '#3a1a00' : '#fff'; x.font = 'italic 800 ' + (q.coins === 1000 ? 54 : 44) + 'px "Barlow Condensed", Arial'; x.textAlign = 'right'; x.textBaseline = 'middle'; x.fillText(label(q), 222, 2); if (q.coins && window.Icons) Icons.draw(x, '🪙', 102, 2, 40, '#ffd34d'); x.restore();
+      x.save(); x.rotate((i + 0.5) * a); x.fillStyle = i % 2 ? '#ffd34d' : '#fff'; x.beginPath(); x.arc(0, -246, 6, 0, 7); x.fill(); x.restore();
+    });
+    x.fillStyle = '#fff'; x.beginPath(); x.arc(0, 0, 46, 0, 7); x.fill(); x.fillStyle = '#0c1f56'; x.beginPath(); x.arc(0, 0, 36, 0, 7); x.fill(); x.setTransform(1, 0, 0, 1, 0, 0);
+  }
+  function spin() {
+    if (turning) return; const r = Pass.spin(app.pass, today()); if (!r) return; const q = r.prize, got = q.box ? Shop.openBox({ shop: app.shop, pass: app.pass, progress: app.progress }, q.box) : q; if (q.coins) app.shop.coins += q.coins; Game.saveProfile();
+    const secs = calm ? 0 : 4.2, goal = 360 * 6 - r.i * SLICE + (Math.random() - 0.5) * SLICE * 0.6; turning = 1; angle = angle % 360; const cv = $('#whCv'), b = $('#passBody [data-pass="spin"]'); b.disabled = true; b.textContent = 'Girando…'; void cv.offsetWidth; angle = goal; cv.style.transition = secs ? 'transform ' + secs + 's cubic-bezier(.12,.72,.14,1)' : ''; cv.style.transform = 'rotate(' + goal + 'deg)';
+    if (secs) for (let i = 0; i < 18; i++) setTimeout(() => { if ($('#whCv') === cv && cv.offsetParent) R.sfx('ui'); }, secs * 1000 * Math.pow(i / 18, 2.1));
+    setTimeout(() => { turning = 0; Game.renderMenu(); if (q.box) return Chest.open({ skin: 'small', title: 'Ruleta de hoy', item: got.item, coins: got.coins, wear: got.item && wearing2(got.item) }); R.sfx(q.coins >= 300 ? 'win' : 'coin'); toast('🎡 ' + (q.coins ? '+' + q.coins + ' monedas' : '+' + q.xp + ' XP') + (q.coins === 1000 ? '. ¡El premio gordo!' : '')); }, secs * 1000 + 250);
+  }
+
   // Abre los cofres y suma las monedas. Devuelve lo que ha tocado.
   function open(r) {
     if (r.box) { const b = Shop.openBox({ shop: app.shop, pass: app.pass, progress: app.progress }, r.box); return Object.assign(b, { from: text(r) }); }
@@ -137,6 +159,7 @@
     const el = e.target.closest && e.target.closest('[data-pass]'); if (!el || el.disabled) return;
     const a = el.dataset.pass, pass = app.pass, n = +el.dataset.n;
     if (a === 'scroll') { const sc = $('#passBody .jr-scroll'); sc.scrollBy({ left: +el.dataset.d * sc.clientWidth * 0.7, behavior: calm ? 'auto' : 'smooth' }); return; }
+    if (a === 'spin') return spin();
     if (a === 'news') { app.passNews = null; render(); return; }
     // Tocar un premio listo lo recoge; cualquier otro se prueba.
     if (a === 'pick') { pick = n; if (!Pass.claimable(pass).includes(n)) { R.sfx('ui'); render(); return; } take(Pass.claimLevel(pass, n)); }

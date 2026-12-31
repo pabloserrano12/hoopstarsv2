@@ -200,7 +200,7 @@
     for (const [id, r] of [[season, now], ...Object.entries(past)]) for (const n of r.claimed) { const k = BY_ID[id].track[n - 1]; if (typeof k === 'string' && !owned.includes(k)) owned.push(k); }
     return Object.assign({
       layout: LAYOUT, boost: Math.min(500, int(v.boost)), season, xp: now.xp, owned, claimed: now.claimed, past,
-      streak: int(v.streak), lastClaim: String(v.lastClaim || ''), firstWin: String(v.firstWin || ''),
+      streak: int(v.streak), lastClaim: String(v.lastClaim || ''), lastSpin: String(v.lastSpin || ''), firstWin: String(v.firstWin || ''),
       missions: Object.assign({ date: String(m.date || ''), progress }, m.bonus === true ? { bonus: true } : {}),
     }, int(v.back) ? { back: int(v.back) } : null); // back: monedas que hay que devolver, una sola vez
   }
@@ -245,6 +245,11 @@
     return { item: BY_KEY[next] };
   }
 
+  // Ruleta: una tirada gratis al día. w: cuántas papeletas tiene cada premio.
+  const WHEEL = [{ coins: 50, w: 24 }, { xp: 100, w: 18 }, { coins: 100, w: 18 }, { box: 1, w: 8 }, { coins: 75, w: 18 }, { xp: 250, w: 7 }, { coins: 300, w: 6 }, { coins: 1000, w: 1 }];
+  const canSpin = (pass, today) => today > pass.lastSpin;
+  function spin(pass, today, rnd) { if (!canSpin(pass, today)) return null; let k = (rnd || Math.random)() * WHEEL.reduce((n, q) => n + q.w, 0), i = 0; while (i < WHEEL.length - 1 && (k -= WHEEL[i].w) >= 0) i++; pass.lastSpin = today; const { w, ...prize } = WHEEL[i]; if (prize.xp) addXp(pass, prize.xp, today); return { i, prize }; }
+
   function missionState(pass, today) {
     if (pass.missions.date !== today) pass.missions = { date: today, progress: {} };
     return missionsFor(today).map((def) => ({ id: def.id, text: def.text, goal: def.goal, stat: def.stat, value: Math.min(def.goal, pass.missions.progress[def.id] || 0) }));
@@ -270,5 +275,5 @@
     return { xp: addXp(pass, xp + done.length * MISSION_XP + (bonus ? bonus.xp : 0), today), firstWin, boosted, done, bonus };
   }
 
-  return { THEMES, SEASONS, BY_ID, seasonOf, seasonAt, nextSeason, daysTo, roll, LEVELS, LEVEL_XP, SLOTS, ITEMS, BY_KEY, CHEST, CALENDAR, MISSIONS, MISSION_XP, BONUS, emptyStats, dayKey, seasonOpen, daysLeft, missionsFor, normalize, level, claimable, claimLevel, canClaimDaily, claimDaily, missionState, applyMatch };
+  return { THEMES, SEASONS, BY_ID, seasonOf, seasonAt, nextSeason, daysTo, roll, LEVELS, LEVEL_XP, SLOTS, ITEMS, BY_KEY, CHEST, CALENDAR, MISSIONS, MISSION_XP, BONUS, emptyStats, dayKey, seasonOpen, daysLeft, missionsFor, normalize, level, claimable, claimLevel, canClaimDaily, claimDaily, WHEEL, canSpin, spin, missionState, applyMatch };
 });

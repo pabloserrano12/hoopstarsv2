@@ -45,8 +45,19 @@
   // ---------------------------------------------------------------- miniaturas: el objeto puesto de verdad
   const big = document.createElement('canvas'); big.width = 360; big.height = 500;
   const thumbs = new Map(), CROP = { hat: [83, 24, 200], hair: [98, 78, 170], haircolor: [98, 78, 170], faces: [122, 112, 124], skin: [98, 84, 170], characters: [98, 84, 170], uniforms: [98, 176, 170], arm: [75, 170, 220], back: [30, 95, 280], shorts: [106, 256, 150], socks: [102, 332, 152], shoes: [118, 346, 146], colors: [75, 170, 210] };
+  // Una explosión de gol de Turbogol: portería a la izquierda, el balón entrando y lo que sale.
+  function boomArt(cv, id, t) {
+    const x = cv.getContext('2d'), w = cv.width, h = cv.height, z = w / 620, y = h * 0.52, g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#0a1236'); g.addColorStop(1, '#24407e'); x.fillStyle = g; x.fillRect(0, 0, w, h);
+    x.save(); x.translate(w * 0.13, y); x.scale(z, z); x.strokeStyle = 'rgba(255,255,255,.22)'; x.lineWidth = 3; x.beginPath(); for (let i = -4; i <= 4; i++) { x.moveTo(-90, i * 26); x.lineTo(0, i * 26); } for (let i = 0; i < 4; i++) { x.moveTo(-i * 26, -106); x.lineTo(-i * 26, 106); } x.stroke(); x.strokeStyle = '#ffd34d'; x.lineWidth = 11; x.beginPath(); x.moveTo(-90, -110); x.lineTo(0, -110); x.lineTo(0, 110); x.lineTo(-90, 110); x.stroke(); TurboArt.boom(x, id, t, 1); if (t < 0 || !id) { x.translate(id ? -t * 620 : 260, 0); x.rotate(-t * 9); x.drawImage(TurboArt.ballArt(), -40, -40, 80, 80); } x.restore();
+  }
+  // Un baile, con tu personaje bailándolo.
+  function danceArt(cv, id, u, on) {
+    const x = cv.getContext('2d'), w = cv.width, h = cv.height, L = lookWith(on || []), p = Dances.pose(id, u) || {}, big = h > 300, H = big ? 300 : h * 0.62; x.clearRect(0, 0, w, h);
+    R.drawFigure(x, w / 2 + (p.dx || 0) * H / 112, big ? h - 50 : h * 0.93, H, 0.34 + (p.yaw || 0), { char: L.char, team: app.team, name: '', animations: app.animations, customization: L.cust }, 1, p);
+  }
   function paint(cv) {
-    const it = Shop.BY_KEY[cv.dataset.art]; if (!it) return;
+    const it = Shop.BY_KEY[cv.dataset.art]; if (!it) return; if (it.cat === 'carBoom') return boomArt(cv, it.id, it.id === 'nova' ? 0.75 : 0.5);
+    if (it.cat === 'dance') return danceArt(cv, it.id, { palmas: 0.25, pasito: 0.25, ola: 0.3, robot: 0.9, molino: 0.35, disco: 0.2, rana: 0.25, peonza: 0.2, marea: 0.5, estrella: 2.5 }[it.id]);
     if (isCar(it)) { const c = Shop.carLook(lookWith([it]).cust), k = JSON.stringify(c); let im = thumbs.get(k); if (!im) { im = document.createElement('canvas'); im.width = im.height = 260; if (Race.studio(im, c, it.cat === 'carWing' ? 2.5 : it.cat === 'carWheels' || it.cat === 'carRim' ? 1.35 : 0.75, true)) thumbs.set(k, im); } const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height); g.drawImage(im, 0, 0, cv.width, cv.height); return; }
     const x = cv.getContext('2d'), S = cv.width, crop = CROP[it.cat], base = JSON.parse(JSON.stringify(look())), t = 1;
     delete base[Shop.CATS[it.cat].slot]; delete base.calls; delete base.stands;
@@ -153,7 +164,7 @@
     if (cat === 'form:saved') return Game.slots.html();
     const chips = '<div class="sh-chips" role="group">' + s.cats.map((x) => '<button type="button" class="' + (x === cat ? 'on' : '') + '" data-cat="' + x + '">' + nameOf(x) + '</button>').join('') + '</div>';
     const fx = cat === 'effects' ? '<canvas id="fxPv" width="480" height="150"></canvas><div class="editor-field">Color del efecto' + swatches('data-fx-color', look().fxColor, '<button type="button" class="swatch team' + (!look().fxColor ? ' on' : '') + '" data-fx-color="">Auto</button>') + '</div>' : '';
-    const note = { characters: 'Cada personaje juega distinto. Los de temporada salen en el Hoop Pass y traen su propia cara.', specials: 'Llena la barra SUPER en el partido y lánzalo. Todos son gratis.', title: 'Sale encima de tu nombre en los partidos.', effects: 'Sale en el aro cuando metes una canasta.', pet: 'Te acompaña al borde de la pista.', carBody: 'Solo cambia el aspecto: todos los coches corren lo mismo.', carGlow: 'Luz de neón debajo del coche. De noche se ve muchísimo.' }[cat];
+    const note = { characters: 'Cada personaje juega distinto. Los de temporada salen en el Hoop Pass y traen su propia cara.', specials: 'Llena la barra SUPER en el partido y lánzalo. Todos son gratis.', title: 'Sale encima de tu nombre en los partidos.', effects: 'Sale en el aro cuando metes una canasta.', pet: 'Te acompaña al borde de la pista.', dance: 'Para bailar en el lobby, pulsa B. Si alguien de tu grupo ya baila, bailas igual y al mismo compás.', carBody: 'Solo cambia el aspecto: todos los coches corren lo mismo.', carBoom: 'Lo que sale de la portería cuando marcas en Turbogol. Lo ven todos.', carGlow: 'Luz de neón debajo del coche. De noche se ve muchísimo.' }[cat];
     return '<div class="hub-panel sh-panel">' + chips + (note ? '<p class="hint">' + note + '</p>' : '') + (s.id === 'garage' ? '<button type="button" class="btn small ghost" data-shuffle>🔀 Mezclar con lo que tengo</button>' : '') + (cat === 'form:team' ? teamHTML() : cat === 'form:stands' ? standsHTML() : cat === 'calls' ? callsHTML() : cat === 'builds' ? buildHTML() : fx + catalog(cat)) + '</div>';
   }
   // Lo último que se ha comprado se puede devolver un rato: el botón de comprar pasa a ser el de devolver, en el mismo sitio.
@@ -170,7 +181,7 @@
     return name + buy(Shop.price(it, d), it.price) + (Shop.wishable(it) || wish ? '<button type="button" class="btn ghost sh-save" data-wish aria-pressed="' + wish + '">' + (wish ? '✓ En tu lista' : 'A mi lista de deseos') + '</button>' : '') + X;
   }
   function wornHTML() {
-    const rows = (sec === 'garage' ? CARS : ['title', 'uniforms', 'shorts', 'shoes', 'hair', 'faces', 'hat', 'back', 'ball', 'trail', 'pet', 'celebration', 'specials']).map((k) => { const it = Shop.items(k).find(isOn); return '<button type="button" data-goto="' + k + '"><span>' + Shop.CATS[k].one + '</span><b>' + (it ? esc(it.name) : k === 'specials' && look().special === 'custom' && look().forge ? esc(look().forge.n) : '—') + '</b></button>'; });
+    const rows = (sec === 'garage' ? CARS : ['title', 'uniforms', 'shorts', 'shoes', 'hair', 'faces', 'hat', 'back', 'ball', 'trail', 'pet', 'celebration', 'dance', 'specials']).map((k) => { const it = Shop.items(k).find(isOn); return '<button type="button" data-goto="' + k + '"><span>' + Shop.CATS[k].one + '</span><b>' + (it ? esc(it.name) : k === 'specials' && look().special === 'custom' && look().forge ? esc(look().forge.n) : '—') + '</b></button>'; });
     return '<h3>Llevas puesto</h3><div class="sh-worn">' + rows.join('') + '</div>';
   }
   function render() {
@@ -213,6 +224,8 @@
   function draw(t) {
     if (!hub.offsetParent) return;
     const pc = $('#prevCv'), car = sec === 'garage' || (trying().length > 0 && trying().every(isCar)); if (hub.classList.contains('car') !== car) { hub.classList.toggle('car', car); pc.width = car ? 580 : 360; pc.height = car ? 1000 : 500; $('.player-preview-label', hub).textContent = car ? 'TU COCHE' : 'TU JUGADOR'; }
+    if (car && cat === 'carBoom') return boomArt(pc, previewLook().cust.carBoom, (t % 2.8) - 0.55);
+    if (cat === 'dance' && previewLook().cust.dance) return danceArt(pc, previewLook().cust.dance, t % 24, trying());
     if (car) return Race.studio(pc, Shop.carLook(previewLook().cust), pv.angle + 0.4);
     const L = show(pc, trying(), t), c = L.cust;
     const st = $('#standsPv'); if (st) R.drawStandsPreview(st, { team: app.team, name: app.name, customization: c }, t);

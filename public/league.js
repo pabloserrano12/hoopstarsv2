@@ -16,6 +16,11 @@
   ];
   const divisionOf = (r) => { let d = 0; DIVISIONS.forEach((x, i) => { if (r >= x.min) d = i; }); return d; };
 
+  // Cada división tiene tres escalones: se entra por el III y se sale por el I. Se sube y se baja partido a partido.
+  const STEP = ['III', 'II', 'I'];
+  const RANKS = DIVISIONS.flatMap((d, i) => { const lo = Math.max(d.min, FLOOR), hi = DIVISIONS[i + 1] ? DIVISIONS[i + 1].min : 2150; return STEP.map((s, k) => ({ div: i, step: k, name: d.name + ' ' + s, min: k || i ? Math.round(lo + (hi - lo) * k / 3) : 0 })); });
+  const rankOf = (r) => { let k = 0; RANKS.forEach((x, i) => { if (r >= x.min) k = i; }); return Object.assign({ i: k, next: RANKS[k + 1] || null }, RANKS[k]); };
+
   // -------------------------------------------------------------- estilo
   // Todo son costumbres, no marcas: distancia de tiro, cuánto mata, roba, tapona, amaga, corre y acierta.
   // `t` y `m`: tiros y canastas de sus últimos partidos; `acc` es su porcentaje de verdad.
@@ -125,5 +130,5 @@
       used.add(best.c.id); return best.c;
     }).filter(Boolean).sort((a, b) => a.r - b.r);
   }
-  return { START, DIVISIONS, divisionOf, normalizeStyle, tracker, learn, describe, percent, aiOf, change, expected, bound, HOUSE, pickRivals };
+  return { START, DIVISIONS, divisionOf, RANKS, rankOf, normalizeStyle, tracker, learn, describe, percent, aiOf, change, expected, bound, HOUSE, pickRivals };
 });

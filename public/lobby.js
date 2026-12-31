@@ -79,7 +79,7 @@
   Game.acts['lobby-me'] = () => {
     const s = app.shop.stats || {};
     Game.showPanel('<div class="panel lb-card"><h2>' + esc(app.name || 'Jugador') + '</h2><p>' + esc(Shop.titleName(app.customization.title) || 'Sin título') + ' · Nivel ' + Pass.level(app.pass) + '</p><div class="lb-stats">' + cell(s.matches, 'Partidos') + cell(s.wins, 'Victorias') + cell(s.threes, 'Triples') + cell(s.dunks, 'Mates') + cell(s.blocks, 'Tapones') + cell(app.shop.coins, 'Monedas') + '</div><div class="sw-box" id="swMine"></div>' + (app.account || app.accountToken ? '' : '<div class="sw-ask"><p><b>Tu progreso solo está en este aparato.</b> Con una cuenta no se pierde.</p><button class="btn small primary" data-act="account-register">Crear cuenta</button><button class="btn small" data-act="account-login">Entrar</button></div>') +
-      '<div class="end-actions"><button class="btn primary" data-act="lobby-look">Cambiar aspecto</button><button class="btn" data-act="home-title">Nombre y título</button><button class="btn ghost" data-act="close-modal">Cerrar</button></div></div>'); Showcase.own('swMine');
+      '<div class="end-actions"><button class="btn primary" data-act="lobby-look">Cambiar aspecto</button><button class="btn" data-act="dance">🕺 ' + (Dances.own() ? 'Dejar de bailar' : 'Bailar') + ' <kbd>B</kbd></button><button class="btn" data-act="home-title">Nombre y título</button><button class="btn ghost" data-act="close-modal">Cerrar</button></div></div>'); Showcase.own('swMine');
   };
   const oldTitle = Game.acts['home-title']; Game.acts['home-title'] = (el) => { Game.hidePanel(); oldTitle(el); };
   // Las vitrinas de los demás se piden al abrir su ficha.
@@ -97,8 +97,8 @@
   function memberCard(m) {
     const free = !m.busy && !(app.party.tourney && app.party.tourney.status === 'running');
     Game.showPanel('<div class="panel lb-card"><h2>' + esc(m.name) + '</h2><p>' + esc((m.customization && Shop.titleName(m.customization.title)) || 'Sin título') + (m.id === app.party.host ? ' · Anfitrión' : '') + (m.busy === 2 ? ' · Sin conexión' : m.busy ? ' · Jugando' : '') + '</p><div class="lb-menu">' +
-      (free ? '<button class="btn primary" data-act="lobby-duel" data-id="' + m.id + '">Retar a un 1 contra 1</button>' : '') + palBtn(m, '') +
-      (boss() ? '<button class="btn danger" data-act="lobby-kick" data-id="' + m.id + '">Sacar del grupo</button>' : '') + '<button class="btn ghost" data-act="close-modal">Cerrar</button></div>' + waitBox + '</div>'); askShow(m.id, { id: m.id });
+      (Dances.dancing(m.id) && !Dances.own() ? '<button class="btn primary" data-act="dance" data-id="' + m.id + '">🕺 Bailar igual</button>' : '') + (free ? '<button class="btn primary" data-act="lobby-duel" data-id="' + m.id + '">Retar a un 1 contra 1</button>' : '') + palBtn(m, '') +
+      (boss() ? '<button class="btn danger" data-act="lobby-kick" data-id="' + m.id + '">Sacar del grupo</button>' : '') + '<button class="btn ghost" data-act="report-open" data-id="' + m.id + '" data-name="' + esc(m.name) + '">🚩 Denunciar</button><button class="btn ghost" data-act="close-modal">Cerrar</button></div>' + waitBox + '</div>'); askShow(m.id, { id: m.id });
   }
   Game.acts['lobby-duel'] = (el) => { send({ t: 'party_challenge', to: +el.dataset.id }); Game.hidePanel(); };
   Game.acts['lobby-kick'] = (el) => { send({ t: 'party_kick', id: +el.dataset.id }); Game.hidePanel(); };
@@ -116,7 +116,7 @@
     const btn = (kind, m, text, cls) => '<button class="btn small ' + cls + '" data-act="pp-' + kind + '" data-id="' + m.id + '"' + (asked(kind, m.id) ? ' disabled>Pedido ✓' : ' aria-label="' + esc(text + ': ' + m.name) + '">' + text) + '</button>';
     const html = !crowdNow ? '<p class="fr-none">Buscando gente…</p>' : !crowdNow.list.length ? '<p class="fr-none">Ahora mismo no hay nadie más. Pásale el juego a un amigo y aparecerá aquí.</p>'
       : crowdNow.list.map((m) => '<div class="fr-pal pp on' + (m.busy ? ' busy' : '') + '"><i aria-hidden="true"></i><span><b>' + esc(m.name) + '</b><small>' + (m.here ? 'En tu grupo' : (m.busy ? 'Jugando' : 'Libre') + (m.grp ? ' · En un grupo de ' + m.grp : '')) + (m.pal ? ' · Amigo' : '') + '</small></span><div class="pp-acts">' +
-        (m.here ? '' : (m.grp ? btn('join', m, m.open ? 'Unirme' : 'Pedir unirme', 'primary') : '') + (m.busy ? '' : btn('invite', m, 'Invitar', m.grp ? '' : 'primary'))) + (m.acc && !m.pal ? btn('friend', m, 'Ser amigos', '') : '') + '</div></div>').join('') + (crowdNow.n > crowdNow.list.length ? '<p class="fr-none">Y ' + (crowdNow.n - crowdNow.list.length) + ' más.</p>' : '');
+        (m.here ? '' : (m.grp ? btn('join', m, m.open ? 'Unirme' : 'Pedir unirme', 'primary') : '') + (m.busy ? '' : btn('invite', m, 'Invitar', m.grp ? '' : 'primary'))) + (m.acc && !m.pal ? btn('friend', m, 'Ser amigos', '') : '') + '<button class="pp-flag" data-act="report-open" data-id="' + m.id + '" data-name="' + esc(m.name) + '" aria-label="' + esc('Denunciar: ' + m.name) + '" title="Denunciar">🚩</button></div></div>').join('') + (crowdNow.n > crowdNow.list.length ? '<p class="fr-none">Y ' + (crowdNow.n - crowdNow.list.length) + ' más.</p>' : '');
     $('#ppCount').textContent = crowdNow ? '(' + crowdNow.n + ')' : ''; if (html === shown && box.firstChild) return; // sin repintar no se pierde el botón que estás pulsando
     const at = document.activeElement && box.contains(document.activeElement) ? document.activeElement.dataset : null; box.innerHTML = shown = html;
     if (at) { const el = box.querySelector('[data-act="' + at.act + '"][data-id="' + at.id + '"]'); if (el) el.focus(); }
@@ -181,7 +181,7 @@
     put('lbLevel', String(lv)); put('lbXp', top ? 'Nivel máximo' : xp + ' / ' + Pass.LEVEL_XP + ' XP'); Detail.coins([$('#lbCoins'), $('#pgCoins')], app.shop.coins);
     for (const el of root.querySelectorAll('.lb-xp u')) el.style.width = xp / Pass.LEVEL_XP * 100 + '%';
     const left = Pass.daysLeft(d); put('lbSeason', s.name + (Pass.seasonOpen(d) ? ' · ' + (left === 1 ? 'último día' : 'quedan ' + few(left, 'día')) : ''));
-    const gifts = Pass.claimable(app.pass).length + (Pass.canClaimDaily(app.pass, d) ? 1 : 0), dot = $('#lbGifts'); dot.classList.toggle('hidden', fresh || !gifts); dot.textContent = gifts; dot.setAttribute('aria-label', few(gifts, 'premio') + ' por recoger');
+    const gifts = Pass.claimable(app.pass).length + (Pass.canClaimDaily(app.pass, d) ? 1 : 0) + (Pass.canSpin(app.pass, d) ? 1 : 0), dot = $('#lbGifts'); dot.classList.toggle('hidden', fresh || !gifts); dot.textContent = gifts; dot.setAttribute('aria-label', few(gifts, 'premio') + ' por recoger');
     // Botón de modo y JUGAR: solo o en grupo.
     const live = watching(), now = p ? modesOf(TEAM)[teamMode()] : modesOf(SOLO)[soloMode()], set = p && p.settings.sport;
     put('lbMode', now.name); put('playWord', live ? (live.sport === 'race' ? 'VER CARRERA' : 'VER PARTIDO') : p && !boss() ? 'ESPERA' : 'JUGAR');
@@ -247,10 +247,10 @@
   }
   // Los demás se guardan ya dibujados y se refrescan por turnos: 32 personas cuestan casi lo mismo que cuatro.
   function sprite(m, s, q, t, dpr, up) { // up: chocando la mano contigo
-    const w = Math.ceil(q.h * 0.98 * dpr), h = Math.ceil(q.h * 1.42 * dpr), key = [w, h, m.char, m.team, m.name, JSON.stringify(m.customization), football(), q.flip].join('|'), joy = !calm && t - s.came < 0.9, fresh = s.key !== key;
+    const w = Math.ceil(q.h * 0.98 * dpr), h = Math.ceil(q.h * 1.42 * dpr), key = [w, h, m.char, m.team, m.name, JSON.stringify(m.customization), football(), q.flip].join('|'), dance = Dances.at(m.id), joy = (!calm && t - s.came < 0.9) || !!dance || s.danced, fresh = s.key !== key;
     if (!fresh && !up && !s.up && (budget <= 0 || (!joy && !s.spin && !(held && held.s === s) && (calm || t - s.at < 0.1)))) return s.cv; budget--;
     if (!s.cv) s.cv = document.createElement('canvas'); if (s.cv.width !== w || s.cv.height !== h) { s.cv.width = w; s.cv.height = h; }
-    s.key = key; s.at = t; s.up = !!up; const x = s.cv.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, w, h); x.setTransform(dpr, 0, 0, dpr, 0, 0); R.drawFigure(x, w / dpr / 2, q.h * 1.32, q.h, s.yaw, m, calm ? 1 : t + (m.id % 7), up ? { flip: q.flip, football: football(), hands: [[27 + 6 * up, -40 - 52 * up], [-27, -42]], armsBack: up > 0.25 } : { joy, flip: q.flip, football: football() }); return s.cv;
+    s.key = key; s.at = t; s.up = !!up; s.danced = !!dance; const x = s.cv.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, w, h); x.setTransform(dpr, 0, 0, dpr, 0, 0); R.drawFigure(x, w / dpr / 2 + (dance ? (dance.dx || 0) * q.h / 112 : 0), q.h * 1.32, q.h * (dance ? 0.88 : 1), s.yaw + ((dance && dance.yaw) || 0), m, calm ? 1 : t + (m.id % 7), up ? { flip: q.flip, football: football(), hands: [[27 + 6 * up, -40 - 52 * up], [-27, -42]], armsBack: up > 0.25 } : Object.assign({ joy: joy && !dance, flip: q.flip, football: football() }, dance)); return s.cv;
   }
   function draw(t, dt) {
     if (document.hidden) return;
@@ -272,8 +272,8 @@
     for (let i = 1; i < n; i++) { const j = 1 + (i + cursor) % (n - 1 || 1); sprite(list[j], state(list[j].id), place[j], now, dpr, meet && j === mate ? meet.on : 0); }
     for (let i = n - 1; i >= 0; i--) {
       const m = list[i], q = place[i], s = state(m.id); if (!i && window.Light && !racing()) Light.shine = 0.3; if (!i) {
-        const r = cv.getBoundingClientRect(), base = { football: football(), skin: m.customization && m.customization.ball }, idle = Detail.life(t, dt, { x: r.left + q.x, y: r.top + q.y - q.h * 0.75 }, { ball: sport() === 'basketball', soccer: football(), busy: !!meet || (held && held.s === s) || Math.abs(s.spin) > 0.05 || Math.cos(s.yaw) < 0.4 });
-        const o = meet ? { flip: meet.side < 0, hands: [[27 + 6 * meet.on, -40 - 52 * meet.on], [-27, -42]], armsBack: meet.on > 0.25 } : idle, ox = meet ? meet.me : 0; R.drawFigure(x, q.x + ox, q.y, q.h, s.yaw, m, calm ? 1 : t, Object.assign(base, o)); Detail.over(x, q, o); Toys.hand(cv.offsetLeft - cv.offsetWidth / 2 + q.x, cv.offsetTop + q.y - q.h * 0.72);
+        const r = cv.getBoundingClientRect(), base = { football: football(), skin: m.customization && m.customization.ball }, idle = Detail.life(t, dt, { x: r.left + q.x, y: r.top + q.y - q.h * 0.75 }, { ball: sport() === 'basketball', soccer: football(), busy: !!meet || Dances.dancing(m.id) || (held && held.s === s) || Math.abs(s.spin) > 0.05 || Math.cos(s.yaw) < 0.4 });
+        const o = meet ? { flip: meet.side < 0, hands: [[27 + 6 * meet.on, -40 - 52 * meet.on], [-27, -42]], armsBack: meet.on > 0.25 } : Object.assign({}, idle, Dances.at(m.id)), small = Dances.dancing(m.id) ? 0.88 : 1, ox = (meet ? meet.me : 0) + (o.dx || 0) * q.h / 112; R.drawFigure(x, q.x + ox, q.y, q.h * small, s.yaw + (o.yaw || 0), m, calm ? 1 : t, Object.assign(base, o)); Detail.over(x, q, o); Toys.hand(cv.offsetLeft - cv.offsetWidth / 2 + q.x, cv.offsetTop + q.y - q.h * 0.72);
         if (meet && meet.flash >= 0) Toys.flash(x, q.x + ox + meet.side * q.h * 0.3, q.y - q.h * 0.84, q.h * 0.13, meet.flash); if (Math.abs(s.spin) > 0.05) Detail.whirl(s.spin * dt, dt); else Detail.whirl(0, dt);
       }
       else if (s.cv) { x.globalAlpha = m.busy ? 0.5 : 1; x.drawImage(s.cv, Math.round((q.x + (meet && i === mate ? meet.you : 0)) * dpr - s.cv.width / 2) / dpr, Math.round((q.y - q.h * 1.32) * dpr) / dpr, s.cv.width / dpr, s.cv.height / dpr); // a píxel entero: nítido

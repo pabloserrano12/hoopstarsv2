@@ -4,6 +4,7 @@
   'use strict';
   const R = window.R, TAU = Math.PI * 2, { sin, cos, abs, min, max, hypot, PI } = Math, clamp = (v, a, b) => max(a, min(b, v)), mix = (a, b, k) => a + (b - a) * k, ease = (u) => u * u * (3 - 2 * u);
   const calm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches), now = () => performance.now() / 1000;
+  const app = () => window.Game.app.customization;
   const FLY = 1, DROP = 0.42, BACK = 1.5, THROW = 0.28, SNOW = 0.42, LIE = 3, UP = 0.6;
   const busy = new Map(); let map = null, made = [], hand = { x: 0, y: 0 };
 
@@ -13,7 +14,7 @@
   }
   function arrive(o) {
     if (o.kind === 'beach') { R.sfx('bounce'); return; } if (!o.good) { R.sfx('rim_clank'); made = []; return; }
-    R.sfx(o.kind === 'soccer' ? 'goal_horn' : 'swish'); const n = now(); made = made.filter((t) => n - t < 9).concat(n); if (made.length >= 3) { made = []; R.sfx('win'); Detail.do('dance'); } // tres seguidas: tu personaje lo celebra
+    R.sfx(o.kind === 'soccer' ? 'goal_horn' : 'swish'); const n = now(); made = made.filter((t) => n - t < 9).concat(n); if (made.length >= 3) { made = []; R.sfx('win'); if (!window.Dances || Dances.own() || !app().dance) Detail.do('wave'); else Dances.toggle(); } // tres seguidas: tu personaje lo celebra
   }
   function ballAt(o, t) { // dónde está el balón a los `t` segundos: [x, y, giro, terminado]
     const { b, aim } = o, side = aim.x > b.x ? 1 : -1, high = min(b.y, aim.y) - (o.kind === 'soccer' ? 20 : map.h * 0.16), drop = o.kind === 'beach' ? 0 : DROP;

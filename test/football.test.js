@@ -120,23 +120,46 @@ test('each equipped football special produces its own powered kick', () => {
   }
 });
 
-test('football overtime finishes on the next goal', () => {
-  const game = Football.createGame({ countdown: 0, duration: 10 });
-  game.remaining = Football.DT / 2;
-  game.scores = [2, 2];
-  Football.step(game, Football.DT);
-  assert.equal(game.overtime, true);
-  assert.equal(game.phase, 'play');
-  game.ball.owner = -1;
-  game.ball.x = 925;
-  game.ball.y = 208;
-  game.ball.vx = 420;
-  game.ball.vy = 0;
-  Football.step(game, Football.DT);
-  assert.equal(game.phase, 'over');
-  assert.equal(game.winner, 0);
+const tieIntoPens = (players) => { const game = Football.createGame({ countdown: 0, duration: 10, players }); game.remaining = Football.DT / 2; game.scores = [2, 2]; Football.step(game, Football.DT); return game; };
+const untilState = (game, st) => { for (let i = 0; i < 900 && game.phase !== 'over' && game.pens.st !== st; i++) Football.step(game, Football.DT); };
+
+test('un empate se decide en una tanda de penaltis', () => {
+  const game = tieIntoPens();
+  assert.ok(game.pens); assert.equal(game.phase, 'play'); assert.equal(Football.snapshot(game).hold, 1);
+  for (let i = 0; i < 60 * 240 && game.phase !== 'over'; i++) Football.step(game, Football.DT);
+  assert.equal(game.phase, 'over'); assert.ok(game.winner === 0 || game.winner === 1);
+  assert.equal(game.scores[game.winner], 3); assert.equal(game.scores[1 - game.winner], 2);
 });
 
+test('la tanda acaba en cuanto ya no se puede remontar y, si sigue igual, hay muerte súbita', () => {
+  const w = Football.penWinner;
+  assert.equal(w([[1], []]), -1); assert.equal(w([[1, 1], [0, 0]]), 0); assert.equal(w([[1, 1, 1], [1, 0]]), 0); assert.equal(w([[1, 0], [1, 1]]), -1);
+  assert.equal(w([[1, 0, 1], [1, 1, 0]]), -1); assert.equal(w([[1, 0, 1, 1], [1, 1, 0]]), -1); assert.equal(w([[1, 0, 1, 0], [1, 1, 0, 1]]), 1);
+});
+
+test('en un penalti, el portero que adivina el lado la para y el que no, no', () => {
+  for (const guess of ['u', 'd']) {
+    const game = tieIntoPens(); untilState(game, 'aim'); const n = game.pens, shooter = game.players[n.who], keeper = game.players[n.kp];
+    for (let i = 0; i < 70; i++) { Football.setInput(shooter.inp, { u: n.aim > 242 }); Football.step(game, Football.DT); }
+    Football.setInput(keeper.inp, { [guess]: true }); Football.setInput(shooter.inp, { c: true }); untilState(game, 'done');
+    assert.equal(n.last, guess === 'u' ? 'save' : 'goal');
+  }
+});
+
+test('la chilena solo sale si el balón viene de un pase de tu equipo', () => {
+  const game = Football.createGame({ countdown: 0, players: [{}, {}, { team: 1 }, { team: 1 }] }), [a, b, c] = game.players;
+  Object.assign(a, { x: 400, y: 280 }); Object.assign(b, { x: 640, y: 280 }); Object.assign(c, { x: 100, y: 100 }); Object.assign(game.players[3], { x: 100, y: 460 }); game.ball.owner = 0;
+  Object.assign(game.ball, { owner: -1, x: 600, y: 280, vx: 0, vy: 0 }); Football.setInput(b.inp, { f: true }); Football.step(game, Football.DT); assert.ok(!game.ev.some((e) => e.bike));
+  Football.setInput(b.inp, {}); Football.step(game, Football.DT); Object.assign(game.ball, { owner: 0 }); Football.setInput(a.inp, { pass: true }); let done = false;
+  for (let i = 0; i < 120 && !done; i++) { Football.setInput(b.inp, { f: game.ball.owner < 0 && Math.abs(game.ball.x - b.x) < 80 }); Football.step(game, Football.DT); done = game.ev.some((e) => e.e === 'shot' && e.bike && e.p === 1); }
+  assert.ok(done); assert.equal(b.kickKind, 3); assert.ok(game.ball.vx > 500);
+});
+
+test('si juegas solo, el pase te la pica a ti y también puedes rematar de chilena', () => {
+  const game = Football.createGame({ countdown: 0 }), a = game.players[0]; Object.assign(a, { x: 600, y: 280 }); game.players[1].x = 100; game.ball.owner = 0; Football.setInput(a.inp, { pass: true }); Football.step(game, Football.DT);
+  assert.equal(game.ball.owner, -1); assert.equal(game.ball.air.from, 0); for (let i = 0; i < 18; i++) { Football.setInput(a.inp, { r: true }); Football.step(game, Football.DT); }
+  Football.setInput(a.inp, { r: true, f: true }); for (let i = 0; i < 6; i++) Football.step(game, Football.DT); assert.ok(game.ev.some((e) => e.bike));
+});
 
 test('training difficulty zero keeps football CPU players idle', () => {
   const game = Football.createGame({ countdown: 0 });

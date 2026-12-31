@@ -7,7 +7,7 @@
 
   // ------------------------------------------------ portada: tu personaje bota, se estira, bosteza y mira el puntero
   const REST = [[27, -40], [-27, -40]], mouse = { x: 0, y: 0, at: -99 }, me = { act: '', at: 0, next: 1.2, touch: 0, gx: 0, gy: 0, last: '', want: '', flip: false, rage: 0, turn: 0, hits: [] };
-  const LAST = { dribble: 5.2, stretch: 3, yawn: 2.6, wave: 2.4, spin: 4.6, juggle: 5.4, dance: 4.4, shoes: 3.8, sit: 9, throw: 0.75, angry: 2.2, dizzy: 3.6 };
+  const LAST = { dribble: 5.2, stretch: 3, yawn: 2.6, wave: 2.4, spin: 4.6, juggle: 5.4, shoes: 3.8, sit: 9, throw: 0.75, angry: 2.2, dizzy: 3.6 };
   const now = () => performance.now() / 1000;
   if (!calm) for (const n of ['pointermove', 'pointerdown', 'keydown']) document.addEventListener(n, (e) => { me.touch = now(); if (e.clientX != null) { mouse.x = e.clientX; mouse.y = e.clientY; mouse.at = me.touch; } }, { passive: true });
   // `at`: dónde está la cara en la ventana. `busy`: lo están girando o celebra algo. Devuelve lo que hay que pedirle a drawFigure.
@@ -18,7 +18,7 @@
 if (o.busy) { me.act = ''; me.next = t + 2.5; return out; }
     if (me.want) { me.act = me.last = me.want; me.at = t; me.want = ''; }
     if (!me.act && t > me.next) { // el primero, siempre un saludo; si llevas un rato quieto, bosteza o se sienta
-      const quiet = n - me.touch, list = ['stretch', 'yawn', 'wave', 'dance', 'shoes'].concat(o.ball ? ['dribble', 'dribble', 'spin', 'spin'] : [], o.soccer ? ['juggle', 'juggle', 'juggle'] : [], quiet > 12 ? ['yawn', 'yawn'] : [], quiet > 25 && (o.ball || o.soccer) ? ['sit', 'sit', 'sit', 'sit', 'sit'] : []).filter((q) => q !== me.last);
+      const quiet = n - me.touch, list = ['stretch', 'yawn', 'wave', 'shoes'].concat(o.ball ? ['dribble', 'dribble', 'spin', 'spin'] : [], o.soccer ? ['juggle', 'juggle', 'juggle'] : [], quiet > 12 ? ['yawn', 'yawn'] : [], quiet > 25 && (o.ball || o.soccer) ? ['sit', 'sit', 'sit', 'sit', 'sit'] : []).filter((q) => q !== me.last);
       me.act = me.last ? list[Math.floor(Math.random() * list.length)] : 'wave'; me.last = me.act; me.at = t; me.flip = false;
     }
     if (!me.act) return out; const u = t - me.at, all = LAST[me.act]; if (u > all || u < 0) { me.act = ''; me.next = t + 2.5 + Math.random() * 3.5; return out; }
@@ -33,7 +33,6 @@ if (o.busy) { me.act = ''; me.next = t + 2.5; return out; }
     wave(o, u, on, mix) { o.hands = mix([28 + sin(u * 11) * 7, -104], [-25, -42]); o.armsBack = on > 0.25; },
     spin(o, u, on, mix) { o.hands = mix([33, -70], [-24, -44]); if (on > 0.96) { o.ball = [41, -88 + sin(u * 5) * 0.8]; o.turn = u * 13; o.gaze = [1, -0.6]; } },
     juggle(o, u, on, mix, legs) { const q = u * 1.55, h = abs(sin(q * PI)), near = Math.floor(q) % 2 === 0, kick = max(0, 1 - h * 2.2); o.hands = mix([28, -52], [-30, -54]); legs(near ? 0.35 + kick * 0.6 : 0.3, near ? -0.3 : -0.3 + kick * 1.1); if (on > 0.96) { o.ball = [25, -19 - h * 48]; o.turn = u * 4; } o.gaze = [0.8, 1 - h * 1.6]; },
-    dance(o, u, on, mix, legs) { const s = sin(u * 8.4), side = floorOf(u * 1.34) % 2 ? 1 : -1; o.hands = mix(side > 0 ? [24 + s * 4, -100 - s * 8] : [26, -48 + s * 8], side > 0 ? [-26, -48 - s * 8] : [-24 + s * 4, -100 + s * 8]); o.armsBack = side > 0 && on > 0.25; legs(0.3 + s * 0.3, -0.3 + s * 0.3); o.bob = -abs(s) * 5 * on; o.lean = s * 0.07 * on; },
     shoes(o, u, on, mix) { const s = sin(u * 13) * 2.2 * (u > 0.7 && u < 3 ? 1 : 0); o.squat = on; o.hands = mix([25 + s, -40], [19 - s, -38]); o.gaze = [0.7, 1]; },
     sit(o, u, on, mix, legs) { o.squat = on; legs(1.05, 0.7); o.hands = mix([22, -47], [8, -46]); if (on > 0.5) { o.ball = [-9, -11]; o.under = true; } o.bob = -abs(sin(u * 2.2)) * 1.2 * on; if (u > 4 && u < 6) { o.yawn = soft(clamp(min(u - 4, 6 - u) / 0.4, 0, 1)); o.blink = true; } },
     throw(o, u, on, mix) { const k = clamp(u / 0.28, 0, 1); o.flip = me.flip; o.hands = mix([lerp(-6, 33, k * k), lerp(-112, -72, k * k)], [-22, -56]); o.armsBack = k < 0.7; },

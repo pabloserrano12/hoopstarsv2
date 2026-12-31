@@ -79,3 +79,8 @@ test('servidor: 2 contra 2 de voleibol, deportes a elegir y por equipos hasta 6 
   const big = await Promise.all(all.map((c) => c.wait((m) => m.t === 'match_start' && m.players.length === 4))); assert.equal(new Set(big.map((m) => m.mid)).size, 1); assert.equal(big[0].sport, 'volley'); assert.equal(big[0].squad, 1);
   const snap = await a.wait((m) => m.t === 'snap' && m.s.sport === 'volley' && m.s.p.length === 4); assert.equal(snap.s.p.length, 4); for (const c of all) c.close();
 });
+
+test('se puede sacar por abajo (C) o por arriba (F): el alto va más tenso', () => {
+  const fly = (k) => { const g = V.createGame({ countdown: 0 }), p = g.players[g.serve.i]; for (let i = 0; i < 20; i++) V.step(g, 1 / 60); V.setInput(p.inp, { [k]: true }); V.step(g, 1 / 60); assert.equal(g.serve, null); assert.equal(p.an, k === 'c' ? 7 : 6); return { up: -g.ball.vy, vx: Math.abs(g.ball.vx) }; };
+  for (let i = 0; i < 10; i++) { const low = fly('c'), high = fly('f'); assert.ok(high.vx > low.vx && high.up < low.up); }
+});

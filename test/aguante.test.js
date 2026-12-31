@@ -83,10 +83,10 @@ test('quien no vuelve pierde el partido y deja su sitio', async (t) => {
   await a.wait((m) => m.t === 'chat' && /ha salido/.test(m.text), 4000); a.close();
 });
 
-test('una prórroga de fútbol sin goles también termina', () => {
+test('unos penaltis de fútbol sin que nadie toque nada también terminan', () => {
   for (const n of [2, 4]) {
     const g = Football.createGame({ duration: 5, players: Array.from({ length: n }, (_, i) => ({ name: 'J' + i, side: i < n / 2 ? 0 : 1 })) }); let sec = 0;
-    while (g.phase !== 'over' && sec < 90) { Football.step(g, 1 / 60); g.ev.length = 0; sec += 1 / 60; }
+    while (g.phase !== 'over' && sec < 140) { Football.step(g, 1 / 60); g.ev.length = 0; sec += 1 / 60; }
     assert.equal(g.phase, 'over'); assert.notEqual(g.scores[0], g.scores[1]);
   }
 });

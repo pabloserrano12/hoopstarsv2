@@ -18,7 +18,7 @@ const CIRCUIT = {
 
 const MAX_EACH = 8, MAX_ALL = 3000, HIDE_AT = 3, ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
-function createTracks({ store, allow, need, identify }, what) {
+function createTracks({ store, allow, need, identify, follow }, what) {
   const K = what || COURT, KEY = K.key + ':all', say = K.say, on = (name) => 'POST ' + K.route + '-' + name;
   let cache = null;
   async function all() {
@@ -28,7 +28,7 @@ function createTracks({ store, allow, need, identify }, what) {
   const save = async (c) => { await store.hset(KEY, c.id, c); (await all()).set(c.id, c); };
   const find = async (id) => { const c = Maker.isCode(id) ? await store.hread(KEY, id) : null; need(c, 404, say.gone); return c; };
   const owns = (c, who) => c.own === who.id || c.own === who.dev;
-  const card = (c, who, liked) => ({ id: c.id, name: c.name, by: c.by, ...K.show(c), likes: c.likes || 0, plays: c.plays || 0, at: c.at, mine: !!who && owns(c, who), hidden: !!c.hidden, liked: !!liked });
+  const card = (c, who, liked) => ({ id: c.id, name: c.name, by: c.by, ...K.show(c), likes: c.likes || 0, plays: c.plays || 0, at: c.at, mine: !!who && owns(c, who), ck: follow && c.own ? follow.keyOf(c.own) : '', hidden: !!c.hidden, liked: !!liked });
   const code = (map) => { for (;;) { const b = crypto.randomBytes(6), id = [...b].map((n) => ABC[n % ABC.length]).join(''); if (!map.has(id)) return id; } };
 
   const routes = {
@@ -36,9 +36,10 @@ function createTracks({ store, allow, need, identify }, what) {
     ['POST ' + K.key]: async (ctx) => {
       const who = identify(ctx), list = [...(await all()).values()], open = list.filter((c) => !c.hidden && !c.test);
       const hot = (c) => ((c.likes || 0) * 3 + Math.sqrt(c.plays || 0)) / Math.pow((Date.now() - c.at) / 86400000 + 2, 0.45);
-      return { total: open.length, top: open.slice().sort((a, b) => hot(b) - hot(a)).slice(0, 24).map((c) => card(c, who)), fresh: open.slice().sort((a, b) => b.at - a.at).slice(0, 24).map((c) => card(c, who)), mine: list.filter((c) => owns(c, who)).sort((a, b) => b.at - a.at).map((c) => card(c, who)) };
+      const fol = follow ? await follow.list(who) : new Set();
+      return { follow: open.filter((c) => fol.size && fol.has(follow.keyOf(c.own))).sort((a, b) => b.at - a.at).slice(0, 48).map((c) => card(c, who)), following: fol.size, total: open.length, top: open.slice().sort((a, b) => hot(b) - hot(a)).slice(0, 24).map((c) => card(c, who)), fresh: open.slice().sort((a, b) => b.at - a.at).slice(0, 24).map((c) => card(c, who)), mine: list.filter((c) => owns(c, who)).sort((a, b) => b.at - a.at).map((c) => card(c, who)) };
     },
-    [on('get')]: async (ctx) => { const who = identify(ctx), c = await find(ctx.body.id); need(!c.hidden || owns(c, who), 404, say.held); return card(c, who, !!(await store.hgetall(K.key + ':like:' + c.id))[who.id]); },
+    [on('get')]: async (ctx) => { const who = identify(ctx), c = await find(ctx.body.id); need(!c.hidden || owns(c, who), 404, say.held); const o = card(c, who, !!(await store.hgetall(K.key + ':like:' + c.id))[who.id]); if (follow) { o.fol = (await follow.list(who)).has(o.ck); o.fans = await follow.fans(o.ck); } return o; },
     [on('publish')]: async (ctx) => {
       const who = identify(ctx), clean = K.clean(ctx.body[K.route]), by = Maker.cleanName(ctx.body.by).slice(0, 14) || 'Jugador', map = await all();
       need(clean.name.length >= 3, 400, 'Ponle un nombre de al menos 3 letras.'); need(!Maker.rude(clean.name), 400, 'Ese nombre no se puede usar. Prueba con otro.');

@@ -10,6 +10,7 @@ const Turbo = require('./public/turbo.js');
 const Volley = require('./public/volley.js');
 const Sports = require('./public/sports.js');
 const { createVotes } = require('./vote.js');
+const { createBets } = require('./bets.js');
 const ENGINES = { basketball: Sim, football: Football, volley: Volley, turbo: Turbo }; // las carreras van aparte (startRace)
 const Cars = require('./public/cars.js');
 const World = require('./public/world.js');
@@ -214,7 +215,7 @@ setInterval(() => {
 // ------------------------------------------------------------- utilidades
 const clean = (s, n) => (typeof s === 'string' ? s : typeof s === 'number' ? String(s) : '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, n);
 const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-const DURS = [30, 60, 90, 120], LAPS = [1, 2, 3, 5], CUTS = ['half', '0', '2', '4', '8', '16'];
+const DURS = [30, 60, 90, 120], LAPS = [1, 2, 3, 5], CUTS = ['ko', 'half', '0', '2', '4', '8', '16'];
 const durOf = (d) => DUR_OVERRIDE || d;
 
 function profile(c, m) {
@@ -274,6 +275,7 @@ setInterval(() => {
 const identity = (c) => (c.user ? 'u:' + c.user : c.gid ? 'g:' + c.gid : '');
 // Deporte y modo de un partido: 'crazy' usa el modo loco elegido (o uno al azar).
 // Votación del deporte del grupo. `vote`: se vota; si no, el anfitrión ha elegido modos locos o una pista creada.
+const bets = createBets({ changed: (p) => broadcastParty(p), matchOf: (id) => matches.get(id) });
 const votes = createVotes({ free: (c) => isFree(c), changed: (p) => broadcastParty(p), ms: +process.env.VOTE_MS || 0 });
 // Vota quien vaya a jugar o esté libre en el grupo; al acabar se juega lo que salga.
 function decide(p, c, who, kind, go) {
@@ -364,7 +366,7 @@ function handle(c, m) {
     case 'in': {
       const mt = c.match;
       if (mt && !mt.ended && c.slot >= 0) {
-        mt.engine.setInput(mt.g.players[c.slot].inp, { l: m.l, r: m.r, u: m.u, d: m.d, x: m.x, z: m.z, c: m.c, pass: m.pass, keeperUp: m.keeperUp, keeperDown: m.keeperDown, dash: Math.sign(m.dash | 0) });
+        mt.engine.setInput(mt.g.players[c.slot].inp, { l: m.l, r: m.r, u: m.u, d: m.d, x: m.x, z: m.z, c: m.c, pass: m.pass, f: m.f, keeperUp: m.keeperUp, keeperDown: m.keeperDown, dash: Math.sign(m.dash | 0) });
       }
       break;
     }
@@ -450,6 +452,17 @@ function handle(c, m) {
       break;
     }
     // Está en una partida contra la máquina: sigue en el grupo, pero no se le puede llamar.
+    case 'bet_new': case 'bet_take': case 'bet_drop': {
+      const p = c.party; if (!p) break; const e = m.t === 'bet_new' ? bets.offer(p, c, Number(m.on), m.amt) : m.t === 'bet_take' ? bets.take(p, c, Number(m.id)) : bets.drop(p, c, Number(m.id)); if (e) c.send({ t: 'bet_no', msg: e }); break;
+    }
+    case 'dance': { // baile del lobby: lo ve todo el grupo; `with`, con quién se sincroniza
+      const p = c.party, t = Date.now(); if (!p || c.match || t - (c.dancedAt || 0) < 250) break; c.dancedAt = t; const k = /^[a-z]{1,16}$/.test(m.k) ? m.k : '', w = p.members.has(m.with) && m.with !== c.id ? m.with : 0;
+      for (const o of p.members.values()) if (o !== c) o.send({ t: 'dance', id: c.id, k, with: w }); break;
+    }
+    case 'report': { // a alguien del partido, de tu grupo o de la gente conectada
+      const o = conns.get(m.id), i = Number(m.slot), l = c.match ? c.match.info.map((p, k) => ({ name: p.name, user: c.match.users[k] || '' })) : c.met, who = o && o !== c ? { name: o.name, user: o.user } : l && l[i] ? l[i] : null;
+      accounts.report({ id: identity(c), user: c.user, name: c.name, ip: (c.info && c.info.ip) || '' }, who, { kind: m.kind, text: m.text, where: m.where }).then(() => c.send({ t: 'reported' }), (e) => c.send({ t: 'reported', error: e.status ? e.message : 'No se ha podido enviar. Prueba en un momento.' })); break;
+    }
     case 'away': if (c.away !== !!m.on) { c.away = !!m.on; if (c.party) broadcastParty(c.party); } break;
     // El anfitrión pulsa JUGAR: partido entre los que estén libres o torneo.
     case 'party_go': {
@@ -706,7 +719,7 @@ function toMatch(m, msg) {
   for (const c of m.specs) c.send(str);
 }
 
-const startMsg = (m, slot, again) => ({ t: 'match_start', mid: m.id, you: slot, players: m.info, dur: m.dur, kind: m.kind, label: m.label, sport: m.sport, mode: m.mode, venue: m.venue, spectator: slot < 0, again: again ? 1 : 0, squad: m.bots ? 1 : 0, ...(m.sport === 'race' ? { map: m.map, circuit: m.circuit, laps: m.laps, rain: m.rain, pass: m.pass || 0 } : {}) });
+const startMsg = (m, slot, again) => ({ t: 'match_start', mid: m.id, you: slot, players: m.info, dur: m.dur, kind: m.kind, label: m.label, sport: m.sport, mode: m.mode, venue: m.venue, spectator: slot < 0, again: again ? 1 : 0, final: m.final && !again ? 1 : 0, squad: m.bots ? 1 : 0, ...(m.sport === 'race' ? { map: m.map, circuit: m.circuit, laps: m.laps, ko: m.ko, rain: m.rain, pass: m.pass || 0 } : {}) });
 
 function matchTeamName(match, side) {
   if (match.info.length > 4) return 'Equipo de ' + match.info.find((player) => player.side === side).name;
@@ -739,12 +752,12 @@ function startMatch(a, b, o) {
   const sport = ENGINES[o.sport] ? o.sport : 'basketball';
   const engine = ENGINES[sport];
   const m = {
-    id: nextMatch++, sport, engine, kind: o.kind, label: o.label, dur: o.dur, party: o.party || null, onEnd: o.onEnd || null,
+    id: nextMatch++, sport, engine, kind: o.kind, label: o.label, final: !!o.final, dur: o.dur, party: o.party || null, onEnd: o.onEnd || null,
     mode: o.mode || '', venue: sport === 'football' || sport === 'turbo' ? 'arena' : o.venue || 'arena', skips: new Set(), ids: conns.map(identity),
     conns, users: conns.map((c) => c.user), stats: Sim.newTally(conns.length), specs: new Set(), ended: false, endSent: false, rematch: new Set(), teamSize,
     info, at: Date.now(), bots: o.squad ? new Map() : null, // por equipos: si alguien se va, su sitio lo ocupa la CPU
   };
-  const intro = conns.length > 4 ? 0 : Sim.introSeconds(conns.length); // con mucha gente no se presenta a cada uno
+  const intro = conns.length > 4 ? 0 : Sim.introSeconds(conns.length) + (o.final ? Sim.FINAL_SECONDS : 0); // con mucha gente no se presenta a cada uno
   m.g = engine.createGame({
     duration: o.dur, mode: m.mode, players: m.info, intro: true, ...(o.track ? { rules: Maker.rules(o.track), world: World.create(Maker.spec(o.track).world) } : {}),
     // El fútbol y el voleibol añaden su cuenta atrás de 3 s a la presentación.
@@ -765,10 +778,10 @@ function startRace(conns, o) {
   if (conns.some((c) => !c || !c.alive || c.match || c.spec)) throw new Error('All match players must be available.');
   const info = conns.map((c, i) => ({ name: c.name, char: c.char, team: c.team, customization: c.customization, side: i }));
   const m = {
-    id: nextMatch++, sport: 'race', engine: Cars.Host, kind: o.kind, label: o.label, dur: o.laps * 90, party: o.party || null, onEnd: o.onEnd || null, mode: o.mode || '', venue: '', skips: new Set(), ids: conns.map(identity), map: o.map, circuit: o.circuit, laps: o.laps, rain: o.rain,
+    id: nextMatch++, sport: 'race', engine: Cars.Host, kind: o.kind, label: o.label, final: !!o.final, dur: o.laps * 90, party: o.party || null, onEnd: o.onEnd || null, mode: o.mode || '', venue: '', skips: new Set(), ids: conns.map(identity), map: o.map, circuit: o.circuit, laps: o.ko ? Cars.knock(conns.length).length : o.laps, ko: o.ko ? 1 : 0, rain: o.rain,
     conns, users: conns.map((c) => c.user), stats: { p: [] }, specs: new Set(), pass: o.pass || 0, ended: false, endSent: false, rematch: new Set(), teamSize: 1, info, at: Date.now(),
   };
-  m.g = Cars.Host.createGame({ mod: Sim.MODES[o.mode], map: o.map, laps: o.laps, rain: o.rain, players: info });
+  m.g = Cars.Host.createGame({ mod: Sim.MODES[o.mode], map: o.map, laps: o.laps, ko: o.ko, rain: o.rain, players: info });
   matches.set(m.id, m);
   conns.forEach((c, i) => { stopSpectating(c); leaveQueue(c); c.match = m; c.slot = i; c.away = false; });
   for (const c of conns) c.send(startMsg(m, c.slot));
@@ -779,17 +792,21 @@ function startRace(conns, o) {
 function endMatch(m, winSlot, forfeit) {
   if (m.ended) return;
   m.ended = true; m.forfeit = !!forfeit;
-  const sc = m.g.scores.slice();
+  const sc = m.g.scores.slice(), met = m.info.map((p, i) => ({ name: p.name, user: m.users[i] || '' }));
+  for (const c of m.conns) if (c && c.match === m) c.met = met; // para poder denunciar a alguien después del partido
   // Ranking semanal: solo partidos online terminados (sin abandonos) entre cuentas distintas.
   if (!forfeit && m.sport !== 'race') {
     const played = m.info.map((p, i) => ({ user: m.users[i], side: p.side, threes: m.stats.p[i].three, dunks: m.stats.p[i].dunk, blocks: m.stats.p[i].block }));
     accounts.recordMatch(played, winSlot).catch((e) => console.error('Ranking:', e.message));
   }
+  // Récords mundiales: un partido normal de baloncesto, terminado y contra al menos una persona. El que se bate se anuncia a todos.
+  if (!forfeit && m.sport === 'basketball' && !m.mode) accounts.record({ info: m.info.map((p, i) => ({ name: p.name, side: p.side, bot: !!(m.bots && m.bots.has(i)) })), users: m.users, stats: m.stats.p, sc, dur: m.dur })
+    .then((l) => { for (const r of l) for (const c of conns.values()) if (c.said && !c.lost) c.send({ t: 'record', k: r.k, n: r.n, who: r.who, vs: r.vs }); }).catch((e) => console.error('Récords:', e.message));
   // Quien gana se lleva el cromo de la persona a la que ha ganado.
   if (!forfeit) accounts.cards(m.ids, m.info, winSlot, m.sport === 'race' ? Cars.order(m.g) : null).then((l) => { for (const q of l) { const c = m.conns[q.slot]; if (c && c.alive) c.send({ t: 'card', card: q.card }); } }).catch((e) => console.error('Cromos:', e.message));
   const msg = { t: 'match_end', mid: m.id, winner: winSlot, sc, forfeit: !!forfeit, kind: m.kind, label: m.label, sport: m.sport, mode: m.mode, players: m.info, stats: m.stats.p };
   m.endSent = true;
-  if (m.sport === 'race') { m.order = Cars.order(m.g); msg.winner = m.order[0]; msg.order = m.order; msg.times = m.g.cars.map((x) => [x.fin, x.best, x.gone ? 1 : 0]); }
+  if (m.sport === 'race') { m.order = Cars.order(m.g); msg.winner = m.order[0]; msg.order = m.order; msg.times = m.g.cars.map((x) => [x.fin, x.best, x.out ? 2 : x.gone ? 1 : 0]); }
   // El historial llega aparte, cuando el almacén responde.
   if (m.conns.length === 2 && m.sport !== 'race') {
     const both = m.conns.concat([...m.specs]);
@@ -883,7 +900,7 @@ setInterval(() => {
     if (tick % 60 === 0) for (const c of [...conns.values()]) if (c.match && !c.match.ended && !c.lost && c.pinged && Date.now() - c.heard > QUIET) c.onLost(); // en pleno partido el navegador da señales cada segundo y medio
     for (const m of matches.values()) {
       if (m.ended || (m.still = frozen(m))) continue;
-      try { cover(m); if (m.bots) for (const [i, ai] of m.bots) m.engine.aiStep(m.g, i, ai, DT); m.engine.step(m.g, DT); } catch (e) { close(m, e.stack); continue; }
+      try { cover(m); if (m.bots) for (const [i, ai] of m.bots) m.engine.aiStep(m.g, i, ai, DT); m.engine.step(m.g, DT); if (m.party && m.g.ko && m.outs !== m.g.outs) { m.outs = m.g.outs; broadcastParty(m.party); } } catch (e) { close(m, e.stack); continue; }
       if (m.g.phase === 'over' && m.g.overT > (m.g.cine ? m.g.cine.d + 0.8 : 2.5)) endMatch(m, m.g.winner, false);
     }
     broadcastSnaps();
@@ -917,7 +934,7 @@ function genCode() {
 }
 
 function createParty(c) {
-  const p = { code: genCode(), host: c.id, members: new Map(), settings: { dur: 60, fmt: 'elim', mode: 1, foot: 'duel', sport: 'basketball', vote: true, mix: Sports.IDS.slice(), crazy: 'random', venue: 'arena', map: 'random', laps: 3, sky: 'random', cut: 'half', open: false, daily: false }, t: null, chals: new Map(), asks: new Map(), timers: [], looks: 0, dirty: null, tick: '', vote: null, series: null };
+  const p = { code: genCode(), host: c.id, members: new Map(), settings: { dur: 60, fmt: 'elim', mode: 1, foot: 'duel', sport: 'basketball', vote: true, mix: Sports.IDS.slice(), crazy: 'random', venue: 'arena', map: 'random', laps: 3, sky: 'random', cut: 'ko', open: false, daily: false }, t: null, chals: new Map(), asks: new Map(), timers: [], looks: 0, dirty: null, tick: '', vote: null, series: null };
   p.members.set(c.id, c); c.party = p;
   parties.set(p.code, p);
   broadcastParty(p);
@@ -930,7 +947,7 @@ function sys(p, text) {
 function leaveParty(c) {
   const p = c.party;
   if (!p) return;
-  stopSpectating(c);
+  stopSpectating(c); bets.leave(p, c);
   p.members.delete(c.id); p.chals.delete(c.id); p.asks.delete(c.id);
   c.party = null; c.looksSeen = '';
   if (p.members.size === 0) {
@@ -965,7 +982,7 @@ function partyState(p) {
       roundSports: t.roundSports.slice(), totalRounds: t.totalRounds,
       rounds: t.rounds.map((r) => r.map(slotOut)),
       table: t.table ? Object.values(t.table).sort(sortTable) : null,
-      plan: t.plan || null,
+      plan: t.plan || null, teams: t.mode === 2 ? t.teams : undefined,
       nextIn: t.nextAt ? Math.max(0, Math.ceil((t.nextAt - Date.now()) / 1000)) : 0,
     };
   }
@@ -977,7 +994,7 @@ function partyState(p) {
   return {
     t: 'party', code: p.code, host: p.host, settings: p.settings,
     members: [...p.members.values()].map((x) => ({ id: x.id, name: x.name, busy: x.lost ? 2 : x.match || x.away ? 1 : 0, acc: x.user ? 1 : 0 })),
-    tourney: tr, live, vote: votes.state(p), series: p.series ? { i: p.series.i, list: p.series.list, names: p.series.names, wins: p.series.wins, wait: p.series.nextAt ? 1 : 0 } : null,
+    tourney: tr, bets: bets.state(p), live, vote: votes.state(p), series: p.series ? { i: p.series.i, list: p.series.list, names: p.series.names, wins: p.series.wins, wait: p.series.nextAt ? 1 : 0 } : null,
   };
 }
 
@@ -1086,7 +1103,7 @@ function stopTourney(p) {
   for (const m of [...matches.values()]) {
     if (m.party === p && !m.ended) { m.onEnd = null; endMatch(m, m.g.scores[0] >= m.g.scores[1] ? 0 : 1, true); }
   }
-  p.t.status = 'cancelled'; p.t.nextAt = 0;
+  p.t.status = 'cancelled'; p.t.nextAt = 0; bets.voidAll(p);
   sys(p, 'El anfitrión ha cancelado el torneo.');
   broadcastParty(p);
 }
@@ -1101,6 +1118,15 @@ function recordResult(p, t, slot, winSlot, sc) {
       if (winSlot === 0) { A.pg++; A.pts += 3; B.pp++; } else { B.pg++; B.pts += 3; A.pp++; }
     }
   }
+}
+
+// ¿Es la última ronda, la que decide el torneo?
+const isFinal = (t, idx) => t.fmt === 'elim' && (t.plan ? idx === t.plan.length - 1 : t.rounds[idx].length === 1 && !t.rounds[idx][0].team);
+// Se anuncia a todo el grupo: a quien no juega, con un botón para verla.
+function announceFinal(p, m) {
+  const race = m.sport === 'race', a = race ? '' : matchTeamName(m, 0), b = race ? '' : matchTeamName(m, 1);
+  sys(p, '🏆 ¡LA GRAN FINAL! ' + (race ? 'Gana quien cruce primero.' : a + ' contra ' + b));
+  for (const c of p.members.values()) if (c.match === m ? race : !c.match) c.send({ t: 'final', mid: m.id, a, b, race: race ? 1 : 0, mine: c.match === m ? 1 : 0 });
 }
 
 function runRound(p, idx) {
@@ -1120,6 +1146,7 @@ function runRound(p, idx) {
   if (slots[0].team) return squadRound(p, idx, rules);
   const sportLabel = rules.mode ? Sim.MODES[rules.mode].icon + ' ' + Sim.MODES[rules.mode].name : Sports.LIST[roundSport].icon + ' ' + Sports.LIST[roundSport].low;
   sys(p, (t.fmt === 'elim' ? 'Ronda ' : 'Jornada ') + (idx + 1) + ' · ' + sportLabel + ' (' + slots.filter((s) => s.b != null).length + ' partidos)');
+  const last = isFinal(t, idx);
   for (const slot of slots) {
     if (slot.b == null) { slot.w = slot.a; continue; }
     const sideA = tournamentPlayers(p, t, slot.a), sideB = tournamentPlayers(p, t, slot.b);
@@ -1131,11 +1158,11 @@ function runRound(p, idx) {
       continue;
     }
     const m = startMatch([...sideA, ...sideB], null, {
-      kind: 'tourney', party: p, dur: t.dur, sport: roundSport, mode: rules.mode, venue: rules.venue, track: rules.track,
-      label: (t.fmt === 'elim' ? 'Ronda ' : 'Jornada ') + (idx + 1) + ' · ' + (rules.mode ? Sim.MODES[rules.mode].name : Sports.LIST[roundSport].name),
+      kind: 'tourney', party: p, final: last, dur: t.dur, sport: roundSport, mode: rules.mode, venue: rules.venue, track: rules.track,
+      label: (last ? 'Final' : (t.fmt === 'elim' ? 'Ronda ' : 'Jornada ') + (idx + 1)) + ' · ' + (rules.mode ? Sim.MODES[rules.mode].name : Sports.LIST[roundSport].name),
       onEnd: (winSlot, sc) => { recordResult(p, t, slot, winSlot, sc); roundCheck(p, idx); },
     });
-    slot.mid = m.id;
+    slot.mid = m.id; if (last) announceFinal(p, m);
   }
   roundCheck(p, idx);
 }
@@ -1157,16 +1184,16 @@ function squadRound(p, idx, rules) {
 
 // Ronda de carreras: corren todos los que quedan y pasan los primeros. En parejas cuenta el puesto medio.
 function raceRound(p, idx, rules) {
-  const t = p.t, slot = t.rounds[idx][0], last = idx === t.plan.length - 1, runners = [];
-  sys(p, (last ? 'Final' : 'Ronda ' + (idx + 1)) + ' · 🏎️ ' + Cars.MAPS[rules.map].name + (rules.rain ? ' con lluvia' : '') + (rules.mode ? ' · ' + Sim.MODES[rules.mode].name : '') + (last ? ' (gana el primero)' : ' (pasan ' + slot.q + ' de ' + slot.ids.length + ')'));
+  const t = p.t, slot = t.rounds[idx][0], last = idx === t.plan.length - 1, runners = [], ko = !!t.plan[idx].ko;
+  sys(p, (ko ? 'Carrera de eliminación' : last ? 'Final' : 'Ronda ' + (idx + 1)) + ' · 🏎️ ' + Cars.MAPS[rules.map].name + (rules.rain ? ' con lluvia' : '') + (rules.mode ? ' · ' + Sim.MODES[rules.mode].name : '') + (ko ? ' (en cada vuelta caen los últimos)' : last ? ' (gana el primero)' : ' (pasan ' + slot.q + ' de ' + slot.ids.length + ')'));
   for (const id of slot.ids) for (const c of tournamentPlayers(p, t, id)) { stopSpectating(c); leaveQueue(c); if (c.alive && !c.match) runners.push({ c, id }); }
   const settle = (rank) => { // rank: entradas en el orden de llegada de sus coches
     const sum = new Map(); rank.forEach((id, i) => { const v = sum.get(id) || [0, 0]; v[0] += i; v[1]++; sum.set(id, v); }); const avg = (id) => (sum.has(id) ? sum.get(id)[0] / sum.get(id)[1] : 1e9);
     slot.order = slot.ids.slice().sort((a, b) => avg(a) - avg(b)); slot.w = slot.order[0]; slot.mid = null; roundCheck(p, idx);
   };
   if (new Set(runners.map((x) => x.id)).size < 2) return settle(runners.map((x) => x.id));
-  const grid = shuffle(runners), m = startMatch(grid.map((x) => x.c), null, Object.assign({ kind: 'tourney', party: p, pass: last ? 1 : slot.q, label: (last ? 'Final' : 'Ronda ' + (idx + 1)) + ' · Carrera', onEnd: (w, sc, mt) => settle(mt.order.map((i) => grid[i].id)) }, rules));
-  slot.mid = m.id; broadcastParty(p);
+  const grid = shuffle(runners), m = startMatch(grid.map((x) => x.c), null, Object.assign({ kind: 'tourney', party: p, final: last && t.plan.length > 1, ko, pass: last ? 1 : slot.q, label: ko ? 'Carrera de eliminación' : (last ? 'Final' : 'Ronda ' + (idx + 1)) + ' · Carrera', onEnd: (w, sc, mt) => settle(mt.order.map((i) => grid[i].id)) }, rules));
+  slot.mid = m.id; if (last && t.plan.length > 1) announceFinal(p, m); broadcastParty(p);
 }
 
 function tournamentPlayers(p, t, entry) {
@@ -1177,7 +1204,7 @@ function tournamentPlayers(p, t, entry) {
 function roundCheck(p, idx) {
   const t = p.t;
   if (!t || t.status !== 'running' || t.round !== idx) return;
-  const slots = t.rounds[idx];
+  const slots = t.rounds[idx]; bets.settle(p);
   if (slots.some((s) => s.w == null)) { broadcastParty(p); return; }
   if (t.fmt === 'elim') {
     const winners = slots.flatMap((s) => (s.race ? s.order.slice(0, s.q) : s.team ? s.through : [s.w]));
@@ -1193,7 +1220,7 @@ function roundCheck(p, idx) {
 
 function finishTourney(p, champId) {
   const t = p.t;
-  t.status = 'done'; t.champion = champId; t.nextAt = 0;
+  t.status = 'done'; t.champion = champId; t.nextAt = 0; bets.settle(p); bets.voidAll(p);
   sys(p, '🏆 ¡' + (t.names[champId] || 'Alguien') + ' gana el torneo!');
   broadcastParty(p);
 }

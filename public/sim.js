@@ -8,7 +8,7 @@
   const W = 960, H = 540, FLOOR = 470, G = 1800, BR = 11, PH = 90;
   const HOOP_Y = 260, THREE = 300, DT = 1 / 60;
   const SHOT_V = 620, JUMP_V = 640;
-  const INTRO_ENTRY_SECONDS = 1.4, INTRO_PLAYER_SECONDS = 1.5;
+  const INTRO_ENTRY_SECONDS = 2.4, INTRO_PLAYER_SECONDS = 1.5, FINAL_SECONDS = 3; // la final de un torneo abre con su propio cartel
   // Presentación: entran por la puerta y la cámara recorre a cada uno de las zapatillas a la cabeza.
   const introSeconds = (count) => INTRO_ENTRY_SECONDS + count * INTRO_PLAYER_SECONDS;
   const ANIMATION_PACKS = [
@@ -283,7 +283,7 @@
     return out;
   }
   // El coche: carrocería, pintura, acabado, llantas... Los colores y formas viven en la tienda; aquí solo se guarda el nombre.
-  const CAR_BASE = { carBody: 'gt', carPaint: 'red', carTrim: 'white', carFinish: 'gloss', carWheels: 'five', carRim: 'silver', carDecal: '', carWing: '', carGlow: '' };
+  const CAR_BASE = { carBody: 'gt', carPaint: 'red', carTrim: 'white', carFinish: 'gloss', carWheels: 'five', carRim: 'silver', carDecal: '', carWing: '', carGlow: '', carBoom: '' };
   const PASS_KEYS = ['ball', 'trail', 'celebration', 'pet', 'hat', 'title', 'frame', 'socks', 'arm', 'back', 'ink'];
   function normalizeCustomization(value) {
     value = value && typeof value === 'object' ? value : {};
@@ -311,13 +311,14 @@
       fxColor: HEX.test(value.fxColor) ? value.fxColor.toLowerCase() : null,
       // Objetos que se pueden llevar o no ('' = ninguno).
       ...Object.fromEntries(PASS_KEYS.map((key) => [key, /^[a-z]{1,16}$/.test(value[key]) ? value[key] : ''])),
+      dance: /^[a-z]{1,16}$/.test(value.dance) ? value.dance : '',
       ...Object.fromEntries(Object.keys(CAR_BASE).map((key) => [key, /^[a-z]{1,16}$/.test(value[key]) ? value[key] : CAR_BASE[key]])),
     };
   }
 
   // Jugadores guardados: 5 ranuras con la apariencia, identidad y habilidades (no la grada ni las frases).
   const SAVED_SLOTS = 5;
-  const PLAYER_LOOK_KEYS = ['skin', 'hair', 'jersey', 'shorts', 'shoes', 'accent', 'special', 'forge', 'hairStyle', 'face', 'identity', 'fxColor', 'ball', 'trail', 'celebration', 'pet', 'hat', 'title', 'frame', 'socks', 'arm', 'back', 'ink'];
+  const PLAYER_LOOK_KEYS = ['skin', 'hair', 'jersey', 'shorts', 'shoes', 'accent', 'special', 'forge', 'hairStyle', 'face', 'identity', 'fxColor', 'ball', 'trail', 'dance', 'celebration', 'pet', 'hat', 'title', 'frame', 'socks', 'arm', 'back', 'ink'];
   function normalizePlayer(value) {
     if (!value || typeof value !== 'object') return null;
     const custom = normalizeCustomization(value.customization);
@@ -461,7 +462,7 @@
       x: i === 0 ? 330 : 630, y: FLOOR, vx: 0, vy: 0, face: i === 0 ? 1 : -1, ground: true,
       size: cfg.size || 1, ball: false, shoot: null, fakeT: 0, dashT: 0, dashDir: 1, dashCd: 0,
       dunkT: 0, dunkResolved: false,
-      stealT: 0, stealCd: 0, stunT: 0, knockdownT: 0, stanceT: 0, stanceCd: 0,
+      stealT: 0, swatT: 0, stealCd: 0, stunT: 0, knockdownT: 0, stanceT: 0, stanceCd: 0,
       bufU: 0, bufD: 0, bufX: 0, bufZ: 0, bufV: 0, meter: 0, score: 0, hot: 0, oop: null, oopCd: 0, crossT: 0, crossSide: 1,
       inp: { l: false, r: false, u: false, d: false, x: false, z: false, pass: false, pu: false, pd: false, px: false, pz: false, ppass: false, dash: 0 },
     };
@@ -485,7 +486,7 @@
       scores: [0, 0], persona: pl.map(() => PERSONAS[Math.floor(rnd() * PERSONAS.length)]), used: {}, maxDef: [0, 0],
       cine: null, beat: null, cw: null, cap: null,
       special: null, specialSeq: 0,
-      fxCounters: {},
+      fxCounters: {}, poss: null, shotClock: opts.shotClock !== false && !opts.training && !opts.world, swatN: Math.floor(rnd() * 3),
       back: [-1, -1], turns: [[0, 1], [0, 1]],
       players: pl.map((cfg, i) => mkPlayer(i, cfg, pl.length === 4 ? (i < 2 ? 0 : 1) : i)), ball: mkBall(), ev: [],
     };
@@ -512,12 +513,12 @@
       p.y = FLOOR; p.vx = 0; p.vy = 0; p.face = p.side === 0 ? 1 : -1; p.ground = true;
       p.shoot = null; p.dunkT = 0; p.dunkResolved = false;
       p.special = null; p.oop = null; p.crossT = 0;
-      p.fakeT = p.dashT = p.stealT = p.stunT = p.knockdownT = p.stanceT = 0; p.ball = false;
+      p.fakeT = p.dashT = p.stealT = p.swatT = p.stunT = p.knockdownT = p.stanceT = 0; p.ball = false;
       p.bufU = p.bufD = p.bufX = p.bufZ = p.bufV = 0;
     });
     const b = g.ball;
     b.held = -1; b.x = W / 2; b.y = 250; b.py = 250; b.vx = 0; b.vy = 0; b.flight = false; b.live = false;
-    b.shotBy = -1; b.sup = false; b.noPickT = 0;
+    b.shotBy = -1; b.sup = false; b.noPickT = 0; b.swat = null; g.poss = null;
     b.gravityScale = 1; b.specialKind = ''; b.specialPhase = ''; b.specialT = 0;
     g.special = null;
   }
@@ -527,7 +528,7 @@
     g.players.forEach((p) => { p.ball = false; p.oop = null; });
     const p = g.players[i];
     p.ball = true; p.shoot = null; p.dunkT = 0; p.dunkResolved = false; p.fakeT = 0;
-    b.held = i; b.flight = false; b.live = false; b.shotBy = -1; b.sup = false; b.vx = 0; b.vy = 0;
+    b.held = i; b.swat = null; b.z = 1; b.flight = false; b.live = false; b.shotBy = -1; b.sup = false; b.vx = 0; b.vy = 0;
     b.gravityScale = 1; b.specialKind = ''; b.specialPhase = '';
   }
 
@@ -575,7 +576,41 @@
     }
   }
 
+  // Posesión: cada ataque tiene 12 segundos para tirar. Si se agotan con el balón en la mano, pita y saca el rival.
+  // El reloj vuelve a 12 al cambiar de manos o tras un tiro, y no corre con el balón en el aire o en la grada.
+  const POSS = 12;
+  function possession(g, dt) {
+    if (!g.shotClock || g.buzz) return;
+    const b = g.ball;
+    if (b.swat) return;
+    if (b.held < 0) { if (b.live && g.poss) g.poss.shot = true; if (g.poss && !g.poss.shot) g.poss.t = Math.max(0.01, g.poss.t - dt); return; }
+    const p = g.players[b.held], c = g.poss;
+    if (!c || c.side !== p.side || c.shot) { g.poss = { side: p.side, t: POSS, shot: false }; return; }
+    if (p.shoot || p.dunkT > 0 || p.special || p.oop) return; // ya está tirando: vale
+    const was = Math.ceil(c.t); c.t -= dt; const now = Math.ceil(c.t);
+    if (now < was && now > 0 && now <= 3) g.ev.push({ e: 'poss_low', n: now, p: p.i });
+    if (c.t > 0) return;
+    g.ev.push({ e: 'poss', p: p.i, x: p.x, y: p.y - PH }); g.lost = p.side; g.poss = null; g.phase = 'scored'; g.phaseT = 0.9; p.vx = 0;
+  }
+
+  // Uno de cada tres tapones es un manotazo que manda el balón a la grada. Alguien del público lo coge y lo devuelve.
+  const SWAT = [0.62, 1.1, 1.85];
+  function swat(g, by, dir) {
+    if (g.world || g.training || g.buzz || g.ot || ++g.swatN % 3) return 0;
+    const b = g.ball, to = clamp(b.x + dir * (200 + rnd() * 120), 110, W - 110);
+    b.swat = { t: 0, x: b.x, y: b.y, to, up: 118 + rnd() * 26, back: clamp((to + W / 2) / 2, 260, W - 260), n: 0 }; b.vx = b.vy = 0; by.swatT = 0.45; by.face = dir; return 1;
+  }
+  function flySwat(g, dt) {
+    const b = g.ball, s = b.swat; s.t += dt;
+    if (s.t < SWAT[0]) { const u = s.t / SWAT[0], e = 1 - (1 - u) * (1 - u); b.x = s.x + (s.to - s.x) * e; b.y = s.y + (s.up - s.y) * e - Math.sin(u * Math.PI) * 46; b.z = 1 - 0.42 * e; }
+    else if (s.t < SWAT[1]) { if (!s.n) { s.n = 1; g.ev.push({ e: 'swat_catch', x: s.to, y: s.up }); } b.x = s.to; b.y = s.up; b.z = 0.58; }
+    else if (s.t < SWAT[2]) { if (s.n === 1) { s.n = 2; g.ev.push({ e: 'swat_back', x: s.to, y: s.up }); } const u = (s.t - SWAT[1]) / (SWAT[2] - SWAT[1]); b.x = s.to + (s.back - s.to) * u; b.y = s.up + (300 - s.up) * u * u - Math.sin(u * Math.PI) * 60; b.z = 0.58 + 0.42 * u; }
+    else { b.vx = (s.back - s.to) * 0.35; b.vy = 230; b.x = s.back; b.y = 300; b.swat = null; b.z = 1; b.noPickT = 0; if (g.poss) g.poss.t = Math.max(g.poss.t, 6); }
+    b.py = b.y;
+  }
+
   function afterScore(g) {
+    if (g.lost != null) { const side = g.lost; g.lost = null; restart(g, 1 - side); return; }
     if (g.world && g.world.after(g)) return;
     if (g.ot) {
       g.phase = 'over'; g.winner = g.last; g.overT = 0;
@@ -624,7 +659,7 @@
     b.gravityScale = 1; b.specialKind = ''; b.specialPhase = '';
     g.ev.push({
       e: 'score', p: p.side, scorer: i, defender: defender ? defender.i : -1,
-      pts, three: !dunk && b.shotThree ? 1 : 0, dunk: dunk ? 1 : 0,
+      pts, three: !dunk && b.shotThree ? 1 : 0, dunk: dunk ? 1 : 0, pow: dunk ? Math.round((special ? 1 : p.dunkPow || 0.6) * 100) / 100 : undefined,
       fxIndex: nextFxIndex(g, i, kind), x: HX[p.side].cx, y: HY,
       special,
       scorerX: p.x, scorerY: p.y - PH, targetX: defender ? defender.x : HX[p.side].cx, targetY: defender ? defender.y - PH : HY,
@@ -659,6 +694,7 @@
     const hoop = hoopFor(p);
     if (!p.ball || !(p.ground || p.airT > 0) || p.shoot || Math.abs(hoop.cx - p.x) > 165) return false;
     p.dunkT = 0.42; p.dunkResolved = false; p.hang = false;
+    p.dunkPow = clamp(0.2 + Math.abs(p.vx) / 560 * 0.45 + Math.abs(hoop.cx - p.x) / 165 * 0.2 + (p.stats.jump - 0.8) * 0.4, 0.2, 1); // cuanto más lanzado llega, más fuerte es
     p.ground = false; p.fakeT = 0; p.dashT = 0; p.face = -hoop.dir;
     return true;
   }
@@ -675,8 +711,8 @@
       b.held = -1; b.x = p.x + p.face * 12; b.y = p.y - PH - 4; b.py = b.y;
       b.vx = -p.face * 180; b.vy = -260; b.flight = false; b.live = false; b.shotBy = -1; b.sup = false;
       b.noPickT = 0.32; b.noPickPlayer = p.i;
-      blocker.meter = Math.min(100, blocker.meter + 25);
-      g.ev.push({ e: 'dunk_block', p: p.i, blocker: blocker.i, fxIndex: nextFxIndex(g, blocker.i, 'block'), x: blocker.x, y: blocker.y - PH });
+      blocker.meter = Math.min(100, blocker.meter + 25); const far = swat(g, blocker, -p.face);
+      g.ev.push({ e: 'dunk_block', swat: far, p: p.i, blocker: blocker.i, fxIndex: nextFxIndex(g, blocker.i, 'block'), x: blocker.x, y: blocker.y - PH });
       return;
     }
     p.ball = false; b.held = -1; b.x = hoop.cx; b.y = HY; b.py = HY; p.hang = true; p.dunkT = 0.26;   // se queda un instante colgado del aro
@@ -1036,8 +1072,8 @@
         b.noPickT = 0.3; b.noPickPlayer = -2;
         p.stunT = 0.35;
         if (special) beginSpecialRecovery(g, p);
-        o.meter = Math.min(100, o.meter + 25);
-        g.ev.push({ e: 'block', p: o.i, fxIndex: nextFxIndex(g, o.i, 'block'), x: o.x, y: o.y - 90 });
+        o.meter = Math.min(100, o.meter + 25); const far = swat(g, o, -p.face);
+        g.ev.push({ e: 'block', swat: far, p: o.i, fxIndex: nextFxIndex(g, o.i, 'block'), x: o.x, y: o.y - 90 });
         return;
       }
     }
@@ -1115,7 +1151,7 @@
 
     p.dashCd = Math.max(0, p.dashCd - dt); p.stealCd = Math.max(0, p.stealCd - dt);
     p.stanceCd = Math.max(0, p.stanceCd - dt); p.fakeT = Math.max(0, p.fakeT - dt);
-    p.stealT = Math.max(0, p.stealT - dt); p.stunT = Math.max(0, p.stunT - dt);
+    p.stealT = Math.max(0, p.stealT - dt); p.swatT = Math.max(0, p.swatT - dt); p.stunT = Math.max(0, p.stunT - dt);
     p.knockdownT = Math.max(0, p.knockdownT - dt);
     p.stanceT = Math.max(0, p.stanceT - dt);
     if (p.dunkT > 0) p.dunkT = Math.max(0, p.dunkT - dt);
@@ -1296,6 +1332,7 @@
       b.x = p.x + (p.special && p.special.kind === 'soccer' && ['soccer-lift', 'soccer-kick', 'launch'].includes(p.special.phase) ? p.face * 48 : p.face * 16); b.y = hy; b.py = hy; b.vx = 0; b.vy = 0;
       return;
     }
+    if (b.swat) { flySwat(g, dt); return; }
     if (b.noPickT > 0) b.noPickT -= dt;
     const N = 3, h = dt / N, fy = FLOOR + 8 - BR;
     for (let s = 0; s < N; s++) {
@@ -1364,7 +1401,7 @@
 
   function tryPickup(g) {
     const b = g.ball;
-    if (b.held >= 0 || b.flight) return;
+    if (b.held >= 0 || b.flight || b.swat) return;
     let best = null, bd = 1e9;
     for (const p of g.players) {
       if (p.stunT > 0) continue;
@@ -1385,14 +1422,14 @@
       g.phaseT -= dt;
       if (g.phaseT <= 0) startPlay(g);
     } else if (ph === 'play') {
-      if (!g.training && !g.ot && !g.buzz) {
+      if (!g.training && !g.ot && !g.buzz && !g.ball.swat) {
         g.time -= dt;
         if (g.time <= 0) { g.time = 0; g.buzz = true; g.buzzT = 0; g.ev.push({ e: 'buzz' }); }
       }
       if (g.training) {
         for (const p of g.players) p.meter = 100;
       } else if (MOD.charge) for (const p of g.players) p.meter = Math.min(100, p.meter + MOD.charge * dt);
-      if (g.ot) {
+      if (g.ot && !g.ball.swat) {
         // tope de prórroga: si nadie anota en 45 s, gana el que tenga el balón (o al azar)
         g.otT = (g.otT || 0) + dt;
         if (g.otT > 45) {
@@ -1421,8 +1458,8 @@
       beginSpecialRecovery(g, g.players[g.special.player]);
     }
     if (g.phase === 'play') {
-      tryPickup(g);
-      if (g.buzz) {
+      tryPickup(g); possession(g, dt);
+      if (g.buzz && g.phase === 'play') {
         g.buzzT += dt;
         const shooting = g.players.some((p) => p.oop || (p.special && OOP[p.special.phase]) || (p.shoot && !p.shoot.rel) || (p.dunkT > 0 && !p.dunkResolved));
         if ((!g.ball.live && !shooting) || g.buzzT > 4) finishRegulation(g);
@@ -1549,7 +1586,7 @@
       w.shot = true;
     } else if (e.e === 'block' || e.e === 'dunk_block') {
       const who = e.e === 'block' ? e.p : e.blocker;
-      g.beat = { tag: 'block', p: who, t: 0, dur: 1.7, slow: 0.25 };
+      g.beat = e.swat ? { tag: 'block', p: who, t: 0, dur: 0.9, slow: 0.3 } : { tag: 'block', p: who, t: 0, dur: 1.7, slow: 0.25 };
       setCap(g, 'REJECTED!', who, pickLine(g, LINES.react[g.persona[who]]));
       w.shot = false;
     } else if (e.e === 'steal') {
@@ -1657,11 +1694,12 @@
         sm: p.shoot && !p.shoot.rel ? clamp(Number.isFinite(p.shoot.aim) ? p.shoot.aim : 0.5, 0, 1) : -1,
         sg: p.shoot ? shotGreenSize(Math.abs(hoopFor(p).cx - p.shoot.fromX)) : 0, du: p.dunkT > 0 ? 1 : 0,
         fk: p.fakeT > 0 ? 1 : 0, dh: p.dashT > 0 ? 1 : 0, sl: p.stealT > 0 ? 1 : 0,
-        sn: p.stunT > 0 ? 1 : 0, kd: p.knockdownT > 0 ? 1 : 0, sa: p.stanceT > 0 ? 1 : 0, ho: p.hot >= HOT ? 1 : 0, ao: p.oop ? Math.round(p.oop.t / p.oop.end * 100) / 100 || 0.01 : 0, cr: p.crossT > 0 ? Math.round((1 - p.crossT / CROSS) * 100) / 100 || 0.01 : 0, cs: p.crossSide, gd: !p.ball && p.ground && !p.shoot && (p.stanceT > 0 || p.inp.d) ? 1 : 0, m: Math.round(p.meter),
+        sn: p.stunT > 0 ? 1 : 0, kd: p.knockdownT > 0 ? 1 : 0, sa: p.stanceT > 0 ? 1 : 0, sw: p.swatT > 0 ? Math.round((1 - p.swatT / 0.45) * 100) / 100 || 0.01 : undefined, ho: p.hot >= HOT ? 1 : 0, ao: p.oop ? Math.round(p.oop.t / p.oop.end * 100) / 100 || 0.01 : 0, cr: p.crossT > 0 ? Math.round((1 - p.crossT / CROSS) * 100) / 100 || 0.01 : 0, cs: p.crossSide, gd: !p.ball && p.ground && !p.shoot && (p.stanceT > 0 || p.inp.d) ? 1 : 0, m: Math.round(p.meter),
         ss: p.special ? { k: p.special.kind, ph: p.special.phase, t: p.special.phase === 'forge' ? Math.round(p.special.t * 100) / 100 : r1(p.special.t), x0: p.special.phase === 'forge' ? r1(p.special.startX) : undefined, u: OOP[p.special.phase] ? Math.min(1, Math.round(p.special.t / OOP[p.special.phase] * 100) / 100) : 0, scale: p.special.kind === 'antman' && p.special.phase === 'antman-run' ? antmanScale(Math.min(1, p.special.t / 0.9)) : 1 } : null,
       })),
       b: { x: r1(g.ball.x), y: r1(g.ball.y), h: g.ball.held, fl: g.ball.flight ? 1 : 0, sp: g.ball.sup ? 1 : 0,
-        vx: Math.round(g.ball.vx), vy: Math.round(g.ball.vy), sk: g.ball.specialKind, sf: g.ball.specialPhase },
+        vx: Math.round(g.ball.vx), vy: Math.round(g.ball.vy), sk: g.ball.specialKind, sf: g.ball.specialPhase, z: g.ball.swat ? Math.round(g.ball.z * 100) / 100 : undefined, sw: g.ball.swat ? g.ball.swat.n + 1 : undefined },
+      pc: g.poss && !g.poss.shot && g.phase === 'play' ? Math.ceil(g.poss.t) : 0, ps: g.poss ? g.poss.side : 0,
       cn: g.cine ? { k: g.cine.k, t: r1(g.cine.t), d: r1(g.cine.d), a: g.cine.a, b: g.cine.b, st: g.cine.st || '', card: g.cine.card || 0, l: g.cine.l.map((x) => [x.p, x.txt, r1(x.at), r1(x.d)]) } : null,
       bt: g.beat ? { tag: g.beat.tag, p: g.beat.p, t: r1(g.beat.t), d: g.beat.dur } : null,
       cp: g.cap ? { x: g.cap.x, p: g.cap.p, t: r1(g.cap.t), d: g.cap.d, q: g.cap.q } : null,
@@ -1757,7 +1795,9 @@
     const s = {};
     const go = (tx) => { const d = tx - p.x; if (Math.abs(d) < 12) return; if (d > 0) s.r = true; else s.l = true; };
 
-    if (p.ball) {
+    if (p.ball && g.poss && g.poss.t < 2.4 && p.ground && !p.special) { // se acaba la posesión: tira ya
+      ai.range = null; if (p.meter >= 100 && p.skill !== 'none') s.z = true; else s.u = true;
+    } else if (p.ball) {
       if (!ai.range) ai.range = rnd() < P.dunk ? 110 : P.range[0] + rnd() * (P.range[1] - P.range[0]);
       if (P.exact && !ai.plan) ai.range = Math.max(ai.range, 165); // un mate no se falla solo: si toca fallar, tira
       const tx = my.cx + my.dir * ai.range, dx = tx - p.x;
@@ -1798,7 +1838,7 @@
   }
 
   return {
-    W, H, FLOOR, PH, G, BR, HOOP_Y, THREE, DT, CHARS, BASE_CHARS, TEAMS, HOOPS, INTRO_ENTRY_SECONDS, INTRO_PLAYER_SECONDS, introSeconds,
+    W, H, FLOOR, PH, G, BR, HOOP_Y, THREE, DT, CHARS, BASE_CHARS, TEAMS, HOOPS, INTRO_ENTRY_SECONDS, INTRO_PLAYER_SECONDS, FINAL_SECONDS, introSeconds,
     MODES, dayModes, gameDay, modeOfDay, resolveMode, hoopsOf, VENUES, resolveVenue, newTally, tally, skipIntro,
     ANIMATION_PACKS, HOOP_STYLES, SPECIAL_SAY, soccerBallRel, COMMENTARY_CALLS, SHOP_CATALOG, ANIMATION_OPTIONS, DEFAULT_ANIMATIONS, normalizeAnimations, animationPack, packAnimation, packMoment,
     BUILD_STATS, BUILD_POINTS, BUILD_MIN, BUILD_MAX, DEFAULT_BUILD, normalizeBuild, buildStats,

@@ -224,6 +224,26 @@
   };
   // Tapón: sonido, frase y una sacudida; sin animación a pantalla completa.
   function launchBlock(f, momentIndex, shake) { R.sfx('block'); R.narrate('block', momentIndex); f.shake = shake; }
+  // El manotazo que manda el balón a la grada: golpe seco, onda en el punto de contacto y toda la grada en pie.
+  function smash(f, e) { R.sfx('slam'); R.sfx('whoosh', 1); f.shake = 20; f.flash = 0.35; f.flashCol = '#fff'; f.smash = { x: e.x, y: e.y - 6, t: 0 }; R.addText(e.x, e.y - 34, '¡A LA GRADA!', '#ffd34d', 54); }
+  function drawSmash(ctx, f, dt) {
+    const s = f.smash; if (!s) return; s.t += dt; const u = s.t / 0.4; if (u >= 1) { f.smash = null; return; }
+    ctx.save(); ctx.translate(s.x, s.y); ctx.globalAlpha = 1 - u; ctx.strokeStyle = '#fff'; ctx.lineWidth = 6 * (1 - u) + 1; ctx.beginPath(); ctx.arc(0, 0, 14 + u * 70, 0, TAU); ctx.stroke();
+    ctx.fillStyle = '#fff3b0'; ctx.rotate(0.3); ctx.beginPath(); for (let i = 0; i < 16; i++) { const a = i / 16 * TAU, r = (i % 2 ? 12 : 40) * (1 - u * 0.5); ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); } ctx.closePath(); ctx.fill(); ctx.restore();
+  }
+  // El balón en la grada: lo coge un aficionado, se pone de pie y lo lanza de vuelta. Se dibuja detrás de los jugadores.
+  function drawSwat(ctx, b, t, info) {
+    const n = b.sw || 1, side = b.x < W / 2 ? 0 : 1, tm = Sim.resolveTeam(info[side * Math.max(1, info.length / 2)] || {});
+    const f = R.fx, w = f.catcher || (f.catcher = {}); if (n === 1) w.x = null; if (n >= 2) { if (w.x == null) { w.x = b.x; w.y = b.y; w.t = t; } }
+    if (w.x != null) {
+      const up = n === 2 ? 1 : Math.max(0, 1 - (t - (w.t2 || (w.t2 = t))) * 1.4); if (n === 2) w.t2 = 0; const hop = n === 2 ? Math.abs(Math.sin((t - w.t) * 12)) * 5 : 0, x = w.x, y = w.y + 26 - hop, arm = n === 2 ? -22 : -22 + (1 - up) * 26;
+      ctx.save(); ctx.strokeStyle = '#e0ac82'; ctx.lineCap = 'round'; ctx.lineWidth = 4.5; for (const d of [-1, 1]) { ctx.beginPath(); ctx.moveTo(x + d * 7, y + 12); ctx.quadraticCurveTo(x + d * 13, y - 2, x + d * (n === 2 ? 6 : 10), y + arm); ctx.stroke(); }
+      ctx.fillStyle = tm.c1; rr(ctx, x - 10, y + 8, 20, 26, 7); ctx.fill(); ctx.fillStyle = '#e0ac82'; ctx.beginPath(); ctx.arc(x, y, 8.6, 0, TAU); ctx.fill(); ctx.fillStyle = '#3b2414'; ctx.beginPath(); ctx.arc(x, y - 1, 8.8, Math.PI * 1.04, Math.PI * 1.96); ctx.fill();
+      ctx.fillStyle = '#1a1a1a'; ctx.fillRect(x - 3.4, y - 0.6, 1.8, 1.8); ctx.fillRect(x + 1.8, y - 0.6, 1.8, 1.8); ctx.beginPath(); ctx.arc(x, y + 3, 2.4, 0, Math.PI); ctx.fill(); ctx.restore();
+    }
+    const k = b.z || 1, was = f.trail; ctx.save(); ctx.translate(b.x, b.y); ctx.scale(k, k); ctx.translate(-b.x, -b.y); f.trail = []; ballAt(ctx, b, t, info); f.trail = was; ctx.restore();
+  }
+  const ballAt = (ctx, b, t, info) => { const look = info[trailOwner] && info[trailOwner].customization; R.drawBall(ctx, Object.assign({}, b, { sp: 0, far: 1 }), t, look && look.ball); };
   function makeBoardBreak(e) {
     let seed = ((e.id || 1) * 2654435761) >>> 0;
     const random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
@@ -266,7 +286,7 @@
     for (const k of Object.keys(f.emotes)) { f.emotes[k].t += dt; if (f.emotes[k].t > 2.4) delete f.emotes[k]; }
     if (f.joy) { f.joy.t += dt; if (f.joy.t > 0.75) f.joy = null; }
     f.hype = Math.max(f.hypeMin || 0, f.hype - dt * 0.45);
-    f.shake = Math.max(0, f.shake - dt * 30);
+    f.shake = Math.max(0, f.shake - dt * 30); if (f.thump) { f.thumpT += dt; if (f.thumpT > 0.7) f.thump = 0; }
     f.flash = Math.max(0, f.flash - dt * 2.5);
     f.netT[0] = Math.max(0, f.netT[0] - dt); f.netT[1] = Math.max(0, f.netT[1] - dt);
   };
@@ -284,8 +304,8 @@
         const accent = ctx.accent ? ctx.accent(scorer) : null;
         const hoopStyle = ctx.hoopStyle ? ctx.hoopStyle(scorer) : null;
         f.joy = { side: e.p, t: 0 }; f.hype = 1;
-        R.hitRim(e.p, e.dunk ? 9 : 1.6); if (window.Detail) Detail.net(e.p, e.dunk ? 'dunk' : f.touched ? 'board' : 'swish');
-        if (e.dunk) { f.stop = 0.11; f.shake = 14; f.flash = 0.3; f.flashCol = '#fff'; R.sfx('slam'); R.puff(e.scorerX == null ? e.x : e.scorerX, FLOOR + 4, 10, 1.4); }
+        R.hitRim(e.p, e.dunk ? 5 + 7 * (e.pow == null ? 0.6 : e.pow) : 1.6); if (window.Detail) Detail.net(e.p, e.dunk ? 'dunk' : f.touched ? 'board' : 'swish');
+        if (e.dunk) { const pow = e.pow == null ? 0.6 : e.pow; f.stop = 0.05 + 0.12 * pow; f.shake = 3 + 23 * pow; f.thump = pow; f.thumpT = 0; f.flash = 0.12 + 0.28 * pow; f.flashCol = '#fff'; R.sfx('slam', 0.7 + 0.6 * pow); R.puff(e.scorerX == null ? e.x : e.scorerX, FLOOR + 4, 6 + Math.round(10 * pow), 1 + pow * 0.8); }
         else if (!f.touched) R.sfx('swish'); // limpia: no ha tocado ni aro ni tablero
         launchHoopFx(f, e, kind, moment, accent, hoopStyle); // igual con súper que sin ella: solo el aro y la frase
         R.addText(e.x + HOOPS[e.p].dir * 120, HOOP_Y - 50, e.three ? '+3' : '+2', ctx.color(e.p), 54);
@@ -293,8 +313,12 @@
       }
       case 'block': {
         const moment = ctx.moment ? ctx.moment(e.p, 'block', e.fxIndex) : 0;
-        launchBlock(f, moment, 11); f.stop = 0.1; f.hype = 1; R.sfx('smack'); R.addText(e.x, e.y - 20, '¡TAPÓN!', '#74e9ff', 44); break;
+        launchBlock(f, moment, 11); f.stop = e.swat ? 0.2 : 0.1; f.hype = 1; R.sfx('smack'); if (e.swat) smash(f, e); else R.addText(e.x, e.y - 20, '¡TAPÓN!', '#74e9ff', 44); break;
       }
+      case 'swat_catch': f.hype = 1; R.sfx('steal'); R.addText(e.x, e.y - 42, '¡PILLADA!', '#ffd34d', 24); break;
+      case 'swat_back': R.sfx('whoosh'); break;
+      case 'poss': R.sfx('whistle'); R.addText(W / 2, 200, '¡12 SEGUNDOS!', '#ff6b6b', 50); break;
+      case 'poss_low': R.sfx('beep', 0.7); break;
       case 'steal': R.sfx('steal'); R.addText(e.x, e.y, '¡ROBO!', '#5dd6ff', 30); break;
       case 'super': R.sfx('super'); R.addText(e.x, e.y, '¡SUPERTIRADA!', '#ffb02e', 32); f.flash = 0.25; f.flashCol = '#ffb02e'; break;
       case 'forge': if (window.ForgeArt) ForgeArt.onEvent(e, e); break;
@@ -326,7 +350,7 @@
       case 'dunk_block': {
         const blocker = Number.isInteger(e.blocker) ? e.blocker : e.p;
         const moment = ctx.moment ? ctx.moment(blocker, 'block', e.fxIndex) : 0;
-        launchBlock(f, moment, 15); f.stop = 0.13; f.hype = 1; R.sfx('smack'); R.addText(e.x, e.y - 20, '¡TAPONAZO!', '#74e9ff', 48); break;
+        launchBlock(f, moment, 15); f.stop = e.swat ? 0.2 : 0.13; f.hype = 1; R.sfx('smack'); if (e.swat) smash(f, e); else R.addText(e.x, e.y - 20, '¡TAPONAZO!', '#74e9ff', 48); break;
       }
       case 'dunk_miss': break;
       case 'buzz': R.sfx('buzzer'); break;
@@ -969,6 +993,7 @@
     } else if (low) { const w = Math.sin(t * 7) * 3; nh = [25, -88 + w]; fh = [-24, -64 - w]; }
     else if (p.sa) { nh = [6, -112]; fh = [-4, -108]; }
     else if (p.fk) { nh = [18, -80]; fh = [10, -84]; }
+    else if (p.sw) { const u = Math.min(1, p.sw / 0.45), e = 1 - (1 - u) * (1 - u), a = -2.5 + e * 2.6; nh = [Math.cos(a) * 52, -66 + Math.sin(a) * 52]; fh = [-20, -72]; } // manotazo: de detrás de la cabeza hacia delante
     else if (p.sl) { nh = [46, -64]; fh = [-14, -52]; }
     else if (bounce) { nh = [bounce.x - 3, Math.min(bounce.y - 7, -bounce.top * 0.72)]; fh = moving ? [-14 - Math.sin(ph) * 8, -50] : [-13, -48]; }
     else if (p.b && !air) { nh = [22, -46]; fh = [-8, -44]; }
@@ -985,13 +1010,15 @@
     else { nh = [10, -42 + Math.sin(t * 2.4) * 0.8]; fh = [-8, -42 + Math.sin(t * 2.4) * 0.8]; }
     if (pose && !opt.cine && !p.ss) {
       // El robo y el bote van rápidos; el resto de gestos se mezclan.
-      const q = 1 - Math.exp(-frameDt * (p.sl || bounce ? 40 : 20));
+      const q = 1 - Math.exp(-frameDt * (p.sl || p.sw || bounce ? 40 : 20));
       for (const [key, to] of [['nh', nh], ['fh', fh]]) { const at = pose[key]; if (at) { at[0] += (to[0] - at[0]) * q; at[1] += (to[1] - at[1]) * q; } else pose[key] = to.slice(); }
       nh = pose.nh.slice(); fh = pose.fh.slice();
     } else if (pose) { pose.nh = nh.slice(); pose.fh = fh.slice(); }
     // Un brazo entero: hombro, codo, antebrazo, manga de fútbol, adorno y mano. Todo sale de los mismos puntos.
     const arm = (x0, hand, w, skin, far) => {
-      const y0 = sy + 1, ex = (x0 + hand[0]) / 2 - 1.5, ey = (y0 + hand[1]) / 2 + 3.5, fore = Math.atan2(hand[1] - ey, hand[0] - ex);
+      const y0 = sy + 1; let ex = (x0 + hand[0]) / 2 - 1.5, ey = (y0 + hand[1]) / 2 + 3.5;
+      if (opt.ik) { const dx = hand[0] - x0, dy = hand[1] - y0, d = Math.hypot(dx, dy) || 1, off = Math.sqrt(Math.max(0, 35 * 35 - d * d / 4)), s = (far ? -1 : 1) * (dy < 0 ? 1 : -1); ex = x0 + dx / 2 - dy / d * off * s; ey = y0 + dy / 2 + dx / d * off * s; } // brazo de largo fijo: si la mano se acerca, el codo se dobla hacia fuera
+      const fore = Math.atan2(hand[1] - ey, hand[0] - ex);
       limb(ctx, x0, y0, ex, ey, w * 1.12, skin); limb(ctx, ex, ey, hand[0], hand[1], w * 0.94, skin);
       if (Gear && customization.arm) Gear.arm(ctx, customization.arm, { x0, y0, ex, ey, hx: hand[0], hy: hand[1], w, far, t, shape: limbShape });
       if (opt.football) {
@@ -1370,8 +1397,7 @@
   R.drawShotMeter = drawShotMeter;
   R.drawBall = function (ctx, b, t, skin) {
     const sh = Math.max(0.35, 1 - (FLOOR - b.y) / 420);
-    ctx.fillStyle = 'rgba(0,0,0,.3)';
-    ctx.beginPath(); ctx.ellipse(b.x, FLOOR + 8, 11 * sh, 3.5 * sh, 0, 0, TAU); ctx.fill();
+    if (!b.far) { ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(b.x, FLOOR + 8, 11 * sh, 3.5 * sh, 0, 0, TAU); ctx.fill(); }
     if (b.sp) {
       const palette = b.sk === 'stick'
         ? ['rgba(190,255,158,.95)', 'rgba(50,201,109,0)']
@@ -1425,7 +1451,7 @@
   R.drawHUD = function (ctx, s, info, opt) {
     const main = ctx.canvas; if (main.id !== 'cv' || !view.px) return paintHUD(ctx, s, info, opt);
     const beats = (!s.tr && !s.ot && s.t <= 10 && s.t > 0) || s.ot || s.p.some((p) => p.m >= 100), h = Math.min(main.height, Math.ceil(main.width * (view.VW < 760 ? 0.36 : 0.13)));
-    const key = [main.width, main.height, view.VW, s.sc, Math.ceil(s.t), s.ot, s.ph, s.tr, opt && opt.gold, s.p.map((p) => Math.round(p.m))].join('|') + info.map((i) => i.name).join(); board.n++;
+    const key = [main.width, main.height, view.VW, s.sc, Math.ceil(s.t), s.pc, s.ps, s.ot, s.ph, s.tr, opt && opt.gold, s.p.map((p) => Math.round(p.m))].join('|') + info.map((i) => i.name).join(); board.n++;
     if (!board.c) board.c = document.createElement('canvas'); const c = board.c;
     if (board.key !== key || board.info !== info || board.n > (beats ? 1 : 12)) {
       if (c.width !== main.width || c.height !== h) { c.width = main.width; c.height = h; } const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, h); g.setTransform(ctx.getTransform()); paintHUD(g, s, info, opt); board.key = key; board.info = info; board.n = 0;
@@ -1483,6 +1509,10 @@
     const sec = Math.max(0, Math.ceil(s.t)), label = s.tr ? '∞' : gold ? 'ORO' : Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
     ctx.textAlign = 'center'; ctx.fillStyle = tense ? '#e0243d' : gold ? '#8a5200' : '#0a2a5c'; ctx.font = 'italic 800 ' + (tense ? 33 : 30) + 'px ' + HF; ctx.fillText(label, mid, 46);
     ctx.restore();
+    if (s.pc) { // posesión: lo que le queda al ataque para tirar
+      const y = gold ? (compact ? 160 : 102) : compact ? 132 : 70, hot = s.pc <= 4; ctx.fillStyle = hot ? '#e0243d' : 'rgba(6,14,44,.86)'; para(mid - 27, y, 54, 26, 7); ctx.fill(); ctx.strokeStyle = teams[s.ps].c1; ctx.lineWidth = 2.5; ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.font = 'italic 800 ' + (hot ? 23 : 20) + 'px ' + HF; ctx.fillText(String(s.pc), mid, y + 20);
+    }
     if (gold && s.ph !== 'over') {
       const y = compact ? 132 : 74; ctx.fillStyle = 'rgba(60,34,0,.88)'; rr(ctx, mid - 138, y, 276, 24, 12); ctx.fill(); ctx.strokeStyle = '#ffd34d'; ctx.lineWidth = 2; ctx.stroke();
       ctx.fillStyle = '#ffe48a'; ctx.font = 'italic 800 16px ' + HF; ctx.fillText(opt.gold ? opt.gold : opt.football ? 'GOL DE ORO · EL QUE MARQUE GANA' : 'CANASTA DE ORO · EL QUE META GANA', mid, y + 17);
@@ -1562,12 +1592,51 @@
     return { entering, elapsed, playerIndex, total, entryProgress: Math.min(1, elapsed / Sim.INTRO_ENTRY_SECONDS), pan: entering ? 0 : (shots - playerIndex * Sim.INTRO_PLAYER_SECONDS) / Sim.INTRO_PLAYER_SECONDS };
   };
   const smooth = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+  // Humo: un solo dibujo que se repite a distintos tamaños (crear un degradado por bocanada costaría mucho).
+  let puffArt = null;
+  const smoke = (ctx, x, y, r, a) => {
+    if (a <= 0.01 || r <= 0) return; if (!puffArt) { puffArt = document.createElement('canvas'); puffArt.width = puffArt.height = 96; const c = puffArt.getContext('2d'); for (const [dx, dy, q] of [[0, 0, 44], [-14, 6, 28], [15, 8, 26], [4, -15, 27]]) { const g = c.createRadialGradient(48 + dx, 48 + dy, 1, 48 + dx, 48 + dy, q); g.addColorStop(0, 'rgba(236,241,255,.55)'); g.addColorStop(0.6, 'rgba(214,224,250,.2)'); g.addColorStop(1, 'rgba(214,224,250,0)'); c.fillStyle = g; c.fillRect(0, 0, 96, 96); } }
+    ctx.globalAlpha = Math.min(1, a); ctx.drawImage(puffArt, x - r, y - r, r * 2, r * 2); ctx.globalAlpha = 1;
+  };
+  R.smoke = smoke;
+  // Cartel de la final: el trofeo, los rayos y quién contra quién. Sale antes de que se abra el túnel.
+  function drawFinalCard(ctx, info, u, t) {
+    const VW = view.VW, VH = view.VH, port = view.portrait, k = port ? VW / 480 : Math.max(0.8, Math.min(VH / 560, VW / 900)), cx = VW / 2, cy = VH * 0.36, sec = u * Sim.FINAL_SECONDS, half = info.length >> 1, on = (a, d) => smooth((sec - a) / d);
+    ctx.save(); viewIn(ctx); const bg = ctx.createRadialGradient(cx, cy, 20, cx, cy, VW * 0.75); bg.addColorStop(0, '#5a3a06'); bg.addColorStop(0.5, '#221540'); bg.addColorStop(1, '#070716'); ctx.fillStyle = bg; ctx.fillRect(0, 0, VW, VH);
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(still ? 0 : t * 0.12); ctx.globalAlpha = 0.17 * on(0.1, 0.6); ctx.fillStyle = '#ffd34d'; for (let i = 0; i < 14; i++) { ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, VW, i / 14 * TAU, (i + 0.5) / 14 * TAU); ctx.fill(); } ctx.restore();
+    const sc = (0.3 + 0.7 * on(0.1, 0.45)) * (1 + Math.max(0, 0.25 * Math.sin(Math.min(1, sec / 0.8) * Math.PI))); R.drawCup(ctx, cx, cy + 62 * k, 150 * k * sc, t);
+    if (!still) for (let i = 0; i < 46; i++) { const q = (t * (0.16 + (i % 5) * 0.03) + i * 0.137) % 1, x = ((i * 197) % 1000) / 1000 * VW + Math.sin(t * 2 + i) * 14, y = q * (VH + 40) - 20; ctx.save(); ctx.translate(x, y); ctx.rotate(t * 3 + i); ctx.globalAlpha = 0.85; ctx.fillStyle = ['#ffd34d', '#fff3b0', '#ff9b2e'][i % 3]; ctx.fillRect(-4 * k, -2 * k, 8 * k, 4 * k); ctx.restore(); }
+    const word = (txt, y, size, a, col) => { const e = on(a, 0.32); if (!e) return; ctx.save(); ctx.translate(cx, y); ctx.scale(2.2 - 1.2 * e, 2.2 - 1.2 * e); ctx.globalAlpha = e; ctx.font = 'italic 900 ' + size + 'px "Barlow Condensed",Arial'; ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.lineWidth = size * 0.13; ctx.strokeStyle = '#1b0f33'; ctx.strokeText(txt, 0, 0); ctx.fillStyle = col; ctx.fillText(txt, 0, 0); ctx.restore(); };
+    word('LA GRAN FINAL', cy + 142 * k, 82 * k, 0.45, '#ffd34d');
+    const nm = (i) => String(info[i].name).replace(/\s*\(CPU\)/, '').toUpperCase(), team = (s) => info.length > 4 ? nm(s * half) + ' +' + (half - 1) : info.length === 4 ? nm(s * 2) + ' / ' + nm(s * 2 + 1) : nm(s), e = on(1, 0.4), y = cy + 206 * k;
+    ctx.font = 'italic 900 ' + 40 * k + 'px "Barlow Condensed",Arial'; const room = VW * 0.42 - 30 * k;
+    for (const s of [0, 1]) { const c = Sim.resolveTeam(info[s * half]).c1, w = Math.min(room, ctx.measureText(team(s)).width) + 40 * k, x = s ? cx + 34 * k + (1 - e) * VW * 0.6 : cx - 34 * k - w - (1 - e) * VW * 0.6; ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(x + 12 * k, y - 36 * k); ctx.lineTo(x + w + 6 * k, y - 36 * k); ctx.lineTo(x + w - 6 * k, y + 14 * k); ctx.lineTo(x, y + 14 * k); ctx.fill(); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 5; ctx.fillText(team(s), x + w / 2 + 2 * k, y + 2 * k, room); ctx.shadowBlur = 0; }
+    ctx.globalAlpha = e; ctx.fillStyle = '#fff'; ctx.fillText('VS', cx + 2 * k, y + 2 * k); ctx.globalAlpha = 1;
+    const out = smooth((sec - Sim.FINAL_SECONDS + 0.35) / 0.35); if (out) { ctx.fillStyle = 'rgba(255,250,225,' + out + ')'; ctx.fillRect(0, 0, VW, VH); }
+    ctx.restore();
+  }
+  // La copa: `y` es la base y `h` lo que mide de alto.
+  R.drawCup = function (ctx, x, y, h, t) {
+    const k = h / 100; ctx.save(); ctx.translate(x, y); ctx.scale(k, k); const g = ctx.createLinearGradient(-30, 0, 30, 0); g.addColorStop(0, '#b87410'); g.addColorStop(0.3, '#ffe99a'); g.addColorStop(0.5, '#ffd34d'); g.addColorStop(0.8, '#e09a1c'); g.addColorStop(1, '#8f5607');
+    ctx.strokeStyle = g; ctx.lineWidth = 6; for (const d of [-1, 1]) { ctx.beginPath(); ctx.moveTo(d * 25, -86); ctx.bezierCurveTo(d * 48, -88, d * 44, -56, d * 17, -54); ctx.stroke(); }
+    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(-29, -96); ctx.lineTo(29, -96); ctx.bezierCurveTo(28, -62, 16, -46, 6, -42); ctx.lineTo(5, -26); ctx.lineTo(15, -20); ctx.lineTo(-15, -20); ctx.lineTo(-5, -26); ctx.lineTo(-6, -42); ctx.bezierCurveTo(-16, -46, -28, -62, -29, -96); ctx.fill();
+    ctx.fillStyle = '#fff6c9'; ctx.beginPath(); ctx.ellipse(0, -96, 29, 5, 0, 0, TAU); ctx.fill(); ctx.fillStyle = '#a9690c'; ctx.beginPath(); ctx.ellipse(0, -95.4, 25, 3.4, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#2a1c4a'; ctx.fillRect(-20, -20, 40, 20); ctx.fillStyle = '#ffd34d'; ctx.fillRect(-13, -14, 26, 8);
+    ctx.fillStyle = 'rgba(255,255,255,' + (0.45 + 0.3 * Math.sin(t * 3)) + ')'; ctx.beginPath(); ctx.moveTo(-20, -90); ctx.quadraticCurveTo(-18, -66, -9, -55); ctx.lineTo(-13, -57); ctx.quadraticCurveTo(-24, -70, -25, -90); ctx.fill(); ctx.restore();
+  };
+  // El fondo del túnel de vestuarios: marcos que se alejan y luces que corren hacia la pista.
+  function drawTunnel(ctx, x, y, w, h, t, c0, c1) {
+    const cx = x + w / 2, cy = y + h * 0.52; ctx.fillStyle = '#060819'; ctx.fillRect(x, y, w, h);
+    for (let i = 0; i < 7; i++) { const q = Math.pow(0.7, i), a = w / 2 * q, top = (cy - y) * q, bot = (y + h - cy) * q, lit = 0.35 + 0.65 * Math.pow(Math.max(0, Math.sin(t * 7 + i * 0.95)), 3); ctx.fillStyle = i % 2 ? '#141a3e' : '#1b2350'; ctx.fillRect(cx - a, cy - top, a * 2, top + bot); ctx.globalAlpha = lit; ctx.lineWidth = 5 * q; ctx.strokeStyle = c0; ctx.beginPath(); ctx.moveTo(cx - a, cy + bot); ctx.lineTo(cx - a, cy - top); ctx.lineTo(cx, cy - top); ctx.stroke(); ctx.strokeStyle = c1; ctx.beginPath(); ctx.moveTo(cx, cy - top); ctx.lineTo(cx + a, cy - top); ctx.lineTo(cx + a, cy + bot); ctx.stroke(); ctx.globalAlpha = 1; }
+    const g = ctx.createRadialGradient(cx, cy, 2, cx, cy, w * 0.55); g.addColorStop(0, 'rgba(255,252,235,1)'); g.addColorStop(0.16, 'rgba(255,226,150,.85)'); g.addColorStop(1, 'rgba(255,170,70,0)'); ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+  }
   const introPoses = {}, still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   R.drawIntro = function (ctx, v, tail) {
     const s = v.s, info = v.info, t = v.t, st = R.getIntroState(s, info.length, tail), port = view.portrait;
+    if (v.final) { const left = s.pt - (tail || 0) - st.total; if (left > 0) { drawFinalCard(ctx, info, Math.min(1, 1 - left / Sim.FINAL_SECONDS), t); return; } }
     const sideOf = (i) => (info[i].side == null ? (info.length === 4 ? i >> 1 : i) : info[i].side);
     const spread = port ? 95 : 175, spots = info.map((_, i) => (info.length === 4 ? W / 2 + (sideOf(i) ? 1 : -1) * (spread * (port ? 0.55 : 0.7) + (i % 2) * spread * 0.8) : W / 2 + (sideOf(i) ? spread : -spread)));
-    const open = smooth(st.elapsed / 0.55), who = st.playerIndex, base = port ? view.VW / 430 : 1.12;
+    const open = smooth((st.elapsed - 0.25) / 0.6), who = st.playerIndex, base = port ? view.VW / 430 : 1.12;
     let cx = W / 2, cy = 330, z = base;
     if (!st.entering) {
       // un golpe de cámara a las zapatillas, subida suave y un respiro en la cara
@@ -1586,8 +1655,7 @@
     ctx.fillStyle = fl; ctx.fillRect(-900, FLOOR - 46, W + 1800, 900);
     const dx0 = W / 2 - 96, dw = 192, dy = 168, dh = FLOOR - 46 - dy;
     ctx.fillStyle = '#0a0d22'; ctx.fillRect(dx0 - 16, dy - 16, dw + 32, dh + 16);
-    const lg = ctx.createRadialGradient(W / 2, dy + dh * 0.6, 8, W / 2, dy + dh * 0.6, 170); lg.addColorStop(0, '#fffbe6'); lg.addColorStop(0.5, '#ffd98a'); lg.addColorStop(1, '#e07a2a');
-    ctx.save(); ctx.beginPath(); ctx.rect(dx0, dy, dw, dh); ctx.clip(); ctx.fillStyle = lg; ctx.fillRect(dx0, dy, dw, dh);
+    ctx.save(); ctx.beginPath(); ctx.rect(dx0, dy, dw, dh); ctx.clip(); drawTunnel(ctx, dx0, dy, dw, dh, still ? 0 : t, c0, c1);
     for (const d of [-1, 1]) { // hojas de la puerta
       const x = d < 0 ? dx0 - open * (dw / 2 + 2) : W / 2 + open * (dw / 2 + 2), g = ctx.createLinearGradient(x, 0, x + dw / 2, 0); g.addColorStop(0, '#6d779f'); g.addColorStop(0.5, '#aab4d8'); g.addColorStop(1, '#5a648c');
       ctx.fillStyle = g; ctx.fillRect(x, dy, dw / 2, dh); ctx.strokeStyle = '#2c3355'; ctx.lineWidth = 3; ctx.strokeRect(x + 8, dy + 12, dw / 2 - 16, dh * 0.4); ctx.strokeRect(x + 8, dy + dh * 0.5, dw / 2 - 16, dh * 0.42);
@@ -1595,7 +1663,7 @@
     ctx.restore();
     ctx.strokeStyle = '#ffd34d'; ctx.lineWidth = 5; ctx.strokeRect(dx0 - 5, dy - 5, dw + 10, dh + 8);
     ctx.fillStyle = '#10163c'; rr(ctx, W / 2 - 92, dy - 58, 184, 34, 6); ctx.fill(); ctx.strokeStyle = '#ffd34d'; ctx.lineWidth = 2; ctx.stroke();
-    ctx.fillStyle = '#ffd34d'; ctx.font = 'italic 900 21px "Barlow Condensed",Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('HOOPSTARS ARENA', W / 2, dy - 40); ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = '#ffd34d'; ctx.font = 'italic 900 21px "Barlow Condensed",Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(v.final ? '🏆 GRAN FINAL 🏆' : 'HOOPSTARS ARENA', W / 2, dy - 40); ctx.textBaseline = 'alphabetic';
     // luz que sale de la puerta
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; const beam = ctx.createLinearGradient(0, FLOOR - 46, 0, H + 40); beam.addColorStop(0, 'rgba(255,214,130,' + 0.55 * open + ')'); beam.addColorStop(1, 'rgba(255,190,90,0)');
     ctx.fillStyle = beam; ctx.beginPath(); ctx.moveTo(dx0, FLOOR - 46); ctx.lineTo(dx0 + dw, FLOOR - 46); ctx.lineTo(dx0 + dw + 190 * open, H + 40); ctx.lineTo(dx0 - 190 * open, H + 40); ctx.fill(); ctx.restore();
@@ -1614,19 +1682,22 @@
       if (!still) for (let i = 0; i < 5; i++) { const q = (t * 1.9 + i * 0.37) % 1, z = Math.floor(t * 1.9 + i * 0.37) * 7 + i * 13; if (q > 0.28) continue; const x = spots[who] + ((z * 53) % 260) - 130, y = FLOOR - 40 - ((z * 37) % 110), r = 9 * (1 - q / 0.28); ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.beginPath(); ctx.moveTo(x, y - r); ctx.lineTo(x + r * 0.2, y - r * 0.2); ctx.lineTo(x + r, y); ctx.lineTo(x + r * 0.2, y + r * 0.2); ctx.lineTo(x, y + r); ctx.lineTo(x - r * 0.2, y + r * 0.2); ctx.lineTo(x - r, y); ctx.lineTo(x - r * 0.2, y - r * 0.2); ctx.fill(); }
     }
     // jugadores: salen del fondo de la puerta hacia su sitio
-    const walk = st.entering ? (st.elapsed - 0.3) / (Sim.INTRO_ENTRY_SECONDS - 0.3) : 1;
+    const walk = st.entering ? (st.elapsed - 0.45) / (Sim.INTRO_ENTRY_SECONDS - 0.7) : 1;
     const order = info.map((_, i) => i).sort((a, b) => (b % 2) - (a % 2));
     for (const i of order) {
       const u = smooth(Math.max(0, walk - (i % 2 && info.length === 4 ? 0.12 : 0)) * 1.05); if (st.entering && walk <= 0) continue;
-      const side = sideOf(i), sc = 0.62 + 0.38 * u, x = W / 2 + (side ? 26 : -26) * (1 - u) + (spots[i] - W / 2) * u, y = FLOOR - 40 + 40 * u, moving = st.entering && u < 0.97;
+      const side = sideOf(i), deep = Math.min(1, u / 0.45), out = Math.max(0, (u - 0.45) / 0.55), sc = 0.34 + 0.34 * deep + 0.32 * out, x = W / 2 + (side ? 1 : -1) * (12 + 22 * deep) * (1 - out) + (spots[i] - W / 2) * out, y = FLOOR - 104 + 64 * deep + 40 * out, moving = st.entering && u < 0.97; // primero por el túnel, hacia la cámara; luego, cada uno a su sitio
       const show = !st.entering && i === who && st.pan > 0.68;
       const p = { x: 0, y: FLOOR, vx: moving ? (side ? 170 : -170) : 0, vy: 0, f: moving ? (side ? 1 : -1) : (side ? -1 : 1), b: 0, sh: 0, st: 0, du: 0, fk: 0, dh: 0, sl: 0, sn: 0, sa: 0, m: 0 };
       ctx.save(); ctx.translate(x, y); ctx.scale(sc, sc); ctx.translate(0, -FLOOR);
       R.drawPlayer(ctx, p, info[i], t, { noTag: true, pose: introPoses[i] || (introPoses[i] = {}), mood: show ? 'flex' : '', head: v.head });
       ctx.restore();
     }
-    // humo a ras de suelo
-    ctx.save(); for (let i = 0; i < 9; i++) { const a = 0.16 * Math.min(1, st.elapsed * 1.6), x = W / 2 + (i - 4) * 78 + Math.sin(t * 0.7 + i) * 26, g = ctx.createRadialGradient(x, FLOOR + 6, 2, x, FLOOR + 6, 70); g.addColorStop(0, 'rgba(220,228,255,' + a + ')'); g.addColorStop(1, 'rgba(220,228,255,0)'); ctx.fillStyle = g; ctx.fillRect(x - 70, FLOOR - 64, 140, 140); } ctx.restore();
+    // Humo: la nube de la puerta, los dos cañones al salir y el que queda a ras de suelo
+    ctx.save(); const mist = st.entering ? Math.max(0, 1 - Math.max(0, walk) * 1.25) : 0; for (let i = 0; i < 8; i++) smoke(ctx, W / 2 + (i - 3.5) * 26 + Math.sin(t * 0.9 + i) * 10, FLOOR - 62 - (i % 3) * 44, 62, 0.8 * open * mist);
+    if (!still) for (const d of [-1, 1]) for (let i = 0; i < 16; i++) { const age = st.elapsed - 0.85 - i * 0.045; if (age <= 0 || age > 1.3) continue; const a = Math.max(0, 1 - age / 1.3); smoke(ctx, W / 2 + d * (118 + age * 34 + Math.sin(i * 2.4) * 9 * (1 + age * 3)), FLOOR - 40 - 330 * age * (1 - age * 0.36), 15 + age * 66, a * 0.95); }
+    if (v.final && !still) for (const d of [-1, 1]) for (let i = 0; i < 26; i++) { const q = (t * 1.5 + (i * 73 % 26) / 26) % 1, a = Math.sin(i * 57.3 + 1) * 0.75; ctx.globalAlpha = (1 - q) * open; ctx.fillStyle = i % 3 ? '#ffd34d' : '#fff'; ctx.fillRect(W / 2 + d * 150 + a * 90 * q, FLOOR - 40 - 250 * q + 190 * q * q, 3, 7); } ctx.globalAlpha = 1;
+    for (let i = 0; i < 9; i++) smoke(ctx, W / 2 + (i - 4) * 84 + Math.sin(t * 0.7 + i) * 26, FLOOR + 8, 78, 0.42 * Math.min(1, st.elapsed)); ctx.restore();
     ctx.restore();
     // La sala empieza a oscuras y se encienden las luces de golpe
     if (st.elapsed < 0.5) { ctx.save(); viewIn(ctx); ctx.fillStyle = 'rgba(3,4,12,' + (0.86 * (1 - smooth(st.elapsed / 0.5))) + ')'; ctx.fillRect(0, 0, view.VW, view.VH); ctx.restore(); }
@@ -2280,8 +2351,10 @@
     ctx.save();
     R.cineBegin(ctx, s, dt || 0.016, v);
     if (f.shake > 0 && R.opts.shake) ctx.translate((Math.random() - 0.5) * f.shake, (Math.random() - 0.5) * f.shake);
+    if (f.thump && R.opts.shake) ctx.translate(0, Math.sin(f.thumpT * 34) * 13 * f.thump * f.thump * Math.exp(-f.thumpT * 6)); // el suelo acusa el mate: cuanto más fuerte, más bota la cámara
     courtLayer(ctx, v.t, v.info, v.venue, s.md); if (Li) Li.air(ctx, v.t, v.venue, bounds(), Math.max(f.hypeMin, f.joy ? 1 : 0));
     if (!s.sp || (s.sp.k !== 'oop' && s.sp.k !== 'custom')) drawSpecialEnvironment(ctx, s.sp);
+    if (s.b.sw) drawSwat(ctx, s.b, v.t, v.info); else if (f.catcher) f.catcher = null;
     R.drawHoopBack(ctx, 0, f.boardBreak && f.boardBreak.side === 0 && f.boardBreak.t < 1.05);
     R.drawHoopBack(ctx, 1, f.boardBreak && f.boardBreak.side === 1 && f.boardBreak.t < 1.05);
     if (WA) WA.under(ctx, s, v.t); if (window.Detail) Detail.bench(ctx, s, v, FLOOR);
@@ -2306,7 +2379,7 @@
     });
     { const at = heldAtHand(s.b, handOut), Mv = window.Moves, who = s.b.h >= 0 ? s.b.h : lastHot; if (s.b.h >= 0) lastHot = s.b.h; const p = s.p[who];
       if (Mv) { Mv.crossTrail(ctx, at, s.b.h >= 0 && p && p.cr > 0, p ? Mv.colorOf(v.info[who]) : '#fff'); Mv.hotBall(ctx, at, p && (p.ho || p.ao) && (s.b.h >= 0 || s.b.fl) ? Mv.colorOf(v.info[who]) : '', v.t); }
-      passBall(ctx, at, v.t, v.info); }
+      if (!s.b.sw) passBall(ctx, at, v.t, v.info); } drawSmash(ctx, f, dt);
     R.drawHoopFront(ctx, 0, f.netT[0]); R.drawHoopFront(ctx, 1, f.netT[1]);
     if (WA) WA.over(ctx, s, v.t);
     if (window.Xmas && window.Xmas.active()) { const b = bounds(); ctx.save(); ctx.translate(b.X0, b.Y0); window.Xmas.snow(ctx, v.t, b.X1 - b.X0, b.Y1 - b.Y0, 90, 0.7); ctx.restore(); }
@@ -2376,8 +2449,8 @@
   // Con `o.flip` mira hacia la izquierda.
   R.drawFigure = function (ctx, x, y, h, angle, info, t, o) {
     o = o || {}; const k = h / 112, g = o.flip ? -1 : 1, orb = () => { if (!o.ball || Math.cos(angle) < 0) return; const [bx, by] = o.ball; if (o.kind === 'soccer' && window.Venue) { ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(bx, FLOOR - 1, 9, 2.6, 0, 0, TAU); ctx.fill(); Venue.orb(ctx, bx, FLOOR + by, 10.5, 'soccer', o.turn || 0); } else R.drawBall(ctx, { x: bx, y: FLOOR + by }, (o.turn || 0) / 3, o.skin); }; let c = Math.cos(angle); const rear = c < 0; if (Math.abs(c) < 0.3) c = rear ? -0.3 : 0.3;
-    ctx.save(); ctx.translate(x, y); ctx.scale(k * c * g, k); ctx.fillStyle = 'rgba(4,10,40,.36)'; ctx.beginPath(); ctx.ellipse(0, -1, 27, 5, 0, 0, TAU); ctx.fill(); if (o.bob) ctx.translate(0, o.bob); if (o.lean) ctx.rotate(o.lean); ctx.translate(0, -FLOOR); if (o.under) orb();
-    R.drawPlayer(ctx, { x: 0, y: FLOOR, vx: 0, vy: 0, f: 1, b: 0, sh: 0, st: 0, du: 0, fk: 0, dh: 0, sl: 0, sn: 0, sa: 0, m: 0 }, info, t, { noTag: true, noShadow: true, apose: !o.joy, rear, mirror: c * g < 0, art: o.art, football: !!o.football, mood: o.joy ? 'joy' : '', hands: o.hands, armsBack: o.armsBack, legs: o.legs, squat: o.squat, expression: o.expression, gaze: o.gaze && [o.gaze[0] * (c * g < 0 ? -1 : 1), o.gaze[1]], blink: o.blink, yawn: o.yawn });
+    ctx.save(); ctx.translate(x, y); ctx.scale(k * c * g, k); ctx.fillStyle = 'rgba(4,10,40,.36)'; if (!o.air) { ctx.beginPath(); ctx.ellipse(0, -1, 27, 5, 0, 0, TAU); ctx.fill(); } if (o.bob) ctx.translate(0, o.bob); if (o.lean) ctx.rotate(o.lean); ctx.translate(0, -FLOOR); if (o.under) orb();
+    R.drawPlayer(ctx, { x: 0, y: FLOOR, vx: 0, vy: 0, f: 1, b: 0, sh: 0, st: 0, du: 0, fk: 0, dh: 0, sl: 0, sn: 0, sa: 0, m: 0 }, info, t, { noTag: true, noShadow: true, apose: !o.joy, rear, mirror: c * g < 0, art: o.art, football: !!o.football, mood: o.joy ? 'joy' : '', hands: o.hands, armsBack: o.armsBack, legs: o.legs, squat: o.squat, expression: o.expression, gaze: o.gaze && [o.gaze[0] * (c * g < 0 ? -1 : 1), o.gaze[1]], blink: o.blink, yawn: o.yawn, ik: o.ik });
     if (!o.under) orb();
     ctx.restore();
   };

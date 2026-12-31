@@ -7,8 +7,8 @@
   // ------------------------------------------------ colocar los botones de verdad
   const idOf = (b, sport) => (b.dataset.rk ? 'race:' + b.dataset.rk : b.id === 'pad' || b.classList.contains('pad') ? sport + ':pad' : (b.classList.contains('football-only') ? 'football:' : b.classList.contains('volley-only') ? 'volley:' : b.classList.contains('turbo-only') ? 'turbo:' : 'basketball:') + b.dataset.k);
   function dress(root, sport) {
-    if (!root) return; root.style.opacity = C.solid() < 1 ? C.solid() : ''; const v = view();
-    for (const b of root.querySelectorAll('.pad, [data-k], [data-rk]')) { const p = C.spot(v, idOf(b, sport)); b.style.translate = p.x || p.y ? p.x * 100 + 'vw ' + p.y * 100 + 'vh' : ''; b.style.scale = p.s !== 1 ? p.s : ''; }
+    if (!root) return; const L = C.lefty() ? -1 : 1; root.classList.toggle('lefty', L < 0); root.style.opacity = C.solid() < 1 ? C.solid() : ''; const v = view();
+    for (const b of root.querySelectorAll('.pad, [data-k], [data-rk]')) { const p = C.spot(v, idOf(b, sport)); b.style.translate = p.x || p.y ? p.x * L * 100 + 'vw ' + p.y * 100 + 'vh' : ''; b.style.scale = p.s !== 1 ? p.s : ''; }
   }
   const sportNow = () => (app.mode === 'local' && app.local ? app.local.sport : app.sport === 'race' ? 'basketball' : app.sport);
   function apply() { dress($('#touch'), sportNow()); dress($('#rcTouch'), 'race'); }
@@ -61,14 +61,14 @@
   let drag = null;
   function down(e) {
     if (e.target.closest('.ce-bar')) return; const b = e.target.closest('.pad, [data-k], [data-rk]'); e.preventDefault(); if (!b || !edit.el.querySelector('.ce-pad').contains(b)) { edit.pick = null; refresh(); return; }
-    edit.pick = b; refresh(); const r = b.getBoundingClientRect(), p = C.spot(view(), idOf(b, edit.sport)); drag = { b, id: e.pointerId, x: e.clientX, y: e.clientY, r, p }; try { edit.el.setPointerCapture(e.pointerId); } catch (err) { /* da igual */ }
+    edit.pick = b; refresh(); const r = b.getBoundingClientRect(), p = Object.assign({}, C.spot(view(), idOf(b, edit.sport))); if (C.lefty()) p.x *= -1; drag = { b, id: e.pointerId, x: e.clientX, y: e.clientY, r, p }; try { edit.el.setPointerCapture(e.pointerId); } catch (err) { /* da igual */ }
   }
   function move(e) {
     if (!drag || e.pointerId !== drag.id) return; const { r, p } = drag, m = 4;
     const dx = Math.max(m - r.left, Math.min(innerWidth - m - r.right, e.clientX - drag.x)), dy = Math.max(m - r.top, Math.min(innerHeight - m - r.bottom, e.clientY - drag.y));
     drag.b.style.translate = (p.x + dx / innerWidth) * 100 + 'vw ' + (p.y + dy / innerHeight) * 100 + 'vh'; drag.to = { x: p.x + dx / innerWidth, y: p.y + dy / innerHeight };
   }
-  function up(e) { if (!drag || e.pointerId !== drag.id) return; const { b, to } = drag; drag = null; if (to) C.place(view(), idOf(b, edit.sport), to); refresh(); }
+  function up(e) { if (!drag || e.pointerId !== drag.id) return; const { b, to } = drag; drag = null; if (to && C.lefty()) to.x *= -1; if (to) C.place(view(), idOf(b, edit.sport), to); refresh(); }
   const closeEdit = () => { if (edit) { edit.el.remove(); edit = null; drag = null; } };
   window.addEventListener('keydown', (e) => { if (edit && e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); closeEdit(); } }, true);
 
@@ -77,6 +77,7 @@
     'ctl-reset'() { wait = null; C.resetKeys(tab === 'duo' ? 'p1' : tab); keys(); toast('Teclas como al principio.'); }, 'ctl-done'() { wait = null; Game.hidePanel(); },
     'ctl-touch'() { openEdit(); }, 'ctl-sport'(el) { edit.sport = el.dataset.id; redraw(); }, 'ctl-touch-reset'() { C.resetTouch(view(), edit.sport); redraw(); }, 'ctl-touch-done'() { closeEdit(); toast('Botones guardados.'); },
   });
+  const lefty = $('#leftyChk'); lefty.checked = C.lefty(); lefty.addEventListener('change', () => { C.setLefty(lefty.checked); toast(lefty.checked ? 'Modo para zurdos activado.' : 'Controles de siempre.'); });
   // Cada aparato enseña solo lo que puede usar.
   const phone = matchMedia('(pointer: coarse) and (hover: none)').matches;
   $('[data-act="ctl-touch"]').classList.toggle('hidden', !touchy); $('#vibRow').classList.toggle('hidden', !touchy || !navigator.vibrate); $('[data-act="ctl-keys"]').classList.toggle('hidden', phone);

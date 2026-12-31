@@ -994,3 +994,14 @@ body.live-home .logo { color: #fff; text-shadow: 0 4px 18px rgba(0,0,0,.5); font
 .sport-mix button { display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 8px 12px; border: 2px solid #b9cdea; border-radius: 12px; background: #fff; color: #3a5078; font: 800 17px/1 "Barlow Condensed", "Arial Narrow", sans-serif; cursor: pointer; }
 .sport-mix button::before { content: ""; flex: none; display: grid; place-items: center; width: 22px; height: 22px; border: 2px solid #8fa9cf; border-radius: 6px; font: 900 15px/1 Arial, sans-serif; color: #fff; }
 .sport-mix button[aria-pressed="true"] { border-color: #1b86ff; background: #e5f1ff; color: #0a2a5c; } .sport-mix button[aria-pressed="true"]::before { content: "✓"; border-color: #1b86ff; background: #1b86ff; } .sport-mix button:disabled { opacity: .6; cursor: default; }
+
+/* Podio animado de los torneos y aviso de la final */
+#podium { position: fixed; inset: 0; z-index: 9000; background: #05050f; cursor: default; touch-action: none; }
+#podium canvas { width: 100%; height: 100%; display: block; }
+#finalBanner { position: fixed; left: 50%; top: 14%; transform: translateX(-50%); z-index: 800; display: grid; justify-items: center; gap: 6px; padding: 16px 30px 18px; max-width: 92vw; text-align: center; border: 2px solid #ffd34d; border-radius: 18px; background: linear-gradient(180deg, #3a2466, #130d2e); box-shadow: 0 14px 50px rgba(0,0,0,.55); animation: final-in .5s cubic-bezier(.2,1.5,.4,1); }
+#finalBanner b { font: italic 900 clamp(26px, 6vw, 44px) "Barlow Condensed", Arial, sans-serif; color: #ffd34d; line-height: 1; }
+#finalBanner span { color: #fff; font-weight: 700; } #finalBanner i { opacity: .7; }
+@keyframes final-in { from { transform: translateX(-50%) scale(.4); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #finalBanner { animation: none; } }
+/* Aviso de conexión */
+#netWarn { position: fixed; left: 50%; top: calc(92px + env(safe-area-inset-top)); transform: translateX(-50%); z-index: 60; display: flex; flex-direction: column; align-items: center; padding: 8px 18px; border-radius: 14px; background: rgba(150,70,0,.93); color: #fff; text-align: center; pointer-events: none; box-shadow: 0 6px 18px rgba(0,0,0,.35); } #netWarn b { font: 800 18px/1.1 "Barlow Condensed", Arial, sans-serif; } #netWarn small { font-size: 13px; } #netWarn.lost { background: rgba(170,20,36,.95); } #netWarn.ok { background: rgba(16,110,62,.95); } #netWarn.hidden { display: none; }

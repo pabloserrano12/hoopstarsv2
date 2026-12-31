@@ -132,13 +132,21 @@
 
   // ------------------------------------------------------------------ carrera completa (contra bots, en el navegador)
   const COUNT = 3.6;
+  // ---- eliminación: cada vez que se completa una vuelta caen los últimos, hasta que queda uno. Devuelve cuántos caen en cada vuelta.
+  function knock(n) { n = max(2, n | 0); const laps = clamp(n - 1, 2, 5); if (n === 2) return [0, 1]; const out = Array(laps).fill(1), rest = n - 2; for (let i = 0; i < laps - 1; i++) out[i] = floor(rest / (laps - 1)) + (i < rest % (laps - 1) ? 1 : 0); return out; }
+  // Qué toca ahora: en qué vuelta se elimina, cuántos caen y cuántos siguen.
+  function koNext(g) { if (!g.ko) return null; const on = g.cars.filter((c) => !c.gone).length; let left = g.n0; for (let k = 0; k < g.ko.length; k++) { left -= g.ko[k]; if (left < on) return { lap: k + 1, falls: on - left, left, on }; } return null; }
+  function judge(g) { // devuelve a quién se acaba de eliminar
+    const k = koNext(g); if (!k) return []; const on = g.cars.map((c, i) => i).filter((i) => !g.cars[i].gone); if (on.filter((i) => g.cars[i].lap >= k.lap).length < k.left) return [];
+    const out = on.sort((a, b) => (g.cars[a].fin || 1e9) - (g.cars[b].fin || 1e9) || g.cars[b].prog - g.cars[a].prog).slice(k.left).reverse(); for (const i of out) { const c = g.cars[i]; c.gone = 1; c.fin = 0; c.out = g.outs = (g.outs || 0) + 1; } return out;
+  }
   function create(o) {
-    const T = track(o.map), rnd = rng(o.seed || 1), n = clamp(o.cars | 0, 1, MAX), g = { T, map: T.id, laps: o.laps || 3, wet: !!o.rain, cars: [], bots: [], t: 0, phase: 'count', pt: (o.intro || 0) + COUNT, free: !!o.free, ev: [], over: 0, you: o.you || 0, mod: o.mod || null };
+    const T = track(o.map), rnd = rng(o.seed || 1), n = clamp(o.cars | 0, 1, MAX), ko = o.ko && n > 1 ? knock(n) : null, g = { T, map: T.id, ko, n0: n, laps: ko ? ko.length : o.laps || 3, wet: !!o.rain, cars: [], bots: [], t: 0, phase: 'count', pt: (o.intro || 0) + COUNT, free: !!o.free, ev: [], over: 0, you: o.you || 0, mod: o.mod || null };
     for (let i = 0; i < n; i++) { g.cars.push(Object.assign(newCar(T, o.grid ? o.grid[i] : i), { mod: o.mod || null })); g.bots.push(o.level && o.level[i] ? newBot(o.level[i], rnd) : null); } return g;
   }
   const lapOf = (g, c) => clamp(floor(c.prog / g.T.len) + 1, 1, g.free ? 999 : g.laps);
-  const order = (g) => g.cars.map((c, i) => i).sort((a, b) => { const A = g.cars[a], B = g.cars[b]; if (A.fin && B.fin) return A.fin - B.fin; if (A.fin || B.fin) return A.fin ? -1 : 1; return (A.gone ? 1 : 0) - (B.gone ? 1 : 0) || B.prog - A.prog; });
-  function slips(g) { for (const c of g.cars) { c.slip = 0; const v = speed(c); if (v > 25) for (const o of g.cars) { const ds = o.prog - c.prog; if (o !== c && ds > 4 && ds < 26 && abs(o.d - c.d) < 1.9) { c.slip = 1; break; } } } }
+  const order = (g) => g.cars.map((c, i) => i).sort((a, b) => { const A = g.cars[a], B = g.cars[b]; if (A.fin && B.fin) return A.fin - B.fin; if (A.fin || B.fin) return A.fin ? -1 : 1; if (A.out || B.out) return !A.out ? (A.gone ? 1 : -1) : !B.out ? (B.gone ? -1 : 1) : B.out - A.out; return (A.gone ? 1 : 0) - (B.gone ? 1 : 0) || B.prog - A.prog; });
+  function slips(g) { for (const c of g.cars) { c.slip = 0; if (c.gone) continue; const v = speed(c); if (v > 25) for (const o of g.cars) { const ds = o.prog - c.prog; if (o !== c && !o.gone && ds > 4 && ds < 26 && abs(o.d - c.d) < 1.9) { c.slip = 1; break; } } } }
   function passLine(g, c, dt) { // cruza la meta: vuelta o final
     const L = g.T.len, k = floor(c.prog / L); if (k <= c.lap - 0 || c.prog < 0) { if (c.lap === 0 && c.prog >= 0 && !c.go) { c.go = 1; c.lapAt = g.t; } return null; }
     const v = max(5, abs(speed(c))), when = g.t - min(dt * 2, (c.prog - k * L) / v), time = when - c.lapAt, first = !c.best || time < c.best; c.lap = k; c.lapAt = when; c.last = time; if (first) c.best = time; if (!g.free && k >= g.laps) c.fin = when; return { time, first };
@@ -147,14 +155,15 @@
     if (g.phase === 'count') { g.pt -= dt; if (g.pt <= 0) { g.phase = 'go'; g.ev.push({ e: 'go' }); } return; }
     g.t += dt; const me = g.cars[g.you], cars = g.cars; slips(g);
     for (let i = 0; i < cars.length; i++) {
-      const c = cars[i]; c.t = g.t; if (g.bots[i]) think(g.T, c, g.bots[i], cars, dt, g.wet, i !== g.you && me ? me.prog : null);
+      const c = cars[i]; if (c.gone) continue; c.t = g.t; if (g.bots[i]) think(g.T, c, g.bots[i], cars, dt, g.wet, i !== g.you && me ? me.prog : null);
       if (c.fin && !g.bots[i]) { c.inp.gas = 0; c.inp.nitro = 0; } if (c.fin && g.bots[i]) { c.inp.nitro = 0; c.pow = 0.7; } drive(g.T, c, dt, g.wet); if (c.bang) { g.ev.push({ e: 'hit', i, v: c.bang }); c.bang = 0; } if (c.pad) { g.ev.push({ e: 'pad', i, k: c.pad }); c.pad = ''; }
     }
-    for (let i = 0; i < cars.length; i++) for (let j = i + 1; j < cars.length; j++) { const v = bump(cars[i], cars[j], true); if (v > 4) g.ev.push({ e: 'hit', i, j, v: min(1, v / 20) }); }
-    for (let i = 0; i < cars.length; i++) { const c = cars[i], was = c.fin, L = passLine(g, c, dt); if (L) g.ev.push({ e: c.fin && !was ? 'fin' : 'lap', i, time: L.time, best: L.first, lap: c.lap }); }
+    for (let i = 0; i < cars.length; i++) for (let j = i + 1; j < cars.length; j++) { if (cars[i].gone || cars[j].gone) continue; const v = bump(cars[i], cars[j], true); if (v > 4) g.ev.push({ e: 'hit', i, j, v: min(1, v / 20) }); }
+    for (let i = 0; i < cars.length; i++) { const c = cars[i]; if (c.gone) continue; const was = c.fin, L = passLine(g, c, dt); if (L) g.ev.push({ e: c.fin && !was ? 'fin' : 'lap', i, time: L.time, best: L.first, lap: c.lap }); }
+    if (g.ko) { const l = judge(g); if (l.length) g.ev.push({ e: 'out', l }); }
   }
   // Cuando el jugador termina, el resto acaba su carrera sin que haya que mirarla.
-  function finish(g) { for (let k = 0; k < 60 * 60 && g.cars.some((c) => !c.fin); k++) { g.ev = []; step(g, DT); } g.ev = []; return order(g); }
+  function finish(g) { for (let k = 0; k < 60 * 60 && g.cars.some((c) => !c.fin && !c.gone); k++) { g.ev = []; step(g, DT); } g.ev = []; return order(g); }
 
   // Vuelta grabada: [x, z, rumbo] en centésimas cada décima de segundo. Es válida si da la vuelta entera por la pista sin ir más rápido de lo posible.
   const TICK = 0.1;
@@ -173,7 +182,7 @@
   }
   const Host = {
     DT, setInput() {}, skipIntro(g) { g.pt = min(g.pt, COUNT); },
-    createGame(o) { const T = track(o.map), n = o.players.length; return { T, map: T.id, laps: o.laps || 3, wet: !!o.rain, top: VNITRO * 1.15 * ((o.mod && o.mod.speed) || 1), cars: o.players.map((_, i) => Object.assign(newCar(T, i), { heard: 0, f: 0 })), players: o.players.map((p, i) => ({ inp: {}, side: i })), n, t: 0, pt: 2.6 + COUNT, phase: 'countdown', scores: [0, 0], ev: [], overT: 0, winner: 0, first: 0 }; },
+    createGame(o) { const T = track(o.map), n = o.players.length, ko = o.ko ? knock(n) : null; return { T, map: T.id, ko, n0: n, laps: ko ? ko.length : o.laps || 3, wet: !!o.rain, top: VNITRO * 1.15 * ((o.mod && o.mod.speed) || 1), cars: o.players.map((_, i) => Object.assign(newCar(T, i), { heard: 0, f: 0 })), players: o.players.map((p, i) => ({ inp: {}, side: i })), n, t: 0, pt: 2.6 + COUNT, phase: 'countdown', scores: [0, 0], ev: [], overT: 0, winner: 0, first: 0 }; },
     // [x, z, rumbo, velocidad, volante, señales]
     report(g, i, m) {
       const c = g.cars[i], a = m.c; if (g.phase === 'countdown' || !c || c.gone || !Array.isArray(a) || a.length < 6 || !a.every(Number.isFinite)) return;
@@ -182,13 +191,13 @@
       c.x = a[0]; c.z = a[1]; c.h = wrapA(a[2]); c.v = clamp(a[3], -20, 110); c.vx = sin(c.h) * c.v; c.vz = cos(c.h) * c.v; c.st = clamp(a[4], -1, 1); c.f = a[5] & 15; c.heard = g.t;
       let ds = p.s - ((c.prog % g.T.len) + g.T.len) % g.T.len; ds -= Math.round(ds / g.T.len) * g.T.len; c.prog += ds; c.i = p.i; c.d = p.d; if (!c.fin) passLine(g, c, 1 / 15); if (c.fin && !g.first) g.first = g.t;
     },
-    leave(g, i) { g.cars[i].gone = 1; },
+    leave(g, i) { const c = g.cars[i]; if (g.ko && !c.gone) c.out = g.outs = (g.outs || 0) + 1; c.gone = 1; },
     step(g, dt) {
       if (g.phase === 'countdown') { g.pt -= dt; if (g.pt <= 0) g.phase = 'play'; return; }
       if (g.phase === 'over') { g.overT += dt; return; }
-      g.t += dt; if (g.auto) for (const i of g.auto) glide(g, g.cars[i], dt); const on = g.cars.filter((c) => !c.gone && !c.fin); if (!on.length || (g.first && g.t - g.first > 30) || g.cars.filter((c) => !c.gone || c.fin).length < 2) { g.phase = 'over'; g.order = order(g); g.winner = g.order[0]; }
+      g.t += dt; if (g.auto) for (const i of g.auto) glide(g, g.cars[i], dt); if (g.ko) judge(g); const on = g.cars.filter((c) => !c.gone && !c.fin); if (!on.length || (g.first && g.t - g.first > 30) || g.cars.filter((c) => !c.gone || c.fin).length < 2) { g.phase = 'over'; g.order = order(g); g.winner = g.order[0]; }
     },
-    snapshot(g) { const r = (v) => Math.round(v * 100) / 100; return { ph: g.phase, pt: r(g.pt), tm: r(g.t), left: g.first ? max(0, ceil(30 - (g.t - g.first))) : 0, c: g.cars.map((c) => [r(c.x), r(c.z), r(c.h), r(c.v || 0), r(c.st), c.f, r(c.prog), r(c.fin), c.gone ? 1 : 0]) }; },
+    snapshot(g) { const r = (v) => Math.round(v * 100) / 100; return { ph: g.phase, pt: r(g.pt), tm: r(g.t), left: g.first ? max(0, ceil(30 - (g.t - g.first))) : 0, c: g.cars.map((c) => [r(c.x), r(c.z), r(c.h), r(c.v || 0), r(c.st), c.f, r(c.prog), r(c.fin), c.gone ? 1 + (c.out || 0) : 0]) }; },
     order,
   };
 
@@ -196,7 +205,7 @@
   const passes = (n, cut) => clamp(+cut > 0 && +cut < n ? +cut : ceil(n / 2), 2, max(2, n - 1));
   // `sport`: 'race' o la lista de deportes elegidos, en el orden en que se van a jugar.
   function plan(n, sport, cut) {
-    if (!Array.isArray(sport)) { const out = []; if (String(cut) === '0') return [{ s: 'race', n, q: 1 }]; for (let left = n; ;) { const q = passes(left, cut); if (left <= 4 || left <= +cut) { out.push({ s: 'race', n: left, q: 1 }); return out; } out.push({ s: 'race', n: left, q }); left = q; } }
+    if (!Array.isArray(sport)) { const out = []; if (cut === 'ko') return [{ s: 'race', n, q: 1, ko: 1 }]; if (String(cut) === '0') return [{ s: 'race', n, q: 1 }]; for (let left = n; ;) { const q = passes(left, cut); if (left <= 4 || left <= +cut) { out.push({ s: 'race', n: left, q: 1 }); return out; } out.push({ s: 'race', n: left, q }); left = q; } }
     // Se van turnando. Una carrera de dos no tiene gracia: con dos, siempre un duelo.
     const duels = sport.filter((s) => s !== 'race'), cars = duels.length < sport.length;
     const build = (race) => { const out = []; let k = 0; for (let left = n; left > 1;) { if (race && left > 2) { const q = passes(left, cut); out.push({ s: 'race', n: left, q }); left = q; race = false; } else { out.push({ s: duels[k % duels.length], n: left, q: ceil(left / 2) }); left = ceil(left / 2); k++; race = cars && k % duels.length === 0; } } return out; };
@@ -204,5 +213,5 @@
   }
   const clock = (t) => { if (!t) return '—'; const m = floor(t / 60), s = t - m * 60; return m + ':' + (s < 10 ? '0' : '') + s.toFixed(2).replace('.', ','); };
 
-  return { GEAR, RAMP, rise, ahead, DT, MAPS, MAP_IDS, MAX, SHOULDER, VMAX, VNITRO, HALF, LONG, COUNT, track, build, custom, locate, at, newCar, drive, settle, bump, speed, respawn, newBot, think, create, step, finish, order, lapOf, passLine, slips, checkLap, Host, plan, clock, rng, clamp, wrapA };
+  return { GEAR, RAMP, rise, ahead, DT, MAPS, MAP_IDS, MAX, SHOULDER, VMAX, VNITRO, HALF, LONG, COUNT, track, build, custom, locate, at, newCar, drive, settle, bump, speed, respawn, newBot, think, create, step, finish, order, lapOf, passLine, slips, knock, koNext, judge, checkLap, Host, plan, clock, rng, clamp, wrapA };
 });

@@ -89,7 +89,7 @@
             <div class="local-setting-row"><span class="local-setting-label">DIFICULTAD CPU</span><div class="local-picker" data-local-picker="diff"><button class="local-arrow" type="button" data-local-cycle="localDiff" data-direction="-1" aria-label="Anterior">◀</button><span class="local-picker-value" id="localDiffValue" aria-live="polite">Normal</span><button class="local-arrow" type="button" data-local-cycle="localDiff" data-direction="1" aria-label="Siguiente">▶</button><select class="local-picker-source" id="localDiff" tabindex="-1" aria-hidden="true"><option value="1">Fácil</option><option value="2" selected>Normal</option><option value="3">Difícil</option></select></div></div>
             <div class="local-setting-row"><span class="local-setting-label">FORMATO</span><div class="local-picker" data-local-picker="size"><button class="local-arrow" type="button" data-local-cycle="localSize" data-direction="-1" aria-label="Anterior">◀</button><span class="local-picker-value" id="localSizeValue" aria-live="polite">1v1</span><button class="local-arrow" type="button" data-local-cycle="localSize" data-direction="1" aria-label="Siguiente">▶</button><select class="local-picker-source" id="localSize" tabindex="-1" aria-hidden="true"><option value="1">1v1</option><option value="2">2v2</option></select></div></div>
             <div class="local-setting-row hidden"><span class="local-setting-label">PARTICIPANTES</span><div class="local-picker"><button class="local-arrow" type="button" data-local-cycle="localPlayers" data-direction="-1" aria-label="Anterior">◀</button><span class="local-picker-value" id="localPlayersValue" aria-live="polite">8</span><button class="local-arrow" type="button" data-local-cycle="localPlayers" data-direction="1" aria-label="Siguiente">▶</button><select class="local-picker-source" id="localPlayers" tabindex="-1" aria-hidden="true"><option value="8" selected>8</option><option value="16">16</option><option value="32">32</option></select></div></div>
-            <div class="local-setting-row hidden"><span class="local-setting-label">PASAN DE RONDA</span><div class="local-picker"><button class="local-arrow" type="button" data-local-cycle="localCut" data-direction="-1" aria-label="Anterior">◀</button><span class="local-picker-value" id="localCutValue" aria-live="polite">La mitad</span><button class="local-arrow" type="button" data-local-cycle="localCut" data-direction="1" aria-label="Siguiente">▶</button><select class="local-picker-source" id="localCut" tabindex="-1" aria-hidden="true"><option value="half" selected>La mitad</option><option value="0">Una sola carrera, todos a la vez</option><option value="2">Los 2 primeros</option><option value="4">Los 4 primeros</option><option value="8">Los 8 primeros</option><option value="16">Los 16 primeros</option></select></div></div>
+            <div class="local-setting-row hidden"><span class="local-setting-label">PASAN DE RONDA</span><div class="local-picker"><button class="local-arrow" type="button" data-local-cycle="localCut" data-direction="-1" aria-label="Anterior">◀</button><span class="local-picker-value" id="localCutValue" aria-live="polite">Eliminación por vueltas</span><button class="local-arrow" type="button" data-local-cycle="localCut" data-direction="1" aria-label="Siguiente">▶</button><select class="local-picker-source" id="localCut" tabindex="-1" aria-hidden="true"><option value="ko" selected>Eliminación por vueltas</option><option value="half">La mitad</option><option value="0">Una sola carrera, todos a la vez</option><option value="2">Los 2 primeros</option><option value="4">Los 4 primeros</option><option value="8">Los 8 primeros</option><option value="16">Los 16 primeros</option></select></div></div>
             <div class="local-setting-row hidden"><span class="local-setting-label">CIRCUITO</span><div class="local-picker"><button class="local-arrow" type="button" data-local-cycle="localMap" data-direction="-1" aria-label="Anterior">◀</button><span class="local-picker-value" id="localMapValue" aria-live="polite">🎲 Al azar</span><button class="local-arrow" type="button" data-local-cycle="localMap" data-direction="1" aria-label="Siguiente">▶</button><select class="local-picker-source" id="localMap" tabindex="-1" aria-hidden="true"><option value="random" selected>🎲 Al azar</option><option value="city">Ciudad de neón</option><option value="coast">Costa del Sol</option><option value="alps">Bosque alpino</option></select></div></div>
             <div class="local-setting-row hidden"><span class="local-setting-label">VUELTAS</span><div class="local-picker"><button class="local-arrow" type="button" data-local-cycle="localLaps" data-direction="-1" aria-label="Anterior">◀</button><span class="local-picker-value" id="localLapsValue" aria-live="polite">2</span><button class="local-arrow" type="button" data-local-cycle="localLaps" data-direction="1" aria-label="Siguiente">▶</button><select class="local-picker-source" id="localLaps" tabindex="-1" aria-hidden="true"><option value="1">1</option><option value="2" selected>2</option><option value="3">3</option><option value="5">5</option></select></div></div>
             <div class="local-setting-row" id="localVenueRow"><span class="local-setting-label">PISTA</span><div class="local-picker"><button class="local-arrow" type="button" data-local-cycle="localVenue" data-direction="-1" aria-label="Anterior">◀</button><span class="local-picker-value" id="localVenueValue" aria-live="polite">Pabellón</span><button class="local-arrow" type="button" data-local-cycle="localVenue" data-direction="1" aria-label="Siguiente">▶</button><select class="local-picker-source" id="localVenue" tabindex="-1" aria-hidden="true"></select></div></div>
@@ -163,7 +163,7 @@
         <label class="setrow hidden" id="pCrazyRow">Modo loco<select id="pCrazy"></select></label>
         <label class="setrow hidden" id="pTrackRow">Pista<select id="pTrack"></select></label>
         <h4 class="set-h hidden">Si salen carreras</h4>
-        <label class="setrow hidden">Pasan de cada carrera<select id="pCut"><option value="half">La mitad</option><option value="0">Una sola carrera, todos a la vez</option><option value="2">Los 2 primeros</option><option value="4">Los 4 primeros</option><option value="8">Los 8 primeros</option><option value="16">Los 16 primeros</option></select></label>
+        <label class="setrow hidden">Pasan de cada carrera<select id="pCut"><option value="ko">Eliminación por vueltas</option><option value="half">La mitad</option><option value="0">Una sola carrera, todos a la vez</option><option value="2">Los 2 primeros</option><option value="4">Los 4 primeros</option><option value="8">Los 8 primeros</option><option value="16">Los 16 primeros</option></select></label>
         <label class="setrow hidden">Circuito<select id="pMap"><option value="random">🎲 Al azar</option><option value="city">Ciudad de neón</option><option value="coast">Costa del Sol</option><option value="alps">Bosque alpino</option></select></label>
         <label class="setrow hidden">Vueltas<select id="pLaps"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="5">5</option></select></label>
         <label class="setrow hidden">Tiempo<select id="pSky"><option value="random">Al azar</option><option value="dry">Seco</option><option value="rain">Lluvia</option></select></label>
@@ -244,7 +244,7 @@
         <div class="page-heading"><span>PREFERENCIAS</span><h2>Ajustes</h2><p>Configura HoopStars a tu gusto.</p></div>
         <div class="settings-layout">
           <article class="settings-group wide" id="accountCard"></article>
-          <article class="settings-group"><div class="settings-group-title"><span>🎮</span><div><b>Controles</b><small>Cámbialos a tu gusto.</small></div></div><button class="btn primary" data-act="ctl-keys">⌨️ Cambiar las teclas</button><button class="btn primary" data-act="pad-open">🎮 Jugar con mando</button><button class="btn primary" data-act="ctl-touch">📱 Colocar los botones del móvil</button><label class="editor-field" id="vibRow">Vibración del móvil<select id="vibSel"><option value="0">Sin vibración</option><option value="1">Suave</option><option value="2">Fuerte</option></select></label><button class="btn ghost" data-act="tuto-start">Repetir el tutorial</button><button class="btn ghost" data-act="intro-open">Ver la intro</button></article>
+          <article class="settings-group"><div class="settings-group-title"><span>🎮</span><div><b>Controles</b><small>Cámbialos a tu gusto.</small></div></div><button class="btn primary" data-act="ctl-keys">⌨️ Cambiar las teclas</button><button class="btn primary" data-act="pad-open">🎮 Jugar con mando</button><button class="btn primary" data-act="ctl-touch">📱 Colocar los botones del móvil</button><label class="switch-row"><span>Modo para zurdos</span><input type="checkbox" id="leftyChk"><i></i></label><label class="editor-field" id="vibRow">Vibración del móvil<select id="vibSel"><option value="0">Sin vibración</option><option value="1">Suave</option><option value="2">Fuerte</option></select></label><button class="btn ghost" data-act="tuto-start">Repetir el tutorial</button><button class="btn ghost" data-act="intro-open">Ver la intro</button></article>
           <article class="settings-group"><div class="settings-group-title"><span>🔊</span><div><b>Sonido</b><small>Efectos, música y comentarista.</small></div></div><button class="btn ghost" data-act="mute" id="muteBtn">🔊 Sonido</button><label class="range-row music-row"><span>Efectos</span><input type="range" id="volumeRange" min="0" max="100" step="5" value="80" aria-label="Volumen de los efectos"><output id="volumeOut">80%</output></label><label class="range-row music-row"><span>Música</span><input type="range" id="musicRange" min="0" max="100" step="5" value="50" aria-label="Volumen de la música"><output id="musicOut">50%</output></label><label class="switch-row"><span>Comentarista con voz</span><input type="checkbox" id="narratorChk" checked><i></i></label><label class="switch-row"><span>Subtítulos</span><input type="checkbox" id="subsChk" checked><i></i></label></article>
           <article class="settings-group"><div class="settings-group-title"><span>✨</span><div><b>Imagen</b><small>Para jugar más cómodo.</small></div></div><label class="editor-field">Calidad de los gráficos<select id="gfxSel"><option value="auto">Automática</option><option value="high">Alta</option><option value="low">Sencilla</option></select></label><label class="switch-row"><span>Sacudida de cámara</span><input type="checkbox" id="shakeChk" checked><i></i></label><label class="switch-row"><span>Destellos de pantalla</span><input type="checkbox" id="flashChk" checked><i></i></label><label class="editor-field">Calidad de las carreras<select id="raceQ"><option value="-1">Automática</option><option value="0">Baja</option><option value="1">Media</option><option value="2">Alta</option><option value="3">Máxima</option></select></label></article>
           <article class="settings-group"><div class="settings-group-title"><span>👁️</span><div><b>Accesibilidad</b><small>Para ver mejor el juego.</small></div></div><label class="editor-field">Colores para daltonismo<select id="cbSel"><option value="">Normales</option><option value="rg">Si confundes rojo y verde</option><option value="by">Si confundes azul y amarillo</option></select></label><label class="switch-row"><span>Letra más grande</span><input type="checkbox" id="bigChk"><i></i></label></article>
@@ -302,12 +302,14 @@
       <span data-ks="x">Robar</span>
       <span data-ks="c">Chutar</span>
       <span data-ks="pass">Pasar</span>
+      <span data-ks="f">Chilena</span>
       <span data-ks="z">SUPER · gol seguro</span>
       <span data-ks="w s">Portero</span>
     </div>
     <div id="volleyControls" class="game-controls-set hidden">
       <b>🏐 VOLEIBOL</b>
-      <span data-ks="c">Rematar o sacar</span>
+      <span data-ks="c">Rematar o saque bajo</span>
+      <span data-ks="f">Saque alto</span>
       <span data-ks="x">Colocar</span>
       <span data-ks="z">SUPER</span>
     </div>
@@ -354,6 +356,7 @@
 
 <div id="askBox" class="hidden" role="alertdialog" aria-live="polite"></div>
 <div id="lobbyCall" class="hidden"><span></span><button class="btn small primary" data-act="online-match">Jugar</button></div>
+<div id="netWarn" class="hidden" role="status"><b></b><small></small></div>
 <div id="modal" class="hidden"></div>
 <div id="toast" class="hidden"></div>
 
@@ -398,6 +401,7 @@
 <script src="controls.js?v=1"></script>
 <script src="netcode.js?v=2"></script>
 <script src="client.js?v=epic-1dx"></script>
+<script src="social.js?v=1"></script>
 <script src="scenes.js?v=3"></script>
 <script src="shop-ui.js?v=7x"></script>
 <script src="pass-ui.js?v=epic-1"></script>
@@ -419,6 +423,7 @@
 <script src="chest.js?v=1"></script>
 <script src="vote-ui.js?v=1"></script>
 <script src="toys.js?v=1"></script>
+<script src="dances.js?v=9x"></script>
 <script src="lobby.js?v=9x"></script>
 <script src="gift-ui.js?v=1x"></script>
 <script src="hq.js?v=1"></script>
@@ -439,8 +444,10 @@
 <script src="duo.js?v=1"></script>
 <script src="app.js?v=1"></script>
 <script src="ending.js?v=1"></script>
+<script src="podium.js?v=1"></script>
 <script src="gamepad.js?v=1"></script>
 <script src="extras.js?v=1"></script>
 <script src="review.js?v=1"></script>
+<script src="bets-ui.js?v=1"></script>
 </body>
 </html>
