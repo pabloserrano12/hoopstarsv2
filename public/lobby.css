@@ -150,3 +150,4 @@ body.live-home #lobbyCall { top: 106px; bottom: auto; }
 @media (min-width: 901px) { .lb-turn { padding-left: 170px; } }
 @media (max-width: 900px) and (orientation: portrait) { .lb-bottom:has(.sport-pick:not(.hidden)) .lb-pass { margin-left: 118px; } .lobby .sport-pick { --pent: 110px; margin-top: -54px; } .lobby .sport-pick button { font-size: 21px; } }
 @media (max-height: 480px) and (orientation: landscape) { .lobby .sport-pick { --pent: 92px; margin-top: -40px; } .lobby .sport-pick button { font-size: 19px; } }
+.fr-pal .btn.pp-pal { background: #21b85f; border-color: #168a45; color: #fff; } .fr-pal .btn.pp-pal:disabled { background: #e3f7ea; color: #14663a; }

@@ -111,3 +111,16 @@ test('fútbol por equipos: con 32 personas se juega un 16 contra 16 y los mensaj
   const snap = await a.wait((m) => m.t === 'snap' && m.s.ph === 'play'); assert.equal(snap.s.p.length, 32);
   assert.ok(JSON.stringify(snap).length < 3200, 'fotograma de ' + JSON.stringify(snap).length); for (const c of all) c.close();
 });
+
+test('amigos por su nombre, sin estar conectado y antes de tener cuenta', async (t) => {
+  const port = await server(t), [a, b, c] = await Promise.all([client(port), client(port), client(port)]), pause = () => new Promise((r) => setTimeout(r, 750));
+  const reg = async (username) => (await fetch('http://127.0.0.1:' + port + '/api/account/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password: 'clave-de-prueba-1' }) }).then((q) => q.json())).token;
+  const enter = async (x, name, token) => { x.send({ t: 'hello', name }); if (token) { x.send({ t: 'auth', token }); await x.wait((m) => m.t === 'friends'); } };
+  const tb = await reg('beto99'), td = await reg('dora'); await enter(a, 'Ana', await reg('ana')); await enter(b, 'Beto Pérez', tb); await enter(c, 'Ciro');
+  a.send({ t: 'friend_ask', user: 'beto perez' }); assert.equal((await b.wait((m) => m.t === 'friend_ask')).user, 'ana'); b.send({ t: 'friend_yes', user: 'ana' }); await a.wait((m) => m.t === 'friends' && m.list.some((f) => f.user === 'beto99')); await pause();
+  a.send({ t: 'friend_ask', user: 'nadie' }); assert.match((await a.wait((m) => m.t === 'error')).msg, /No hay nadie/); await pause();
+  a.send({ t: 'friend_ask', user: 'Dora' }); await a.wait((m) => m.t === 'toast' && /cuando entre/.test(m.msg)); const d = await client(port); await enter(d, 'La Dora', td); assert.equal((await d.wait((m) => m.t === 'friend_ask')).user, 'ana'); d.send({ t: 'ask_no', kind: 'friend', from: 0, user: 'ana' }); await pause(); d.close();
+  const again = await client(port); await enter(again, 'La Dora', td); await assert.rejects(again.wait((m) => m.t === 'friend_ask', 300), 'si dice que no, no vuelve a salir'); again.close();
+  a.send({ t: 'friend_ask', user: 'ciro' }); await c.wait((m) => m.t === 'need_account'); c.send({ t: 'auth', token: await reg('ciro7') }); assert.equal((await c.wait((m) => m.t === 'friend_ask')).user, 'ana'); c.send({ t: 'friend_yes', user: 'ana' }); await a.wait((m) => m.t === 'friends' && m.list.some((f) => f.user === 'ciro7'));
+  for (const x of [a, b, c]) x.close();
+});

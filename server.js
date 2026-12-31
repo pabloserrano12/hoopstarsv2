@@ -106,7 +106,7 @@ class Conn {
     this.name = 'Jugador'; this.char = 0; this.team = 0; this.animations = Sim.normalizeAnimations();
     this.customBuild = false; this.build = Sim.normalizeBuild(); this.customization = Sim.normalizeCustomization();
     this.user = ''; this.authSeq = 0; this.gid = ''; this.emoteAt = 0;
-    this.away = false; this.asks = new Set(); this.rung = new Map(); this.askAt = 0;
+    this.away = false; this.asks = new Set(); this.wants = new Map(); this.rung = new Map(); this.askAt = 0;
     this.party = null; this.match = null; this.slot = -1; this.spec = null; this.queued = null;
     this.msgCount = 0; this.msgWin = Date.now(); this.chatN = 0; this.chatAt = 0;
     this.key = crypto.randomBytes(12).toString('hex'); this.lost = this.wasCut = false; this.timers = []; this.looksSeen = ''; this.look = null; this.said = false; this.lobbySeen = ''; this.pals = new Set(); this.knocks = new Map();
@@ -342,6 +342,14 @@ function sendFriends(c) {
     c.send({ t: 'friends', list: mine.map((u) => { const o = online(u)[0]; return { user: u, name: o ? o.name : u, on: o ? 1 : 0, busy: o && (o.match || o.away) ? 1 : 0, here: o && c.party && o.party === c.party ? 1 : 0, bell: bell.has(u) ? 1 : 0 }; }) });
   }).catch((e) => console.error('Amigos:', e.message));
 }
+const plain = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+function askFriend(o, from, user, name) { if (o.asks.size > 30) o.asks.clear(); o.asks.add(user); o.send({ t: 'friend_ask', from, user, name }); }
+// Al entrar con la cuenta salen las peticiones que llegaron sin estar, y las de quien se lo pidió antes de tenerla.
+async function oldAsks(c) {
+  const user = c.user; for (const [u, n] of c.wants) if (u !== user) await accounts.friendAsks.add(user, u, n); c.wants.clear();
+  const l = await accounts.friendAsks.list(user); if (!l.length) return; const mine = await accounts.friends(user);
+  for (const q of l) { if (c.user !== user) return; if (mine.includes(q.u)) await accounts.friendAsks.drop(user, q.u); else askFriend(c, (online(q.u)[0] || {}).id || 0, q.u, q.n); }
+}
 const matches = new Map();
 let nextMatch = 1;
 
@@ -365,7 +373,7 @@ function handle(c, m) {
     case 'auth': { // vincula la conexión a una cuenta (para el ranking)
       const seq = ++c.authSeq;
       c.user = ''; c.pals = new Set();
-      accounts.userOfToken(m.token).then((u) => { if (u && seq === c.authSeq) { c.user = u.username; accounts.visits.rename(c); sendFriends(c); if (c.party) broadcastParty(c.party); } }).catch(() => {});
+      accounts.userOfToken(m.token).then((u) => { if (u && seq === c.authSeq) { c.user = u.username; accounts.visits.rename(c); sendFriends(c); if (c.party) broadcastParty(c.party); oldAsks(c).catch((e) => console.error('Amigos:', e.message)); } }).catch(() => {});
       break;
     }
     case 'in': {
@@ -449,6 +457,7 @@ function handle(c, m) {
       break;
     }
     case 'ask_no': { // «Ahora no»: a esa persona no se le vuelve a preguntar en un rato
+      if (m.kind === 'friend' && c.user && typeof m.user === 'string') { c.asks.delete(m.user); accounts.friendAsks.drop(c.user, m.user).catch(() => {}); }
       const o = conns.get(m.from | 0); if (!o || !['invite', 'join', 'friend'].includes(m.kind)) return;
       const key = m.kind + '|' + who(o); if (!c.knocks.has(key)) return;
       c.knocks.set(key, Date.now() + ASK_NO);
@@ -498,29 +507,36 @@ function handle(c, m) {
       if (!user) return c.send({ t: 'show', ref, d: null });
       accounts.showcase(user).then((d) => c.send({ t: 'show', ref, d })).catch((e) => { console.error('Vitrina:', e.message); c.send({ t: 'show', ref, d: null }); }); break;
     }
+    // A alguien de la lista (`id`) o por su nombre: vale el de la cuenta y el que se ve en el juego. Si no está, se le pregunta cuando entre.
     case 'friend_ask': {
       if (!c.user) return c.send({ t: 'error', msg: 'Entra con tu cuenta para tener amigos.' });
-      if (Date.now() - c.askAt < 2000) return c.send({ t: 'error', msg: 'Espera un momento antes de pedir otra vez.' });
-      c.askAt = Date.now();
-      const near = m.id ? someone(c, m.id) : null; if (m.id && !near) return;
-      const name = clean(m.user, 24).toLowerCase();
-      if (near && !near.user) { // sin cuenta no hay amigos guardados: se le avisa de que se la puede hacer
-        if (!knock(c, near, 'friend')) return; near.send({ t: 'need_account', name: c.name }); return c.send({ t: 'toast', msg: near.name + ' no tiene cuenta. Le avisamos de que te gustaría ser su amigo.' });
-      }
-      const user = near ? near.user : name, there = user ? online(user) : [];
-      if (user === c.user) return c.send({ t: 'error', msg: '¡Ese eres tú!' });
-      if (!there.length) return c.send({ t: 'error', msg: 'No está conectado ahora mismo. Pídeselo cuando esté jugando.' });
-      accounts.friends(c.user).then((mine) => {
-        if (mine.includes(user)) return c.send({ t: 'toast', msg: 'Ya sois amigos.' });
-        if (!knock(c, there[0], 'friend')) return;
-        for (const o of there) { if (o.asks.size > 20) o.asks.clear(); o.asks.add(c.user); o.knocks.set('friend|' + who(c), Date.now() + ASK_AGAIN); o.send({ t: 'friend_ask', from: c.id, user: c.user, name: c.name }); }
-        c.send({ t: 'toast', msg: 'Petición enviada. Falta que acepte.' });
-      }).catch((e) => console.error('Amigos:', e.message));
+      if (Date.now() - (c.palAt || 0) < 700) return c.send({ t: 'error', msg: 'Espera un momento antes de pedir otra vez.' });
+      c.palAt = Date.now(); let near = m.id ? someone(c, m.id) : null; if (m.id && !near) return;
+      const name = clean(m.user, 24), me = c.user; if (!near && !name) return;
+      (async () => {
+        let user = near ? near.user : name.toLowerCase();
+        if (!near && !online(user).length) { // no hay nadie conectado con ese usuario: ¿se llama así alguien en el juego?
+          const same = new Map(); for (const o of conns.values()) if (o.said && !o.lost && who(o) !== who(c) && plain(o.name) === plain(name)) same.set(who(o), o);
+          if (same.size > 1) return c.send({ t: 'error', msg: 'Hay varias personas con ese nombre. Usa el botón «Ser amigos» de la lista de gente conectada.' });
+          if (same.size) { near = [...same.values()][0]; user = near.user; }
+        }
+        if (near && !user) { // sin cuenta no hay amigos guardados: se le propone hacérsela y, en cuanto la tenga, le sale la petición
+          if (!knock(c, near, 'friend')) return; if (near.wants.size < 20) near.wants.set(me, c.name); near.send({ t: 'need_account', name: c.name });
+          return c.send({ t: 'toast', msg: near.name + ' no tiene cuenta. Le hemos avisado: en cuanto se la haga, le saldrá tu petición.' });
+        }
+        if (user === me) return c.send({ t: 'error', msg: '¡Ese eres tú!' });
+        if ((await accounts.friends(me)).includes(user)) return c.send({ t: 'toast', msg: 'Ya sois amigos.' });
+        const there = online(user); if (!there.length && !(await accounts.friendAsks.exists(user))) return c.send({ t: 'error', msg: 'No hay nadie con ese nombre. Mira si está bien escrito.' });
+        if (there.length && !knock(c, there[0], 'friend')) return;
+        if (!(await accounts.friendAsks.add(user, me, c.name))) return c.send({ t: 'error', msg: 'Esa persona tiene demasiadas peticiones sin contestar.' });
+        for (const o of there) { askFriend(o, c.id, me, c.name); o.knocks.set('friend|' + who(c), Date.now() + ASK_AGAIN); }
+        c.send({ t: 'toast', msg: there.length ? 'Petición enviada. Falta que acepte.' : 'Petición enviada. Le saldrá cuando entre a jugar.' });
+      })().catch((e) => console.error('Amigos:', e.message));
       break;
     }
     case 'friend_yes': {
       const user = clean(m.user, 24).toLowerCase();
-      if (!c.user || !c.asks.delete(user)) return;
+      if (!c.user || !c.asks.delete(user)) return; accounts.friendAsks.drop(c.user, user).catch(() => {});
       accounts.befriend(c.user, user, true).then(() => { for (const o of [...online(c.user), ...online(user)]) { sendFriends(o); o.send({ t: 'toast', msg: '¡Nuevo amigo añadido!' }); } }).catch((e) => console.error('Amigos:', e.message));
       break;
     }

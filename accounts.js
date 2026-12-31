@@ -338,7 +338,15 @@ function createAccounts({ dataDir, leagueMinMatch, notify }) {
     const job = async () => { for (const [x, y] of [[a, b], [b, a]]) { const list = (await friends(x)).filter((u) => u !== y); if (on) list.push(y); await store.set('friends:' + x, list.slice(-100)); } };
     friendJob = friendJob.then(job, job); return friendJob;
   }
-  return { push: push.tell, canPush: push.has, clanPlay: clans.played, friends, befriend, handle, userOfToken, recordMatch, ranking, history, addHistory, visits, track: tracks.load, circuit: circuits.load, showcase: show.load, cards: cards.match, record: records.record, report: reports.add, sorry: createSorry({ store }) };
+  // Peticiones de amistad sin contestar: esperan a que la otra persona entre.
+  const ASK_MAX = 30, ASK_DAYS = 30 * 86400000, askKey = (user) => 'friendask:' + user;
+  const friendAsks = {
+    exists: async (user) => /^[a-z0-9_.-]{1,24}$/.test(user) && !!(await store.get('user:' + user)),
+    async list(user) { const all = await store.hvals(askKey(user)), ok = all.filter((q) => q && q.u && Date.now() - q.at < ASK_DAYS); for (const q of all) if (q && q.u && !ok.includes(q)) await store.hdel(askKey(user), q.u); return ok.sort((x, y) => x.at - y.at); },
+    async add(user, from, name) { const l = await friendAsks.list(user); if (l.length >= ASK_MAX && !l.some((q) => q.u === from)) return false; await store.hset(askKey(user), from, { u: from, n: name, at: Date.now() }); return true; },
+    drop: (user, from) => store.hdel(askKey(user), from),
+  };
+  return { friendAsks, push: push.tell, canPush: push.has, clanPlay: clans.played, friends, befriend, handle, userOfToken, recordMatch, ranking, history, addHistory, visits, track: tracks.load, circuit: circuits.load, showcase: show.load, cards: cards.match, record: records.record, report: reports.add, sorry: createSorry({ store }) };
 }
 
 module.exports = { createAccounts, weekOf };

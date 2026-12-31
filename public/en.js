@@ -4325,4 +4325,12 @@
   'Tu juego se ha parado porque se acaba de implementar una mejora.': 'Your game stopped because we\'ve just released an improvement.',
   'Te hemos dado el partido por ganado y {} monedas para la tienda.': 'We\'ve given you the win and {} coins for the shop.',
   'Lo sentimos: tu juego se ha parado porque se acaba de implementar una mejora. Te hemos dado el partido por ganado y # monedas para la tienda.': 'We\'re sorry: your game stopped because we\'ve just released an improvement. We\'ve given you the win and # coins for the shop.',
+  'Aún no tienes amigos guardados. Pulsa «Ser amigos» en la lista de gente conectada o escribe aquí su nombre.': 'You have no saved friends yet. Press "Be friends" in the list of people online or type their name here.',
+  'Su nombre': 'Their name',
+  'Nombre de tu amigo': 'Your friend\'s name',
+  'Hay varias personas con ese nombre. Usa el botón «Ser amigos» de la lista de gente conectada.': 'Several people have that name. Use the "Be friends" button in the list of people online.',
+  '{} no tiene cuenta. Le hemos avisado: en cuanto se la haga, le saldrá tu petición.': '{} doesn\'t have an account. We\'ve told them: as soon as they make one, they\'ll get your request.',
+  'No hay nadie con ese nombre. Mira si está bien escrito.': 'There\'s nobody with that name. Check the spelling.',
+  'Esa persona tiene demasiadas peticiones sin contestar.': 'That person has too many unanswered requests.',
+  'Petición enviada. Le saldrá cuando entre a jugar.': 'Request sent. They\'ll see it when they come to play.',
 });
