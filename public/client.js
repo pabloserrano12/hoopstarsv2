@@ -855,10 +855,20 @@
     const load = app.back === 'load'; app.back = false; backNote(false); if (m.ok && load) sendAuth();
     const how = m.end && !m.match ? (m.end.race ? 'La carrera terminó mientras volvías: puesto ' + m.end.race + '.' : 'El partido terminó mientras volvías: ' + (m.end.won ? 'has ganado ' : 'has perdido ') + m.end.sc[m.end.side] + '-' + m.end.sc[1 - m.end.side] + '.') : 'Tu partido terminó mientras volvías.';
     if (load && !(m.ok && m.match)) toast(how);
-    if (!m.ok) { app.seat = app.fresh; app.myId = app.fresh.id; hello(); onDisconnected(); return; }
+    if (!m.ok) { const was = load || (app.mode === 'online' && app.match && !app.ended && app.you >= 0); app.seat = app.fresh; app.myId = app.fresh.id; hello(); if (was) send({ t: 'cut' }); onDisconnected(); return; }
     app.myId = m.id; setStatus('Conectado'); send({ t: 'away', on: !!app.away }); if (m.match && m.sub) toast('Has vuelto. La máquina jugaba por ti.'); else if (!load) toast('Conexión recuperada.'); else if (m.match) toast('Has vuelto a tu partido.');
     if (!m.party) app.party = null;
     if (app.mode === 'online' && !m.match && !app.ended) { exitToMenu(); if (!load) toast(how); }
+  }
+
+  // Una mejora recién publicada le ha cortado el partido: cuenta como ganado y lleva monedas. Se espera a estar en la portada y con la cuenta ya cargada.
+  let sorry = null; const SORRY = 'hoopstars.perdon';
+  function paySorry() {
+    if (!sorry) return; if (!app.restored || app.screen !== 'menu' || app.introOpen || $('#intro') || $('#plusAd') || !$('#modal').classList.contains('hidden') || (window.Chest && Chest.busy)) { setTimeout(paySorry, 700); return; }
+    const m = sorry; sorry = null; let had = ''; try { had = localStorage.getItem(SORRY) || ''; localStorage.setItem(SORRY, m.id); } catch (e) { /* sin guardar */ }
+    send({ t: 'sorry_ok', id: m.id }); if (had === m.id) return;
+    const pr = app.progress; app.shop.stats.matches++; app.shop.stats.wins++; pr.streak++; pr.topStreak = Math.max(pr.topStreak, pr.streak); app.shop.coins += m.coins; saveProfile(); renderMenu(); R.sfx('win');
+    showPanel('<div class="panel"><h2>¡Lo sentimos!</h2><p>Tu juego se ha parado porque se acaba de implementar una mejora.</p><p><b>Te hemos dado el partido por ganado y ' + m.coins + ' monedas para la tienda.</b></p><button class="btn primary" data-act="resume">¡Gracias!</button></div>');
   }
 
   function onDisconnected() {
@@ -889,6 +899,7 @@
         if (m.code === 'nojoin') { hidePanel(); }
         break;
       case 'toast': toast(m.msg); break;
+      case 'sorry': sorry = m; paySorry(); break;
       case 'need_account': if (app.screen === 'menu' && !app.account && $('#modal').classList.contains('hidden')) askAccount('<b>' + esc(m.name) + '</b> quiere ser tu amigo. Para guardar amigos hace falta una cuenta.'); else toast(m.name + ' quiere ser tu amigo. Hazte una cuenta para guardarlo.'); break;
       case 'queue':
         if (m.state === 'waiting') showSearch(); else if (app.looking) { stopSearch(); hidePanel(); }

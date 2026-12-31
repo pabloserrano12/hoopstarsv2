@@ -109,7 +109,7 @@ class Conn {
     this.away = false; this.asks = new Set(); this.rung = new Map(); this.askAt = 0;
     this.party = null; this.match = null; this.slot = -1; this.spec = null; this.queued = null;
     this.msgCount = 0; this.msgWin = Date.now(); this.chatN = 0; this.chatAt = 0;
-    this.key = crypto.randomBytes(12).toString('hex'); this.lost = false; this.timers = []; this.looksSeen = ''; this.look = null; this.said = false; this.lobbySeen = ''; this.pals = new Set(); this.knocks = new Map();
+    this.key = crypto.randomBytes(12).toString('hex'); this.lost = this.wasCut = false; this.timers = []; this.looksSeen = ''; this.look = null; this.said = false; this.lobbySeen = ''; this.pals = new Set(); this.knocks = new Map();
     conns.set(this.id, this); this.listen(socket);
   }
   listen(socket) {
@@ -326,6 +326,9 @@ const elimOnly = (sport) => sport === 'mix' || sport === 'race';
 const PARTY_SPORTS = [...Sports.IDS, 'mix', 'crazy'], squadMax = (sport) => (sport === 'football' ? Football.MAX_PLAYERS : sport === 'volley' ? Volley.MAX_PLAYERS : 0); // partidos por equipos
 const parties = new Map();
 // Las páginas abiertas desde antes de que el juego se actualizara solo no dicen su versión: se les avisa de vez en cuando.
+// El reinicio le ha cortado un partido online: se le apunta la compensación. Una página de antes la recoge al recargarse sola.
+function cut(c) { if (!c.wasCut || !c.gid) return; c.wasCut = false; accounts.sorry.owe(c.gid).then((o) => { if (o && c.alive) sorry(c, o); }).catch((e) => console.error('Compensación:', e.message)); }
+function sorry(c, o) { if (c.v === build()) c.send({ t: 'sorry', id: o.id, coins: o.coins }); else c.send({ t: 'toast', msg: accounts.sorry.MSG }); }
 function tellOld(c) { if (!c.old || !c.alive) return; if (isFree(c)) c.send({ t: 'toast', msg: '🔄 Hay una versión nueva. Recarga la página para ver tus regalos y las novedades.' }); setTimeout(tellOld, 60000, c).unref(); }
 const isFree = (c) => !c.match && !c.spec && !c.away && c.alive && !c.lost;
 const online = (user) => [...conns.values()].filter((o) => o.user === user && o.alive);
@@ -344,17 +347,19 @@ let nextMatch = 1;
 
 function handle(c, m) {
   switch (m.t) {
-    case 'hello': c.said = true; c.old = typeof m.v !== 'string'; if (c.old) setTimeout(tellOld, 4000, c).unref(); c.gid = /^[a-z0-9]{16,40}$/i.test(m.gid) ? m.gid : ''; profile(c, m); accounts.visits.enter(c, Object.assign({ zone: m.zone, from: m.from }, c.info)); if (c.party) broadcastParty(c.party); break;
+    case 'hello': c.said = true; c.v = m.v; c.old = typeof m.v !== 'string'; if (c.old) setTimeout(tellOld, 4000, c).unref(); c.gid = /^[a-z0-9]{16,40}$/i.test(m.gid) ? m.gid : ''; if (c.gid) accounts.sorry.owed(c.gid).then((o) => { if (o) sorry(c, o); }).catch(() => {}); profile(c, m); accounts.visits.enter(c, Object.assign({ zone: m.zone, from: m.from }, c.info)); if (c.party) broadcastParty(c.party); break;
     case 'bye': c.close(); break; // cierra la página: el aviso de la red puede tardar
     case 'played': accounts.visits.played(c, m); if (c.user) accounts.clanPlay(c.user).catch((e) => console.error('Clanes:', e.message)); break;
-    case 'at': accounts.visits.at(c, m.w); break;
+    case 'at': accounts.visits.at(c, m.w); if (c.v !== build() && (m.w === 'partido' || m.w === 'carrera')) cut(c); c.wasCut = false; break; // una página de antes: dice dónde estaba justo al volver
+    case 'cut': cut(c); break;
+    case 'sorry_ok': if (c.gid) accounts.sorry.done(c.gid, String(m.id)).catch(() => {}); break;
     case 'alone': accounts.visits.alone(c); break;
     case 'plus': accounts.visits.plus(c); break;
     case 'profile': profile(c, m); accounts.visits.rename(c); if (c.party) broadcastParty(c.party); break;
     case 'ping': c.pinged = true; c.send({ t: 'pong', n: Number.isFinite(m.n) ? m.n : 0 }); break;
     case 'resume': {
       const old = conns.get(m.id | 0);
-      if (old && old !== c && old.alive && !c.party && !c.match && typeof m.key === 'string' && old.key === m.key) old.adopt(c); else c.send({ t: 'resume', ok: 0 });
+      if (old && old !== c && old.alive && !c.party && !c.match && typeof m.key === 'string' && old.key === m.key) old.adopt(c); else { c.wasCut = accounts.sorry.fresh(); c.send({ t: 'resume', ok: 0 }); }
       break;
     }
     case 'auth': { // vincula la conexión a una cuenta (para el ranking)

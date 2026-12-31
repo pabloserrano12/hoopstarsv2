@@ -4321,4 +4321,8 @@
   'Leyenda III': 'Legend III',
   'Leyenda II': 'Legend II',
   'Leyenda I': 'Legend I',
+  '¡Lo sentimos!': 'We\'re sorry!',
+  'Tu juego se ha parado porque se acaba de implementar una mejora.': 'Your game stopped because we\'ve just released an improvement.',
+  'Te hemos dado el partido por ganado y {} monedas para la tienda.': 'We\'ve given you the win and {} coins for the shop.',
+  'Lo sentimos: tu juego se ha parado porque se acaba de implementar una mejora. Te hemos dado el partido por ganado y # monedas para la tienda.': 'We\'re sorry: your game stopped because we\'ve just released an improvement. We\'ve given you the win and # coins for the shop.',
 });

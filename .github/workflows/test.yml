@@ -43,6 +43,7 @@ jobs:
           node --check reports.js
           node --check bets.js
           node --check follow.js
+          node --check sorry.js
           node --check gifts.js
           node --check vote.js
           node --check public/audio.js

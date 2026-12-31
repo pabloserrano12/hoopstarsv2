@@ -14,6 +14,7 @@ const { createTracks, CIRCUIT } = require('./tracks.js');
 const { createReviews } = require('./reviews.js');
 const { createRecords } = require('./records.js');
 const { createReports } = require('./reports.js');
+const { createSorry } = require('./sorry.js');
 const { createFollow } = require('./follow.js');
 const { createIdeas } = require('./ideas.js');
 const { createLaps } = require('./laps.js');
@@ -337,7 +338,7 @@ function createAccounts({ dataDir, leagueMinMatch, notify }) {
     const job = async () => { for (const [x, y] of [[a, b], [b, a]]) { const list = (await friends(x)).filter((u) => u !== y); if (on) list.push(y); await store.set('friends:' + x, list.slice(-100)); } };
     friendJob = friendJob.then(job, job); return friendJob;
   }
-  return { push: push.tell, canPush: push.has, clanPlay: clans.played, friends, befriend, handle, userOfToken, recordMatch, ranking, history, addHistory, visits, track: tracks.load, circuit: circuits.load, showcase: show.load, cards: cards.match, record: records.record, report: reports.add };
+  return { push: push.tell, canPush: push.has, clanPlay: clans.played, friends, befriend, handle, userOfToken, recordMatch, ranking, history, addHistory, visits, track: tracks.load, circuit: circuits.load, showcase: show.load, cards: cards.match, record: records.record, report: reports.add, sorry: createSorry({ store }) };
 }
 
 module.exports = { createAccounts, weekOf };
