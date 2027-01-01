@@ -503,10 +503,19 @@
   // -------------------------------------------------------------------- menú
   // Recordatorio de la portada: ponerse nombre y entrar con cuenta. Se puede cerrar hasta la próxima visita.
   const isNew = () => !app.shop.stats.matches && !app.account && !app.accountToken;
-  function firstMatch() { if (app.sport === 'race') return Race.local({ map: 'city', rivals: 5, diff: 1, laps: 2, sky: 'dry' }); const sport = pickedSport(); startLocal({ kind: 'quick', sport, diff: 1, size: 1, venue: 'random', first: true, onStep: sport === 'basketball' ? Intro.coach() : null }); }
+  // La portada crece contigo: 0 recién llegado · 1 tienda y cuenta · 2 amigos y modos · 3 todo. Con cuenta, todo desde el principio.
+  const stage = () => (app.account || app.accountToken ? 3 : Math.min(3, app.shop.stats.matches || 0));
+  // El nombre se pide al acabar los primeros partidos, no antes de jugar.
+  const noName = () => /^Jugador\d*$/.test(app.name || 'Jugador'), askName = () => (noName() && (app.shop.stats.matches || 0) <= 3 ? '<label class="end-name"><b>¿Con qué nombre guardamos tu resultado?</b><input id="endName" maxlength="14" placeholder="Tu apodo" autocomplete="off" enterkeyhint="done"><small>Usa un apodo, no tu nombre real.</small></label>' : '');
+  function keepName() { const el = $('#endName'), name = el && el.value.trim().slice(0, 14); if (!name || name === app.name) return; app.name = name; saveProfile(); renderMenu(); const me = $('.end-team.me span'); if (me && app.mode === 'local' && app.local && app.local.info.length === 2) me.textContent = name; }
+  document.addEventListener('change', (e) => { if (e.target.id === 'endName') keepName(); });
+  document.addEventListener('click', (e) => { if (e.target.closest('button')) keepName(); }, true); // en el móvil, tocar un botón no siempre avisa de que has dejado de escribir
+  document.addEventListener('keydown', (e) => { if (e.target.id !== 'endName') return; e.stopPropagation(); if (e.key === 'Enter') e.target.blur(); }, true);
+  // Sin presentación: a jugar en cuanto pulsas.
+  function firstMatch() { if (app.sport === 'race') return Race.local({ map: 'city', rivals: 5, diff: 1, laps: 2, sky: 'dry', brisk: true }); const sport = pickedSport(); startLocal({ kind: 'quick', sport, diff: 1, size: 1, venue: 'random', first: true, brisk: true, countdown: sport === 'basketball' ? 0 : 1, onStep: sport === 'basketball' ? Intro.coach() : null }); }
   function renderHomeHint() {
     const box = $('#homeHint'); if (!box || !app.restored) return; // hasta saber si hay sesión, nada
-    if (isNew()) { box.dataset.state = ''; box.classList.add('hidden'); return; } // la primera vez, solo lo justo
+    if (stage() < 3) { box.dataset.state = ''; box.classList.add('hidden'); return; } // las primeras veces, solo lo justo
     const noName = /^Jugador\d*$/.test(app.name || 'Jugador'), noAccount = !app.account && !app.accountToken;
     const state = app.hintClosed || (!noName && !noAccount) ? '' : (noName ? 'n' : '') + (noAccount ? 'c' : '');
     if (box.dataset.state === state) return;
@@ -1038,7 +1047,7 @@
     showPanel('<div class="panel end-card ' + (o.win ? 'is-win' : 'is-lose') + '">' +
       '<div class="end-banner"><span class="end-kicker">' + (o.kicker ? esc(o.kicker) : mode ? mode.icon + ' ' + mode.name.toUpperCase() : Sports.LIST[o.sport].name.toUpperCase()) + (o.kicker ? '' : ' · FINAL') + '</span><h2>' + title + '</h2></div>' +
       '<div class="end-score"><div class="end-team' + (o.you >= 0 && sideOfInfo(o.info, o.you) === 0 ? ' me' : '') + '"><span>' + esc(teamName(o.info, 0).replace(/ \(CPU\)/g, '')) + '</span><b>' + o.sc[0] + '</b></div><div class="end-vs">' + Icons.svg({ football: 'soccer', volley: 'volley', turbo: 'buggy' }[o.sport] || 'ball') + '</div><div class="end-team' + (o.you >= 0 && sideOfInfo(o.info, o.you) === 1 ? ' me' : '') + '"><span>' + esc(teamName(o.info, 1).replace(/ \(CPU\)/g, '')) + '</span><b>' + o.sc[1] + '</b></div></div>' +
-      (o.note ? '<p class="end-note">' + o.note + '</p>' : '') + (o.quote ? '<blockquote class="end-quote">«' + o.quote[1] + '» <small>— ' + esc(o.quote[0]) + '</small></blockquote>' : '') +
+      (o.ask || '') + (o.note ? '<p class="end-note">' + o.note + '</p>' : '') + (o.quote ? '<blockquote class="end-quote">«' + o.quote[1] + '» <small>— ' + esc(o.quote[0]) + '</small></blockquote>' : '') +
       (o.reward ? '<div class="end-reward">' + Icons.svg('coin') + '<b>+' + o.reward + '</b> monedas' + (app.lastXp ? ' · <b>+' + app.lastXp + '</b> XP' : '') + '</div>' : '') + (o.reward && o.win && app.progress.streak > 1 ? '<p class="end-streak">🔥 <b>' + app.progress.streak + '</b> victorias seguidas</p>' : '') + (o.extra || '') +
       '<p id="endH2h" class="end-h2h">' + historyHTML(o.info, o.h2h) + '</p>' + (o.stats && o.stats.length ? statsHTML(o) : '') + (app.party ? '' : Ending.graph(o)) +
       '<p id="rmInfo" class="end-note"></p><div class="end-actions">' + o.actions + (o.stats && o.stats.length ? '<button class="btn ghost" data-act="share-card">📸 Compartir</button>' : '') + '</div>' + (app.mode === 'online' && o.you >= 0 ? Social.flags(o.info, o.you) : '') + '</div>');
@@ -1221,7 +1230,8 @@
     const o = { win, sc: g.scores.slice(), info: L.info, stats: app.tally.p, sport: L.sport, mode: L.mode, venue: L.venue, reward, you: 0,
       actions: '<button class="btn primary" data-act="local-rematch">Revancha</button><button class="btn" data-act="exit-local">Salir al menú</button>' };
     if (vs) { o.title = '¡GANA ' + esc(L.info[g.winner].name).toUpperCase() + '!'; o.you = -1; o.note = 'Los partidos entre vosotros dos son por diversión: no dan monedas.'; o.actions += '<button class="btn" data-act="duo-open">Cambiar de juego</button>'; }
-    if (L.opts.first && reward) { o.note = 'Tu primer partido. Con tus ' + app.shop.coins + ' monedas ya puedes estrenar algo.'; o.actions = '<button class="btn primary" data-act="first-again">Otro partido</button><button class="btn" data-act="first-shop">Ir a la tienda</button><button class="btn" data-act="exit-local">Salir al menú</button>'; }
+    if (L.opts.first && reward) { o.note = 'Tu primer partido. Con tus ' + app.shop.coins + ' monedas ya puedes estrenar algo en la tienda.'; o.actions = '<button class="btn primary end-again" data-act="first-again">Otra vez</button><button class="btn" data-act="exit-local">Salir al menú</button>'; }
+    if (reward && L.kind === 'quick') o.ask = askName();
     if (L.kind === 'tourney') { app.ltResult = { win, sc: g.scores.slice() }; o.actions = '<button class="btn primary" data-act="lt-continue">Ver el cuadro →</button>'; }
     if (L.opts.onEnd) L.opts.onEnd(o, L);
     showEnd(o);
@@ -1895,7 +1905,6 @@
       case 'free-training': hidePanel(); if (pickedSport() === 'race') { Race.setup(true); break; } startLocal({ kind: 'training', training: true, sport: pickedSport() }); break;
       case 'local-rematch': startLocal(app.local ? app.local.opts : { kind: 'quick', diff: 2 }); break;
       case 'exit-local': exitToMenu(); break;
-      case 'first-shop': exitToMenu(); setMenuPage('player'); break;
       case 'first-again': startLocal(Object.assign({}, app.local && app.local.opts, { first: false, onStep: null, kind: 'quick', diff: 1, venue: 'random' })); break;
       case 'tourney-cpu': ltStart(); break;
       case 'lt-play': ltPlay(); break;
@@ -2021,7 +2030,7 @@
   });
   document.addEventListener('pointerup', endDrag); document.addEventListener('pointercancel', endDrag);
   // Puente para las pantallas que viven en su propio archivo (liga, jefes, club, creador...).
-  const Game = window.Game = { did: (w) => send({ t: 'did', w }), tourneyTop, askAccount, onSign: [], swapHTML, onLeave: [() => { Courts.floorText = ''; }], app, $, esc, toast, api, send, R, showScreen, showPanel, hidePanel, pv, powerArt, slots: { html: savedSlotsHTML, bar: slotBarHTML, draw: drawSavedSlots, store: storeSlot, action: slotAction }, startLocal, exitToMenu, setMenuPage, setMenuSubpage, isNew, saveProfile, renderMenu, myInfo, rewardMatch, duoPush, duo, tourney: () => app.lt, ltAfterRace, firstMatch, playEvent, giveGoalReward, randOpp, acts: {}, pages: {} };
+  const Game = window.Game = { did: (w) => send({ t: 'did', w }), tourneyTop, askAccount, onSign: [], swapHTML, onLeave: [() => { Courts.floorText = ''; }], app, $, esc, toast, api, send, R, showScreen, showPanel, hidePanel, pv, powerArt, slots: { html: savedSlotsHTML, bar: slotBarHTML, draw: drawSavedSlots, store: storeSlot, action: slotAction }, startLocal, exitToMenu, setMenuPage, setMenuSubpage, isNew, stage, askName, login: () => openAccount('login'), saveProfile, renderMenu, myInfo, rewardMatch, duoPush, duo, tourney: () => app.lt, ltAfterRace, firstMatch, playEvent, giveGoalReward, randOpp, acts: {}, pages: {} };
   // ------------------------------------------------------------------- inicio
   loadProfile();
   if (linkSport) { app.sport = linkSport; history.replaceState(null, '', '/' + location.search); }

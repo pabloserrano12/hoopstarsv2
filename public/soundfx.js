@@ -22,7 +22,9 @@
 
   // ------------------------------------------------ herramientas: tono, ruido y sala (sirven también para un contexto sin altavoz)
   function makeKit(c, out) {
-    const d = brew.take(), buf = (...ch) => { const q = c.createBuffer(ch.length, ch[0].length, RATE); ch.forEach((v, i) => q.copyToChannel(v, i)); return q; }, white = buf(d.w), pink = buf(d.p), ir = buf(d.l, d.r);
+    const d = brew.take(), buf = (...ch) => { const q = c.createBuffer(ch.length, ch[0].length, RATE); ch.forEach((v, i) => q.copyToChannel(v, i)); return q; }, white = buf(d.w), pink = buf(d.p);
+    // El eco es el único que tiene que ir a la misma frecuencia que el aparato (muchos van a 44100): si no, el navegador da error.
+    const sr = c.sampleRate, ir = c.createBuffer(2, Math.floor(d.l.length * sr / RATE), sr); [d.l, d.r].forEach((v, k) => { const q = ir.getChannelData(k); for (let i = 0; i < q.length; i++) q[i] = v[Math.min(v.length - 1, Math.floor(i * RATE / sr))]; });
     const room = c.createConvolver(), roomGain = c.createGain(); room.buffer = ir; roomGain.gain.value = 0.5; room.connect(roomGain); roomGain.connect(out);
     // Volumen de una nota: sube en `a`, se mantiene hasta `hold` y cae hasta `d`.
     function shape(t, o) {
@@ -113,7 +115,7 @@
     return true;
   }
   function levels() { if (!ctx) return; for (const [bus, v] of [[sfxBus, volume], [musicBus, musicVolume]]) { bus.gain.cancelScheduledValues(ctx.currentTime); bus.gain.setTargetAtTime(muted ? 0 : v, ctx.currentTime, 0.015); } }
-  const live = () => ctx && ctx.state === 'running' && !muted && volume > 0;
+  const live = () => ctx && kit && ctx.state === 'running' && !muted && volume > 0;
 
   function play(name, o) {
     name = ALIAS[name] || name; const make = RECIPES[name]; if (!make || !live()) return false;
@@ -140,7 +142,7 @@
     set(e.turbo.g.gain, isNitro ? 0.2 : 0, isNitro ? 0.18 : 0.12); set(e.turbo.b.frequency, isNitro ? 3400 : 450, isNitro ? 0.55 : 0.2); set(e.jetG.gain, isNitro ? 0.028 : 0, isNitro ? 0.3 : 0.1); set(e.jet.frequency, isNitro ? 1700 : 320, isNitro ? 0.6 : 0.25);
     set(e.out.gain, (x.level == null ? 0.5 : x.level) * (gas ? 0.9 : 0.6), 0.06);
   }
-  function updateEngine(speedRatio, isDrifting, isNitro, extra) { if (!ctx || ctx.state !== 'running') return; if (!engine) engine = makeEngine(ctx, kit, sfxBus); drive(engine, speedRatio, isDrifting, isNitro, extra); }
+  function updateEngine(speedRatio, isDrifting, isNitro, extra) { if (!ctx || !kit || ctx.state !== 'running') return; if (!engine) engine = makeEngine(ctx, kit, sfxBus); drive(engine, speedRatio, isDrifting, isNitro, extra); }
   function stopEngine() { const e = engine; engine = null; if (!e) return; const t = ctx.currentTime; e.out.gain.cancelScheduledValues(t); e.out.gain.setTargetAtTime(0, t, 0.05); for (const s of e.all) s.stop(t + 0.4); setTimeout(() => e.out.disconnect(), 600); }
 
   // Para medir y probar sin altavoz: devuelve el sonido ya hecho.

@@ -8,7 +8,7 @@ body.live-home #menu { overflow: hidden; background: #0c1c52; }
 .lobby .ico { vertical-align: -.14em; }
 #lbSky, #lbToys { position: absolute; inset: 0; width: 100%; height: 100%; }
 .lb-shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(6,14,52,.62) 0, transparent 22%, transparent 66%, rgba(6,14,52,.8) 100%); }
-#lbStage { position: absolute; top: 104px; bottom: 132px; left: 50%; width: min(calc(100% - 280px), 1120px); height: calc(100% - 236px); transform: translateX(-50%); cursor: grab; touch-action: none; }
+#lbStage { position: absolute; top: 104px; bottom: calc(132px + var(--sp)); left: 50%; width: min(calc(100% - 280px), 1120px); height: calc(100% - 236px - var(--sp)); transform: translateX(-50%); cursor: grab; touch-action: none; }
 #lbStage:active { cursor: grabbing; } #lbStage:focus-visible { outline-offset: -6px; border-radius: 30px; }
 
 /* arriba */
@@ -35,15 +35,14 @@ body.live-home #menu { overflow: hidden; background: #0c1c52; }
 .lb-btn i { display: grid; place-items: center; width: 88px; height: 82px; border: 3px solid #fff; border-radius: 22px; background: var(--c); box-shadow: 0 6px 0 rgba(6,14,52,.6), inset 0 3px 0 rgba(255,255,255,.4); font-style: normal; font-size: 46px; line-height: 1; color: #fff; } .lb-btn .ico { vertical-align: 0; }
 .lb-btn b { font: italic 800 24px/1 "Barlow Condensed", "Arial Narrow", sans-serif; text-shadow: 0 2px 0 rgba(6,14,52,.85), 0 0 8px rgba(6,14,52,.6); white-space: nowrap; }
 .c-shop { --c: #ff8a1a; } .c-clips { --c: #16a65a; position: relative; } .lb-new { position: absolute; top: -8px; right: 2px; min-width: 28px; height: 28px; padding: 0 6px; display: grid; place-items: center; border: 3px solid #fff; border-radius: 99px; background: #e8203f; color: #fff; font: 800 16px/1 Barlow, Arial, sans-serif; text-decoration: none; } .lb-new.hidden { display: none; } .c-friends { --c: #1b86ff; } .c-adv { --c: #8c46e0; } .c-news { --c: #e23b4e; }
-.lb-turn { position: absolute; z-index: 2; left: 0; right: 0; bottom: 116px; text-align: center; pointer-events: none; font: 600 13px/1 Barlow, Arial, sans-serif; text-shadow: 0 1px 5px #0a1a48; transition: opacity .4s; } .lobby.turned .lb-turn { opacity: 0; }
+.lb-turn { position: absolute; z-index: 2; left: 0; right: 0; bottom: calc(116px + var(--sp)); text-align: center; pointer-events: none; font: 600 13px/1 Barlow, Arial, sans-serif; text-shadow: 0 1px 5px #0a1a48; transition: opacity .4s; } .lobby.turned .lb-turn { opacity: 0; }
 
 /* abajo */
 .lb-bottom { position: absolute; z-index: 3; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: stretch; height: 104px; padding: 0 var(--edge) 16px; }
 .lb-pass { position: relative; min-width: 0; display: grid; align-content: center; gap: 6px; padding: 8px 18px; border: 3px solid #fff; border-radius: 18px; background: #14306e; box-shadow: 0 5px 0 rgba(6,14,52,.6); text-align: left; } .lb-pass:hover, .lb-mode:hover { filter: brightness(1.12); }
 .lb-pass b { font: italic 800 28px/1 "Barlow Condensed", "Arial Narrow", sans-serif; color: #ffd34d; } .lb-pass .lb-xp { height: 13px; } .lb-pass .lb-xp u { background: linear-gradient(180deg, #ffe27a, #ff9d1a); } .lb-pass small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 13px/1.1 Barlow, Arial, sans-serif; color: #e3edff; }
 .lb-gifts { position: absolute; z-index: 1; top: -12px; right: -8px; min-width: 28px; height: 28px; padding: 0 6px; display: grid; place-items: center; border: 3px solid #fff; border-radius: 99px; background: #e8203f; font: 800 16px/1 Barlow, Arial, sans-serif; } .lb-gifts.hidden { display: none; }
-.lb-modebox { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; min-width: 0; }
-.lobby .sport-pick { display: grid; grid-template-columns: 1fr; padding: 4px; gap: 3px; border-radius: 16px; background: rgba(6,14,52,.72); } .lobby .sport-pick button { display: grid; place-items: center; min-width: 46px; padding: 0 8px; border-radius: 12px; font-size: 24px; color: #dce8ff; } .lobby .sport-pick button.on { color: #0a2a5c; }
+.lb-modebox { display: grid; min-width: 0; }
 .lb-mode { position: relative; display: grid; align-content: center; gap: 5px; padding: 6px 38px 6px 18px; border: 3px solid #fff; border-radius: 18px; background: #1b6fe0; box-shadow: 0 5px 0 rgba(6,14,52,.6); text-align: left; min-width: 0; } .lb-mode::after { content: ""; position: absolute; right: 18px; top: 50%; width: 11px; height: 11px; margin-top: -7px; border: solid #fff; border-width: 3px 3px 0 0; transform: rotate(45deg); }
 .lb-mode small { font: 700 12px/1 Barlow, Arial, sans-serif; color: #d5e6ff; } .lb-mode b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: italic 800 27px/1.05 "Barlow Condensed", "Arial Narrow", sans-serif; }
 .lobby .hero-play { width: 100%; min-width: 0; padding: 4px 14px; border-radius: 18px; color: #2a1200; font-size: 54px; line-height: .95; animation: none; border: 3px solid #fff; box-shadow: 0 5px 0 rgba(6,14,52,.6), inset 0 3px 0 rgba(255,255,255,.55); transition: transform .1s; } .lobby .hero-play:active { transform: translateY(4px); } .lobby .hero-play small { overflow: hidden; max-width: 100%; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; } .lobby .hero-play.long { font-size: 38px; }
@@ -73,33 +72,33 @@ body.live-home #lobbyCall { top: 106px; bottom: auto; }
 /* móvil y tableta en vertical: los cuatro botones, en una fila bajo la sala */
 @media (max-width: 900px) and (orientation: portrait) {
   .lobby { --edge: 10px; }
-  #lbStage { top: 110px; bottom: 308px; width: 100%; height: calc(100% - 418px); }
+  #lbStage { --low: calc(var(--bar) + var(--sp) + 100px); top: 110px; bottom: var(--low); width: 100%; height: calc(100% - 110px - var(--low)); } .lobby[data-stage="0"] #lbStage { --low: calc(var(--bar) + var(--sp) + 14px); }
   .lb-top { gap: 6px; padding-top: 9px; } .lb-id { gap: 7px; } .lb-lv { width: 42px; height: 46px; font-size: 24px; } .lb-id > span { width: clamp(84px, 27vw, 170px); gap: 3px; } .lobby #homeName { font-size: 21px; } .lb-id em { font-size: 12px; } .lb-xp { height: 9px; }
   .lb-tools { gap: 5px; } .lb-top .lb-coins { min-height: 40px; padding: 0 9px 0 7px; font-size: 20px; gap: 4px; } .lobby .account-bar { gap: 5px; } .lobby .account-bar .btn { min-height: 40px; max-width: 92px; padding: 6px 9px; font-size: 14px; letter-spacing: 0; } .lobby .gear-btn { width: 40px; height: 40px; }
   .lb-under { top: 64px; gap: 6px; } .lobby .hero-kicker { font-size: 12px; padding: 6px 10px; }
-  .lb-side { top: auto; bottom: 210px; transform: none; grid-auto-flow: column; gap: 0; width: calc(50% - 6px); justify-content: space-around; } .lb-side.left { left: 6px; } .lb-side.right { right: 6px; } .lb-btn { width: 84px; gap: 4px; } .lb-btn i { width: 62px; height: 56px; border-radius: 17px; border-width: 2px; font-size: 32px; box-shadow: 0 4px 0 rgba(6,14,52,.6), inset 0 2px 0 rgba(255,255,255,.4); } .lb-btn b { font-size: 19px; }
-  .lb-turn { bottom: 298px; font-size: 12px; }
-  .lb-bottom { grid-template-columns: 1fr; grid-template-rows: 50px 52px 70px; gap: 9px; height: auto; padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+  .lb-side { top: auto; bottom: calc(var(--bar) + var(--sp) + 2px); transform: none; grid-auto-flow: column; gap: 0; width: calc(50% - 6px); justify-content: space-around; } .lb-side.left { left: 6px; } .lb-side.right { right: 6px; } .lb-btn { width: 84px; gap: 4px; } .lb-btn i { width: 62px; height: 56px; border-radius: 17px; border-width: 2px; font-size: 32px; box-shadow: 0 4px 0 rgba(6,14,52,.6), inset 0 2px 0 rgba(255,255,255,.4); } .lb-btn b { font-size: 19px; }
+  .lb-turn { bottom: calc(var(--bar) + var(--sp) + 90px); font-size: 12px; }
+  .lb-bottom { grid-template-columns: 1fr 1fr; grid-template-rows: 54px 70px; gap: 9px; height: auto; padding-bottom: max(12px, env(safe-area-inset-bottom)); }
   .lb-pass { grid-template-columns: auto 1fr; align-items: center; padding: 4px 14px; gap: 3px 10px; border-width: 2px; border-radius: 15px; } .lb-pass b { font-size: 22px; } .lb-pass .lb-xp { height: 10px; } .lb-pass small { grid-column: 1 / -1; font-size: 12px; }
-  .lobby .sport-pick { grid-template-columns: 1fr 1fr; } .lb-mode { border-width: 2px; border-radius: 15px; gap: 2px; } .lb-mode b { font-size: 21px; } .lb-mode small { font-size: 11px; }
-  .lobby .hero-play { font-size: 42px; padding: 2px 14px; } .lobby .hero-play small { font-size: 13px; }
+  .lb-mode { border-width: 2px; border-radius: 15px; gap: 2px; } .lb-mode b { font-size: 21px; } .lb-mode small { font-size: 11px; }
+  .lobby .hero-play { grid-column: 1 / -1; font-size: 42px; padding: 2px 14px; } .lobby[data-stage] .lb-bottom { justify-content: stretch; } .lobby[data-stage="2"] .lb-bottom { grid-template-columns: 1fr; } .lobby:is([data-stage="0"], [data-stage="1"]) .lb-bottom { grid-template-columns: 1fr; grid-template-rows: 70px; } .lobby .hero-play small { font-size: 13px; }
   .lobby .home-hint { grid-template-columns: 1fr; padding: 7px 34px 7px 12px; gap: 5px 8px; width: auto; left: var(--edge); right: var(--edge); transform: none; top: 108px; } .lobby .home-hint b { font-size: 15px; line-height: 1.1; } .lobby .home-hint .btn { min-height: 34px; padding: 4px 10px; font-size: 14px; letter-spacing: 0; } .lobby .home-hint small { font-size: 12px; line-height: 1.2; }
-  .lobby:has(#homeHint:not(.hidden)) #lbStage { top: 214px; height: calc(100% - 522px); } .fr-code { font-size: 54px; }
+  .lobby:has(#homeHint:not(.hidden)) #lbStage { top: 214px; height: calc(100% - 214px - var(--low)); } .fr-code { font-size: 54px; }
 }
-@media (max-width: 900px) and (orientation: portrait) and (max-height: 700px) { .lb-bottom { grid-template-rows: 42px 44px 56px; gap: 7px; } .lb-pass small, .lb-turn { display: none; } .lb-side { bottom: 178px; } .lb-btn i { height: 46px; font-size: 27px; } .lb-btn b { font-size: 17px; } #lbStage { bottom: 256px; height: calc(100% - 366px); } .lobby:has(#homeHint:not(.hidden)) #lbStage { height: calc(100% - 470px); } .lobby .hero-play { font-size: 34px; } }
+@media (max-width: 900px) and (orientation: portrait) and (max-height: 700px) { .lb-bottom { grid-template-rows: 48px 56px; gap: 7px; } .lobby:is([data-stage="0"], [data-stage="1"]) .lb-bottom { grid-template-rows: 56px; } .lb-pass small, .lb-turn { display: none; } .lb-btn i { height: 46px; font-size: 27px; } .lb-btn b { font-size: 17px; } #lbStage { --low: calc(var(--bar) + var(--sp) + 82px); } .lobby .hero-play { font-size: 34px; } }
 
 /* móvil tumbado */
 @media (max-height: 480px) and (orientation: landscape) {
   .lobby { --edge: max(10px, env(safe-area-inset-left)); }
-  #lbStage { top: 48px; bottom: 74px; height: calc(100% - 122px); width: calc(100% - 210px); }
+  #lbStage { top: 48px; bottom: calc(74px + var(--sp)); height: calc(100% - 122px - var(--sp)); width: calc(100% - 210px); }
   .lb-top { padding-top: 6px; } .lb-lv { width: 36px; height: 38px; font-size: 20px; } .lb-id { gap: 7px; } .lb-id > span { width: 130px; gap: 2px; } .lobby #homeName { font-size: 19px; } .lb-id em { font-size: 11px; } .lb-xp { height: 7px; }
   .lb-top .lb-coins, .lobby .account-bar .btn, .lobby .gear-btn { min-height: 36px; height: 36px; font-size: 16px; } .lobby .gear-btn { width: 36px; } .lobby .account-bar .btn { padding: 4px 10px; font-size: 14px; }
   .lb-under { top: 6px; } .lb-group { min-height: 36px; padding: 0 12px; font-size: 13px; } .lb-group b { font-size: 18px; } .lobby .hero-kicker { font-size: 11px; padding: 5px 9px; }
   .lb-side { top: calc(50% - 10px); gap: 8px; } .lb-btn { width: 84px; gap: 3px; } .lb-btn i { width: 62px; height: min(56px, calc((100dvh - 190px) / 2)); border-width: 2px; border-radius: 15px; font-size: 30px; box-shadow: 0 4px 0 rgba(6,14,52,.6); } .lb-btn b { font-size: 18px; }
   .lb-turn { display: none; } .lb-bottom { height: 66px; padding-bottom: 9px; gap: 8px; } .lb-pass { padding: 3px 12px; gap: 4px; border-width: 2px; border-radius: 14px; } .lb-pass b { font-size: 20px; } .lb-pass small { display: none; } .lb-pass .lb-xp { height: 9px; }
-  .lobby .sport-pick { grid-template-columns: 1fr 1fr; } .lobby .sport-pick button { min-width: 36px; padding: 0 4px; font-size: 20px; } .lb-mode { border-width: 2px; border-radius: 14px; padding: 2px 28px 2px 12px; gap: 2px; } .lb-mode b { font-size: 19px; } .lb-mode small { font-size: 10px; }
+  .lb-mode { border-width: 2px; border-radius: 14px; padding: 2px 28px 2px 12px; gap: 2px; } .lb-mode b { font-size: 19px; } .lb-mode small { font-size: 10px; }
   .lobby .hero-play { font-size: 32px; padding: 0 12px; border-width: 2px; border-radius: 14px; } .lobby .hero-play small { font-size: 11px; }
-  .lobby .home-hint { top: 48px; width: min(376px, calc(100vw - 230px)); grid-template-columns: 1fr; padding: 6px 32px 6px 10px; gap: 4px 6px; } .lobby .home-hint b { font-size: 14px; line-height: 1.1; } .lobby .home-hint .btn { min-height: 30px; padding: 3px 8px; font-size: 13px; letter-spacing: 0; } .lobby .home-hint small { font-size: 11px; line-height: 1.2; } .lobby:has(#homeHint:not(.hidden)) #lbStage { top: 142px; height: calc(100% - 216px); }
+  .lobby .home-hint { top: 48px; width: min(376px, calc(100vw - 230px)); grid-template-columns: 1fr; padding: 6px 32px 6px 10px; gap: 4px 6px; } .lobby .home-hint b { font-size: 14px; line-height: 1.1; } .lobby .home-hint .btn { min-height: 30px; padding: 3px 8px; font-size: 13px; letter-spacing: 0; } .lobby .home-hint small { font-size: 11px; line-height: 1.2; } .lobby:has(#homeHint:not(.hidden)) #lbStage { top: 142px; height: calc(100% - 216px - var(--sp)); }
   .pg-back { min-height: 40px; font-size: 20px; }
 }
 .lobby:has(#homeHint:not(.hidden)) #accountBar [data-act="account-login"] { display: none; }
@@ -136,18 +135,15 @@ body.live-home #lobbyCall { top: 106px; bottom: auto; }
 @media (max-width: 480px) { .md-day { grid-template-columns: auto minmax(0, 1fr); padding: 12px; gap: 10px; } .md-day b { font-size: 23px; } .md-day em { grid-column: 1 / -1; text-align: center; } }
 .lb-btn.c-friends { position: relative; } .lb-btn .lb-gifts { white-space: nowrap; } .lb-btn .lb-gifts.hidden { display: none; }
 
-/* Los cinco deportes, en un pentágono: cada gajo es un botón. Sobresale por arriba de la barra. */
-.lobby .sport-pick { --pent: 132px; position: relative; display: block; align-self: end; width: var(--pent); height: calc(var(--pent) * .95); margin-top: -60px; padding: 0; border-radius: 0; background: none; filter: drop-shadow(0 4px 0 rgba(6,14,52,.6)); }
-.lobby .sport-pick::before { content: ""; position: absolute; inset: 0; background: #fff; clip-path: polygon(50% 0, 100% 38%, 81% 100%, 19% 100%, 0 38%); } .lobby .sport-pick::after { content: ""; position: absolute; inset: 3px 4px 3px; background: #0b1a4a; clip-path: polygon(50% 0, 100% 38%, 81% 100%, 19% 100%, 0 38%); }
-.lobby .sport-pick button { position: absolute; z-index: 1; inset: 4px 5px; min-width: 0; min-height: 0; padding: 0; border-radius: 0; background: #24408f; color: #dce8ff; font-size: 27px; line-height: 1; } .lobby .sport-pick button:hover { background: #3459bd; } .lobby .sport-pick button.on, .lobby .sport-pick button.on:hover { background: #ffd34d; color: #0a2a5c; } .lobby .sport-pick button:focus-visible { background: #fff; color: #0a2a5c; outline: none; }
-.lobby .sport-pick button i { position: absolute; left: var(--x); top: var(--y); transform: translate(-50%, -50%); font-style: normal; line-height: 0; }
-.lobby .sport-pick button:nth-child(1) { clip-path: polygon(2.7% 37.5%, 48.7% 2.5%, 48.7% 54.0%); --x: 34%; --y: 32.6%; }
-.lobby .sport-pick button:nth-child(2) { clip-path: polygon(51.3% 2.5%, 97.3% 37.5%, 51.3% 54.0%); --x: 66%; --y: 32.6%; }
-.lobby .sport-pick button:nth-child(3) { clip-path: polygon(98.2% 40.1%, 80.7% 97.2%, 52.2% 56.7%); --x: 75.5%; --y: 64.3%; }
-.lobby .sport-pick button:nth-child(4) { clip-path: polygon(78.5% 98.8%, 21.5% 98.8%, 50.0% 58.3%); --x: 50%; --y: 83.8%; }
-.lobby .sport-pick button:nth-child(5) { clip-path: polygon(19.3% 97.2%, 1.8% 40.1%, 47.8% 56.7%); --x: 24.5%; --y: 64.3%; }
-.lobby .sport-pick.hidden { display: none; }
-@media (min-width: 901px) { .lb-turn { padding-left: 170px; } }
-@media (max-width: 900px) and (orientation: portrait) { .lb-bottom:has(.sport-pick:not(.hidden)) .lb-pass { margin-left: 118px; } .lobby .sport-pick { --pent: 110px; margin-top: -54px; } .lobby .sport-pick button { font-size: 21px; } }
-@media (max-height: 480px) and (orientation: landscape) { .lobby .sport-pick { --pent: 92px; margin-top: -40px; } .lobby .sport-pick button { font-size: 19px; } }
+/* Los cinco deportes: una tarjeta con dibujo y nombre para cada uno, en una tira encima de la barra de abajo.
+   --bar es el alto de esa barra y --sp lo que ocupa la tira (nada si no está: en grupo elige el anfitrión). */
+.lobby { --bar: 112px; --sp: 0px; } .lobby:has(.sport-pick:not(.hidden)) { --sp: 76px; }
+.lobby .sport-pick { position: absolute; z-index: 3; left: 50%; bottom: var(--bar); transform: translateX(-50%); display: grid; grid-template: 100% / repeat(5, minmax(0, 1fr)); gap: 8px; width: min(680px, calc(100% - 2 * var(--edge))); height: calc(var(--sp) - 10px); padding: 0; background: none; } .lobby .sport-pick.hidden { display: none; }
+.lobby .sport-pick button { display: grid; place-items: center; align-content: center; gap: 5px; min-width: 0; padding: 4px 2px; border: 3px solid rgba(255,255,255,.75); border-radius: 15px; background: #24408f; color: #fff; box-shadow: 0 4px 0 rgba(6,14,52,.6); } .lobby .sport-pick button:hover { background: #3459bd; } .lobby .sport-pick button.on, .lobby .sport-pick button.on:hover { border-color: #fff; background: #ffd34d; color: #0a2a5c; }
+.lobby .sport-pick i { font-style: normal; font-size: 27px; line-height: 1; } .lobby .sport-pick b { overflow: hidden; max-width: 100%; font: 800 17px/1 "Barlow Condensed", "Arial Narrow", sans-serif; letter-spacing: 0; white-space: nowrap; }
+@media (max-width: 900px) and (orientation: portrait) { .lobby { --bar: 150px; } .lobby:has(.sport-pick:not(.hidden)) { --sp: 70px; } .lobby:is([data-stage="0"], [data-stage="1"]) { --bar: 92px; } .lobby .sport-pick { gap: 5px; } .lobby .sport-pick button { border-width: 2px; border-radius: 13px; } .lobby .sport-pick i { font-size: 23px; } .lobby .sport-pick b { font-size: 15px; } }
+@media (max-width: 900px) and (orientation: portrait) and (max-height: 700px) { .lobby { --bar: 130px; } .lobby:has(.sport-pick:not(.hidden)) { --sp: 64px; } .lobby .sport-pick button { gap: 3px; padding: 2px 1px; } .lobby:is([data-stage="0"], [data-stage="1"]) { --bar: 78px; } }
+@media (max-height: 480px) and (orientation: landscape) { .lobby { --bar: 74px; } .lobby:has(.sport-pick:not(.hidden)) { --sp: 46px; } .lobby .sport-pick { width: min(600px, calc(100% - 210px)); gap: 6px; } .lobby .sport-pick button { grid-auto-flow: column; gap: 5px; border-width: 2px; border-radius: 11px; } .lobby .sport-pick i { font-size: 18px; } .lobby .sport-pick b { font-size: 15px; }
+  .lobby[data-stage="3"] .lb-side.left { gap: 4px; } .lobby[data-stage="3"] .lb-side.left .lb-btn { gap: 2px; } .lobby[data-stage="3"] .lb-side.left .lb-btn i { height: min(50px, calc((100dvh - 130px) / 3 - 28px)); font-size: 25px; } .lobby[data-stage="3"] .lb-side.left .lb-btn b { font-size: 16px; } }
+@media (max-width: 380px) { .lobby .sport-pick { gap: 3px; } .lobby .sport-pick b { font-size: min(13px, 3.7vw); } }
 .fr-pal .btn.pp-pal { background: #21b85f; border-color: #168a45; color: #fff; } .fr-pal .btn.pp-pal:disabled { background: #e3f7ea; color: #14663a; }

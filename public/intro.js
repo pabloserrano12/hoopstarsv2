@@ -1,9 +1,10 @@
-/* Intro para quien entra por primera vez: una sola pantalla con los tres controles en marcha, y a jugar.
+/* Intro para quien entra por primera vez: una sola pantalla con el juego en marcha y un solo botón, JUGAR.
+   Los tres controles escritos solo salen al abrirla desde Ajustes.
    Durante ese primer partido salen además avisos cortos en el momento justo (Intro.coach). */
 (function () {
   'use strict';
-  const { app, $, esc, R } = Game, { W, H, FLOOR } = Sim, NOTE = 'Usa un apodo, no tu nombre real.';
-  const touch = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches), noName = () => /^Jugador\d*$/.test(app.name || 'Jugador');
+  const { app, $, esc, R } = Game, { W, H, FLOOR } = Sim;
+  const touch = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
   const cap = (k, t) => (touch ? '<b class="in-key">' + t + '</b>' : k.split(' ').map((x) => '<kbd class="in-key">' + x + '</kbd>').join(' '));
   const RULES = [[cap('← →', 'Mando'), 'Muévete por la pista'], [cap('↑', 'TIRO'), 'Mantén para tirar y suelta en lo verde'], [cap('X', 'ROBAR'), 'Quítale el balón al rival']];
   let at = -1, scene = null, last = 0, before = null;
@@ -50,10 +51,10 @@
   // ------------------------------------------------ pantallas
   function paint() {
     const el = $('#intro'), back = !fresh(); scene = { time: 0 };
-    el.innerHTML = '<div class="in-card"><button type="button" class="in-skip" data-act="intro-skip">' + (back ? 'Cerrar' : 'Ver el menú') + '</button><canvas id="introCv" width="960" height="540" aria-hidden="true"></canvas><div class="in-body"><h2 id="introTitle">Mete más que tu rival</h2>' +
-      '<ul class="in-rules">' + RULES.map((r, i) => '<li data-rule="' + i + '"><span>' + r[0] + '</span>' + r[1] + '</li>').join('') + '</ul>' +
-      (noName() ? '<label class="in-name"><input id="introName" maxlength="14" placeholder="Tu apodo (si quieres)" aria-label="Tu apodo" autocomplete="off"><small>' + NOTE + '</small></label>' : '') +
-      '<div class="in-end"><button type="button" class="btn primary" data-act="intro-play">Jugar<small>Un minuto, contra un rival fácil</small></button><button type="button" class="btn" data-act="intro-learn">Enséñame<small>2 minutos' + (app.progress.tuto ? '' : ' y ganas 200 monedas') + '</small></button></div></div></div>';
+    el.innerHTML = '<div class="in-card' + (back ? '' : ' in-solo') + '">' + (back ? '<button type="button" class="in-skip" data-act="intro-skip">Cerrar</button>' : '') + '<canvas id="introCv" width="960" height="540" aria-hidden="true"></canvas><div class="in-body"><h2 id="introTitle">Mete más que tu rival</h2>' +
+      (back ? '<ul class="in-rules">' + RULES.map((r, i) => '<li data-rule="' + i + '"><span>' + r[0] + '</span>' + r[1] + '</li>').join('') + '</ul>' : '') +
+      '<div class="in-end"><button type="button" class="btn primary" data-act="intro-play">Jugar<small>Un minuto, contra un rival fácil</small></button>' + (back ? '<button type="button" class="btn" data-act="intro-learn">Enséñame<small>2 minutos' + (app.progress.tuto ? '' : ' y ganas 200 monedas') + '</small></button>' : '') + '</div>' +
+      (back ? '' : '<div class="in-links"><button type="button" data-act="intro-skip">Elegir otro deporte</button><button type="button" data-act="intro-learn">Enséñame a jugar</button><button type="button" data-act="intro-login">Ya tengo cuenta</button></div>') + '</div></div>';
     el.querySelector('.in-end .btn').focus({ preventScroll: true });
   }
   function open() {
@@ -61,17 +62,17 @@
     app.introOpen = true; at = 0; paint(); requestAnimationFrame(draw);
   }
   function close() {
-    if (at < 0) return; const inp = $('#introName'), name = inp && inp.value.trim().slice(0, 14); if (name) app.name = name;
-    at = -1; scene = null; app.introOpen = false; app.progress.intro = 1; $('#intro').remove(); Game.saveProfile(); Game.renderMenu(); if (before && before.isConnected) before.focus({ preventScroll: true });
+    if (at < 0) return; at = -1; scene = null; app.introOpen = false; app.progress.intro = 1; $('#intro').remove(); Game.saveProfile(); Game.renderMenu(); if (before && before.isConnected) before.focus({ preventScroll: true });
   }
   Object.assign(Game.acts, {
     'intro-open': open, 'intro-skip': () => { Game.did('skip'); close(); },
     'intro-play': () => { close(); Game.firstMatch(); }, 'intro-learn': () => { Game.did('learn'); close(); Game.acts['tuto-start'](); },
+    'intro-login': () => { close(); Game.login(); },
   });
   document.addEventListener('keydown', (e) => {
-    if (at < 0) return; const typing = e.target.id === 'introName';
-    if (e.key === 'Escape') close(); else if (e.key === 'Enter' && typing) Game.acts['intro-play']();
-    else if (e.key === 'Tab') { const l = [...$('#intro').querySelectorAll('button, input')], i = l.indexOf(document.activeElement); e.preventDefault(); l[(i + (e.shiftKey ? -1 : 1) + l.length) % l.length].focus(); return; } else return;
+    if (at < 0) return;
+    if (e.key === 'Escape') close();
+    else if (e.key === 'Tab') { const l = [...$('#intro').querySelectorAll('button')], i = l.indexOf(document.activeElement); e.preventDefault(); l[(i + (e.shiftKey ? -1 : 1) + l.length) % l.length].focus(); return; } else return;
     e.preventDefault(); e.stopPropagation();
   }, true);
   // Solo la primera vez, y nunca delante de una invitación ni de una pista compartida.
