@@ -178,7 +178,7 @@
   const put = (id, text) => { const el = $('#' + id); if (el && el.textContent !== I18n.t(text)) el.textContent = text; };
   function render() {
     const root = $('#homeCard'), fresh = Game.isNew(), s = season(), d = day(), lv = Pass.level(app.pass), top = lv >= Pass.LEVELS, xp = top ? Pass.LEVEL_XP : app.pass.xp % Pass.LEVEL_XP, p = group();
-    steps = p ? 3 : Game.stage(); if (+root.dataset.stage < steps) root.dataset.grew = steps; root.dataset.stage = steps; // la portada crece con los partidos; en grupo, entera
+    steps = p ? 4 : Game.stage(); if (+root.dataset.stage < steps) root.dataset.grew = steps; root.dataset.stage = steps; // la portada crece con los partidos; en grupo, entera
     put('lbLevel', String(lv)); put('lbXp', top ? 'Nivel máximo' : xp + ' / ' + Pass.LEVEL_XP + ' XP'); Detail.coins([$('#lbCoins'), $('#pgCoins')], app.shop.coins);
     for (const el of root.querySelectorAll('.lb-xp u')) el.style.width = xp / Pass.LEVEL_XP * 100 + '%';
     const left = Pass.daysLeft(d); put('lbSeason', s.name + (Pass.seasonOpen(d) ? ' · ' + (left === 1 ? 'último día' : 'quedan ' + few(left, 'día')) : ''));
@@ -198,7 +198,7 @@
 
   // ------------------------------------------------ la sala
   const cv = $('#lbStage'), cx = cv.getContext('2d'), sky = { key: '', at: 0 }, people = new Map(), says = new Map(), HOME = 0.34;
-  let feet = 0, steps = 3, spots = [], taken = [], held = null, budget = 0, cursor = 0;
+  let feet = 0, steps = 4, spots = [], taken = [], held = null, budget = 0, cursor = 0;
   // Fondo en tres capas: el paisaje de la temporada (se mueve), la pista (se dibuja una vez y se guarda) y las bombillas.
   const court = document.createElement('canvas'); let toysOn = false;
   // Lo que se mueve al tocarlo va en su propia capa: el fondo no se repinta por ello.
@@ -265,7 +265,7 @@
     if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
     const list = crowd(), n = list.length, x = cx, now = performance.now() / 1000; let free = [];
     const place = Lineup.place(n > 1 && n < 5 ? n + 1 : n, W, H); fitTags(list, place); feet = Math.round(place[0].y); paintSky(t, place[place.length - 1].y);
-    if (steps < 2) free = []; else if (n === 1) { const q = place[0], far = Math.min(W * 0.39, q.h * 0.74); free = [-1, 1].map((g) => ({ x: q.x + g * far, y: q.y - q.h * 0.05, h: Math.min(q.h * 0.62, W * 0.42), room: 90 })); } else if (n < 5) free = [place[n]];
+    if (n === 1) { const q = place[0], far = Math.min(W * 0.39, q.h * 0.74); free = [-1, 1].map((g) => ({ x: q.x + g * far, y: q.y - q.h * 0.05, h: Math.min(q.h * 0.62, W * 0.42), room: 90 })); } else if (n < 5) free = [place[n]];
     x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, W, H);
     if (racing() && n < 5 && window.Race) { const q = place[0], k = q.h * (n > 1 ? 0.9 : 1.24) / 240; x.save(); x.translate(q.x, q.y - q.h * 0.05 - 51 * k); x.scale(k, k); Race.side(x, Shop.carLook(app.customization), 0); x.restore(); }
     const me = place[0], glow = GLOW[season().world], pad = me.h * (n > 1 ? 0.3 : 0.42); // plataforma

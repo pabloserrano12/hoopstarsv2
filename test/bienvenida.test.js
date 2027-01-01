@@ -1,5 +1,5 @@
 'use strict';
-// Quien entra por primera vez: un solo botón, a jugar sin esperas y una portada que crece con los partidos.
+// Quien entra por primera vez: el tutorial de Boti, a jugar sin esperas y una portada que crece con los partidos.
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 const read = (f) => fs.readFileSync(path.join(__dirname, '..', 'public', f), 'utf8'), { words } = require('../public/en.js'), t = require('../public/i18n.js').translator(words);
 
@@ -19,14 +19,20 @@ test('el sonido arranca sea cual sea la frecuencia del aparato', () => {
   }
 });
 
-test('la primera pantalla tiene un botón y no pide nada; el nombre se pide con el resultado', () => {
+test('lo primero es el tutorial, que toca los cinco deportes; el nombre se pide con el resultado', () => {
   const intro = read('intro.js'), client = read('client.js');
-  assert.ok(!/<input/.test(intro)); assert.ok(intro.includes("(back ? '<ul class=\"in-rules\">'"), 'las reglas, solo desde Ajustes');
+  assert.ok(!/<input/.test(intro)); assert.ok(/const first = .*Tutorial\.tour\(\)/.test(intro)); assert.ok(/const first = .*!app\.invited/.test(intro), 'con una invitación se entra directo al grupo');
+  const tuto = read('tutorial.js'), tour = tuto.slice(tuto.indexOf('const TOUR'), tuto.indexOf('const STUCK')); assert.deepEqual([...tour.matchAll(/\{ sport: '(\w+)'/g)].map((m) => m[1]), ['basketball', 'basketball', 'football', 'volley', 'turbo', 'race']); assert.ok(tuto.includes('data-act="tour-skip"'));
   assert.ok(/first: true, brisk: true/.test(client), 'el primer partido va sin presentación'); assert.ok(client.includes('id="endName"'));
 });
 
 test('los cinco deportes se ven con su nombre y todo lo nuevo está en inglés', () => {
   const html = read('index.html'), pick = /id="sportPick".*?<\/div>/s.exec(html)[0], names = [...pick.matchAll(/<b>([^<]+)<\/b>/g)].map((m) => m[1]);
   assert.deepEqual(names, ['Baloncesto', 'Fútbol', 'Voleibol', 'Turbogol', 'Carreras']);
-  for (const s of [...names, '¿Con qué nombre guardamos tu resultado?', 'Elegir otro deporte', 'Enséñame a jugar', 'Ya tengo cuenta', 'Otra vez']) assert.ok(t(s) !== s || s === 'Turbogol', 'sin inglés: ' + s);
+  for (const s of [...names, '¿Con qué nombre guardamos tu resultado?', 'Saltar tutorial ✕', 'Jugar con amigos', '¡Hola! Soy Boti', 'Otra vez']) assert.ok(t(s) !== s || s === 'Turbogol', 'sin inglés: ' + s);
+});
+
+test('se puede jugar con amigos desde el principio y las aventuras llegan a los cinco partidos', () => {
+  const css = read('home.css'), client = read('client.js'), hidden = css.split('\n').filter((l) => /^\.lobby.*data-stage.*display: none/.test(l)).join('\n');
+  assert.ok(/:not\(\[data-stage="4"\]\) \.c-adv/.test(hidden)); assert.ok(!/c-friends|lbGroup|lb-under|accountBar/.test(hidden)); assert.ok(client.includes('matches >= 5 ? 4'));
 });

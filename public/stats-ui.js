@@ -80,7 +80,7 @@
       const firsts = (o['n:firstw'] || 0) + (o['n:firstl'] || 0) + (o['n:firstq'] || 0);
       return '<h3>Hasta dónde llega quien entra por primera vez</h3><ol class="sv-road">' + s.map(([k, n], i) => '<li class="' + (bad && bad.i === i ? 'bad' : '') + '"><span>' + k + '</span><i><u style="width:' + pct(n, all) + '%"></u></i><b>' + n + ' <small>' + pct(n, all) + '%</small></b>' + (i && s[i - 1][1] > n ? '<em>se van ' + (s[i - 1][1] - n) + '</em>' : '') + '</li>').join('') + '</ol>' +
         (bad ? '<ul class="sv-tips"><li>🚧 Aquí pierdes más gente: ' + bad.to.toLowerCase() + '. ' + CURE[bad.i] + '</li></ul>' : '') +
-        nums(num(o['n:waits'] ? spent(o['n:wait'] / o['n:waits']) : '—', 'hasta empezar a jugar'), num(part(o['a:learn'], all), 'elige «Enséñame»'), num(part(o['a:skip'], all), 'se salta la intro'), num(part(o['n:acc'], all), 'crea cuenta el primer día')) +
+        nums(num(o['n:waits'] ? spent(o['n:wait'] / o['n:waits']) : '—', 'hasta empezar a jugar'), num(part(o['a:learn'], all), 'acaba el tutorial'), num(part(o['a:skip'], all), 'se salta el tutorial'), num(part(o['n:acc'], all), 'crea cuenta el primer día')) +
         two('<h3>Cómo acaba su primer partido</h3>' + rates(firsts ? [['Lo gana', o['n:firstw'], firsts], ['Lo pierde', o['n:firstl'], firsts], ['Lo deja a medias', o['n:firstq'], firsts]] : []) + '<h3>Dónde se va quien no juega</h3>' + list(group(o, 'w:'), screenName),
           '<h3>De los que llegan, cuántos juegan</h3>' + rates(group(o, 'rn:').slice(0, 8).map(([k, n]) => [sourceName(k), o['rp:' + k] || 0, n])) + '<h3>Según el aparato (todas las visitas)</h3>' + rates(group(o, 'dn:').map(([k, n]) => [DEVICES[k] || k, o['dp:' + k] || 0, n])));
     },

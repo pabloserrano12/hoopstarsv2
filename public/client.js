@@ -503,16 +503,16 @@
   // -------------------------------------------------------------------- menú
   // Recordatorio de la portada: ponerse nombre y entrar con cuenta. Se puede cerrar hasta la próxima visita.
   const isNew = () => !app.shop.stats.matches && !app.account && !app.accountToken;
-  // La portada crece contigo: 0 recién llegado · 1 tienda y cuenta · 2 amigos y modos · 3 todo. Con cuenta, todo desde el principio.
-  const stage = () => (app.account || app.accountToken ? 3 : Math.min(3, app.shop.stats.matches || 0));
+  // La portada crece contigo: 0 recién llegado (con amigos ya) · 1 tienda · 2 modos · 3 pase, clips y novedades · 4, a los cinco partidos, aventuras. Con cuenta, todo desde el principio.
+  const stage = () => (app.account || app.accountToken ? 4 : app.shop.stats.matches >= 5 ? 4 : Math.min(3, app.shop.stats.matches || 0));
   // El nombre se pide al acabar los primeros partidos, no antes de jugar.
-  const noName = () => /^Jugador\d*$/.test(app.name || 'Jugador'), askName = () => (noName() && (app.shop.stats.matches || 0) <= 3 ? '<label class="end-name"><b>¿Con qué nombre guardamos tu resultado?</b><input id="endName" maxlength="14" placeholder="Tu apodo" autocomplete="off" enterkeyhint="done"><small>Usa un apodo, no tu nombre real.</small></label>' : '');
+  const noName = () => /^Jugador\d*$/.test(app.name || 'Jugador'), askName = (title) => (noName() && (app.shop.stats.matches || 0) <= 3 ? '<label class="end-name"><b>' + (title || '¿Con qué nombre guardamos tu resultado?') + '</b><input id="endName" maxlength="14" placeholder="Tu apodo" autocomplete="off" enterkeyhint="done"><small>Usa un apodo, no tu nombre real.</small></label>' : '');
   function keepName() { const el = $('#endName'), name = el && el.value.trim().slice(0, 14); if (!name || name === app.name) return; app.name = name; saveProfile(); renderMenu(); const me = $('.end-team.me span'); if (me && app.mode === 'local' && app.local && app.local.info.length === 2) me.textContent = name; }
   document.addEventListener('change', (e) => { if (e.target.id === 'endName') keepName(); });
   document.addEventListener('click', (e) => { if (e.target.closest('button')) keepName(); }, true); // en el móvil, tocar un botón no siempre avisa de que has dejado de escribir
   document.addEventListener('keydown', (e) => { if (e.target.id !== 'endName') return; e.stopPropagation(); if (e.key === 'Enter') e.target.blur(); }, true);
   // Sin presentación: a jugar en cuanto pulsas.
-  function firstMatch() { if (app.sport === 'race') return Race.local({ map: 'city', rivals: 5, diff: 1, laps: 2, sky: 'dry', brisk: true }); const sport = pickedSport(); startLocal({ kind: 'quick', sport, diff: 1, size: 1, venue: 'random', first: true, brisk: true, countdown: sport === 'basketball' ? 0 : 1, onStep: sport === 'basketball' ? Intro.coach() : null }); }
+  function firstMatch() { if (app.sport === 'race') return Race.local({ map: 'city', rivals: 5, diff: 1, laps: 2, sky: 'dry', brisk: true }); const sport = pickedSport(); startLocal({ kind: 'quick', sport, diff: 1, size: 1, venue: 'random', first: true, brisk: true, countdown: sport === 'basketball' ? 0 : 1, onStep: sport === 'basketball' && !app.progress.tuto ? Intro.coach() : null }); }
   function renderHomeHint() {
     const box = $('#homeHint'); if (!box || !app.restored) return; // hasta saber si hay sesión, nada
     if (stage() < 3) { box.dataset.state = ''; box.classList.add('hidden'); return; } // las primeras veces, solo lo justo
@@ -1188,7 +1188,7 @@
     if (o.boost && sport === 'basketball') g.players[1].stats = Object.fromEntries(Object.entries(g.players[1].stats).map(([k, v]) => [k, typeof v === 'number' ? v * o.boost : v]));
     if (o.kind === 'career') g.players[0].stats = Object.assign({}, g.players[0].stats, Career.skillStats(app.progress.career, g.players[0].stats));
     const ai = info.map((player, index) => index === 0 || o.noAi || (o.duo && index === 1) ? null : engine.newAI(o.training ? 0 : o.levels ? o.levels[index] : (o.diff || 2), o.style));
-    beginMatch(info.length, { k: o.training ? 'training' : o.duo ? 'duo' : o.kind === 'quick' ? 'cpu' : o.kind, g: sport, x: mode });
+    beginMatch(info.length, o.tour ? null : { k: o.training ? 'training' : o.duo ? 'duo' : o.kind === 'quick' ? 'cpu' : o.kind, g: sport, x: mode });
     Courts.floorText = o.floor || '';
     app.local = { g, ai, duo: o.duo || '', engine, sport, mode, venue, acc: 0, info, kind: o.kind, diff: o.diff, training: !!o.training, endShown: false, opts: Object.assign({}, o, { size, sport }), matchKey: 'local:' + Date.now() };
     if (sport === 'basketball' && !mode && !o.training && info.length === 2 && !o.rules && !o.duo) app.tracker = League.tracker(0);
@@ -2030,7 +2030,7 @@
   });
   document.addEventListener('pointerup', endDrag); document.addEventListener('pointercancel', endDrag);
   // Puente para las pantallas que viven en su propio archivo (liga, jefes, club, creador...).
-  const Game = window.Game = { did: (w) => send({ t: 'did', w }), tourneyTop, askAccount, onSign: [], swapHTML, onLeave: [() => { Courts.floorText = ''; }], app, $, esc, toast, api, send, R, showScreen, showPanel, hidePanel, pv, powerArt, slots: { html: savedSlotsHTML, bar: slotBarHTML, draw: drawSavedSlots, store: storeSlot, action: slotAction }, startLocal, exitToMenu, setMenuPage, setMenuSubpage, isNew, stage, askName, login: () => openAccount('login'), saveProfile, renderMenu, myInfo, rewardMatch, duoPush, duo, tourney: () => app.lt, ltAfterRace, firstMatch, playEvent, giveGoalReward, randOpp, acts: {}, pages: {} };
+  const Game = window.Game = { did: (w) => send({ t: 'did', w }), tourneyTop, askAccount, onSign: [], swapHTML, onLeave: [() => { Courts.floorText = ''; }], app, $, esc, toast, api, send, R, showScreen, showPanel, hidePanel, pv, powerArt, slots: { html: savedSlotsHTML, bar: slotBarHTML, draw: drawSavedSlots, store: storeSlot, action: slotAction }, startLocal, exitToMenu, setMenuPage, setMenuSubpage, isNew, stage, askName, saveProfile, renderMenu, myInfo, rewardMatch, duoPush, duo, tourney: () => app.lt, ltAfterRace, firstMatch, playEvent, giveGoalReward, randOpp, acts: {}, pages: {} };
   // ------------------------------------------------------------------- inicio
   loadProfile();
   if (linkSport) { app.sport = linkSport; history.replaceState(null, '', '/' + location.search); }

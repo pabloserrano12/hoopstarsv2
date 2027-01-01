@@ -71,7 +71,7 @@
     for (let i = 0; i < n; i++) { const name = !i ? app.name || 'Tú' : o.two && i === 1 ? o.two.name : list ? o.names[list[i]] : pool[i] + ' (CPU)'; names.push(name); look.push(Shop.carLook(i ? Shop.botCar(name + (list ? '' : i)) : app.customization)); }
     const grid = [...names.keys()]; if (list) grid.sort(() => Math.random() - 0.5); else if (o.two) grid.reverse(); else grid.unshift(grid.pop()); // solo: sales el último, para adelantar
     const g = Cars.create({ mod: Sim.MODES[o.mode], map: mapId, cars: n, ko: o.ko, laps: o.laps || 3, rain: pickRain(o.sky, mapId), seed: (Math.random() * 1e9) | 0, you: 0, free, grid, intro: free || o.brisk ? 0 : 2.6, level: names.map((_, i) => (!i || (o.two && i === 1) ? 0 : diff === 1 ? 1 : diff === 3 ? 3 + (i % 2) : 1 + (i % 3))) }); if (free) g.pt = 1.2;
-    Game.hidePanel(); app.mode = 'local'; app.match = null; app.you = 0; app.sport = ids ? app.sport : 'race'; send({ t: 'played', k: free ? 'training' : ids ? 'tourney' : o.two ? 'duo' : 'cpu', g: 'race', x: o.mode || '' });
+    Game.hidePanel(); app.mode = 'local'; app.match = null; app.you = 0; app.sport = ids ? app.sport : 'race'; if (!o.tour) send({ t: 'played', k: free ? 'training' : ids ? 'tourney' : o.two ? 'duo' : 'cpu', g: 'race', x: o.mode || '' });
     open({ g, names, look, circuit: o.circuit, you: 0, two: o.two ? [{ car: 0 }, { car: 1 }] : null, free, ghost: free ? (o.pal && o.pal.map === mapId ? ghostOf(mapId, o.pal) : loadGhost(mapId)) : null, pal: free && o.pal && o.pal.map === mapId ? o.pal : null, list, opts: Object.assign({}, o, { map: o.map }), key: 'race:' + Date.now(), pass: o.pass || 0, final: !!o.final });
   }
   // ---- fantasma: la mejor vuelta de cada circuito queda grabada y corre a tu lado cuando entrenas
@@ -209,8 +209,9 @@
       if (S.two) twoInput(); else if (S.you >= 0) input(); S.acc = min(0.1, S.acc + dt); while (S.acc > 1e-6) { S.acc -= Cars.DT; S.was = Smooth.markCars(g.cars); if (S.online) stepOnline(Cars.DT); else if (!S.over) Cars.step(g, Cars.DT); if (g.ev.length) { const l = g.ev; g.ev = []; events(l); } if (S.free) record(); }
       if (S.online) { others(now, dt); if (S.you >= 0 && !g.cars[S.you].gone && g.phase === 'go' && now - S.sent > 0.066) { S.sent = now; const c = g.cars[S.you], r = (v) => round(v * 100) / 100; send({ t: 'car', c: [r(c.x), r(c.z), r(c.h), r(Cars.speed(c)), r(c.st), (c.inp.brake ? 1 : 0) + (c.boost ? 2 : 0) + (c.drift > 0.5 ? 4 : 0)] }); } }
       if (S.endIn > 0 && (S.endIn -= dt) <= 0 && !S.online) endLocal();
+      if (S.opts && S.opts.onStep) S.opts.onStep(S, dt);
     }
-    if (!S.two && S.you >= 0 && !app.paused && !app.ended) { const I = g.cars[S.you].inp; Tips.tick('race', { ph: g.phase, t: g.t }, S.you, { gas: I.gas, st: I.st, brake: I.brake, drift: I.drift, nitro: I.nitro || g.cars[S.you].boost > 0 }, dt); }
+    if (!S.two && S.you >= 0 && !app.paused && !app.ended && !(S.opts && S.opts.onStep)) { const I = g.cars[S.you].inp; Tips.tick('race', { ph: g.phase, t: g.t }, S.you, { gas: I.gas, st: I.st, brake: I.brake, drift: I.drift, nitro: I.nitro || g.cars[S.you].boost > 0 }, dt); }
     ClipsUI.tapRace(S, dt); const back = Smooth.cars(g.cars, S.was, 1 + S.acc / Cars.DT, S.online ? S.you : null); draw(dt, t); back(); adapt(dt);
   }
   // Ajusta sola la nitidez y, si no basta, los efectos, según los fotogramas por segundo. Lo que funcione se recuerda.

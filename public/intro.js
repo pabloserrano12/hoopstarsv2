@@ -1,6 +1,5 @@
-/* Intro para quien entra por primera vez: una sola pantalla con el juego en marcha y un solo botón, JUGAR.
-   Los tres controles escritos solo salen al abrirla desde Ajustes.
-   Durante ese primer partido salen además avisos cortos en el momento justo (Intro.coach). */
+/* Quien entra por primera vez va directo al tutorial de Boti (Tutorial.tour). Aquí está la ventana con los tres controles,
+   que se abre desde Ajustes, y los avisos cortos del primer partido si se ha saltado el tutorial (Intro.coach). */
 (function () {
   'use strict';
   const { app, $, esc, R } = Game, { W, H, FLOOR } = Sim;
@@ -50,11 +49,10 @@
 
   // ------------------------------------------------ pantallas
   function paint() {
-    const el = $('#intro'), back = !fresh(); scene = { time: 0 };
-    el.innerHTML = '<div class="in-card' + (back ? '' : ' in-solo') + '">' + (back ? '<button type="button" class="in-skip" data-act="intro-skip">Cerrar</button>' : '') + '<canvas id="introCv" width="960" height="540" aria-hidden="true"></canvas><div class="in-body"><h2 id="introTitle">Mete más que tu rival</h2>' +
-      (back ? '<ul class="in-rules">' + RULES.map((r, i) => '<li data-rule="' + i + '"><span>' + r[0] + '</span>' + r[1] + '</li>').join('') + '</ul>' : '') +
-      '<div class="in-end"><button type="button" class="btn primary" data-act="intro-play">Jugar<small>Un minuto, contra un rival fácil</small></button>' + (back ? '<button type="button" class="btn" data-act="intro-learn">Enséñame<small>2 minutos' + (app.progress.tuto ? '' : ' y ganas 200 monedas') + '</small></button>' : '') + '</div>' +
-      (back ? '' : '<div class="in-links"><button type="button" data-act="intro-skip">Elegir otro deporte</button><button type="button" data-act="intro-learn">Enséñame a jugar</button><button type="button" data-act="intro-login">Ya tengo cuenta</button></div>') + '</div></div>';
+    const el = $('#intro'); scene = { time: 0 };
+    el.innerHTML = '<div class="in-card"><button type="button" class="in-skip" data-act="intro-skip">Cerrar</button><canvas id="introCv" width="960" height="540" aria-hidden="true"></canvas><div class="in-body"><h2 id="introTitle">Mete más que tu rival</h2>' +
+      '<ul class="in-rules">' + RULES.map((r, i) => '<li data-rule="' + i + '"><span>' + r[0] + '</span>' + r[1] + '</li>').join('') + '</ul>' +
+      '<div class="in-end"><button type="button" class="btn primary" data-act="intro-play">Jugar<small>Un minuto, contra un rival fácil</small></button><button type="button" class="btn" data-act="intro-learn">Enséñame<small>Un poco de cada deporte</small></button></div></div></div>';
     el.querySelector('.in-end .btn').focus({ preventScroll: true });
   }
   function open() {
@@ -65,9 +63,8 @@
     if (at < 0) return; at = -1; scene = null; app.introOpen = false; app.progress.intro = 1; $('#intro').remove(); Game.saveProfile(); Game.renderMenu(); if (before && before.isConnected) before.focus({ preventScroll: true });
   }
   Object.assign(Game.acts, {
-    'intro-open': open, 'intro-skip': () => { Game.did('skip'); close(); },
-    'intro-play': () => { close(); Game.firstMatch(); }, 'intro-learn': () => { Game.did('learn'); close(); Game.acts['tuto-start'](); },
-    'intro-login': () => { close(); Game.login(); },
+    'intro-open': open, 'intro-skip': close,
+    'intro-play': () => { close(); Game.firstMatch(); }, 'intro-learn': () => { close(); Tutorial.tour(); },
   });
   document.addEventListener('keydown', (e) => {
     if (at < 0) return;
@@ -78,7 +75,7 @@
   // Solo la primera vez, y nunca delante de una invitación ni de una pista compartida.
   const q = new URLSearchParams(location.search), fresh = () => !app.progress.intro && !app.progress.tuto && !app.shop.stats.matches && !app.account && !app.accountToken;
   // La llama plus-ad.js: al entrar o, si sale el anuncio, justo cuando se cierra.
-  const first = () => { if (fresh() && !app.back && !app.invited && (app.menuPage || 'play') === 'play' && (!q.has('e2e') || q.has('intro'))) open(); };
+  const first = () => { if (fresh() && !app.back && !app.invited && (app.menuPage || 'play') === 'play' && (!q.has('e2e') || q.has('intro'))) Tutorial.tour(); };
 
   // ------------------------------------------------ avisos del primer partido
   // Uno cada vez y solo mientras hace falta: en cuanto lo haces, no vuelve a salir.
