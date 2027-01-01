@@ -679,15 +679,17 @@ function handle(c, m) {
     case 'rematch': {
       const mt = c.match;
       if (!mt || !mt.ended || mt.kind !== 'quick' || mt.conns.length !== 2) return;
-      mt.rematch.add(c.id);
+      const ask = Sports.IDS.includes(m.sport) ? m.sport : null; mt.want = mt.want || {};
       const other = mt.conns[1 - c.slot];
       if (!other || other.match !== mt || !other.alive) return c.send({ t: 'opp_left' });
-      if (mt.rematch.size >= 2) {
+      // Vale cambiar de deporte: se empieza cuando los dos han pedido el mismo. Quien no dice ninguno acepta el que le han propuesto.
+      const sport = mt.want[c.slot] = ask || mt.want[1 - c.slot] || mt.sport;
+      if (mt.want[1 - c.slot] === sport) {
         const a = mt.conns[0], b = mt.conns[1];
         a.match = null; b.match = null; a.slot = b.slot = -1;
         matches.delete(mt.id);
-        startMatch(b, a, { kind: 'quick', label: 'Partida rápida', dur: durOf(60), sport: mt.sport, ...(mt.sport === 'race' ? raceRules({}) : {}) });
-      } else other.send({ t: 'rematch_req' });
+        startMatch(b, a, { kind: 'quick', label: 'Partida rápida', dur: durOf(60), sport, venue: Sim.resolveVenue('random'), ...(sport === 'race' ? raceRules({}) : {}) });
+      } else other.send({ t: 'rematch_req', sport });
       break;
     }
     case 'leave_match': leaveMatch(c); break;
@@ -782,7 +784,7 @@ function startMatch(a, b, o) {
   const m = {
     id: nextMatch++, sport, engine, kind: o.kind, label: o.label, final: !!o.final, dur: o.dur, party: o.party || null, onEnd: o.onEnd || null,
     mode: o.mode || '', venue: sport === 'football' || sport === 'turbo' ? 'arena' : o.venue || 'arena', skips: new Set(), ids: conns.map(identity),
-    conns, users: conns.map((c) => c.user), stats: Sim.newTally(conns.length), specs: new Set(), ended: false, endSent: false, rematch: new Set(), teamSize,
+    conns, users: conns.map((c) => c.user), stats: Sim.newTally(conns.length), specs: new Set(), ended: false, endSent: false, teamSize,
     info, at: Date.now(), bots: o.squad ? new Map() : null, // por equipos: si alguien se va, su sitio lo ocupa la CPU
   };
   const intro = conns.length > 4 ? 0 : Sim.introSeconds(conns.length) + (o.final ? Sim.FINAL_SECONDS : 0); // con mucha gente no se presenta a cada uno
@@ -807,7 +809,7 @@ function startRace(conns, o) {
   const info = conns.map((c, i) => ({ name: c.name, char: c.char, team: c.team, customization: c.customization, side: i }));
   const m = {
     id: nextMatch++, sport: 'race', engine: Cars.Host, kind: o.kind, label: o.label, final: !!o.final, dur: o.laps * 90, party: o.party || null, onEnd: o.onEnd || null, mode: o.mode || '', venue: '', skips: new Set(), ids: conns.map(identity), map: o.map, circuit: o.circuit, laps: o.ko ? Cars.knock(conns.length).length : o.laps, ko: o.ko ? 1 : 0, rain: o.rain,
-    conns, users: conns.map((c) => c.user), stats: { p: [] }, specs: new Set(), pass: o.pass || 0, ended: false, endSent: false, rematch: new Set(), teamSize: 1, info, at: Date.now(),
+    conns, users: conns.map((c) => c.user), stats: { p: [] }, specs: new Set(), pass: o.pass || 0, ended: false, endSent: false, teamSize: 1, info, at: Date.now(),
   };
   m.g = Cars.Host.createGame({ mod: Sim.MODES[o.mode], map: o.map, laps: o.laps, ko: o.ko, rain: o.rain, players: info });
   matches.set(m.id, m);
@@ -831,7 +833,7 @@ function endMatch(m, winSlot, forfeit) {
   if (!forfeit && m.sport === 'basketball' && !m.mode) accounts.record({ info: m.info.map((p, i) => ({ name: p.name, side: p.side, bot: !!(m.bots && m.bots.has(i)) })), users: m.users, stats: m.stats.p, sc, dur: m.dur })
     .then((l) => { for (const r of l) for (const c of conns.values()) if (c.said && !c.lost) c.send({ t: 'record', k: r.k, n: r.n, who: r.who, vs: r.vs }); }).catch((e) => console.error('Récords:', e.message));
   // Quien gana se lleva el cromo de la persona a la que ha ganado.
-  if (!forfeit) accounts.cards(m.ids, m.info, winSlot, m.sport === 'race' ? Cars.order(m.g) : null).then((l) => { for (const q of l) { const c = m.conns[q.slot]; if (c && c.alive) c.send({ t: 'card', card: q.card }); } }).catch((e) => console.error('Cromos:', e.message));
+  if (!forfeit) accounts.cards(m.ids, m.info, winSlot, m.sport === 'race' ? Cars.order(m.g) : null).then((l) => { for (const q of l) { const c = m.conns[q.slot]; if (c && c.alive) c.send({ t: 'card', card: q.card }); } return accounts.cardRow(m.ids, m.info, winSlot, m.sport === 'race' ? Cars.order(m.g) : null); }).then((q) => { const c = q && m.conns[q.slot]; if (c && c.alive) c.send(Object.assign({ t: 'card_row' }, q)); }).catch((e) => console.error('Cromos:', e.message));
   const msg = { t: 'match_end', mid: m.id, winner: winSlot, sc, forfeit: !!forfeit, kind: m.kind, label: m.label, sport: m.sport, mode: m.mode, players: m.info, stats: m.stats.p };
   m.endSent = true;
   if (m.sport === 'race') { m.order = Cars.order(m.g); msg.winner = m.order[0]; msg.order = m.order; msg.times = m.g.cars.map((x) => [x.fin, x.best, x.out ? 2 : x.gone ? 1 : 0]); }

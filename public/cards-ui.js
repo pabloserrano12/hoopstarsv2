@@ -5,7 +5,7 @@
   let data = null, state = 'idle', tab = 'people', sent = '';
   const clamp = (v) => Math.max(40, Math.min(99, Math.round(v)));
   const lookOf = () => Sim.normalizePlayer({ name: app.name, char: app.char, team: app.team, buildMode: app.buildMode, build: app.build, animations: app.animations, customization: app.customization });
-  const myStats = () => { const s = app.shop.stats; return { m: s.matches, w: s.wins, t: s.threes, d: s.dunks, b: s.blocks, lv: Pass.level(app.pass) }; };
+  const myStats = () => { const s = app.shop.stats; return Object.assign({ m: s.matches, w: s.wins, t: s.threes, d: s.dunks, b: s.blocks, lv: Pass.level(app.pass) }, C.late(app.progress.form)); };
   const infoOf = (c) => ({ name: c.n, char: c.char, team: c.team, customBuild: c.custom, build: c.build, animations: Sim.normalizeAnimations(), customization: Sim.normalizeCustomization(c.look) });
   // ------------------------------------------------ personajes del juego
   // Otros ficheros pueden añadir los suyos: { group, list: () => [{ id, n, tag, rate, color, k, how, draw(cv) }] }
@@ -38,7 +38,7 @@
   function render() {
     const box = $('#cardsBody'); if (!box) return; index = new Map(); const me = keep(mine()), got = people(), left = missing(), sets = cast(); sets.forEach((s) => s.list.forEach(keep)); const special = sets.flatMap((s) => s.list), have = got.length + special.filter((c) => c.k).length, all = got.length + left.length + special.length;
     const grid = (l, off) => '<div class="ck-grid">' + l.map((c) => html(c, false, off || !c.k)).join('') + '</div>';
-    box.innerHTML = '<section class="ck-top"><div class="ck-me">' + html(me, true) + '</div><div class="ck-intro"><h2>Cromos</h2><p>Gana a alguien y te llevas su cromo: en línea o en un grupo. Su copia no vale.</p><div class="ck-count"><b>' + have + '</b><span>de ' + all + ' cromos</span></div><div class="ck-bar"><i style="width:' + (all ? Math.max(2, have / all * 100) : 0) + '%"></i></div>' + (data && data.held ? '<p class="ck-held">' + (data.held === 1 ? '1 persona tiene tu cromo' : data.held + ' personas tienen tu cromo') + '</p>' : '') + '<p class="ck-tip">Tu cromo mejora solo: cuenta tus triples, mates, tapones, victorias y nivel.</p></div></section>' +
+    box.innerHTML = '<section class="ck-top"><div class="ck-me">' + html(me, true) + '</div><div class="ck-intro"><h2>Cromos</h2><p>Gana a alguien y te llevas su cromo: en línea o en un grupo. Su copia no vale.</p><div class="ck-count"><b>' + have + '</b><span>de ' + all + ' cromos</span></div><div class="ck-bar"><i style="width:' + (all ? Math.max(2, have / all * 100) : 0) + '%"></i></div>' + (data && data.held ? '<p class="ck-held">' + (data.held === 1 ? '1 persona tiene tu cromo' : data.held + ' personas tienen tu cromo') + '</p>' : '') + '<p class="ck-tip">Tu nota sale de tus <b>10 últimos partidos</b>: triples, mates, tapones y victorias. También cuenta tu nivel.</p><p class="ck-tip">Si alguien te gana <b>5 veces seguidas</b> en un 1 contra 1, pierdes su cromo hasta que le ganes.</p></div></section>' +
       '<div class="ck-tabs" role="tablist"><button type="button" role="tab" aria-selected="' + (tab === 'people') + '" data-act="ck-tab" data-tab="people">Personas <small>' + got.length + ' / ' + (got.length + left.length) + '</small></button><button type="button" role="tab" aria-selected="' + (tab !== 'people') + '" data-act="ck-tab" data-tab="cast">Personajes <small>' + (have - got.length) + ' / ' + special.length + '</small></button></div>' +
       (tab === 'people' ? (state === 'bad' ? '<div class="hub-panel"><p>No se ha podido abrir el álbum.</p><button class="btn primary" data-act="ck-load">Reintentar</button></div>' : !data ? '<div class="hub-panel"><div class="spinner"></div></div>' : (got.length ? grid(got) : '<p class="ck-none">Todavía no tienes ninguno. Gana a alguien en línea o en tu grupo y su cromo es tuyo.</p>') + (left.length ? '<h3 class="ck-h">Te faltan <small>Toca uno para ver cómo conseguirlo</small></h3>' + grid(left, true) : '')) : sets.map((s) => '<h3 class="ck-h">' + s.name + ' <small>' + s.list.filter((c) => c.k).length + ' de ' + s.list.length + '</small></h3>' + grid(s.list)).join(''));
     sweep(box);
@@ -52,10 +52,20 @@
   let hide = 0;
   function won(card) {
     if (!card) return; const house = String(card.id).startsWith('h:'); if (data) { if (house) data.house[card.id] = card.k; else { data.got = data.got.filter((c) => c.id !== card.id).concat(card); data.left = data.left.filter((c) => c.id !== card.id); } }
-    const c = house ? Object.assign(SETS[0].list().find((q) => q.id === card.id) || {}, { k: card.k }) : wrap(card), f = C.FINISH.findIndex((q) => q.n === card.k); if (!c.n || f < 0) return; // repetir solo se anuncia cuando el cromo mejora
-    if (card.k === 1) { app.shop.coins += C.PRIZE; Game.saveProfile(); if (app.screen === 'menu') Lobby.render(); } const text = f ? 'Tu cromo de ' + c.n + ' ahora es ' + C.FINISH[f].name : '¡Cromo de ' + c.n + '! +' + C.PRIZE + ' 🪙'; if (app.party) return toast(text);
+    const c = house ? Object.assign(SETS[0].list().find((q) => q.id === card.id) || {}, { k: card.k }) : wrap(card), f = card.back ? 0 : C.FINISH.findIndex((q) => q.n === card.k); if (!c.n || f < 0) return; // repetir solo se anuncia cuando el cromo mejora
+    if (card.back) return toast('¡Recuperas el cromo de ' + c.n + '!'); if (card.k === 1) { app.shop.coins += C.PRIZE; Game.saveProfile(); if (app.screen === 'menu') Lobby.render(); } const text = f ? 'Tu cromo de ' + c.n + ' ahora es ' + C.FINISH[f].name : '¡Cromo de ' + c.n + '! +' + C.PRIZE + ' 🪙'; if (app.party) return toast(text);
     let el = $('#ckWon'); if (el) el.remove(); el = document.createElement('div'); el.id = 'ckWon'; el.setAttribute('role', 'status'); el.innerHTML = html(c, true) + '<p>' + (f ? '¡Ahora es ' + C.FINISH[f].name + '!' : '¡Cromo nuevo!') + (f ? '' : '<small>+' + C.PRIZE + ' 🪙</small>') + '</p>'; document.body.appendChild(el); draw(el.querySelector('canvas'), c); if (window.Icons) Icons.sweep(el); R.sfx('level');
     clearTimeout(hide); hide = setTimeout(() => { el.classList.add('bye'); setTimeout(() => el.remove(), 400); }, 3800); el.addEventListener('click', () => { clearTimeout(hide); el.remove(); });
+  }
+  // Te han ganado varias veces seguidas: primero avisa y a la quinta el cromo se va (vuelve igual en cuanto le ganes).
+  function risk(m) {
+    const who = '<b translate="no">' + esc(m.name) + '</b>', left = m.of - m.n, text = m.lost ? 'Pierdes el cromo de ' + who + '. Gánale una vez y lo recuperas igual.' : left === 1 ? 'Si ' + who + ' te gana otra vez, pierdes su cromo.' : who + ' te ha ganado ' + m.n + ' veces seguidas. Si llega a ' + m.of + ', pierdes su cromo.';
+    if (m.lost && data) { const c = data.got.find((q) => q.id === m.id); data.got = data.got.filter((q) => q.id !== m.id); if (c) data.left.unshift(Object.assign({}, c, { k: 0 })); }
+    // El cartel del final puede tardar (antes sale la repetición): se espera a que esté; si se ha ido al menú, sale arriba.
+    let tries = 60; (function put() {
+      const at = $('#overlay:not(.hidden) .end-actions') || $('#modal:not(.hidden) .end-actions'); if (!at) return tries-- && app.screen !== 'menu' ? setTimeout(put, 300) : toast(text.replace(/<[^>]+>/g, '')); if ($('#ckRisk')) $('#ckRisk').remove();
+      const p = document.createElement('p'); p.id = 'ckRisk'; p.className = m.lost ? 'lost' : ''; p.setAttribute('role', 'status'); p.innerHTML = text; at.before(p); if (m.lost) R.sfx('lose');
+    })();
   }
   // La puerta en Amigos: tres cromos en abanico.
   function door() {
@@ -68,6 +78,6 @@
   // Al rato de entrar se manda tu cromo una vez, para que los demás puedan ganarlo aunque nunca abras el álbum.
   const push = () => { if (app.shop.stats.matches && app.screen === 'menu' && !document.hidden && JSON.stringify(myStats()) !== sent) load(); };
   setTimeout(push, 15000); Game.onLeave.push(() => setTimeout(push, 4000)); Game.onSign.push(() => { data = null; sent = ''; setTimeout(push, 3000); });
-  Object.assign(Cards, { won, SETS, html, door, load, infoOf, keep, album: () => data });
+  Object.assign(Cards, { won, risk, SETS, html, door, load, infoOf, keep, album: () => data });
 
 })();

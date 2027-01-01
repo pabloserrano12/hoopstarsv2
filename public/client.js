@@ -143,6 +143,7 @@
     const titles = Shop.earned({ shop: app.shop, pass: app.pass, progress: app.progress });
     app.shop.stats.matches++;
     if (won) app.shop.stats.wins++;
+    app.progress.form = Cards.played(app.progress.form, app.sport !== 'race' && activeSport() === 'basketball', won, app.matchStats);
     const perk = (app.account && app.perks) || {}, paid = Math.round((won ? 120 : 45) * (1 + (perk.coins || 0))); app.shop.coins += paid; // la oficina de la sede del clan paga un poco más
     const pr = app.progress; if (won) { pr.streak++; pr.topStreak = Math.max(pr.topStreak, pr.streak); } else if (!close) pr.streak = 0;
     const mine = { shop: app.shop, pass: app.pass, progress: app.progress }, day = today(), short = Shop.wishes(app.shop).map((k) => Shop.BY_KEY[k]).filter((it) => app.shop.coins < Shop.price(it, day));
@@ -482,6 +483,7 @@
   // Se mira cada segundo y pico. `busy`: lo que tarda el procesador en cada fotograma; si es él quien no llega, bajar la nitidez no arregla nada.
   let busy = 8;
   function watchSpeed(dt) {
+    if (settings.eco) return; // va despacio a propósito
     slowT += dt; slowN++;
     if (slowT < 1.3) return;
     const fps = slowN / slowT, light = window.Light && Light.auto ? Light.level : 0, cpu = busy > 15;
@@ -858,8 +860,11 @@
         showPanel('<div class="panel"><h2>¡Reto!</h2><p><b>' + esc(m.name) + '</b> te reta a un 1v1 ' + (m.vote ? '. El deporte lo votáis entre los dos' : m.sport === 'court' ? 'en la pista «' + esc(m.track) + '»' : 'de ' + (m.sport === 'crazy' ? 'modo loco: ' + (Sim.MODES[m.crazy] ? Sim.MODES[m.crazy].name.toLowerCase() : 'sorpresa') : m.sport === 'mix' && m.mix ? 'uno de estos deportes, al azar: ' + Sports.names(m.mix) : m.sport === 'race' ? 'una carrera' : Sports.LIST[Sports.of(m.sport)].low)) + (m.daily ? ' con el modo de hoy' : '') + (m.sport === 'race' || m.sport === 'mix' ? '.' : ', ' + m.dur + ' s.') + '</p>' +
           '<button class="btn primary" data-act="chal-yes" data-id="' + m.from + '">Aceptar</button><button class="btn" data-act="chal-no" data-id="' + m.from + '">Rechazar</button></div>');
         break;
-      case 'rematch_req': { const el = $('#rmInfo'); if (el) el.textContent = 'Tu rival quiere la revancha.'; else toast('Tu rival quiere la revancha.'); break; }
-      case 'opp_left': { const el = $('#rmInfo'); if (el) el.textContent = 'Tu rival ha salido.'; const b = $('#rmBtn'); if (b) b.disabled = true; break; }
+      case 'rematch_req': {
+        const el = $('#rmInfo'), b = $('#rmBtn'), sport = Sports.of(m.sport || app.match && app.match.sport), other = app.match && sport !== app.match.sport, text = other ? 'Tu rival propone jugar a ' + Sports.LIST[sport].low + '.' : 'Tu rival quiere la revancha.';
+        if (el) el.textContent = text; else toast(text); if (b) { b.disabled = false; b.dataset.sport = sport; b.textContent = other ? 'Aceptar: ' + Sports.LIST[sport].low : 'Aceptar revancha'; } break;
+      }
+      case 'opp_left': { const el = $('#rmInfo'); if (el) el.textContent = 'Tu rival ha salido.'; const b = $('#rmBtn'); if (b) b.disabled = true; const w = $('.end-swap'); if (w) w.remove(); break; }
       default: if (Game.net && Game.net[m.t]) Game.net[m.t](m); break;
     }
   }
@@ -1063,6 +1068,8 @@
     (sport === 'basketball' ? R : ENGINES[sport]).drawScene(ctx, v, dt * 0.45);
   }
 
+  // Seguir con la misma persona, pero a otro deporte.
+  const swapHTML = (now) => '<div class="end-swap"><small>¿O a otro deporte?</small>' + SPORTS.filter((s) => s !== now && (s !== 'race' || Race.can())).map((s) => '<button type="button" data-act="rematch" data-sport="' + s + '" aria-pressed="false" aria-label="' + Sports.LIST[s].name + '" title="' + Sports.LIST[s].name + '">' + Sports.LIST[s].icon + '</button>').join('') + '</div>';
   function onMatchEnd(m) {
     if (!app.back) backNote(false);
     if (app.mode !== 'online' || !app.match || m.mid !== app.match.mid) return;
@@ -1074,7 +1081,7 @@
       win: win || spec, title: spec ? 'GANA ' + esc(cleanName(teamName(p, m.winner))) : '', sc: m.sc, info: p, stats: m.stats, sport: ballSport(m.sport), mode: m.mode, venue: app.match.venue, reward, you: app.you, h2h: app.h2h,
       note: m.forfeit ? 'Partido decidido por abandono.' : app.match.squad && !spec ? (win ? 'Todo tu equipo pasa a la siguiente ronda.' : 'Tu equipo queda eliminado. Puedes ver cómo sigue el torneo.') : '',
       actions: m.kind !== 'quick' || spec ? '<button class="btn primary" data-act="back-party">Volver al grupo</button>'
-        : p.length === 2 ? '<button id="rmBtn" class="btn primary" data-act="rematch">Revancha</button><button class="btn" data-act="leave-match">Salir</button>' : '<button class="btn primary" data-act="leave-match">Salir al menú</button>',
+        : p.length === 2 ? '<button id="rmBtn" class="btn primary" data-act="rematch">Revancha</button><button class="btn" data-act="leave-match">Salir</button>' + swapHTML(m.sport) : '<button class="btn primary" data-act="leave-match">Salir al menú</button>',
     });
   }
 
@@ -1089,6 +1096,7 @@
     if (sport === 'volley') { volleyEvent(e); return; }
     if (sport === 'turbo') { TurboArt.onEvent(e); return; }
     if (sport !== 'football') { R.onEvent(e, fc); return; }
+    FootArt.onEvent(e); if (e.e === 'score' && !e.bike) R.fx.shake = Math.max(R.fx.shake, 9); else if (e.e === 'goal_save') R.fx.shake = Math.max(R.fx.shake, 5);
     if (e.e === 'score') { R.sfx('goal_horn'); if (e.bike) { R.fx.shake = Math.max(R.fx.shake, 12); R.say('Bicycle kick! Unbelievable!', { prio: 3 }); } } else if (e.e === 'tackle' || e.e === 'steal') R.sfx('tackle'); else if (e.e === 'shot') { R.sfx('kick', e.special ? 1.2 : 0.8); } else if (e.e === 'pass') R.sfx('kick', 0.35); else if (e.e === 'goal_save') { R.sfx('smack'); } else if (e.e === 'pens') { R.sfx('whistle'); R.say('Penalty shootout!', { prio: 3 }); } else if (e.e === 'pen') { R.sfx({ goal: 'goal_horn', save: 'smack', out: 'whistle' }[e.r]); }
     else if (e.e === 'skill') { R.sfx(e.cine ? 'super_charge' : 'super_release', { release: 1.7 }); if (e.cine) R.say(R.powerPhrase(e.kind), { prio: 3, pitch: 1.12 }); }
   }
@@ -1498,6 +1506,7 @@
     R.setVolume(settings.volume / 100); Music.setVolume(settings.music / 100); $('#musicRange').value = settings.music; $('#musicOut').textContent = settings.music + '%'; R.setNarrator(settings.narrator);
     Object.assign(R.opts, { subs: settings.subs !== false, shake: settings.shake !== false, flash: settings.flash !== false });
     for (const [id, k] of [['subsChk', 'subs'], ['shakeChk', 'shake'], ['flashChk', 'flash']]) { const el = $('#' + id); if (el) el.checked = settings[k] !== false; }
+    R.opts.eco = settings.eco === true; $('#ecoChk').checked = R.opts.eco;
     $('#vibSel').value = settings.vib === false ? '0' : settings.vib === 2 ? '2' : '1';
     const v = $('#volumeRange'), o = $('#volumeOut'), n = $('#narratorChk');
     if (v) v.value = settings.volume; if (o) o.textContent = settings.volume + '%';
@@ -1507,6 +1516,7 @@
   $('#volumeRange').addEventListener('input', (e) => { settings.volume = +e.target.value; applySettings(true); R.unlock(); R.sfx('score'); });
   $('#musicRange').addEventListener('input', (e) => { settings.music = +e.target.value; applySettings(true); R.unlock(); });
   $('#narratorChk').addEventListener('change', (e) => { settings.narrator = e.target.checked; applySettings(true); });
+  $('#ecoChk').addEventListener('change', (e) => { settings.eco = e.target.checked; applySettings(true); });
   for (const [id, k] of [['subsChk', 'subs'], ['shakeChk', 'shake'], ['flashChk', 'flash']]) $('#' + id).addEventListener('change', (e) => { settings[k] = e.target.checked; applySettings(true); });
   $('#vibSel').addEventListener('change', (e) => { settings.vib = [false, true, 2][+e.target.value]; applySettings(true); vibrate(30); });
   applySettings(false);
@@ -1861,7 +1871,10 @@
       case 'chal-no': send({ t: 'challenge_reply', from: +el.dataset.id, ok: false }); hidePanel(); break;
       case 'spectate': send({ t: 'spectate', mid: +el.dataset.id }); break;
       case 'unspec': send({ t: 'unspectate' }); exitToMenu(); break;
-      case 'rematch': send({ t: 'rematch' }); el.disabled = true; el.textContent = 'Esperando al rival…'; break;
+      case 'rematch': {
+        const sport = Sports.of(el.dataset.sport || app.match && app.match.sport), b = $('#rmBtn'), info = $('#rmInfo'); send({ t: 'rematch', sport }); $$('.end-swap button').forEach((q) => q.setAttribute('aria-pressed', q === el));
+        if (b) { b.disabled = true; b.textContent = 'Esperando al rival…'; } if (info && app.match && sport !== app.match.sport) info.textContent = 'Le has propuesto jugar a ' + Sports.LIST[sport].low + '.'; break;
+      }
       case 'leave-confirm':
         showPanel('<div class="panel"><h2>¿Abandonar?</h2><p>Perderás la partida.</p><button class="btn danger" data-act="leave-match">Sí, abandonar</button><button class="btn" data-act="resume">Seguir jugando</button></div>');
         break;
@@ -1946,7 +1959,8 @@
   function frame(ts) {
     if (pace.skip(ts)) { requestAnimationFrame(frame); return; }
     const began = performance.now();
-    const real = (ts - last) / 1000, dt = Math.min(0.05, real); last = ts; if (run && real < 0.5 && !app.paused && !app.ended) { run.n++; run.t += real; }
+    if (settings.eco && ts - last < 30) { requestAnimationFrame(frame); return; } // ahorro de batería: la mitad de imágenes por segundo
+    const real = (ts - last) / 1000, dt = Math.min(0.05, real); last = ts; if (run && !settings.eco && real < 0.5 && !app.paused && !app.ended) { run.n++; run.t += real; }
     const t = ts / 1000; if (window.Light) Light.tick(); R.opts.group = !!app.party;
     if (app.screen === 'game') watchSpeed(dt);
     soundtrack();
@@ -1965,7 +1979,7 @@
         if (app.local && app.mode === 'local' && app.local.opts.drawWorld && !v.s.sp) { R.worldIn(ctx); app.local.opts.drawWorld(ctx, t); }
         if (v.sport === 'basketball') { touchLabels(v); footSounds(v, dt); } else { lastView = v; if (v.sport === 'volley') volleyLabels(v); else if (v.sport === 'turbo') turboLabel(v); else footLabels(v); referee(v.s); }
         const s = v.s, W = R.view.VW, H = R.view.VH; if (v.two) Duo.tick(s);
-        Detail.final(s, v.sport, dt, app.paused || app.ended); heartbeat(s, dt); controlsHint(s, dt); R.viewIn(ctx);
+        Detail.final(s, v.sport, dt, app.paused || app.ended); if (!v.two && !app.paused && !app.ended && !(app.local && app.mode === 'local' && app.local.opts.onStep)) Tips.tick(v.sport, s, v.you, curInput(), dt); heartbeat(s, dt); controlsHint(s, dt); R.viewIn(ctx);
         if (s.intro && !app.introSeen) { app.introSeen = true; R.sfx('door'); }
         if (!s.intro && app.introSeen === true) { app.introSeen = 1; if (app.local && app.local.opts.says) R.emote(1, app.local.opts.says[0]); }
         if (s.ph === 'countdown' && s.tp && !s.intro) {
@@ -2007,7 +2021,7 @@
   });
   document.addEventListener('pointerup', endDrag); document.addEventListener('pointercancel', endDrag);
   // Puente para las pantallas que viven en su propio archivo (liga, jefes, club, creador...).
-  const Game = window.Game = { did: (w) => send({ t: 'did', w }), tourneyTop, askAccount, onSign: [], onLeave: [() => { Courts.floorText = ''; }], app, $, esc, toast, api, send, R, showScreen, showPanel, hidePanel, pv, powerArt, slots: { html: savedSlotsHTML, bar: slotBarHTML, draw: drawSavedSlots, store: storeSlot, action: slotAction }, startLocal, exitToMenu, setMenuPage, setMenuSubpage, isNew, saveProfile, renderMenu, myInfo, rewardMatch, duoPush, duo, tourney: () => app.lt, ltAfterRace, firstMatch, playEvent, giveGoalReward, randOpp, acts: {}, pages: {} };
+  const Game = window.Game = { did: (w) => send({ t: 'did', w }), tourneyTop, askAccount, onSign: [], swapHTML, onLeave: [() => { Courts.floorText = ''; }], app, $, esc, toast, api, send, R, showScreen, showPanel, hidePanel, pv, powerArt, slots: { html: savedSlotsHTML, bar: slotBarHTML, draw: drawSavedSlots, store: storeSlot, action: slotAction }, startLocal, exitToMenu, setMenuPage, setMenuSubpage, isNew, saveProfile, renderMenu, myInfo, rewardMatch, duoPush, duo, tourney: () => app.lt, ltAfterRace, firstMatch, playEvent, giveGoalReward, randOpp, acts: {}, pages: {} };
   // ------------------------------------------------------------------- inicio
   loadProfile();
   if (linkSport) { app.sport = linkSport; history.replaceState(null, '', '/' + location.search); }

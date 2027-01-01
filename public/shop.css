@@ -90,3 +90,4 @@
 }
 @media (max-width: 900px) { .sh-modal .hub-left { top: -20px; } }
 @media (max-height: 480px) and (orientation: landscape) { .hub-left { position: static; } .sh-bar.on { display: flex; padding: 6px 10px; } .sh-bar > div { padding: 0; } .sh-bar .btn, .sh-bar .sh-save { width: auto; } .sh-x { position: static; } }
+.sh-afford { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 12px; padding: 9px 16px; border: 2px solid #e0a400; border-radius: 12px; background: #fff6d6; color: #5c4300; font: 800 15px Barlow, Arial, sans-serif; cursor: pointer; } .sh-afford svg { width: 20px; height: 20px; } .sh-afford[aria-pressed="true"] { background: #ffd34d; } .sh-afford:hover { background: #ffe79a; }

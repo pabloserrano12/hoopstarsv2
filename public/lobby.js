@@ -170,7 +170,7 @@
     clip_new(m) { ClipsUI.incoming(m); },
     friends(m) { friends = m.list || []; ClipsUI.pals(); const typing = document.activeElement && document.activeElement.id === 'frUser' && document.activeElement.value; if (app.menuPage === 'friends' && !typing) renderFriends(); },
     people(m) { crowdNow = m; if (app.menuPage === 'friends') renderPeople(); else if (app.menuPage === 'group') renderGroup(); },
-    show: onShow, card(m) { Cards.won(m.card); },
+    show: onShow, card(m) { Cards.won(m.card); }, card_row(m) { Cards.risk(m); },
     friend_ask(m) { newAsk('friend', m); }, invite(m) { newAsk('invite', m); }, join_ask(m) { newAsk('join', m); },
   };
 

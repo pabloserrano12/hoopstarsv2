@@ -22,3 +22,17 @@ test('al hacerse cuenta no se pierde el álbum ni se duplica la persona', async 
   const a = await open(1, 'Ana', {}, 'ana'); assert.equal(a.got.length, 1); assert.equal(a.held, 1, 'quien tenía su cromo lo sigue teniendo'); const l = await open(2, 'Leo'); assert.equal(l.got.length, 1); assert.equal(l.got[0].id, 'u:ana'); assert.equal(l.left.length, 0); assert.equal(fromConn('u:ana'), 'u:ana');
 });
 test('las copias de la casa y los nombres feos', async () => { const { cards, open } = make(); await open(1, 'Ana'); const me = fromConn(conn(1)); assert.equal((await cards.beat(me, 'h:3')).k, 1); assert.equal((await open(1, 'Ana')).house['h:3'], 1); assert.equal(await cards.beat(me, me), null); assert.equal(await cards.beat(me, 'd:nadie'), null); });
+test('la nota sale de los 10 últimos partidos y se puede subir y bajar aunque se haya jugado mucho', () => {
+  const old = { m: 2000, w: 1000, t: 2000, d: 1000, b: 1000, lv: 50 }, play = (f, n, won, s) => { for (let i = 0; i < n; i++) f = Cards.played(f, true, won, s); return f; }, rate = (f) => Cards.rate(Object.assign({}, old, Cards.late(f)));
+  const none = rate(null), up = rate(play(null, 10, true, { threes: 6, dunks: 4, blocks: 4 })), down = rate(play(null, 10, false, {})); assert.deepEqual(none, Cards.rate(old), 'sin partidos nuevos nadie cambia de golpe'); assert.ok(up.avg > none.avg + 8 && down.avg < none.avg - 8, [up.avg, none.avg, down.avg].join());
+  const f = play(play(null, 30, true, { threes: 9 }), 10, false, {}); assert.deepEqual(rate(f), down, 'solo cuentan los 10 últimos'); assert.equal(f.h.length, 10);
+  const other = Cards.played(play(null, 10, true, { threes: 5 }), false, true, {}); assert.equal(Cards.late(other).ht, 50, 'un partido de fútbol no baja el tiro'); assert.deepEqual(Cards.form({ h: 'x', g: 7 }), { h: [], g: '' }); assert.ok(Cards.clean({ gn: 3, gw: 9 }).gw <= 3);
+});
+test('cinco derrotas seguidas contra la misma persona quitan su cromo, y ganarle lo devuelve igual', async () => {
+  const { store, cards, open } = make(); await open(1, 'Ana'); await open(2, 'Leo'); const ids = [conn(1), conn(2)], info = [{ side: 0, name: 'Ana' }, { side: 1, name: 'Leo' }], play = async (w) => { const l = await cards.match(ids, info, w); return { l, r: await cards.row(ids, info, w) }; };
+  await play(0); await play(0); const k = (await open(1, 'Ana')).got[0].k; assert.equal(k, 2);
+  assert.equal((await play(1)).r, null); assert.equal((await play(1)).r, null); const warn = (await play(1)).r; assert.deepEqual([warn.slot, warn.name, warn.n, warn.of, warn.lost], [0, 'Leo', 3, 5, undefined]); await play(0); assert.equal((await play(1)).r, null, 'ganar una vez pone la cuenta a cero'); const now = (await open(1, 'Ana')).got[0].k;
+  await play(1); await play(1); assert.equal((await play(1)).r.n, 4); assert.equal((await play(1)).r.lost, 1); let a = await open(1, 'Ana'); assert.equal(a.got.length, 0); assert.equal(a.left.length, 1); assert.equal((await open(2, 'Leo')).held, 0); assert.equal((await play(1)).r, null, 'sin cromo no hay nada que perder');
+  const back = await play(0); assert.equal(back.l[0].card.back, 1); a = await open(1, 'Ana'); assert.equal(a.got[0].k, now); assert.equal((await open(2, 'Leo')).held, 1); assert.deepEqual(Object.keys(store.h['cards:gone:' + fromConn(conn(1))] || {}), []);
+  assert.equal(await cards.row([...ids, conn(3), conn(4)], [...info, ...info], 1), null, 'por equipos no cuenta'); assert.equal(await cards.row([conn(1), ''], info, 1), null, 'la máquina no cuenta');
+});

@@ -102,6 +102,13 @@
   }
   const grid = (list, cls, label) => '<div class="sh-grid ' + (cls || '') + '">' + list.map((it) => card(it, label)).join('') + '</div>';
   const group = (name, list, cls, note) => (list.length ? '<h4 class="sh-h">' + name + '<small>' + (note || list.length) + '</small></h4>' + grid(list, cls) : '');
+  // «Lo que puedo pagar»: de toda la sección, solo lo que alcanza con tus monedas.
+  let afford = false; const within = (it) => !has(it) && Shop.sellable(it) && !it.need && Shop.price(it, day()) <= app.shop.coins;
+  const affordBtn = () => '<button type="button" class="sh-afford" data-afford aria-pressed="' + afford + '">' + Icons.svg('coin') + (afford ? 'Ver todo' : 'Lo que puedo pagar') + '</button>';
+  function affordHTML(s) {
+    const html = s.cats.filter((x) => Shop.CATS[x] && x !== 'builds').map((x) => group(Shop.CATS[x].name, Shop.items(x).filter(within).sort((a, b) => Shop.price(a, day()) - Shop.price(b, day())), 'g-' + x)).join('');
+    return '<div class="hub-panel sh-panel">' + affordBtn() + '<p class="hint">Tienes ' + coins(app.shop.coins) + '. Esto es lo que alcanza en ' + s.name + '.</p>' + (html || '<p class="sh-empty">Aquí no hay nada por ese precio. Cada partido da monedas, y ganar da más.</p>') + '</div>';
+  }
   function catalog(id) {
     const all = Shop.items(id), k = Shop.CATS[id], cls = 'g-' + id, mine = all.filter(has), sale = all.filter((it) => !has(it) && Shop.sellable(it) && !it.need).sort((a, b) => a.price - b.price), goals = all.filter((it) => !has(it) && it.need), now = Pass.seasonAt(day()), far = all.filter((it) => !has(it) && it.only && it.only !== 'Ya no se consigue' && (it.only !== 'Hoop Pass' || Pass.seasonOf(it.key) === now)); // solo los de la temporada en marcha
     const none = k.off && look()[k.slot] ? '<button type="button" class="btn small ghost sh-off" data-off="' + k.slot + '">Quitar ' + k.one.toLowerCase() + '</button>' : '';
@@ -162,10 +169,11 @@
   function pageHTML(s) {
     if (s.id === 'home') return homeHTML();
     if (cat === 'form:saved') return Game.slots.html();
+    const sells = s.cats.some((x) => Shop.CATS[x] && Shop.items(x).some((it) => it.price && Shop.sellable(it))); if (afford && sells) return affordHTML(s);
     const chips = '<div class="sh-chips" role="group">' + s.cats.map((x) => '<button type="button" class="' + (x === cat ? 'on' : '') + '" data-cat="' + x + '">' + nameOf(x) + '</button>').join('') + '</div>';
     const fx = cat === 'effects' ? '<canvas id="fxPv" width="480" height="150"></canvas><div class="editor-field">Color del efecto' + swatches('data-fx-color', look().fxColor, '<button type="button" class="swatch team' + (!look().fxColor ? ' on' : '') + '" data-fx-color="">Auto</button>') + '</div>' : '';
     const note = { characters: 'Cada personaje juega distinto. Los de temporada salen en el Hoop Pass y traen su propia cara.', specials: 'Llena la barra SUPER en el partido y lánzalo. Todos son gratis.', title: 'Sale encima de tu nombre en los partidos.', effects: 'Sale en el aro cuando metes una canasta.', pet: 'Te acompaña al borde de la pista.', dance: 'Para bailar en el lobby, pulsa B. Si alguien de tu grupo ya baila, bailas igual y al mismo compás.', carBody: 'Solo cambia el aspecto: todos los coches corren lo mismo.', carBoom: 'Lo que sale de la portería cuando marcas en Turbogol. Lo ven todos.', carGlow: 'Luz de neón debajo del coche. De noche se ve muchísimo.' }[cat];
-    return '<div class="hub-panel sh-panel">' + chips + (note ? '<p class="hint">' + note + '</p>' : '') + (s.id === 'garage' ? '<button type="button" class="btn small ghost" data-shuffle>🔀 Mezclar con lo que tengo</button>' : '') + (cat === 'form:team' ? teamHTML() : cat === 'form:stands' ? standsHTML() : cat === 'calls' ? callsHTML() : cat === 'builds' ? buildHTML() : fx + catalog(cat)) + '</div>';
+    return '<div class="hub-panel sh-panel">' + (sells ? affordBtn() : '') + chips + (note ? '<p class="hint">' + note + '</p>' : '') + (s.id === 'garage' ? '<button type="button" class="btn small ghost" data-shuffle>🔀 Mezclar con lo que tengo</button>' : '') + (cat === 'form:team' ? teamHTML() : cat === 'form:stands' ? standsHTML() : cat === 'calls' ? callsHTML() : cat === 'builds' ? buildHTML() : fx + catalog(cat)) + '</div>';
   }
   // Lo último que se ha comprado se puede devolver un rato: el botón de comprar pasa a ser el de devolver, en el mismo sitio.
   const BACK = 5 * 60000; let last = null;
@@ -267,6 +275,7 @@
     if ((el = q('[data-slot]'))) { if (el.dataset.slot === 'save-current') Game.slots.store(app.slot); else Game.slots.action(el.dataset.slot, +el.dataset.i); return; }
     if ((el = q('[data-sec]'))) return go(el.dataset.sec);
     if ((el = q('[data-goto]'))) return go(Shop.SECTIONS.find((s) => s.cats.includes(el.dataset.goto)).id, el.dataset.goto);
+    if (q('[data-afford]')) { afford = !afford; tryOn = null; return render(); }
     if ((el = q('[data-cat]'))) { cat = el.dataset.cat; tryOn = null; return render(); }
     if ((el = q('[data-item]'))) return pick(Shop.BY_KEY[el.dataset.item]);
     if ((el = q('[data-set]'))) { const b = Shop.BUNDLES.find((x) => x.id === el.dataset.set); tryOn = tryOn && tryOn.bundle === b ? null : { bundle: b }; R.sfx('ui'); return render(); }

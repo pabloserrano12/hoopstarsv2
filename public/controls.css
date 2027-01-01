@@ -101,3 +101,4 @@
 .net-bars[data-n="4"] i, .net-bars[data-n="3"] i:nth-child(-n+3) { background: #5ee08a; } .net-bars[data-n="2"] i:nth-child(-n+2) { background: #ffc93d; } .net-bars[data-n="1"] i:first-child { background: #ff5a5a; } .net-bars[data-n="0"] { background: rgba(170,20,40,.85); }
 .net-bars small { margin-left: 4px; font: 700 11px/16px Barlow, Arial, sans-serif; }
 #hud-top .net-bars { height: auto; width: 38px; box-sizing: border-box; flex-wrap: wrap; justify-content: center; padding: 5px 2px 3px; } #hud-top .net-bars small { flex-basis: 100%; margin: 0; text-align: center; font-size: 10px; line-height: 12px; }
+.switch-row span small { display: block; font-weight: 500; font-size: 13px; opacity: .8; }

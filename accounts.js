@@ -348,7 +348,7 @@ function createAccounts({ dataDir, leagueMinMatch, notify, tellId }) {
     async add(user, from, name) { const l = await friendAsks.list(user); if (l.length >= ASK_MAX && !l.some((q) => q.u === from)) return false; await store.hset(askKey(user), from, { u: from, n: name, at: Date.now() }); return true; },
     drop: (user, from) => store.hdel(askKey(user), from),
   };
-  return { friendAsks, push: push.tell, canPush: push.has, clanPlay: clans.played, friends, befriend, handle, userOfToken, recordMatch, ranking, history, addHistory, visits, track: tracks.load, circuit: circuits.load, showcase: show.load, cards: cards.match, record: records.record, report: reports.add, sorry: createSorry({ store }) };
+  return { friendAsks, push: push.tell, canPush: push.has, clanPlay: clans.played, friends, befriend, handle, userOfToken, recordMatch, ranking, history, addHistory, visits, track: tracks.load, circuit: circuits.load, showcase: show.load, cards: cards.match, cardRow: cards.row, record: records.record, report: reports.add, sorry: createSorry({ store }) };
 }
 
 module.exports = { createAccounts, weekOf };

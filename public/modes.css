@@ -146,3 +146,7 @@ body.live-home .menu-nav { max-width: 880px; }
 .ed-side .cc-row .seg button { padding-left: 5px; padding-right: 5px; font-size: 13px; }
 /* Zurdos: el mando a la derecha y los botones a la izquierda */
 #touch.lefty { flex-direction: row-reverse; } #touch.lefty .tr { direction: rtl; justify-items: start; } #touch.lefty .tr button { direction: ltr; }
+.end-swap { display: flex; flex: 1 1 100%; align-items: center; justify-content: center; gap: 8px; margin-top: 4px; } .end-swap small { font-size: 14px; } .end-swap button { width: 46px; height: 44px; padding: 0; border: 2px solid #b9cdee; border-radius: 12px; background: #fff; font-size: 22px; line-height: 1; cursor: pointer; } .end-swap button:hover { border-color: #1b62d6; } .end-swap button[aria-pressed="true"] { border-color: #e0a400; background: #fff1c2; }
+#ckRisk { margin: 8px 16px; padding: 10px 14px; border-radius: 12px; background: #fff1c2; color: #5c4300; font-weight: 600; } #ckRisk.lost { background: #ffe0e0; color: #8a1420; }
+/* En el móvil de pie, los botones del lado tapaban el cartel del final. */
+@media (orientation: portrait) and (max-width: 700px) { #overlay:not(.hidden):not(:has(.tv)) ~ #hud-top { visibility: hidden; } }

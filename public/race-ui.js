@@ -194,7 +194,7 @@
   }
   function end(m) {
     if (!S || !S.online || m.mid !== S.mid) return; const spec = S.you < 0; m.times.forEach((t, i) => { if (S.g.cars[i]) { S.g.cars[i].fin = t[0]; S.g.cars[i].gone = t[2] ? 1 : 0; } }); S.over = true; if (S.pass === 1) S.final = true;
-    results(m.order, m.times, m.kind !== 'quick' || spec ? '<button class="btn primary" data-act="back-party">Volver al grupo</button>' : '<button id="rmBtn" class="btn primary" data-act="rematch">Revancha</button><button class="btn" data-act="leave-match">Salir</button><p id="rmInfo" class="hint"></p>');
+    results(m.order, m.times, m.kind !== 'quick' || spec ? '<button class="btn primary" data-act="back-party">Volver al grupo</button>' : '<button id="rmBtn" class="btn primary" data-act="rematch">Revancha</button><button class="btn" data-act="leave-match">Salir</button>' + (m.players.length === 2 ? Game.swapHTML('race') : '') + '<p id="rmInfo" class="hint"></p>');
   }
 
   // ------------------------------------------------ fotograma
@@ -210,11 +210,12 @@
       if (S.online) { others(now, dt); if (S.you >= 0 && !g.cars[S.you].gone && g.phase === 'go' && now - S.sent > 0.066) { S.sent = now; const c = g.cars[S.you], r = (v) => round(v * 100) / 100; send({ t: 'car', c: [r(c.x), r(c.z), r(c.h), r(Cars.speed(c)), r(c.st), (c.inp.brake ? 1 : 0) + (c.boost ? 2 : 0) + (c.drift > 0.5 ? 4 : 0)] }); } }
       if (S.endIn > 0 && (S.endIn -= dt) <= 0 && !S.online) endLocal();
     }
+    if (!S.two && S.you >= 0 && !app.paused && !app.ended) { const I = g.cars[S.you].inp; Tips.tick('race', { ph: g.phase, t: g.t }, S.you, { gas: I.gas, st: I.st, brake: I.brake, drift: I.drift, nitro: I.nitro || g.cars[S.you].boost > 0 }, dt); }
     ClipsUI.tapRace(S, dt); const back = Smooth.cars(g.cars, S.was, 1 + S.acc / Cars.DT, S.online ? S.you : null); draw(dt, t); back(); adapt(dt);
   }
   // Ajusta sola la nitidez y, si no basta, los efectos, según los fotogramas por segundo. Lo que funcione se recuerda.
   function adapt(dt) {
-    if (level() !== auto || store('raceq') >= 0 && store('raceq') != null) return; if (document.hidden || app.paused || dt > 1.5) { S.fpsT = S.fpsN = 0; return; } S.fpsT = (S.fpsT || 0) + dt; S.fpsN = (S.fpsN || 0) + 1; if (S.fpsT < 1.2) return;
+    if (R.opts.eco || level() !== auto || store('raceq') >= 0 && store('raceq') != null) return; if (document.hidden || app.paused || dt > 1.5) { S.fpsT = S.fpsN = 0; return; } S.fpsT = (S.fpsT || 0) + dt; S.fpsN = (S.fpsN || 0) + 1; if (S.fpsT < 1.2) return;
     const fps = S.fpsN / S.fpsT, q = auto, r = res; S.fpsT = S.fpsN = 0; S.seen = (S.seen || 0) + 1; if (S.seen < 2) return; if (fps < 16 && auto > -1) { auto = auto > 0 && fps > 8 ? 0 : -1; res = 1; good = 0; S.capped = 1; store('raceauto', { q: auto, r: res }); G.quality(auto); resize(); return; } // aquí no hay que ir poco a poco
     if (fps < 53) { good = 0; if (auto === 2 && fps < 40) { auto = 1; res = 0.9; } else if (res > 0.72) res = max(0.7, res * (fps < 40 ? 0.8 : 0.9)); else if (auto > 0 && fps < 45) { auto--; res = 1; } else if (auto === 0 && fps < 38) { auto = -1; res = 1; } else if (auto < 0 && res > 0.62) res = max(0.6, res * 0.9); if (q !== auto || r !== res) S.capped = (S.capped || 0) + 1; }
     else if (fps > 57 && !S.capped && ++good > 4) { good = 0; if (res < 1) res = min(1, res + 0.08); else if (auto < top) { auto++; res = 0.8; } }

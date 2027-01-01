@@ -1079,8 +1079,9 @@
     if (customization.jersey === 'chrome') {
       jerseyFill.addColorStop(0, '#9ca7b2'); jerseyFill.addColorStop(0.5, '#fff'); jerseyFill.addColorStop(1, '#8e9ba8');
     }
+    const glove = (q, a, z) => { ctx.save(); ctx.translate(q[0], q[1]); ctx.rotate(a); ctx.scale(z, z); ctx.fillStyle = '#18203e'; ctx.beginPath(); ctx.roundRect(-5, -7.6, 20, 15.2, 6); ctx.fill(); ctx.fillStyle = '#f6fbff'; ctx.beginPath(); ctx.roundRect(-3.6, -6.2, 17.2, 12.4, 5); ctx.fill(); ctx.fillStyle = '#ff5a3c'; ctx.fillRect(-3.6, -6.2, 4.6, 12.4); ctx.restore(); }; // guantes de portero
     const farSkin = shade(ch.skin, 0.88), farAng = arm(sx - 4, fh, 7.6, farSkin, true);
-    mitt(fh[0], fh[1], farAng, farSkin);
+    mitt(fh[0], fh[1], farAng, farSkin); if (opt.gloves) glove(fh, farAng, 0.9);
 
     // cuerpo. El pantalón son tres piezas: pernera lejana, cadera y pernera cercana; cada pernera gira con su muslo.
     const shortColor = customization.shorts === 'chrome' ? '#dfeaff' : customization.shorts === 'striped' ? tm.c1 : accent;
@@ -1175,7 +1176,7 @@
       }
       ctx.strokeStyle = dark; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(1.5, 3); ctx.quadraticCurveTo(4, 6.4, 7.4, 6.8); ctx.stroke();   // pulgar
       ctx.strokeStyle = skin; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(1.5, 3); ctx.quadraticCurveTo(4, 6.2, 7.2, 6.6); ctx.stroke();
-      ctx.restore();
+      ctx.restore(); if (opt.gloves) glove(nh, ang, 1);
     }
     };
     if (opt.armsBack && !opt.rear) nearArm(); // al estirarse pasa por detrás de la cabeza y no tapa la cara
@@ -2272,7 +2273,7 @@
     if (!view.portrait) { layoutView(); return; }
     let me = s.p[v.replay ? v.replay.p : v.you >= 0 ? v.you : 0] || s.b; if (v.two && !v.replay) me = { x: (me.x + s.p[v.two].x) / 2 };
     const focus = me.x * 0.55 + s.b.x * 0.45, gap = v.two && !v.replay ? Math.abs(s.p[0].x - s.p[v.two].x) : Math.abs(me.x - s.b.x);
-    const k = 1 - Math.exp(-dt * 4), win = Math.max(500, Math.min(760, gap + 330));
+    const k = 1 - Math.exp(-dt * 4), open = s.b.h < 0 || v.replay, win = Math.max(open ? 500 : 430, Math.min(760, gap + (open ? 330 : 280))); // cerca al botar; con el balón en el aire se abre
     view.win += (win - view.win) * k * 0.6; layoutView();
     const lo = view.VW / 2 - 70, hi = W - view.VW / 2 + 70;
     view.fx += (Math.max(lo, Math.min(hi, focus)) - view.fx) * k; view.fx = Math.max(lo, Math.min(hi, view.fx));

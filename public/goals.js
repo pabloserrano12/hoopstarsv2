@@ -11,6 +11,7 @@
     const stats = v.stats && typeof v.stats === 'object' ? v.stats : {};
     const out = { stats: {}, done: [], career: Career.normalize(v.career), style: League.normalizeStyle(v.style), tuto: v.tuto ? 1 : 0, intro: v.intro ? 1 : 0, bosses: Bosses.normalize(v.bosses), club: Club.normalize(v.club), survival: {}, streak: Math.min(9999, int(v.streak)), topStreak: Math.min(9999, int(v.topStreak)) };
     out.forge = Forge.shelf(v.forge); // habilidades creadas
+    const fm = v.form && typeof v.form === 'object' ? v.form : {}; out.form = { h: (Array.isArray(fm.h) ? fm.h : []).filter(Array.isArray).slice(-10).map((q) => [0, 1, 2].map((i) => Math.min(99, int(q[i])))), g: String(fm.g || '').replace(/[^01]/g, '').slice(-10) }; // últimos partidos, para la nota del cromo
     out.oop = v.oop ? 1 : 0; // ya se le puso el superpoder alley-oop a quien llevaba el de serie
     if (v.wrap && typeof v.wrap === 'object') { out.wrap = { y: int(v.wrap.y) }; for (const k of ['m', 'w', 't', 'd', 'b', 'lv', 'own', 'car', 'boss', 'sur', 'st', 'club']) out.wrap[k] = int(v.wrap[k]); } // foto del año para el Wrapped
     for (const k of ['basketball', 'football', 'volley']) out.survival[k] = Math.min(999, int(v.survival && v.survival[k]));

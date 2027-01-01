@@ -115,3 +115,10 @@ test('el contador de conectados cuenta personas: ni pestañas repetidas, ni cort
   b.close(); await count(1); // se le guarda el sitio, pero ya no está
   a.close(); mute.close();
 });
+test('revancha en otro deporte: empieza cuando los dos piden el mismo', async (t) => {
+  const s = await server(t, { DUR_OVERRIDE: '1' }), [a, b] = await Promise.all([client(s.port), client(s.port)]);
+  for (const [i, c] of [a, b].entries()) { await c.wait((m) => m.t === 'welcome'); c.send({ t: 'hello', name: 'R' + i, gid: String(i + 1).repeat(20) }); c.send({ t: 'queue', size: 2, sport: 'volley' }); }
+  const first = await a.wait((m) => m.t === 'match_start'); await b.wait((m) => m.t === 'match_start'); a.send({ t: 'skip' }); b.send({ t: 'skip' }); const keys = setInterval(() => { a.send({ t: 'in', r: true, c: Date.now() % 1200 < 600 }); }, 120); t.after(() => clearInterval(keys)); await Promise.all([a, b].map((c) => c.wait((m) => m.t === 'match_end', 60000)));
+  clearInterval(keys); a.send({ t: 'rematch', sport: 'football' }); assert.equal((await b.wait((m) => m.t === 'rematch_req')).sport, 'football'); b.send({ t: 'rematch', sport: 'turbo' }); assert.equal((await a.wait((m) => m.t === 'rematch_req')).sport, 'turbo', 'pedir otro no empieza nada');
+  b.send({ t: 'rematch', sport: 'football' }); const next = await a.wait((m) => m.t === 'match_start' && m.mid !== first.mid); assert.equal(next.sport, 'football'); assert.ok(!s.dead && !s.errors, s.errors);
+});

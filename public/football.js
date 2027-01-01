@@ -550,7 +550,11 @@
     near.forEach((p) => pts.push([p.x, p.y]));
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
     pts.forEach(([x, y]) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); });
-    const margin = 150;
+    const margin = 150, scr = typeof window !== 'undefined' && window.R ? window.R.view : null;
+    if (scr && scr.portrait) { // móvil en vertical: cerca al conducir, más lejos si el rival se separa, y mirando a la portería al llegar a ella
+      const gx = fx > W / 2 ? RIGHT : LEFT, pull = clamp(1 - Math.abs(gx - fx) / 380, 0, 1) * 0.5;
+      return { cx: ((x0 + x1) / 2 * 0.5 + fx * 0.5) * (1 - pull) + gx * pull, cy: (y0 + y1) / 2 * 0.55 + fy * 0.45, z: clamp(scr.VW / ((x1 - x0 + 200) * 1.56), 0.92, 1.4) };
+    }
     const zFit = Math.min(W / (x1 - x0 + margin * 2), H / (y1 - y0 + margin * 1.4));
     return { cx: (x0 + x1) / 2 * 0.55 + fx * 0.45, cy: (y0 + y1) / 2 * 0.55 + fy * 0.45, z: clamp(zFit, CAM_ZOOM_MIN, CAM_ZOOM_MAX) };
   }
@@ -561,8 +565,8 @@
     const kp = 1 - Math.exp(-step * 4.2), kz = 1 - Math.exp(-step * 2.2);
     cam.cx += (tg.cx - cam.cx) * kp; cam.cy += (tg.cy - cam.cy) * kp; cam.z += (tg.z - cam.z) * kz;
     const z = cam.z;
-    const scr = typeof window !== 'undefined' && window.R ? window.R.view : null, half = scr && scr.portrait ? scr.VW / (2 * z * 1.35) : W / (2 * z);
-    return { z, cx: clamp(cam.cx, half, W - half), cy: clamp(cam.cy, H / (2 * z), H - H / (2 * z)) };
+    const scr = typeof window !== 'undefined' && window.R ? window.R.view : null, half = scr && scr.portrait ? scr.VW / (2 * z * 1.56) : W / (2 * z);
+    const edge = half > 300 ? 64 : 84; return { z, cx: half + edge > W / 2 + 64 ? W / 2 : clamp(cam.cx, half - edge, W - half + edge), cy: clamp(cam.cy, H / (2 * z), H - H / (2 * z)) };
   }
 
   // ---- Proyección pseudo-3D: el campo se ve en perspectiva; los jugadores son sprites 2D escalados por profundidad.
@@ -575,13 +579,13 @@
     const s = view.s, info = view.info || [], tNow = view.t || s.t || 0;
     const RR = typeof window !== 'undefined' ? window.R : null;
     const scr = RR ? RR.view : { VW: W, VH: H, portrait: false }, VW = scr.VW, VH = scr.VH;
-    const Li = typeof window !== 'undefined' && window.Light; if (Li) Li.use('football');
+    const Li = typeof window !== 'undefined' && window.Light, A = window.FootArt; if (Li) Li.use('football');
     use(s.md); if (RR) { RR.setHype(s); RR.updateFx(dt || 0.016); if (s.ph === 'play' && RR.endCelebrations) RR.endCelebrations(); if (s.ph === 'countdown' && s.intro && info.length) { RR.drawIntro(ctx, { s, info, t: tNow, h2h: view.h2h, final: view.final, venue: view.venue, skipHint: view.skipHint }, 3); return; } RR.viewIn(ctx); }
     const colors = (i) => { const p = info[i] || {}; return RR && RR.teamColors ? RR.teamColors(p) : (teams[(p.team | 0) % teams.length] || teams[0]); };
     const cel = s.ph === 'scored' && s.lg; // cinemática de gol
     const cv = updateCamera(s, dt);
     if (view.close) { cv.cx += (s.b.x - cv.cx) * 0.7; cv.z = Math.min(1.7, cv.z + 0.4); } // clips vistos de cerca
-    if (cel) { cv.cx += (s.lg.x - cv.cx) * 0.6; cv.z = Math.min(1.55, cv.z + 0.25); }
+    if (cel) { cv.cx += (s.lg.x - cv.cx) * (scr.portrait ? 0.3 : 0.6); cv.z = Math.min(1.55, cv.z + 0.25); }
     const su = s.su, supP = su && s.p && s.p[su.i];
     if (supP) { // zoom fuerte sobre quien lanza el súper y vuelta al plano antes del tiro
       const e = (x) => x * x * (3 - 2 * x), amt = e(Math.min(1, su.t / 0.4, (su.d - su.t) / 0.35 + 0.0));
@@ -589,134 +593,26 @@
     }
     // Con mucha gente en el campo, la cámara sigue al balón pero nunca te pierde de vista.
     const count = (s.p || []).length, many = count > SQUAD, body = crowd(count), me = many && view.you >= 0 && s.p[view.you];
-    if (me && !cel && !supP && !s.pn) { const half = Math.max(40, VW / (2 * 0.9 * cv.z * (scr.portrait ? 1.3 : 0.95)) - 70); cv.cx = clamp(cv.cx, me.x - half, me.x + half); }
-    const K = cv.z * (scr.portrait ? 1.3 : 0.95), tCam = clamp((cv.cy - TOP) / (BOTTOM - TOP), 0, 1);
+    if (me && !cel && !supP && !s.pn) { const half = Math.max(40, VW / (2 * 0.9 * cv.z * (scr.portrait ? 1.56 : 0.95)) - 70); cv.cx = clamp(cv.cx, me.x - half, me.x + half); }
+    const K = cv.z * (scr.portrait ? 1.56 : 0.95), tCam = clamp((cv.cy - TOP) / (BOTTOM - TOP), 0, 1);
     const yTop = VH * 0.31 - (tCam - 0.5) * H * 0.16, yRange = H * 0.56 * K;
+    const jolt = RR && RR.opts.shake && RR.fx.shake > 0.5 ? RR.fx.shake * 0.4 : 0; if (jolt) { cv.cx += Math.sin(tNow * 71) * jolt; }
     const proj = (x, y) => {
       const t = (y - TOP) / (BOTTOM - TOP), sc = (0.56 + 0.64 * t) * K;
       return { x: VW / 2 + (x - cv.cx) * sc, y: yTop + yRange * (0.56 * t + 0.32 * t * t) / 0.88, sc };
     };
-    const poly = (pts, fill, stroke, lw) => {
-      ctx.beginPath(); pts.forEach((q, i) => { const o = proj(q[0], q[1]); i ? ctx.lineTo(o.x, o.y) : ctx.moveTo(o.x, o.y); });
-      if (fill) { ctx.fillStyle = fill; ctx.closePath(); ctx.fill(); }
-      if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 2; ctx.stroke(); }
-    };
-    const lineW = (w) => w * proj(W / 2, CENTER_Y).sc;
     const pal0 = colors(0), pal1 = colors(Math.max(1, info.length / 2 | 0));
-    // Cielo y estadio
-    const horizon = proj(0, TOP - 36).y;
-    const sky = ctx.createLinearGradient(0, 0, 0, horizon);
-    sky.addColorStop(0, '#040a26'); sky.addColorStop(0.6, '#0e2c6e'); sky.addColorStop(1, '#2f6cc4');
-    ctx.fillStyle = sky; ctx.fillRect(0, 0, VW, VH);
-    const cheer = Math.max(0, s.flash || 0), roof = Li && Li.level;
-    if (roof) { // cubierta del estadio con su celosía
-      ctx.strokeStyle = 'rgba(130,170,255,.2)'; ctx.lineWidth = 2; ctx.beginPath(); for (let x = -40; x < VW + 40; x += 46 * K) { ctx.moveTo(x, horizon - 86 * K); ctx.lineTo(x + 23 * K, horizon - 108 * K); ctx.lineTo(x + 46 * K, horizon - 86 * K); } ctx.moveTo(0, horizon - 86 * K); ctx.lineTo(VW, horizon - 86 * K); ctx.moveTo(0, horizon - 108 * K); ctx.lineTo(VW, horizon - 108 * K); ctx.stroke();
-    }
-    const shirt = [hex(pal0.c1, '#42b8ff'), hex(pal1.c1, '#ff596d'), hex(pal0.c2, '#ffd34d'), hex(pal1.c2, '#ffd34d')]; // los colores, una vez y no por cada persona
-    for (let row = 0, rows = scr.portrait ? 13 : 5; row < rows; row++) {
-      const ry = horizon - 8 - row * 15 * K, cnt = 46;
-      ctx.fillStyle = row % 2 ? '#141c3d' : '#19224a'; ctx.fillRect(0, ry - 9 * K, VW, 16 * K);
-      for (let i = 0; i < cnt; i++) {
-        const fx = ((i + row * 0.5) / cnt) * (VW + 80) - 40 - (cv.cx - W / 2) * 0.18 * (1 + row * 0.1);
-        const h = Math.sin(i * 12.9898 + row * 78.233) * 43758.5453, r = h - Math.floor(h);
-        const jump = Math.abs(Math.sin(tNow * 6 + i + row)) * (3 + cheer * 9);
-        if (fx < -9 * K || fx > VW + 2) continue; ctx.fillStyle = r < 0.4 ? shirt[0] : r < 0.8 ? shirt[1] : '#e9edff'; ctx.fillRect(fx, ry - jump * K, 7 * K, 8 * K);
-        ctx.fillStyle = '#e8c4a0'; ctx.beginPath(); ctx.arc(fx + 3.5 * K, ry - 4 * K - jump * K, 2.6 * K, 0, Math.PI * 2); ctx.fill();
-      }
-    }
-    const dusk = ctx.createLinearGradient(0, horizon - 90 * K, 0, horizon); dusk.addColorStop(0, 'rgba(3,6,36,.72)'); dusk.addColorStop(1, 'rgba(3,6,36,.1)'); ctx.fillStyle = dusk; ctx.fillRect(0, 0, VW, horizon);
-    // Césped en perspectiva, con bandas de corte
-    const ice = s.md === 'icefoot', grass = ctx.createLinearGradient(0, horizon, 0, VH); grass.addColorStop(0, ice ? '#9fd3f0' : '#146b38'); grass.addColorStop(1, ice ? '#e4f6ff' : '#2fa253');
-    ctx.fillStyle = ice ? '#6fa9cf' : '#0f3a25'; ctx.fillRect(0, horizon, VW, VH - horizon);
-    poly([[-400, TOP - 40], [RIGHT + 400, TOP - 40], [RIGHT + 400, BOTTOM + 90], [-400, BOTTOM + 90]], grass);
-    const stripes = 12;
-    for (let i = 0; i < stripes; i++) {
-      const x0 = LEFT + (RIGHT - LEFT) * i / stripes, x1 = LEFT + (RIGHT - LEFT) * (i + 1) / stripes;
-      poly([[x0, TOP], [x1, TOP], [x1, BOTTOM], [x0, BOTTOM]], i % 2 ? 'rgba(210,255,170,.1)' : 'rgba(0,30,10,.14)');
-    }
-    // Briznas y charcos de luz de los focos
-    if (Li && Li.level) {
-      if (!ice) { ctx.lineWidth = 1.2; for (const c of ['rgba(190,255,150,.2)', 'rgba(0,40,14,.26)']) { ctx.strokeStyle = c; ctx.beginPath(); for (let i = c.length % 2; i < 520; i += 2) { const q = proj(LEFT - 60 + (i * 7919 % 1009) / 1009 * (RIGHT - LEFT + 120), TOP - 20 + (i * 104729 % 997) / 997 * (BOTTOM - TOP + 80)); if (q.x < 0 || q.x > VW) continue; ctx.moveTo(q.x, q.y); ctx.lineTo(q.x + 1.5 * q.sc, q.y - 5 * q.sc); } ctx.stroke(); } }
-      ctx.save(); ctx.globalCompositeOperation = 'lighter'; for (const [a, b, r] of [[0.22, 0.35, 230], [0.78, 0.35, 230], [0.5, 0.62, 330]]) { const q = proj(LEFT + (RIGHT - LEFT) * a, TOP + (BOTTOM - TOP) * b), g = ctx.createRadialGradient(0, 0, 10, 0, 0, r * K); g.addColorStop(0, 'rgba(210,255,190,.17)'); g.addColorStop(1, 'rgba(210,255,190,0)'); ctx.save(); ctx.translate(q.x, q.y); ctx.scale(1, 0.42); ctx.fillStyle = g; ctx.fillRect(-r * K, -r * K, 2 * r * K, 2 * r * K); ctx.restore(); } ctx.restore();
-    }
-    // Vallas publicitarias lejanas
-    const ad0 = proj(LEFT, TOP - 4), ad1 = proj(RIGHT, TOP - 4);
-    const led = ctx.createLinearGradient(0, ad0.y - 22 * K, 0, ad0.y); led.addColorStop(0, '#0a2f8c'); led.addColorStop(1, '#061542'); ctx.fillStyle = led; ctx.fillRect(ad0.x, ad0.y - 22 * K, ad1.x - ad0.x, 22 * K); ctx.fillStyle = '#7fd0ff'; ctx.fillRect(ad0.x, ad0.y - 22 * K, ad1.x - ad0.x, 1.6 * K);
-    ctx.fillStyle = '#fff3c0'; ctx.font = 'italic 800 ' + Math.round(17 * K) + 'px "Barlow Condensed",Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    for (let i = 0; i < 6; i++) { const q = proj(LEFT + (RIGHT - LEFT) * (i + 0.5) / 6, TOP - 4); ctx.fillText('HOOPSTARS', q.x, q.y - 11 * K); }
-    // focos de estadio con haces de luz y destellos de cámara en la grada
-    for (const fx of [70, 250, VW - 250, VW - 70]) {
-      const lg = ctx.createRadialGradient(fx, 18, 2, fx, 18, 60); lg.addColorStop(0, 'rgba(255,252,230,.95)'); lg.addColorStop(1, 'rgba(255,252,230,0)');
-      ctx.fillStyle = lg; ctx.beginPath(); ctx.arc(fx, 18, 60, 0, Math.PI * 2); ctx.fill();
-      const bm = ctx.createLinearGradient(fx, 18, fx, horizon + 120); bm.addColorStop(0, 'rgba(255,250,220,.20)'); bm.addColorStop(1, 'rgba(255,250,220,0)');
-      ctx.fillStyle = bm; ctx.beginPath(); ctx.moveTo(fx - 8, 18); ctx.lineTo(fx + 8, 18); ctx.lineTo(fx + (fx < VW / 2 ? 150 : -150), horizon + 120); ctx.lineTo(fx + (fx < VW / 2 ? -40 : 40), horizon + 120); ctx.closePath(); ctx.fill();
-    }
-    for (let i = 0; i < 14; i++) {
-      const ph = Math.sin(tNow * 7 + i * 5.3); if (ph < 0.93) continue;
-      const fx2 = (i * 211) % VW, fy2 = horizon - 20 - (i * 37) % 70; ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.beginPath(); ctx.arc(fx2, fy2, 3.4, 0, Math.PI * 2); ctx.fill();
-    }
-    if (window.R && R.booMode) R.drawBoo(ctx, tNow, { x: 40, y: horizon - 118, w: VW - 80, h: 104 });
-    // Gradas laterales: cuatro gradas escalonadas a cada lado, con público de cada equipo
-    for (const side of [-1, 1]) {
-      const base = '#0f2458';
-      for (let tier = 3; tier >= 0; tier--) {
-        const x = side < 0 ? LEFT - 22 - tier * 30 : RIGHT + 22 + tier * 30, rise = 10 + tier * 22;
-        const a = proj(x, TOP - 30), b = proj(x, BOTTOM + 70), xo = side * 15;
-        const aO = proj(x + xo * 2, TOP - 30), bO = proj(x + xo * 2, BOTTOM + 70);
-        ctx.fillStyle = tier % 2 ? '#1c3a80' : '#16306e';
-        ctx.beginPath(); ctx.moveTo(a.x, a.y - rise * a.sc); ctx.lineTo(b.x, b.y - rise * b.sc); ctx.lineTo(bO.x, bO.y - (rise + 14) * bO.sc); ctx.lineTo(aO.x, aO.y - (rise + 14) * aO.sc); ctx.closePath(); ctx.fill();
-        ctx.fillStyle = base; ctx.beginPath(); ctx.moveTo(a.x, a.y - rise * a.sc); ctx.lineTo(b.x, b.y - rise * b.sc); ctx.lineTo(b.x, b.y - (rise - 18) * b.sc); ctx.lineTo(a.x, a.y - (rise - 18) * a.sc); ctx.closePath(); ctx.fill();
-        for (let gy = TOP - 24; gy <= BOTTOM + 64; gy += 15) {
-          const q = proj(x + xo, gy), h = Math.sin(gy * 12.9898 + tier * 78.233 + side * 3.1) * 43758.5453, r = h - Math.floor(h);
-          const jump = Math.abs(Math.sin(tNow * 6 + gy * 0.2 + tier)) * (2 + cheer * 8) * q.sc;
-          const bw = 9 * q.sc, by = q.y - (rise + 6) * q.sc - jump;
-          if (q.x < -bw || q.x > VW + bw) continue; ctx.fillStyle = r < 0.62 ? shirt[side < 0 ? 0 : 1] : r < 0.84 ? '#eef2ff' : shirt[side < 0 ? 2 : 3]; ctx.fillRect(q.x - bw / 2, by - bw * 0.2, bw, bw * 1.1);
-          ctx.fillStyle = '#e8c4a0'; ctx.beginPath(); ctx.arc(q.x, by - bw * 0.55, bw * 0.34, 0, Math.PI * 2); ctx.fill();
-        }
-      }
-    }
-    // Líneas
-    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    const L = ice ? '#2b6fc4' : 'rgba(255,255,255,.9)', lw = Math.max(1.5, lineW(2.6));
-    poly([[LEFT, TOP], [RIGHT, TOP], [RIGHT, BOTTOM], [LEFT, BOTTOM]], null, L, lw);
-    poly([[W / 2, TOP], [W / 2, BOTTOM]], null, L, lw);
-    const arc = (cx, cy, r, a0, a1, n) => { const pts = []; for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; pts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]); } return pts; };
-    poly(arc(W / 2, CENTER_Y, 68, 0, Math.PI * 2, 40), null, L, lw);
-    poly([[LEFT, CENTER_Y - 112], [LEFT + 134, CENTER_Y - 112], [LEFT + 134, CENTER_Y + 112], [LEFT, CENTER_Y + 112]], null, L, lw);
-    poly([[RIGHT, CENTER_Y - 112], [RIGHT - 134, CENTER_Y - 112], [RIGHT - 134, CENTER_Y + 112], [RIGHT, CENTER_Y + 112]], null, L, lw);
-    poly([[LEFT, CENTER_Y - 62], [LEFT + 54, CENTER_Y - 62], [LEFT + 54, CENTER_Y + 62], [LEFT, CENTER_Y + 62]], null, L, lw);
-    poly([[RIGHT, CENTER_Y - 62], [RIGHT - 54, CENTER_Y - 62], [RIGHT - 54, CENTER_Y + 62], [RIGHT, CENTER_Y + 62]], null, L, lw);
-    poly(arc(LEFT + 134, CENTER_Y, 50, -1.0, 1.0, 12), null, L, lw);
-    poly(arc(RIGHT - 134, CENTER_Y, 50, Math.PI - 1.0, Math.PI + 1.0, 12), null, L, lw);
-    [[W / 2, CENTER_Y], [LEFT + 100, CENTER_Y], [RIGHT - 100, CENTER_Y]].forEach(([x, y]) => { const o = proj(x, y); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(o.x, o.y, 4 * o.sc, 2.2 * o.sc, 0, 0, Math.PI * 2); ctx.fill(); });
-
-    // Porterías en 3D (marco, red con balanceo al marcar)
-    const goalH = 44, D = typeof window !== 'undefined' && window.Detail, sway = D ? 0 : Math.sin(tNow * 18) * cheer * 5;
-    if (D && s.b) { const o = s.b; if (s.ph === 'scored' && netWas === 'play') D.goalNet(o.x < W / 2 ? -1 : 1, (o.y - goalA) / (goalB - goalA), 0.3 + (o.z || 0) / 60, netV / 620); netWas = s.ph; if (s.ph === 'play') netV = Math.hypot(o.vx || 0, o.vy || 0); }
-    const drawGoal = (dir, front) => {
-      const gx = dir < 0 ? LEFT : RIGHT, bx = gx + dir * 26;
-      const a = proj(gx, goalA), b = proj(gx, goalB), c = proj(bx + sway * dir, goalA), d = proj(bx + sway * dir, goalB);
-      const h = (o) => goalH * o.sc * 0.9, hb = (o) => goalH * 0.85 * o.sc * 0.9;
-      if (!front) {
-        ctx.fillStyle = 'rgba(225,245,255,.13)';
-        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(c.x, c.y); ctx.lineTo(c.x, c.y - hb(c)); ctx.lineTo(a.x, a.y - h(a)); ctx.fill();
-        ctx.beginPath(); ctx.moveTo(c.x, c.y); ctx.lineTo(d.x, d.y); ctx.lineTo(d.x, d.y - hb(d)); ctx.lineTo(c.x, c.y - hb(c)); ctx.fill();
-        ctx.strokeStyle = 'rgba(255,255,255,.28)'; ctx.lineWidth = 1;
-        // Red del fondo: recta, o hinchada por donde ha entrado el balón.
-        const push = (u, k) => (D ? D.goalPush(dir, u, k) : 0), at = (u, k) => { const x0 = c.x + (d.x - c.x) * u, y0 = c.y + (d.y - c.y) * u, q = push(u, k); return [x0 + dir * q, y0 - (hb(c) + (hb(d) - hb(c)) * u) * k + q * 0.12]; }, bent = push(0.5, 0.4) || push(0.2, 0.4) || push(0.8, 0.4), n = bent ? 7 : 1;
-        ctx.beginPath(); for (let i = 1; i < 8; i++) for (let j = 0; j <= n; j++) { const [x, y] = at(i / 8, j / n); if (j) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
-        for (let i = 1; i < 5; i++) for (let j = 0; j <= n; j++) { const [x, y] = at(j / n, i / 5); if (j) ctx.lineTo(x, y); else ctx.moveTo(x, y); } ctx.stroke();
-        ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(c.x, c.y); ctx.moveTo(b.x, b.y); ctx.lineTo(d.x, d.y); ctx.lineTo(d.x, d.y - hb(d)); ctx.lineTo(c.x, c.y - hb(c)); ctx.lineTo(a.x, a.y - h(a)); ctx.stroke();
-      } else {
-        ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(3, 5 * a.sc); ctx.beginPath();
-        ctx.moveTo(a.x, a.y); ctx.lineTo(a.x, a.y - h(a)); ctx.lineTo(b.x, b.y - h(b)); ctx.lineTo(b.x, b.y); ctx.stroke();
-      }
-    };
+    const horizon = proj(0, TOP - A.BACK).y, cheer = Math.max(0, s.flash || 0), ice = s.md === 'icefoot', look = A.lookOf(info);
+    // El estadio lo pinta foot-art.js.
+    const scorer = s.lg && s.p[s.lg.i] ? s.p[s.lg.i].side : 0, art = { proj, VW, VH, K, yTop, cv, horizon, look, ice, t: tNow, cheer, goalA, goalB, cols: [hex(pal0.c1, '#42b8ff'), hex(pal1.c1, '#ff596d')], goalCol: hex((scorer ? pal1 : pal0).c1, '#ffb020') };
+    A.update(s, dt || 0.016); A.stadium(ctx, art); if (window.R && R.booMode) R.drawBoo(ctx, tNow, { x: 40, y: horizon - 118, w: VW - 80, h: 104 });
+    A.grass(ctx, art); A.boards(ctx, art); A.sides(ctx, art); A.lamps(ctx, art);
+    const D = window.Detail; if (D && s.b) { const o = s.b; if (s.ph === 'scored' && netWas === 'play') D.goalNet(o.x < W / 2 ? -1 : 1, (o.y - goalA) / (goalB - goalA), 0.3 + (o.z || 0) / 60, netV / 620); netWas = s.ph; if (s.ph === 'play') netV = Math.hypot(o.vx || 0, o.vy || 0); }
+    const drawGoal = (dir, front) => A.goal(ctx, art, dir, front);
     if (typeof window !== 'undefined' && window.Xmas && window.Xmas.active()) {
       // abetos al fondo del campo y guirnalda colgada sobre la valla
-      [LEFT + 70, W / 2 - 150, W / 2 + 150, RIGHT - 70].forEach((x, i) => { const q = proj(x, TOP + 4); window.Xmas.pine(ctx, i, tNow + i, q.x, q.y, 130 * q.sc); });
-      window.Xmas.wreath(ctx, tNow, -20, VW + 20, horizon - 62, 14);
+      [LEFT - 30, W / 2 - 190, W / 2 + 190, RIGHT + 30].forEach((x, i) => { const q = proj(x, TOP - 18); window.Xmas.pine(ctx, i, tNow + i, q.x, q.y, 104 * q.sc); });
+      window.Xmas.wreath(ctx, tNow, -20, VW + 20, horizon - 62, 12);
     }
     drawGoal(-1, false); drawGoal(1, false);
 
@@ -733,7 +629,7 @@
     const bz = s.pn ? (s.pn.st === 'fly' ? Math.sin(Math.min(1, s.pn.t / PEN.fly) * 2.2) * 22 : 0) : ball.a != null ? Math.sin(Math.PI * Math.min(1, ball.a * 1.15)) * 74 : ball.bk ? 26 : ball.owner >= 0 ? Math.abs(Math.sin(tNow * 11)) * 5 : Math.min(30, speed * 0.05) * Math.abs(Math.sin(tNow * 7));
     ents.push({ kind: 'ball', x: ball.x, y: ball.y });
     ents.sort((u, v) => u.y - v.y);
-    const screenPos = {}; if (ball.bk) { trail.push({ x: ball.x, y: ball.y }); if (trail.length > 14) trail.shift(); }
+    const push = A.touch(s), screenPos = {}; if (ball.bk) { trail.push({ x: ball.x, y: ball.y }); if (trail.length > 14) trail.shift(); }
     // Estela amarilla del tiro súper
     if (ball.sp) { trail.push({ x: ball.x, y: ball.y }); if (trail.length > 22) trail.shift(); } else if (trail.length && !ball.bk) trail.shift();
     if (trail.length > 1) {
@@ -750,7 +646,7 @@
     const named = count <= 8 ? null : new Set([you, ball.owner]);
     if (named && me) s.p.map((p, i) => [Math.hypot(p.x - me.x, p.y - me.y), i]).sort((a, b) => a[0] - b[0]).slice(1, 4).forEach((q) => named.add(q[1]));
     for (const e of ents) {
-      const o = proj(e.x, e.y);
+      const o = proj(e.x + (e.kind === 'ball' ? push : 0), e.y);
       if (e.kind === 'player') screenPos[e.i] = o;
       if (e.kind === 'ball') {
         const r = 7.5 * o.sc * (0.4 + 0.6 * body);
@@ -761,13 +657,8 @@
         if (C && passTrail.length > 1) C.trail(ctx, look.trail, passTrail, o.sc * 0.8);
         ctx.fillStyle = 'rgba(0,0,0,.32)'; ctx.beginPath(); ctx.ellipse(o.x, o.y + 1, r * 1.2, r * 0.45, 0, 0, Math.PI * 2); ctx.fill();
         const by = o.y - r - bz * o.sc;
-        if (C && look.ball) { ctx.save(); ctx.translate(o.x, by); const drawn = C.ball(ctx, look.ball, r * 1.1, tNow); ctx.restore(); if (drawn) continue; }
-        ctx.fillStyle = '#fff'; ctx.strokeStyle = '#1c2633'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(o.x, by, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#1d2938'; ctx.beginPath();
-        for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + i * Math.PI * 2 / 5 + tNow * 4, x = o.x + Math.cos(a) * r * 0.5, y = by + Math.sin(a) * r * 0.5; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
-        ctx.closePath(); ctx.fill();
-        const bgl = ctx.createRadialGradient(o.x - r * 0.35, by - r * 0.4, r * 0.1, o.x, by, r); bgl.addColorStop(0, 'rgba(255,255,255,.55)'); bgl.addColorStop(0.55, 'rgba(255,255,255,0)'); bgl.addColorStop(1, 'rgba(20,40,90,.38)');
-        ctx.fillStyle = bgl; ctx.beginPath(); ctx.arc(o.x, by, r, 0, Math.PI * 2); ctx.fill();
+        A.shotTrail(ctx, s, { x: o.x, y: by }, r, K); if (C && look.ball) { ctx.save(); ctx.translate(o.x, by); const drawn = C.ball(ctx, look.ball, r * 1.1, tNow); ctx.restore(); if (drawn) continue; }
+        A.ball(ctx, o.x, by, r);
         continue;
       }
       const k = o.sc * 0.98 * (e.kind === 'keeper' ? 0.45 + 0.55 * body : body);
@@ -788,6 +679,8 @@
         else if (e.p.kt > 0) { const win = e.p.kk === 0 ? 0.32 : 0.4; ss = { k: 'soccer', ph: 'kick', t: (1 - e.p.kt / win) * 0.72 }; }
         hasBall = e.p.hasBall; isYou = you === e.i || view.two === e.i;
       }
+      const sprite = { x: 0, y: FLOOR_Y, vx: run * face, vy: 0, f: face, ss }, ges = flip >= 0 || s.pn ? { dx: 0, dy: 0, up: 0, rot: 0, opt: { gloves: e.kind === 'keeper' } } : A.gesture(s, e, sprite);
+      if (ges.dx || ges.dy) { const to = proj(clamp(e.x + ges.dx, LEFT + 16, RIGHT - 16), Math.min(BOTTOM, e.y + ges.dy)); o.x = to.x; o.y = to.y; }
       ctx.save();
       ctx.translate(o.x, o.y); ctx.scale(k, k);
       if (flip >= 0) { // chilena: sube, gira de espaldas y pega con la pierna por encima de la cabeza
@@ -798,8 +691,8 @@
       }
       ctx.translate(0, -FLOOR_Y);
       if (Li && Li.level && !many) for (const [d, al] of [[-1, 0.17], [1, 0.17], [-0.45, 0.13]]) { ctx.save(); ctx.translate(0, FLOOR_Y + 2); ctx.transform(1, 0, d * 2.2, 0.3, 0, 0); ctx.fillStyle = 'rgba(0,16,20,' + al + ')'; ctx.beginPath(); ctx.ellipse(d * 4, 30, 13, 44, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); } // una sombra por foco
-      const sprite = { x: 0, y: FLOOR_Y, vx: run * face, vy: 0, f: face, ss };
-      if (RR && RR.drawPlayer) RR.drawPlayer(ctx, sprite, pinfo, tNow, { noTag: true, football: true, pose: RR.poseOf(e.kind === 'keeper' ? 'k' + e.side : e.i), mood: s.ph === 'over' && e.kind === 'player' && s.w != null ? (s.w === e.p.side ? 'joy' : 'sad') : '' });
+      if (ges.rot || ges.up) { const v = ges.pivot || 0; ctx.translate(0, FLOOR_Y - ges.up - v); ctx.rotate(ges.rot); ctx.translate(0, v - FLOOR_Y); }
+      if (RR && RR.drawPlayer) RR.drawPlayer(ctx, sprite, pinfo, tNow, { noTag: true, football: true, pose: RR.poseOf(e.kind === 'keeper' ? 'k' + e.side : e.i), mood: s.ph === 'over' && e.kind === 'player' && s.w != null ? (s.w === e.p.side ? 'joy' : 'sad') : '', ...ges.opt });
       else { ctx.fillStyle = '#fff'; ctx.fillRect(-10, FLOOR_Y - 90, 20, 90); }
       ctx.restore();
       if (e.kind === 'player' && !view.clean && (!named || named.has(e.i))) {
@@ -819,7 +712,7 @@
         if (e.p.skillT > 0) { ctx.strokeStyle = '#ffe27a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(o.x, o.y, 30 * o.sc, 11 * o.sc, 0, 0, Math.PI * 2); ctx.stroke(); }
       }
     }
-    drawGoal(-1, true); drawGoal(1, true);
+    drawGoal(-1, true); drawGoal(1, true); A.particles(ctx, proj);
     if (many && s.ph === 'play' && !supP) { // el balón está fuera de la pantalla: una flecha dice por dónde
       const q = proj(ball.x, ball.y), dir = q.x < 10 ? -1 : q.x > VW - 10 ? 1 : 0;
       if (dir) { const x = dir < 0 ? 26 : VW - 26, y = clamp(q.y, horizon + 30, VH - 60); ctx.fillStyle = '#ffd34d'; ctx.strokeStyle = '#1c2633'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x + dir * 14, y); ctx.lineTo(x - dir * 8, y - 13); ctx.lineTo(x - dir * 8, y + 13); ctx.closePath(); ctx.stroke(); ctx.fill(); }
@@ -866,7 +759,7 @@
     if (typeof window !== 'undefined' && window.Xmas && window.Xmas.active()) window.Xmas.snow(ctx, tNow, VW, VH, 90, 0.8);
     if (RR) RR.fx.dust.length = 0;
     (s.p || []).forEach((p, i) => { const o = screenPos[i]; if (o && RR) RR.drawEmote(ctx, i, o.x, o.y - 128 * o.sc * body, 0.5 + 0.5 * body); });
-    if (Li) Li.finish(ctx);
+    if (Li) Li.finish(ctx, { warm: look.warm, vig: look.vig });
     if (view.clean) return; // solo la jugada, para los vídeos del anuncio
     if (view.replay) { RR.replayTag(ctx, tNow); return; }
     // Mismo marcador que el baloncesto.
