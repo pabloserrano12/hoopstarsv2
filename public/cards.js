@@ -16,7 +16,7 @@
   // mientras no hay 10, lo que falta se rellena con la media de antes.
   const curve = (n, good) => Math.round(40 + 59 * (1 - Math.exp(-n / good)));
   function rate(v) {
-    const s = clean(v), n = s.m + 5, mix = (sum, had, old) => (sum + (LATE - had) * old) / LATE, shot = curve(mix(s.ht, s.hn, (s.t + 2) / n), 1.9), dunk = curve(mix(s.hd, s.hn, (s.d + 1.5) / n), 1.4), wall = curve(mix(s.hb, s.hn, (s.b + 1.5) / n), 1.2), win = 40 + 59 * mix(s.gw, s.gn, (s.w + 2) / n), xp = curve(s.lv, 24);
+    const s = clean(v), n = s.m + 5, mix = (sum, had, old) => (sum + (LATE - had) * old) / LATE, shot = curve(mix(s.ht, s.hn, (s.t + 2) / n), 1.9), dunk = curve(mix(s.hd, s.hn, (s.d + 0.9) / n), 0.838), wall = curve(mix(s.hb, s.hn, (s.b + 0.8) / n), 0.628), win = 40 + 59 * mix(s.gw, s.gn, (s.w + 2) / n), xp = curve(s.lv, 24);
     return { shot, dunk, wall, avg: Math.min(99, Math.round((shot + dunk + wall) / 3 * 0.5 + Math.max(shot, dunk, wall) * 0.15 + win * 0.2 + xp * 0.15)) };
   }
   const TIERS = [{ id: 'bronce', name: 'Bronce', min: 0 }, { id: 'plata', name: 'Plata', min: 60 }, { id: 'oro', name: 'Oro', min: 70 }, { id: 'estrella', name: 'Estrella', min: 82 }];
