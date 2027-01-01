@@ -18,7 +18,7 @@ test('la red se mueve distinto con un mate y con un tiro limpio, y siempre se pa
   D.goalNet(1, 0.5, 0.4, 1); D.goalStep(0.1); assert.ok(D.goalPush(1, 0.5, 0.4) > D.goalPush(1, 0.05, 0.9)); assert.equal(D.goalPush(-1, 0.5, 0.4), 0); D.goalStep(3); assert.equal(D.goalPush(1, 0.5, 0.4), 0);
 });
 test('los detalles están enganchados', () => {
-  const html = pub('index.html'); assert.ok(html.indexOf('"detail.js') > html.indexOf('"render.js') && html.indexOf('"detail.js') < html.indexOf('"client.js')); for (const [f, w] of [['client.js', 'Detail.final('], ['client.js', 'Detail.card('], ['lobby.js', 'Detail.life('], ['lobby.js', 'Detail.coins('], ['render.js', 'Detail.bench('], ['football.js', 'goalPush(']]) assert.ok(pub(f).includes(w), f + ' ' + w);
+  const html = pub('index.html'); assert.ok(html.indexOf('"detail.js') > html.indexOf('"render.js') && html.indexOf('"detail.js') < html.indexOf('"client.js')); for (const [f, w] of [['client.js', 'Detail.final('], ['client.js', 'Detail.card('], ['lobby.js', 'Detail.life('], ['lobby.js', 'Detail.coins('], ['render.js', 'Detail.bench('], ['foot-art.js', 'goalPush('], ['football.js', 'FootArt']]) assert.ok(pub(f).includes(w), f + ' ' + w);
 });
 test('portada: todos los gestos se pueden pedir, acaban solos y no dan números raros', () => {
   const { D } = load(), at = { x: 0, y: 0 }; assert.equal(D.ACTS.length, 11); assert.ok(!D.ACTS.includes("dance"), "los bailes se compran");
