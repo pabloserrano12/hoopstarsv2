@@ -36,3 +36,9 @@ test('cinco derrotas seguidas contra la misma persona quitan su cromo, y ganarle
   const back = await play(0); assert.equal(back.l[0].card.back, 1); a = await open(1, 'Ana'); assert.equal(a.got[0].k, now); assert.equal((await open(2, 'Leo')).held, 1); assert.deepEqual(Object.keys(store.h['cards:gone:' + fromConn(conn(1))] || {}), []);
   assert.equal(await cards.row([...ids, conn(3), conn(4)], [...info, ...info], 1), null, 'por equipos no cuenta'); assert.equal(await cards.row([conn(1), ''], info, 1), null, 'la máquina no cuenta');
 });
+test('la explicación de la nota dice la verdad: haciendo lo que pide se llega a la meta, y con un poco menos no', () => {
+  for (const per of [[0, 0, 0], [1, 1, 0], [4, 2, 1], [9, 4, 3]]) {
+    let f = null; for (let i = 0; i < 10; i++) f = Cards.played(f, true, i % 2, { threes: per[0], dunks: per[1], blocks: per[2] }); const st = Object.assign({ m: 80, w: 40, lv: 20 }, Cards.late(f)), e = Cards.explain(st); assert.equal(e.avg, Cards.rate(st).avg);
+    for (const [i, r] of e.rows.entries()) { assert.equal(r.now, per[i]); assert.equal(r.score, Cards.rate(st)[r.k]); if (!r.goal) { assert.equal(r.score, 99); continue; } const at = (n) => Cards.rate(Object.assign({}, st, { [['ht', 'hd', 'hb'][i]]: Math.round(n * 10) }))[r.k]; assert.ok(at(r.need) >= r.goal && r.need > r.now, r.k + ' ' + r.need); assert.ok(at(r.need - 0.1) < r.goal, r.k + ' pide de más'); }
+  } assert.equal(Cards.explain({ m: 9 }).next.name, 'Plata');
+});

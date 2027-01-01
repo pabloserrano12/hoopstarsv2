@@ -1100,16 +1100,16 @@
     if (e.e === 'score') { R.sfx('goal_horn'); if (e.bike) { R.fx.shake = Math.max(R.fx.shake, 12); R.say('Bicycle kick! Unbelievable!', { prio: 3 }); } } else if (e.e === 'tackle' || e.e === 'steal') R.sfx('tackle'); else if (e.e === 'shot') { R.sfx('kick', e.special ? 1.2 : 0.8); } else if (e.e === 'pass') R.sfx('kick', 0.35); else if (e.e === 'goal_save') { R.sfx('smack'); } else if (e.e === 'pens') { R.sfx('whistle'); R.say('Penalty shootout!', { prio: 3 }); } else if (e.e === 'pen') { R.sfx({ goal: 'goal_horn', save: 'smack', out: 'whistle' }[e.r]); }
     else if (e.e === 'skill') { R.sfx(e.cine ? 'super_charge' : 'super_release', { release: 1.7 }); if (e.cine) R.say(R.powerPhrase(e.kind), { prio: 3, pitch: 1.12 }); }
   }
-  // Arena que salta y sonido de cada golpe del voleibol.
-  function sand(x, n, power) { for (let i = 0; i < n; i++) R.fx.particles.push({ x, y: Sim.FLOOR, px: x, py: Sim.FLOOR, vx: (Math.random() - 0.5) * 260 * power, vy: -(60 + Math.random() * 190) * power, age: 0, life: 0.35 + Math.random() * 0.3, size: 2 + Math.random() * 3, color: i % 2 ? '#f7dca0' : '#d9ab62', spin: 0, rotation: 0, shape: 'dot' }); }
   // Récord del entrenamiento de voleibol contra la pared (se guarda en este aparato).
   const WALL_KEY = 'hoopstars.pared', wallBest = () => { try { return Math.min(99999, parseInt(localStorage.getItem(WALL_KEY), 10) || 0); } catch (e) { return 0; } };
+  // Sonido y sacudida de cada golpe del voleibol; la arena la mueve sand-art.js.
   function volleyEvent(e) {
+    SandArt.onEvent(e);
     if (e.e === 'wallhit') { R.sfx('smack', e.kind === 'super' ? 1.3 : 0.7); if (e.kind !== 'wall') R.sfx('score'); if (e.kind === 'super') R.fx.shake = Math.max(R.fx.shake, 14); if (e.n >= e.best && e.best > wallBest()) { try { localStorage.setItem(WALL_KEY, e.best); } catch (err) { /* sin sitio: no se guarda */ } } return; }
     if (e.e === 'wallend') { R.sfx(e.rec ? 'win' : 'whistle'); return; }
     if (e.e === 'spike') { R.sfx('smack', e.special ? 1.3 : 1); R.fx.shake = Math.max(R.fx.shake, e.special ? 14 : 4); } else if (e.e === 'serve') R.sfx('kick', 0.6); else if (e.e === 'vblock') { R.sfx('slam', 0.6); R.fx.shake = Math.max(R.fx.shake, 6); }
     else if (e.e === 'bump' || e.e === 'vset' || e.e === 'over') R.sfx('kick', e.hard ? 0.6 : 0.35); else if (e.e === 'dive') R.sfx('whoosh', 0.6);
-    else if (e.e === 'land') { sand(e.x, e.hard ? 22 : 9, e.hard ? 1.2 : 0.7); R.sfx('dribble', e.hard ? 1 : 0.6); }
+    else if (e.e === 'land') { if (e.hard) R.fx.shake = Math.max(R.fx.shake, 7); R.sfx('dribble', e.hard ? 1 : 0.6); }
     else if (e.e === 'score') { R.sfx('whistle'); R.sfx('score'); if (e.special) R.fx.shake = 16; }
     else if (e.e === 'charge') R.sfx('zap', 0.6); else if (e.e === 'skill') { R.sfx('super_charge', { release: 1.1 }); R.say('Super spike!', { prio: 3, pitch: 1.12 }); }
   }

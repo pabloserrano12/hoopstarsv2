@@ -877,7 +877,7 @@
       ctx.translate(0, -hop); ctx.scale(1 + q * 0.13 - rise * 0.7, 1 - q * 0.16 + rise);
     }
     // Postura de defensa: baja el culo, abre las piernas y echa el pecho adelante mientras se mantiene la tecla de abajo.
-    const low = p.gd && !air && !p.ss && !p.kd && !p.sn && !joyful && !crushed ? 1 : 0; let squat = opt.squat != null ? opt.squat : low; if (pose) { pose.low = (pose.low || 0) + (low - (pose.low || 0)) * (1 - Math.exp(-frameDt * 18)); if (pose.low < 0.01) pose.low = 0; squat = air || p.ss ? 0 : pose.low; }
+    const low = p.gd && !air && !p.ss && !p.kd && !p.sn && !joyful && !crushed ? Math.min(1, p.gd) : 0; let squat = opt.squat != null ? opt.squat : low; if (pose) { pose.low = (pose.low || 0) + (low - (pose.low || 0)) * (1 - Math.exp(-frameDt * 18)); if (pose.low < 0.01) pose.low = 0; squat = air || p.ss ? 0 : pose.low; }
     if (p.cr && p.b && !air && !p.ss) squat = Math.max(squat, 0.55 * Math.min(1, Math.min(p.cr, 1 - p.cr) * 6));
     let lean = 0;
     if (pose && !p.ss) lean = moving ? 0.11 * pace * (Math.sign(p.vx) === p.f ? 1 : -0.7) : crushed ? [0.16, 0.44, 0.1, 0.24][style] : joyful ? [0, -0.1, 0, Math.sin(t * 6 + p.x) * 0.12][style] : 0;
