@@ -35,7 +35,7 @@
     survival: one('Supervivencia', 'Cada rival es mejor que el anterior. ¿Hasta cuál llegas?'),
     clans: one('Clanes', 'Únete a otros jugadores y sumad puntos juntos.'),
     create: one('Crear', 'Aquí haces tu propia habilidad, tus pistas y tus circuitos.'),
-    cards: one('Cromos', 'Gana a alguien y quédate con su cromo.'),
+    cards: one('Cromos', 'Gana a alguien al baloncesto y quédate con su cromo.'),
     group: one('Tu grupo', 'Aquí está tu grupo y cómo son los partidos. Lo elige quien lo creó.'),
     options: one('Ajustes', 'Cambia los controles, el sonido, el idioma y más.'),
   };

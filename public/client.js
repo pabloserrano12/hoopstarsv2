@@ -153,7 +153,7 @@
     rollSeason();
     const gained = Pass.applyMatch(app.pass, { win: won, sport: app.sport === 'race' ? 'race' : ballSport(activeSport()), stats: app.matchStats, crazy: !!(L ? L.opts.mode : app.match && app.match.mode), career: !!L && L.kind === 'career', online: app.mode === 'online' }, today());
     if (gained.bonus) { app.shop.coins += gained.bonus.coins; setTimeout(() => toast('🎯 ¡Las 3 misiones de hoy completadas! +' + gained.bonus.coins + ' monedas y +' + gained.bonus.xp + ' XP'), 3400); }
-    if (perk.xp) { const plus = Math.round(gained.xp * perk.xp); app.pass.xp += plus; gained.xp += plus; } app.matchStats = Pass.emptyStats(); app.lastXp = gained.xp; app.xpMove = { from: xp0, to: app.pass.xp }; app.rateMove = rate0 ? { from: rate0, to: Cards.mine() } : null;
+    if (perk.xp) { const plus = Math.round(gained.xp * perk.xp); app.pass.xp += plus; gained.xp += plus; } app.matchStats = Pass.emptyStats(); app.lastXp = gained.xp; app.xpMove = { from: xp0, to: app.pass.xp }; app.rateMove = rate0 && app.sport !== 'race' && activeSport() === 'basketball' ? { from: rate0, to: Cards.mine() } : null;
     if (gained.done.length || gained.firstWin) toast((gained.firstWin ? '¡Primera victoria del día: XP doble! ' : '') + (gained.done.length ? '✅ Misión: ' + gained.done.join(' · ') : ''));
     const news = Shop.earned(mine).filter((id) => !titles.includes(id));
     if (news.length) setTimeout(() => toast('👑 Título nuevo: ' + news.map(Shop.titleName).join(' · ') + '. Póntelo en la Tienda.'), 4600);

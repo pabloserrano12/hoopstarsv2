@@ -4520,4 +4520,12 @@
   'días recogidos': 'days collected',
   '¡Subes de nivel!': 'Level up!',
   'Tu cromo': 'Your card',
+  'Gana a alguien al baloncesto y te llevas su cromo: en línea o en un grupo. Su copia no vale.': 'Beat someone at basketball, online or in a group, and you get their card. Their copy doesn’t count.',
+  '# últimos partidos de baloncesto': 'last # basketball games',
+  'en un # contra # de baloncesto, pierdes su cromo hasta que le ganes.': 'in a basketball # on #, you lose their card until you beat them.',
+  'Todavía no tienes ninguno. Gana a alguien al baloncesto, en línea o en tu grupo, y su cromo es tuyo.': 'You don’t have any yet. Beat someone at basketball, online or in your group, and their card is yours.',
+  'Gánale al baloncesto, en línea o en un grupo. Su copia no vale.': 'Beat them at basketball, online or in a group. Their copy doesn’t count.',
+  'Pierdes el cromo de {}. Gánale una vez al baloncesto y lo recuperas igual.': 'You lose {}\'s card. Beat them once at basketball and you get it back as it was.',
+  'Gana a alguien al baloncesto y quédate con su cromo': 'Beat someone at basketball and keep their card',
+  'Gana a alguien al baloncesto y quédate con su cromo.': 'Beat someone at basketball and keep their card.',
 });

@@ -5,11 +5,11 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   const int = (v, max) => Math.max(0, Math.min(max, Math.floor(Number(v)) || 0)), KEYS = ['m', 'w', 't', 'd', 'b', 'lv'];
-  // Los últimos partidos: hn de baloncesto (ht triples, hd mates, hb tapones) y gn de cualquier deporte (gw ganados).
+  // Los últimos partidos: hn de baloncesto (ht triples, hd mates, hb tapones) y gn también de baloncesto (gw ganados).
   const LATE = 10, LAST = ['hn', 'ht', 'hd', 'hb', 'gn', 'gw'];
   // `form`: { h: [[triples, mates, tapones]…], g: '110…' }, lo más nuevo al final.
   const form = (v) => { v = v && typeof v === 'object' ? v : {}; return { h: (Array.isArray(v.h) ? v.h : []).filter(Array.isArray).slice(-LATE).map((q) => [0, 1, 2].map((i) => int(q[i], 99))), g: String(v.g || '').replace(/[^01]/g, '').slice(-LATE) }; };
-  function played(v, hoop, won, s) { const o = form(v); if (hoop) o.h.push([int(s.threes, 99), int(s.dunks, 99), int(s.blocks, 99)]); o.g += won ? '1' : '0'; return form(o); }
+  function played(v, hoop, won, s) { const o = form(v); if (!hoop) return o; o.h.push([int(s.threes, 99), int(s.dunks, 99), int(s.blocks, 99)]); o.g += won ? '1' : '0'; return form(o); }
   const late = (v) => { const o = form(v), sum = (i) => o.h.reduce((a, q) => a + q[i], 0); return { hn: o.h.length, ht: sum(0), hd: sum(1), hb: sum(2), gn: o.g.length, gw: o.g.replace(/0/g, '').length }; };
   const clean = (v) => { v = v && typeof v === 'object' ? v : {}; const o = {}; for (const k of KEYS) o[k] = int(v[k], k === 'lv' ? 999 : 1e7); o.w = Math.min(o.w, o.m); for (const k of LAST) o[k] = int(v[k], k === 'hn' || k === 'gn' || k === 'gw' ? LATE : 999); o.gw = Math.min(o.gw, o.gn); return o; };
   // Tres números fáciles de entender (de 40 a 99) y la media. Cuentan los últimos 10 partidos, para que siempre se pueda subir o bajar;
