@@ -547,7 +547,7 @@
     R.booMode = !!(app.shop && app.shop.booMode);
     const hn = $('#homeName'), hs = $('#homeStats'), ht = $('#homeTitle');
     if (ht) { const name = Shop.titleName(app.customization.title); ht.textContent = name || 'Elige tu título'; ht.classList.toggle('empty', !name); ht.classList.toggle('hidden', !name && isNew()); }
-    if ($('#playSub')) $('#playSub').textContent = isNew() ? 'Tu primer partido, contra un rival fácil' : 'Contra otra persona conectada';
+    if ($('#playSub')) $('#playSub').textContent = isNew() ? 'Contra un rival fácil' : 'Contra otra persona conectada';
     if (hs) hs.classList.toggle('hidden', isNew());
     for (const b of $$('#sportPick button')) { b.classList.toggle('on', b.dataset.sport === app.sport); b.setAttribute('aria-pressed', b.dataset.sport === app.sport); }
     if (hn) hn.textContent = String(app.name || 'Jugador').toUpperCase();
@@ -905,7 +905,7 @@
   const subsEl = () => $('#subs');
   R.onSubtitle = (text, o) => {
     const el = subsEl(); if (!el) return;
-    if (!text || !R.opts.subs) { el.classList.add('hidden'); return; }
+    if (!text || !R.opts.subs || (window.Tutorial && Tutorial.touring())) { el.classList.add('hidden'); return; }
     el.textContent = text; el.classList.toggle('shout', !!(o && o.shout)); el.classList.remove('hidden');
   };
   const pickLine = (() => { const last = {}; return (key, list) => { let i = Math.floor(Math.random() * list.length); if (list.length > 1 && i === last[key]) i = (i + 1) % list.length; last[key] = i; return list[i]; }; })();

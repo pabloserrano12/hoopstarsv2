@@ -115,5 +115,5 @@
     'tuto-no': () => { app.progress.tuto = 1; Game.saveProfile(); Game.renderMenu(); },
   });
   Game.onLeave.push(close);
-  window.Tutorial = { STEPS, TOUR, start, tour, run: () => run };
+  window.Tutorial = { STEPS, TOUR, start, tour, run: () => run, touring: () => !!run && run.list === TOUR };
 })();

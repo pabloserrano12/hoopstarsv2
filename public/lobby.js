@@ -56,6 +56,18 @@
   // El deporte del grupo lo elige el anfitrión.
   function pickSport(id) { if (!group()) return false; if (boss()) send({ t: 'party_set', sport: id }); else toast('Los ajustes los elige el anfitrión.'); return true; }
 
+  // En solitario, un botón abre las cinco tarjetas a pantalla completa. Mientras están abiertas, la sala de detrás no se pinta.
+  const sheet = $('#sportSheet'), openSport = () => !sheet.classList.contains('hidden');
+  function showSport() { const s = Sports.of(app.sport), c = $('#lbSport canvas'); $('#lbSportName').textContent = I18n.t(Sports.LIST[s].name); if (c.dataset.scene !== 'mini-' + s) { c.dataset.scene = 'mini-' + s; c.dataset.ok = ''; if (window.Scenes) Scenes.refresh($('#lbSport')); } }
+  function closeSports() { if (!openSport()) return; sheet.classList.add('hidden'); sheet.classList.remove('picked'); if (window.Scenes) Scenes.all = null; if (app.screen === 'menu') $('#lbSport').focus({ preventScroll: true }); }
+  Game.acts['sport-open'] = () => { if (group()) return; sheet.classList.remove('hidden'); if (window.Scenes) { Scenes.all = sheet; Scenes.refresh(sheet); } const on = sheet.querySelector('.on') || sheet.querySelector('[data-sport]'); on.focus({ preventScroll: true }); };
+  Game.acts['sport-close'] = closeSports;
+  $('#sportPick').addEventListener('click', (e) => { if (!e.target.closest('button') || !openSport()) return; sheet.classList.add('picked'); setTimeout(closeSports, calm ? 0 : 380); }); // se ve cuál has elegido y se cierra
+  document.addEventListener('keydown', (e) => {
+    if (!openSport()) return; const all = [...sheet.querySelectorAll('button')], i = all.indexOf(document.activeElement), step = e.key === 'Tab' ? (e.shiftKey ? -1 : 1) : { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    if (e.key === 'Escape') closeSports(); else if (step) all[(i + step + all.length) % all.length].focus(); else return; e.preventDefault(); e.stopPropagation();
+  }, true);
+
   const card = (attr, icon, color, name, sub, on) => '<button type="button" class="md-tile' + (on ? ' on' : '') + '" style="--c:' + color + '" ' + attr + '><i>' + icon + '</i><b>' + esc(name) + '</b><small>' + esc(sub) + '</small></button>';
   Game.pages.modes = { render() {
     const p = group(), box = $('#modesBody'); if (!box) return;
@@ -184,12 +196,11 @@
     const left = Pass.daysLeft(d); put('lbSeason', s.name + (Pass.seasonOpen(d) ? ' · ' + (left === 1 ? 'último día' : 'quedan ' + few(left, 'día')) : ''));
     const gifts = Pass.claimable(app.pass).length + (Pass.canClaimDaily(app.pass, d) ? 1 : 0) + (Pass.canSpin(app.pass, d) ? 1 : 0), dot = $('#lbGifts'); dot.classList.toggle('hidden', fresh || !gifts); dot.textContent = gifts; dot.setAttribute('aria-label', few(gifts, 'premio') + ' por recoger');
     // Botón de modo y JUGAR: solo o en grupo.
-    const live = watching(), now = p ? modesOf(TEAM)[teamMode()] : modesOf(SOLO)[soloMode()], set = p && p.settings.sport;
+    const live = watching(), now = p ? modesOf(TEAM)[teamMode()] : modesOf(SOLO)[soloMode()];
     put('lbMode', now.name); put('playWord', live ? (live.sport === 'race' ? 'VER CARRERA' : 'VER PARTIDO') : p && !boss() ? 'ESPERA' : 'JUGAR');
-    put('playSub', live ? (live.sport === 'race' ? 'Carrera de ' + live.race + ', va primero ' + live.a : live.a + ' contra ' + live.b) : cup() ? 'Siguiente ronda en unos segundos' : p && p.series ? 'Mixto: ahora toca ' + Sports.LIST[p.series.list[p.series.i]].low : p ? (dailyOn(p) ? 'Modo de hoy: ' + dailyName(p) : boss() ? (voting() ? 'Votáis el deporte y a jugar' : p.members.length + ' en el grupo') : 'Empieza el anfitrión') : fresh ? 'Tu primer partido, contra un rival fácil' : now.sub());
+    put('playSub', live ? (live.sport === 'race' ? 'Carrera de ' + live.race + ', va primero ' + live.a : live.a + ' contra ' + live.b) : cup() ? 'Siguiente ronda en unos segundos' : p && p.series ? 'Mixto: ahora toca ' + Sports.LIST[p.series.list[p.series.i]].low : p ? (dailyOn(p) ? 'Modo de hoy: ' + dailyName(p) : boss() ? (voting() ? 'Votáis el deporte y a jugar' : p.members.length + ' en el grupo') : 'Empieza el anfitrión') : fresh ? 'Contra un rival fácil' : now.sub());
     $('.hero-play').classList.toggle('long', !!live);
-    $('#sportPick').classList.toggle('hidden', !!p);
-    if (p) for (const b of document.querySelectorAll('#sportPick button')) { const on = b.dataset.sport === set; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
+    $('#lbSport').classList.toggle('hidden', !!p); if (p) closeSports(); else showSport();
     const pill = $('#lbGroup'); pill.innerHTML = app.party ? '<b>' + app.party.code + '</b><span>' + few(app.party.members.length, 'persona') + '</span>' : '<b>＋</b><span>Invitar amigos</span>'; if (window.Icons) Icons.sweep(pill);
     pill.setAttribute('aria-label', app.party ? 'Tu grupo, código ' + app.party.code : 'Invitar amigos');
     root.style.setProperty('--glow', GLOW[s.world]); $('#lbSet').classList.toggle('hidden', !app.party); if (app.menuPage === 'group') { if (app.party) renderGroup(); else Game.setMenuPage('play'); } if (app.menuPage === 'friends') renderFriends(); if (app.menuPage === 'modes') Game.pages.modes.render();
@@ -260,7 +271,7 @@
     up += dt; if (up < 2 || lazy > 1 || (window.Light && !Light.auto)) return; seenT += dt; seenN++; if (seenT < 1.5) return; const fps = seenN / seenT; seenT = seenN = 0; runs = fps < 45 ? runs + 1 : 0; if (runs > 1) { lazy++; runs = 0; }
   }
   function draw(t, dt) {
-    if (document.hidden) return;
+    if (document.hidden || openSport()) return;
     watch(dt); const W = cv.clientWidth, H = cv.clientHeight, n0 = app.party ? app.party.members.length : 1, dpr = Math.min(3, Math.max(lazy ? 1 : n0 > 12 ? 1.25 : 1.5, window.devicePixelRatio || 1), Math.sqrt((lazy > 1 ? 1.1e6 : 3.2e6) / Math.max(1, W * H))); if (W < 60 || H < 60) return;
     if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
     const list = crowd(), n = list.length, x = cx, now = performance.now() / 1000; let free = [];

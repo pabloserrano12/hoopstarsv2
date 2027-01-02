@@ -44,3 +44,11 @@ test('Boti explica todas las pantallas del menú, se puede saltar y todo está e
   for (const s of [...box.NEWS, ...Object.values(box.TOURS)].flat()) for (const x of [s.title, s.text]) assert.ok(t(x) !== x || ['Clips'].includes(x), 'sin inglés: ' + x);
   assert.ok(guide.includes('data-act="boti-skip"')); assert.ok(box.NEWS[0].some((s) => s.acc), 'recomienda la cuenta desde el principio');
 });
+
+test('el deporte se elige con un botón que abre las cinco tarjetas, cada una con su dibujo', () => {
+  const html = read('index.html'), scenes = read('scenes.js'), lobby = read('lobby.js'), sheet = html.slice(html.indexOf('id="sportSheet"'), html.indexOf('data-menu-subsection="local"'));
+  assert.ok(html.includes('id="lbSport" data-act="sport-open"')); assert.ok(sheet.includes('data-act="sport-close"'));
+  for (const id of ['basketball', 'football', 'volley', 'turbo', 'race']) { assert.ok(sheet.includes('data-sport="' + id + '"') && sheet.includes('data-scene="sport-' + id + '"'), id); assert.ok(scenes.includes("'sport-" + id + "'(") && new RegExp('MINI = .*' + id + ': \\[').test(scenes), 'sin dibujo: ' + id); }
+  for (const act of ['sport-open', 'sport-close']) assert.ok(lobby.includes("Game.acts['" + act + "']"), act);
+  for (const m of sheet.matchAll(/<small>([^<]+)<\/small>/g)) assert.ok(t(m[1]) !== m[1], 'sin inglés: ' + m[1]);
+});

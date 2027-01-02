@@ -1484,6 +1484,7 @@
   // Las sombras del texto cuestan: se guarda dibujado y solo se repite cuando cambia algo, o seguido mientras late.
   const board = { c: null, key: '', n: 0 };
   R.drawHUD = function (ctx, s, info, opt) {
+    if (window.Tutorial && Tutorial.touring()) return; // en el tutorial del principio ahí está Boti
     const main = ctx.canvas; if (main.id !== 'cv' || !view.px) return paintHUD(ctx, s, info, opt);
     const beats = (!s.tr && !s.ot && s.t <= 10 && s.t > 0) || s.ot || s.p.some((p) => p.m >= 100), h = Math.min(main.height, Math.ceil(main.width * (view.VW < 760 ? 0.36 : 0.13)));
     const key = [main.width, main.height, view.VW, s.sc, Math.ceil(s.t), s.pc, s.ps, s.ot, s.ph, s.tr, opt && opt.gold, s.p.map((p) => Math.round(p.m))].join('|') + info.map((i) => i.name).join(); board.n++;
