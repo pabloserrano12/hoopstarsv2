@@ -116,3 +116,11 @@ input:not([type=range]):not([type=checkbox]):not([type=color]):not([type=radio])
 /* Lo que dice el comentarista: rótulo de la tele */
 #subs { border: 1px solid transparent; border-radius: 8px; background: linear-gradient(90deg, var(--ac) 0 4px, transparent 4px) padding-box, linear-gradient(180deg, rgba(34,47,68,.96), rgba(9,13,20,.96)) padding-box, linear-gradient(180deg, rgba(160,200,245,.6), rgba(40,55,78,.7)) border-box; color: #fff; box-shadow: 0 8px 18px -6px rgba(0,0,0,.8); }
 #subs.shout { padding: 7px 20px; background: linear-gradient(90deg, #ffb02e 0 5px, transparent 5px) padding-box, linear-gradient(180deg, rgba(34,47,68,.96), rgba(9,13,20,.96)) padding-box, linear-gradient(180deg, #ffe48a, #a86a10) border-box; color: #ffd34d; font: italic 800 27px/1.1 var(--cond); letter-spacing: .03em; }
+
+/* Editores: habilidades, pistas y circuitos */
+.fg-side { border: 1px solid transparent; border-radius: var(--r); background: var(--placa); box-shadow: var(--luzalta), var(--hondo); } .fg-step { border-radius: var(--r2); background: rgba(6,10,16,.5); box-shadow: var(--hueco); }
+.fg-mine button, .fg-chips button, .fg-three button, .fg-fx button, .fg-moves button, .fg-step header button { border: 1px solid transparent; border-radius: var(--r2); background: var(--acero); box-shadow: var(--luzalta), 0 2px 0 #05080c; }
+.fg-mine button[aria-pressed=true], .fg-side :is(.fg-chips, .fg-three, .fg-fx, .fg-moves) button[aria-pressed=true] { background: var(--grano), linear-gradient(180deg, #16466b, #0c2235) padding-box, var(--canto-ac); border-color: transparent; }
+.fg-line { border-radius: var(--r); background: linear-gradient(180deg, #06090d, #0e141d); box-shadow: inset 0 2px 6px #000; } .fg-line button { border-radius: var(--r2); background: linear-gradient(180deg, #1f78b4, #0c4c7c); color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.3); } .fg-line button:nth-child(even) { background: linear-gradient(180deg, #33445f, #172131); } .fg-line .end { background: linear-gradient(180deg, #d5502d, #96260f) !important; }
+.fg-ideas button { border-radius: var(--r2); box-shadow: inset 0 1px 0 rgba(255,255,255,.3), 0 8px 14px -8px #000; text-shadow: 0 1px 3px rgba(0,0,0,.9); }
+.ed-bar button { border: 1px solid transparent; border-radius: var(--r2); background: var(--acero); box-shadow: var(--luzalta), 0 2px 0 #05080c; }
