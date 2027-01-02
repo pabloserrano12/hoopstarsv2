@@ -275,12 +275,13 @@
   }
   // Si la portada no va fluida, primero se deja de dibujar por encima de la resolución de la pantalla y, si aún no llega, se afloja un poco la nitidez.
   // Se empieza a mirar pasados dos segundos: al abrir la página todo va lento un momento.
-  let lazy = 0, seenT = 0, seenN = 0, runs = 0, up = 0;
+  let lazy = 0, seenT = 0, seenN = 0, runs = 0, up = 0, calmAt = -9;
   function watch(dt) {
     up += dt; if (up < 2 || lazy > 1 || (window.Light && !Light.auto)) return; seenT += dt; seenN++; if (seenT < 1.5) return; const fps = seenN / seenT; seenT = seenN = 0; runs = fps < 45 ? runs + 1 : 0; if (runs > 1) { lazy++; runs = 0; }
   }
   function draw(t, dt) {
     if (document.hidden || openSport()) return;
+    if (up < 2 && $('#boot:not(.off)')) { up = 0; if (t - calmAt < 0.3 && t >= calmAt) return; calmAt = t; } // tapada por la pantalla de carga: se pinta despacio para no quitarle fluidez
     watch(dt); const W = cv.clientWidth, H = cv.clientHeight, n0 = app.party ? app.party.members.length : 1, dpr = Math.min(3, Math.max(lazy ? 1 : n0 > 12 ? 1.25 : 1.5, window.devicePixelRatio || 1), Math.sqrt((lazy > 1 ? 1.1e6 : 3.2e6) / Math.max(1, W * H))); if (W < 60 || H < 60) return;
     if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
     const list = crowd(), n = list.length, x = cx, now = performance.now() / 1000; let free = [];

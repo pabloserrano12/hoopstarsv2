@@ -300,6 +300,7 @@
   // Sale sola una vez, nada más entrar, salvo que vengas de una invitación. Detrás va la intro de quien llega por primera vez.
   const q = new URLSearchParams(location.search), mini = seen(SEEN), wanted = !(mini && seen(SEEN_CARS)) && !app.back && (!q.has('e2e') || q.has('anuncio'));
   function enter() {
+    if (document.querySelector('#boot:not(.off)')) { document.addEventListener('boot-fin', enter, { once: true }); return; } // primero termina la pantalla de carga
     if (document.hidden) { document.addEventListener('visibilitychange', enter, { once: true }); return; } // abierta en otra pestaña: espera a que la miren
     if (wanted && Intro.fresh()) { remember(); Intro.first(); return; } // quien llega por primera vez no conoce el juego: directo a la intro, sin novedades
     if (window.Wrapped && Wrapped.enter()) return; // la primera vez de 2027 sale el Wrapped; el anuncio espera a otra visita para no juntarse

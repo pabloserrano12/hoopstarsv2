@@ -149,5 +149,5 @@
   }
   const scene = (id, side) => '<canvas data-scene="' + id + '"' + (side ? ' data-side="1"' : '') + ' aria-hidden="true"></canvas>';
   const banner = (id, col, title, html) => '<header class="sc-banner" style="--c:' + col + '">' + scene(id, 1) + '<div><h2>' + title + '</h2>' + html + '</div></header>';
-  window.Scenes = { add: (o) => { Object.assign(S, o); refresh(); }, kit: { man, ball, soccer, box, poly, line, dot, ring, oval, text, star, beam, at, fall, own, foe, cup, hoop, jersey, ride, LOOKS: { DEEP, TAN, DARK, PALE } }, draw, banner, refresh, metalOf, scene, badge: (k, o) => '<canvas class="sc-badge" data-badge="' + k + '"' + Object.entries(o || {}).map(([a, b]) => ' data-' + a + '="' + b + '"').join('') + ' aria-hidden="true"></canvas>', ids: Object.keys(S), kinds: Object.keys(E) };
+  window.Scenes = { add: (o) => { Object.assign(S, o); refresh(); }, kit: { man, ball, soccer, box, poly, line, dot, ring, oval, text, star, beam, at, fall, own, foe, cup, hoop, jersey, ride, LOOKS: { DEEP, TAN, DARK, PALE } }, one: (x, id, w, t) => S[id](x, w, w / 2, t), draw, banner, refresh, metalOf, scene, badge: (k, o) => '<canvas class="sc-badge" data-badge="' + k + '"' + Object.entries(o || {}).map(([a, b]) => ' data-' + a + '="' + b + '"').join('') + ' aria-hidden="true"></canvas>', ids: Object.keys(S), kinds: Object.keys(E) };
 })();

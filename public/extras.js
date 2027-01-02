@@ -56,5 +56,20 @@
   Game.pushState = state; Game.pushDraw = draw; draw();
 
   // ------------------------------------------------ fin de la pantalla de carga
-  const boot = $('#boot'); if (boot) requestAnimationFrame(() => requestAnimationFrame(() => { boot.classList.add('off'); setTimeout(() => boot.remove(), 600); }));
+// Dura entre 3,6 y 5 segundos. Mientras, se adelanta trabajo: las letras, el motor de las carreras, los dibujos de los menús y el pabellón.
+  // Lo que no llegue a tiempo sigue cargando por detrás.
+  const boot = $('#boot'), q = new URLSearchParams(location.search), MIN = q.has('e2e') && !q.has('carga') ? 0 : 3600, MAX = MIN ? 5000 : 0;
+  if (boot) {
+    const net = navigator.connection || {}, thrifty = net.saveData || /2g/.test(net.effectiveType || ''), born = window.Boot ? Boot.at : 0, set = (v) => window.Boot && Boot.set(v), cv = document.createElement('canvas'); cv.width = 300; cv.height = 200;
+    const paint = (f) => () => { const x = cv.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, 300, 200); f(x); };
+    const jobs = MIN ? [() => Promise.all(['800 20px "Barlow Condensed"', 'italic 800 20px "Barlow Condensed"', '500 16px Barlow', '700 16px Barlow'].map((n) => document.fonts.load(n))),
+      ...(thrifty ? [] : document.querySelector('meta[name="race-src"]').content.split(' ').map((u) => () => fetch(u).then((r) => r.arrayBuffer()))),
+      ...['t-online', 't-cpu', 't-duo', 't-event', 't-free', 't-local', 't-courts', 't-tutorial', 't-career', 't-bosses', 't-league', 't-club', 't-survival', 't-clans', 't-create'].map((id) => paint((x) => Scenes.one(x, id, 300, 1))),
+      paint((x) => Scenes.kit.court(x, 300, 'arena', 150, 170, 0.4, 480, 1))] : [];
+    let done = 0, over = false; const total = jobs.length || 1;
+    (async () => { for (const job of jobs) { try { await Promise.race([job(), new Promise((ok) => setTimeout(ok, 2500))]); } catch (e) { /* ya se cargará cuando haga falta */ } done++; await new Promise((ok) => setTimeout(ok, 16)); } })();
+    const end = () => { over = true; set(1); setTimeout(() => { boot.classList.add('off'); document.dispatchEvent(new Event('boot-fin')); setTimeout(() => boot.remove(), 600); }, MIN ? 260 : 0); };
+    const step = () => { const t = performance.now() - born; if (t >= MAX || (t >= MIN && done >= jobs.length)) return end(); set(Math.min(0.97, t / MIN, 0.4 + 0.57 * done / total)); setTimeout(step, 90); };
+    requestAnimationFrame(() => requestAnimationFrame(step));
+  }
 })();

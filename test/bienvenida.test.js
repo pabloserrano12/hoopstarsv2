@@ -52,3 +52,11 @@ test('el deporte se elige con un botón que abre las cinco tarjetas, cada una co
   for (const act of ['sport-open', 'sport-close']) assert.ok(lobby.includes("Game.acts['" + act + "']"), act);
   for (const m of sheet.matchAll(/<small>([^<]+)<\/small>/g)) assert.ok(t(m[1]) !== m[1], 'sin inglés: ' + m[1]);
 });
+
+test('la pantalla de carga: mismas frases en los dos idiomas, dibujos ligeros y duración de 3 a 5 segundos', () => {
+  const html = read('index.html'), m = /var ONLY='([^']*)'.*?T=l==='en'\?(\[.*?\]):(\[.*?\]),ok=/s.exec(html), en = vm.runInNewContext(m[2]), es = vm.runInNewContext(m[3]);
+  assert.ok(es.length >= 20); assert.equal(es.length, en.length); assert.equal(m[1].length, es.length); assert.equal(new Set(es).size, es.length);
+  const art = [...html.matchAll(/src="(carga-[\w-]+\.webp)\?v=/g)].map((a) => a[1]); assert.equal(art.length, 4);
+  assert.ok(art.reduce((n, a) => n + fs.statSync(path.join(__dirname, '../public', a)).size, 0) < 250000);
+  const ex = read('extras.js'), min = +/'carga'\) \? 0 : (\d+)/.exec(ex)[1], max = +/MAX = MIN \? (\d+)/.exec(ex)[1]; assert.ok(min >= 3000 && max <= 5000 && min < max);
+});

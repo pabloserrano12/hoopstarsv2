@@ -38,7 +38,7 @@ h1, h2, h3 { color: #fff; } #menu :is(.page-heading, .ct-head, .cr-top) :is(h1, 
 
 /* Portada */
 body.live-home #menu { background: var(--n0); } .lb-logo { width: 236px; line-height: 0; } .hs-logo { display: block; width: 100%; height: auto; overflow: visible; } .lb-logo { position: relative; } .xmas-h { position: absolute; left: 12px; top: -2px; font-size: 42px; line-height: 1; }
-#boot .hs-logo { width: min(560px, 78vw); } #wipe .hs-logo { position: relative; width: min(620px, 70vw); }
+#wipe .hs-logo { position: relative; width: min(620px, 70vw); }
 .lb-btn i { width: 76px; height: 72px; border: 1px solid var(--n3); border-radius: 6px; background: rgba(10,14,20,.88); box-shadow: none; font-size: 36px; color: #fff; transition: border-color .14s, box-shadow .14s; } .lb-btn:is(:hover, :focus-visible) i { border-color: var(--ac); box-shadow: var(--luz); } .lb-btn b { font: 800 19px/1 var(--cond); letter-spacing: .04em; text-transform: uppercase; color: #fff; }
 .lb-pass, .lb-mode, .lb-sport { border: 1px solid var(--n3); border-radius: 6px; background: rgba(10,14,20,.92); box-shadow: none; color: #fff; } .lb-pass:hover, .lb-mode:hover, .lb-sport:hover { filter: none; border-color: var(--ac); box-shadow: var(--luz); } .lb-pass b, .lb-mode b, .lb-sport b { font-style: normal !important; text-transform: uppercase; letter-spacing: .02em; color: #fff; text-shadow: none; } .lb-pass .lb-xp u { background: var(--ac); } .lb-sport span { text-shadow: none; }
 .lobby .hero-play { border: 0; border-radius: 6px; background: var(--ac); color: var(--tinta); font-style: normal; letter-spacing: .04em; box-shadow: 0 0 34px rgba(25,169,255,.4); } .lobby .hero-play:hover { background: var(--ac2); } .lobby .hero-play span { font-style: normal; }

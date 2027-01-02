@@ -23,7 +23,7 @@ const DUR_OVERRIDE = +process.env.DUR_OVERRIDE || 0; // solo para pruebas
 const PUBLIC = path.join(__dirname, 'public');
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.svg': 'image/svg+xml', '.json': 'application/json', '.webmanifest': 'application/manifest+json',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon', '.svg': 'image/svg+xml', '.json': 'application/json', '.webmanifest': 'application/manifest+json',
 };
 
 const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(__dirname, 'data');
@@ -43,7 +43,7 @@ function mark(name) {
 const LINKS = { '/baloncesto': 'Baloncesto', '/futbol': 'Fútbol', '/fútbol': 'Fútbol', '/voleibol': 'Voleibol', '/voley': 'Voleibol', '/turbogol': 'Turbogol', '/carreras': 'Carreras de coches', '/coches': 'Carreras de coches' };
 // La página con la versión de cada archivo, y una versión de todo junto para saber si alguien tiene abierta una vieja.
 function fullPage() {
-  const html = fs.readFileSync(path.join(PUBLIC, 'index.html'), 'utf8').replace(/([\w-]+\.(?:js|css))\?v=[\w-]*/g, (all, name) => { const v = mark(name); return v ? name + '?v=' + v : all; }), v = digest(html);
+  const html = fs.readFileSync(path.join(PUBLIC, 'index.html'), 'utf8').replace(/([\w-]+\.(?:js|css|webp))\?v=[\w-]*/g, (all, name) => { const v = mark(name); return v ? name + '?v=' + v : all; }), v = digest(html);
   return { v, html: html.replace('<meta name="build" content="">', '<meta name="build" content="' + v + '">') };
 }
 let built = { v: '', at: 0 };

@@ -8,10 +8,10 @@ const ours = (r) => r && r.ok && r.headers.get('X-HoopStars') === '1'; // Render
 let saving = null;
 
 async function keep(res) {
-  const html = await res.clone().text(), cache = await caches.open(FILES), refs = [...new Set([...html.matchAll(/[\w-]+\.(?:js|css)\?v=[\w-]+/g)].map((m) => '/' + m[0]))];
+  const html = await res.clone().text(), cache = await caches.open(FILES), refs = [...new Set([...html.matchAll(/[\w-]+\.(?:js|css|webp)\?v=[\w-]+/g)].map((m) => '/' + m[0]))];
   const has = new Set((await cache.keys()).map((r) => { const u = new URL(r.url); return u.pathname + u.search; }));
   await Promise.all(refs.concat(EXTRA).filter((u) => !has.has(u)).map(async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(u); await cache.put(u, r); }));
-  const last = await cache.match(HOME), before = last ? [...(await last.text()).matchAll(/[\w-]+\.(?:js|css)\?v=[\w-]+/g)].map((m) => '/' + m[0]) : []; // puede haber una página abierta con la anterior
+  const last = await cache.match(HOME), before = last ? [...(await last.text()).matchAll(/[\w-]+\.(?:js|css|webp)\?v=[\w-]+/g)].map((m) => '/' + m[0]) : []; // puede haber una página abierta con la anterior
   await cache.put(HOME, res); const good = new Set(refs.concat(before, EXTRA, HOME)); for (const u of has) if (!good.has(u)) await cache.delete(u);
 }
 // De una en una: dos pestañas a la vez no se pisan.
