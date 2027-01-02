@@ -212,7 +212,7 @@
   const cv = $('#lbStage'), cx = cv.getContext('2d'), sky = { key: '', at: 0 }, people = new Map(), says = new Map(), HOME = 0.34;
   let feet = 0, steps = 4, spots = [], taken = [], held = null, budget = 0, cursor = 0;
   // Fondo en tres capas: el paisaje de la temporada (se mueve), la pista (se dibuja una vez y se guarda) y las bombillas.
-  const court = document.createElement('canvas'); let toysOn = false;
+  const court = document.createElement('canvas'), hallCv = document.createElement('canvas'); let toysOn = false;
   // Lo que se mueve al tocarlo va en su propia capa: el fondo no se repinta por ello.
   function paintToys(w, h) {
     const c = $('#lbToys'); if (Toys.on !== toysOn) { toysOn = Toys.on; c.classList.toggle('hidden', !toysOn); if (!toysOn) c.width = c.height = 0; } if (!toysOn) return;
@@ -223,9 +223,9 @@
     const floor = cv.offsetTop + feet, horizon = Math.round(Math.min(floor - cv.clientHeight * 0.25, cv.offsetTop + back - 16)), o = { w, h, floor, horizon, world: s, football: football(), race: racing(), volley: sport() === 'volley', turbo: sport() === 'turbo', tall: cv.clientHeight, crowded: floor - horizon > cv.clientHeight * 0.3, bulbs: cv.offsetTop - 2, away: Toys.away }, key = [w, h, floor, horizon, s, sport(), Toys.sync(o)].join('|');
     paintToys(w, h); if (sky.key === key && (calm || t - sky.at < (people.size > 9 || lazy ? 0.12 : 0.05))) return; const k = Math.min(Math.max(1.25, window.devicePixelRatio || 1), Math.sqrt(3e6 / (w * h))), W = Math.round(w * k), H = Math.round(h * k);
     if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } const x = c.getContext('2d'), fresh = sky.court !== key + k;
-    if (fresh) { court.width = W; court.height = H; const v = court.getContext('2d'); v.setTransform(k, 0, 0, k, 0, 0); Venue.paint(v, o); if (window.Light) Light.stage(v, o, k); sky.court = key + k; }
-    sky.key = key; sky.at = t; const land = horizon * 1.06, z = land / 400; x.setTransform(k * z, 0, 0, k * z, 0, 0); Worlds.paint(x, w / z, 400, s, Pass.level(app.pass) / Pass.LEVELS, calm ? 1 : t); if (s !== 'winter') { x.setTransform(k, 0, 0, k, 0, 0); x.fillStyle = 'rgba(14,78,205,.5)'; x.fillRect(0, 0, w, horizon); } if (window.Light) { x.setTransform(k, 0, 0, k, 0, 0); Light.sky(x, w, horizon, s, calm ? 1 : t); }
-    x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(court, 0, 0); x.setTransform(k, 0, 0, k, 0, 0); daylight(x, w, h, horizon, calm ? 1 : t); Venue.lights(x, o, calm ? 1 : t);
+    if (fresh) { court.width = W; court.height = H; hallCv.width = W; hallCv.height = H; const a = hallCv.getContext('2d'); a.setTransform(k, 0, 0, k, 0, 0); Venue.arena(a, w, horizon); const v = court.getContext('2d'); v.setTransform(k, 0, 0, k, 0, 0); Venue.paint(v, o); if (window.Light) Light.stage(v, o, k); sky.court = key + k; }
+    sky.key = key; sky.at = t; x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(hallCv, 0, 0); if (window.Light) { x.setTransform(k, 0, 0, k, 0, 0); Light.sky(x, w, horizon, s, calm ? 1 : t); }
+    x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(court, 0, 0); x.setTransform(k, 0, 0, k, 0, 0); Venue.lights(x, o, calm ? 1 : t);
   }
   const state = (id) => { let s = people.get(id); if (!s) people.set(id, s = { yaw: HOME, spin: 0, idle: 9, at: -9, came: app.party ? performance.now() / 1000 : -9, key: '', cv: null }); return s; };
   // Yo siempre primero; el anfitrión, a mi lado.
@@ -246,7 +246,7 @@
     const w = x.measureText(name).width + 14 + (host ? size * 1.1 : 0), talks = says.has(m.id);
     if (!talks && taken.some((r) => Math.abs(r.x - q.x) < (r.w + w) / 2 + 3 && Math.abs(r.y - y) < size * 1.7)) return; taken.push({ x: q.x, y, w });
     const c = m.customization || {}; if (window.Cosmetics && !q.row && (c.frame || c.title || c.ink || c.streak > 1)) { x.textBaseline = 'alphabetic'; Cosmetics.nameTag(x, name, q.x, y + size * 0.3, c, size / 13); }
-    else { x.fillStyle = m.id === (app.party ? app.party.you : 'me') ? '#1b6fe0' : 'rgba(6,14,52,.78)'; x.beginPath(); x.roundRect(q.x - w / 2, y - size * 0.8, w, size * 1.6, size * 0.8); x.fill();
+    else { x.fillStyle = m.id === (app.party ? app.party.you : 'me') ? '#0a78c2' : 'rgba(7,9,13,.8)'; x.beginPath(); x.roundRect(q.x - w / 2, y - size * 0.8, w, size * 1.6, size * 0.8); x.fill();
     x.fillStyle = '#fff'; x.fillText(name, q.x + (host ? size * 0.55 : 0), y + 0.5); if (host && window.Icons) Icons.draw(x, '👑', q.x - w / 2 + size * 0.95, y, size, '#ffd34d'); }
     x.textAlign = 'center'; x.textBaseline = 'middle';
     if (m.busy) { x.font = '700 ' + Math.max(10, size - 2) + 'px Barlow, Arial, sans-serif'; x.fillStyle = '#ffd34d'; x.fillText(m.busy === 2 ? 'sin conexión' : 'jugando', q.x, q.y - q.h * 0.45); }
@@ -254,7 +254,7 @@
     x.font = '700 14px Barlow, Arial, sans-serif'; const b = Math.min(230, x.measureText(s.text).width + 22), by = Math.max(18, y - size - 18), bx = Math.max(b / 2 + 4, Math.min(cv.clientWidth - b / 2 - 4, q.x)); x.fillStyle = '#fff'; x.beginPath(); x.roundRect(bx - b / 2, by - 14, b, 28, 12); x.fill(); x.beginPath(); x.moveTo(q.x - 6, by + 13); x.lineTo(q.x + 6, by + 13); x.lineTo(q.x, by + 21); x.fill(); x.fillStyle = '#0a2a5c'; x.fillText(s.text, bx, by + 0.5, 210);
   }
   function ghost(x, q, t) { // hueco para otra persona
-    const w = q.h * 0.36, h = q.h * 0.8, y = q.y - h; x.save(); x.globalAlpha = 0.8 + (calm ? 0 : Math.sin(t * 2.4) * 0.12); x.fillStyle = 'rgba(18,86,204,.6)'; x.strokeStyle = 'rgba(255,255,255,.95)'; x.lineWidth = 2.5; x.setLineDash([9, 7]); x.beginPath(); x.roundRect(q.x - w / 2, y, w, h, 18); x.fill(); x.stroke(); x.setLineDash([]);
+    const w = q.h * 0.36, h = q.h * 0.8, y = q.y - h; x.save(); x.globalAlpha = 0.8 + (calm ? 0 : Math.sin(t * 2.4) * 0.12); x.fillStyle = 'rgba(8,20,32,.78)'; x.strokeStyle = 'rgba(255,255,255,.95)'; x.lineWidth = 2.5; x.setLineDash([9, 7]); x.beginPath(); x.roundRect(q.x - w / 2, y, w, h, 18); x.fill(); x.stroke(); x.setLineDash([]);
     x.lineWidth = 5; x.lineCap = 'round'; const r = Math.min(13, w * 0.2), m = y + h * 0.46; x.strokeStyle = '#fff'; x.beginPath(); x.moveTo(q.x - r, m); x.lineTo(q.x + r, m); x.moveTo(q.x, m - r); x.lineTo(q.x, m + r); x.stroke();
     if (w > 46) { x.fillStyle = '#fff'; x.font = '700 14px Barlow, Arial, sans-serif'; x.textAlign = 'center'; x.fillText('Invitar', q.x, m + r + 20, w - 8); } x.restore();
   }
@@ -266,12 +266,6 @@
     if (first) Detail.do('runin'); else if (end) { Detail.do(end.win ? 'party' : 'dust'); R.sfx(end.win ? 'level' : 'sneaker_squeak', 0.7); } else if (changed) Detail.do('admire');
   }
   const dust = (x, q, u) => { x.fillStyle = 'rgba(255,255,255,' + 0.6 * (1 - u) + ')'; for (let i = 0; i < 8; i++) { const d = i < 4 ? -1 : 1; x.beginPath(); x.arc(q.x + d * q.h * (0.12 + u * (0.16 + (i % 4) * 0.07)), q.y - u * q.h * 0.05 * (i % 3), q.h * (0.02 + u * 0.03), 0, TAU); x.fill(); } };
-  // La luz de la pista según la hora: mañana clara, tarde naranja y noche azul con luna y estrellas. ?hora=22 la fuerza.
-  const forced = new URLSearchParams(location.search).get('hora'), hour = () => (forced ? +forced : new Date().getHours() + new Date().getMinutes() / 60);
-  function daylight(x, w, h, y0, t) {
-    const n = hour(), part = n < 6 || n >= 21 ? 'night' : n < 10 ? 'dawn' : n >= 18 ? 'dusk' : ''; if (!part) return; const g = x.createLinearGradient(0, 0, 0, h), C = { night: ['rgba(4,6,46,.62)', 'rgba(8,10,60,.3)'], dusk: ['rgba(10,40,140,.5)', 'rgba(40,130,255,0)'], dawn: ['rgba(150,210,255,.3)', 'rgba(220,240,255,.1)'] }[part]; g.addColorStop(0, C[0]); g.addColorStop(1, C[1]); x.fillStyle = g; x.fillRect(0, 0, w, h); if (part !== 'night') return;
-    x.fillStyle = '#fff'; for (let i = 0; i < 34; i++) { x.globalAlpha = 0.35 + 0.35 * Math.sin(t * 1.6 + i * 2.1); x.fillRect((i * 137.5) % w, (i * 53.7) % (y0 * 0.62), 1.6 + i % 2, 1.6 + i % 2); } x.globalAlpha = 1; const mx = w * 0.79, my = y0 * 0.3, r = Math.min(30, y0 * 0.1); const halo = x.createRadialGradient(mx, my, r * 0.6, mx, my, r * 3.2); halo.addColorStop(0, 'rgba(255,246,206,.4)'); halo.addColorStop(1, 'rgba(255,246,206,0)'); x.fillStyle = halo; x.fillRect(mx - r * 3.2, my - r * 3.2, r * 6.4, r * 6.4); x.fillStyle = '#fff3c4'; x.beginPath(); x.arc(mx, my, r, 0, TAU); x.fill(); x.fillStyle = 'rgba(196,176,120,.4)'; for (const [a, b, c] of [[-0.3, -0.2, 0.2], [0.25, 0.3, 0.26], [0.3, -0.4, 0.13]]) { x.beginPath(); x.arc(mx + a * r, my + b * r, c * r, 0, TAU); x.fill(); }
-  }
   // Los demás se guardan ya dibujados y se refrescan por turnos: 32 personas cuestan casi lo mismo que cuatro.
   function sprite(m, s, q, t, dpr, up) { // up: chocando la mano contigo
     const w = Math.ceil(q.h * 0.98 * dpr), h = Math.ceil(q.h * 1.42 * dpr), key = [w, h, m.char, m.team, m.name, JSON.stringify(m.customization), football(), q.flip].join('|'), dance = Dances.at(m.id), joy = (!calm && t - s.came < 0.9) || !!dance || s.danced, fresh = s.key !== key;
@@ -295,7 +289,7 @@
     x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, W, H);
     if (racing() && n < 5 && window.Race) { const q = place[0], k = q.h * (n > 1 ? 0.9 : 1.24) / 240; x.save(); x.translate(q.x, q.y - q.h * 0.05 - 51 * k); x.scale(k, k); Race.side(x, Shop.carLook(app.customization), 0); x.restore(); }
     const me = place[0], glow = GLOW[season().world], pad = me.h * (n > 1 ? 0.3 : 0.42); // plataforma
-    x.save(); x.translate(me.x, me.y + me.h * 0.005); x.scale(1, 0.22); x.fillStyle = 'rgba(6,14,52,.4)'; x.beginPath(); x.arc(0, 34, pad * 1.08, 0, TAU); x.fill(); x.fillStyle = '#0f3d8c'; x.beginPath(); x.arc(0, me.h * 0.07, pad, 0, Math.PI); x.lineTo(-pad, 0); x.arc(0, 0, pad, Math.PI, TAU); x.fill(); const g = x.createRadialGradient(0, 0, pad * 0.1, 0, 0, pad); g.addColorStop(0, '#ffffff'); g.addColorStop(0.25, glow); g.addColorStop(1, '#1b6fe0'); x.globalAlpha = 0.85; x.fillStyle = g; x.beginPath(); x.arc(0, 0, pad, 0, TAU); x.fill(); x.globalAlpha = 1; x.strokeStyle = '#fff'; x.lineWidth = 3; x.stroke(); x.restore();
+    x.save(); x.translate(me.x, me.y + me.h * 0.005); x.scale(1, 0.22); x.fillStyle = 'rgba(6,14,52,.4)'; x.beginPath(); x.arc(0, 34, pad * 1.08, 0, TAU); x.fill(); x.fillStyle = '#06121d'; x.beginPath(); x.arc(0, me.h * 0.07, pad, 0, Math.PI); x.lineTo(-pad, 0); x.arc(0, 0, pad, Math.PI, TAU); x.fill(); const g = x.createRadialGradient(0, 0, pad * 0.1, 0, 0, pad); g.addColorStop(0, '#ffffff'); g.addColorStop(0.25, glow); g.addColorStop(1, '#0a3a5e'); x.globalAlpha = 0.9; x.fillStyle = g; x.beginPath(); x.arc(0, 0, pad, 0, TAU); x.fill(); x.globalAlpha = 1; x.strokeStyle = '#19a9ff'; x.lineWidth = 3; x.stroke(); x.restore();
     if (window.Light) { Light.aura(x, me.x, me.y, me.h, season().world, calm ? 1 : t); }
     for (const q of free) ghost(x, q, t);
     const hi = Toys.arrivals(app.party, list.map((m) => m.id)), mate = hi ? list.findIndex((m) => m.id === hi.id) : -1, meet = mate > 0 ? Toys.meet(place[0], place[mate]) : null;

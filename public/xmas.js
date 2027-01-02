@@ -150,10 +150,8 @@
     if (!active()) return;
     document.body.classList.add('xmas');
     const logo = document.querySelector('.lb-logo');
-    if (logo && logo.firstChild && logo.firstChild.nodeType === 3) {
-      const text = logo.firstChild.textContent;
-      const first = document.createElement('i'); first.className = 'xmas-h'; first.textContent = text.charAt(0);
-      logo.firstChild.textContent = text.slice(1); logo.insertBefore(first, logo.firstChild);
+    if (logo) {
+      const first = document.createElement('i'); first.className = 'xmas-h'; logo.appendChild(first);
       const hat = document.createElement('canvas'); hat.width = 90; hat.height = 66; first.appendChild(hat);
       santaHat(hat.getContext('2d'), 34, 56, 27);
       logo.insertAdjacentHTML('afterend', '<div class="xmas-greeting">❄ ¡Felices fiestas! ❄</div>');

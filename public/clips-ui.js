@@ -107,7 +107,7 @@
   }
   function render() {
     const box = $('#clipsBody'); if (!box) return; const fresh = news();
-    box.innerHTML = Scenes.banner('clips', '#0a2f86', 'Clips', '<p>Guarda tus mejores jugadas y enséñaselas a tus amigos</p>') + HOW() +
+    box.innerHTML = Scenes.banner('clips', '#0b1017', 'Clips', '<p>Guarda tus mejores jugadas y enséñaselas a tus amigos</p>') + HOW() +
       tabs([['mine', 'Mis clips', mine.length ? ' <small>' + mine.length + '/' + Clips.MAX + '</small>' : ''], ['week', 'De la semana'], ['in', 'De amigos', fresh ? ' <u>' + fresh + '</u>' : '']]) +
       (tab === 'week' ? weekPage() : tab === 'mine' ? (mine.length ? '<div class="cp-grid">' + mine.map((c) => card(c, true)).join('') + '</div>' + (app.account ? '<p class="acc-note">Tus clips se guardan también en tu cuenta: los tendrás en cualquier aparato.</p>' : '<div class="cp-rule"><b>Estos clips solo están en este aparato</b><p>Entra con tu cuenta y no los perderás aunque cambies de móvil u ordenador.</p><button class="btn small primary" data-act="account-login">Entrar o crear cuenta</button></div>') : '<div class="cp-none"><b>Todavía no tienes clips</b><p>Juega un partido y guarda tu primera jugada.</p></div>')
         : !app.account ? '<div class="cp-none"><b>Entra con tu cuenta</b><p>Hace falta para mandar clips a tus amigos y recibir los suyos.</p><button class="btn primary" data-act="account-login">Entrar o crear cuenta</button></div>'
