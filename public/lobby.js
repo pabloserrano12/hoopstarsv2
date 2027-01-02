@@ -4,7 +4,7 @@
   'use strict';
   const { app, $, esc, send, toast, R } = Game, calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches, TAU = Math.PI * 2;
   try { indexedDB.deleteDatabase('hoop3d'); } catch (_) { /* restos de la versión en 3D */ }
-  const GLOW = { winter: '#8fe9ff', neon: '#ff6be0', jungle: '#ffd34d', ocean: '#7ff0e0', space: '#ffb45a', haunted: '#ff9f3d' };
+  const GLOW = { winter: '#8fe9ff', neon: '#8fe9ff', jungle: '#8fe9ff', ocean: '#8fe9ff', space: '#8fe9ff', haunted: '#8fe9ff' };
   const day = () => Pass.dayKey(new Date()), season = () => Pass.seasonAt(day()), few = (n, s) => n + ' ' + s + (n === 1 ? '' : 's');
   const group = () => (app.party && app.party.members.length > 1 ? app.party : null), boss = () => !!app.party && app.party.host === app.party.you;
 
@@ -224,7 +224,7 @@
     paintToys(w, h); if (sky.key === key && (calm || t - sky.at < (people.size > 9 || lazy ? 0.12 : 0.05))) return; const k = Math.min(Math.max(1.25, window.devicePixelRatio || 1), Math.sqrt(3e6 / (w * h))), W = Math.round(w * k), H = Math.round(h * k);
     if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } const x = c.getContext('2d'), fresh = sky.court !== key + k;
     if (fresh) { court.width = W; court.height = H; const v = court.getContext('2d'); v.setTransform(k, 0, 0, k, 0, 0); Venue.paint(v, o); if (window.Light) Light.stage(v, o, k); sky.court = key + k; }
-    sky.key = key; sky.at = t; const land = horizon * 1.06, z = land / 400; x.setTransform(k * z, 0, 0, k * z, 0, 0); Worlds.paint(x, w / z, 400, s, Pass.level(app.pass) / Pass.LEVELS, calm ? 1 : t); if (window.Light) { x.setTransform(k, 0, 0, k, 0, 0); Light.sky(x, w, horizon, s, calm ? 1 : t); }
+    sky.key = key; sky.at = t; const land = horizon * 1.06, z = land / 400; x.setTransform(k * z, 0, 0, k * z, 0, 0); Worlds.paint(x, w / z, 400, s, Pass.level(app.pass) / Pass.LEVELS, calm ? 1 : t); if (s !== 'winter') { x.setTransform(k, 0, 0, k, 0, 0); x.fillStyle = 'rgba(14,78,205,.5)'; x.fillRect(0, 0, w, horizon); } if (window.Light) { x.setTransform(k, 0, 0, k, 0, 0); Light.sky(x, w, horizon, s, calm ? 1 : t); }
     x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(court, 0, 0); x.setTransform(k, 0, 0, k, 0, 0); daylight(x, w, h, horizon, calm ? 1 : t); Venue.lights(x, o, calm ? 1 : t);
   }
   const state = (id) => { let s = people.get(id); if (!s) people.set(id, s = { yaw: HOME, spin: 0, idle: 9, at: -9, came: app.party ? performance.now() / 1000 : -9, key: '', cv: null }); return s; };

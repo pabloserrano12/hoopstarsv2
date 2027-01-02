@@ -116,7 +116,7 @@
     ctx.globalCompositeOperation = 'source-over'; corners(ctx, w, h, L.vig); ctx.restore();
   }
   // Portada. Detrás de la pista: resplandor del horizonte, rayos y luces desenfocadas del color de la temporada.
-  const DAWN = { winter: ['150,215,255', '110,180,255'], neon: ['255,61,206', '37,244,255'], jungle: ['255,206,96', '120,255,170'], ocean: ['255,176,150', '127,240,224'], space: ['255,150,80', '150,170,255'], haunted: ['255,140,60', '185,120,255'] };
+  const DAWN = { winter: ['150,215,255', '110,180,255'], neon: ['150,215,255', '37,244,255'], jungle: ['150,215,255', '120,255,170'], ocean: ['150,215,255', '127,240,224'], space: ['150,215,255', '150,170,255'], haunted: ['150,215,255', '185,120,255'] };
   let dome = null;
   function sky(x, w, y0, world, t) {
     if (!api.level) return; if (!weak() || x.canvas === (dome && dome.a) || x.canvas === (dome && dome.b)) return paintSky(x, w, y0, world, t, 3);

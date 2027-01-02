@@ -13,11 +13,11 @@
   // far / near: suelo al fondo y delante; paint: zona pintada; edge: borde; post: postes.
   const LOOK = {
     winter: { far: '#a5693a', near: '#efb26c', paint: '#2563b8', line: '#ffffff', wall: '#12306e', trim: '#8fe9ff', post: '#c9d8ee', bulbs: ['#ff5a5a', '#ffd34d', '#58e08a', '#6fc4ff'] },
-    neon: { far: '#1d0f45', near: '#43207e', paint: '#7a1fa0', line: '#4df3ff', wall: '#120a30', trim: '#ff3dce', post: '#5a4a9c', bulbs: ['#ff3dce', '#25f4ff'] },
-    jungle: { far: '#6d5a34', near: '#b99a5c', paint: '#2d7d4c', line: '#fff3cf', wall: '#4a331b', trim: '#ffd34d', post: '#8a5f33', bulbs: ['#ffd34d', '#ff9d3c'] },
-    ocean: { far: '#2a7f94', near: '#7ccfc4', paint: '#0f6f9e', line: '#ffffff', wall: '#0b4a6e', trim: '#7ff0e0', post: '#d7eef2', bulbs: ['#9ffcff', '#ffe3ea'] },
-    space: { far: '#2b325f', near: '#69739f', paint: '#38408a', line: '#ffb45a', wall: '#161b40', trim: '#ffb45a', post: '#aab4cc', bulbs: ['#ffffff', '#ffb45a'] },
-    haunted: { far: '#33254f', near: '#665083', paint: '#7a3a1c', line: '#ffce8a', wall: '#170e2b', trim: '#ff9f3d', post: '#6f6590', bulbs: ['#ff9f3d', '#b98bff'] },
+    neon: { far: '#a5693a', near: '#efb26c', paint: '#2563b8', line: '#ffffff', wall: '#12306e', trim: '#ff3dce', post: '#5a4a9c', bulbs: ['#ff3dce', '#25f4ff'] },
+    jungle: { far: '#a5693a', near: '#efb26c', paint: '#2563b8', line: '#ffffff', wall: '#12306e', trim: '#ffd34d', post: '#8a5f33', bulbs: ['#ffd34d', '#ff9d3c'] },
+    ocean: { far: '#a5693a', near: '#efb26c', paint: '#2563b8', line: '#ffffff', wall: '#12306e', trim: '#7ff0e0', post: '#d7eef2', bulbs: ['#9ffcff', '#ffe3ea'] },
+    space: { far: '#a5693a', near: '#efb26c', paint: '#2563b8', line: '#ffffff', wall: '#12306e', trim: '#ffb45a', post: '#aab4cc', bulbs: ['#ffffff', '#ffb45a'] },
+    haunted: { far: '#a5693a', near: '#efb26c', paint: '#2563b8', line: '#ffffff', wall: '#12306e', trim: '#ff9f3d', post: '#6f6590', bulbs: ['#ff9f3d', '#b98bff'] },
   };
 
   // ------------------------------------------------ adornos: pies en (0,0), unos 100 de alto
