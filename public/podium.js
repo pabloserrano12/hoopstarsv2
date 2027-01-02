@@ -18,7 +18,7 @@
     return { x: x2, y: top, flip: side > 0, angle: 0.3, o: { squat: land * 0.7, legs: [0.12, -0.12], hands: t > 11.2 ? [[15 + wave * 0.5, -84 + Math.abs(wave)], [9 - wave * 0.5, -84 + Math.abs(wave)]] : [[22 + wave, -112], [-14, -46]] } };
   }
   // El campeón, de espaldas: salta, se cuelga del borde, resbala un poco, dobla los codos, empuja y arriba.
-  const T = { walk: 4.3, crouch: 5.5, jump: 5.85, hang: 6.15, slip: 7.1, pull: 7.75, chest: 8.95, push: 9.8, knee: 10.35, up: 10.95 };
+  const T = { walk: 4.3, crouch: 5.5, jump: 5.85, hang: 6.15, slip: 7.1, pull: 7.75, chest: 8.95, push: 9.8, knee: 10.35, up: 10.95 }, CATCH = T.up + 1.3; // CATCH: la copa llega a sus manos
   function climb(t, n) {
     const top = STEP[0], x = n * 44, grip = 132, low = top - grip; // con los brazos estirados, los pies quedan a esta altura
     if (t < T.crouch) { const w = part(t, T.walk, T.crouch - 0.15), s = w < 1 ? Math.sin(t * 11) * 0.75 : 0; return { x: mix(-620, x, w), y: 0, front: 1, flip: false, angle: w < 1 ? 0 : Math.PI, o: { legs: [s, -s], hands: [[-s * 20 + 6, -48], [s * 20, -48]] } }; }
@@ -32,8 +32,8 @@
     else if (t < T.up) { const u = ease(part(t, T.push, T.up)); feet = low + 126 + u * (top - low - 126); legs = [1.35 * Math.sin(part(t, T.push, T.up) * Math.PI) + 0.1, -0.1]; if (t > T.knee) { const q = part(t, T.knee, T.up); return { x, y: feet, front: 1, angle: Math.PI, o: { squat: 0.9 * (1 - q), hands: [[mix(20, 14, q), mix(-(top - feet) - 6, -46, q)], [mix(-20, -14, q), mix(-(top - feet) - 6, -46, q)]] } }; } }
     if (t < T.up) { const hy = -(top - feet); return { x: x + (t > T.pull && t < T.chest ? Math.sin(t * 24) * 0.9 : 0), y: feet, front: 1, angle: Math.PI, o: { legs, ik, hands: [[20, hy], [-20, hy]] } }; }
     // Arriba: se da la vuelta y levanta la copa
-    const turn = ease(part(t, T.up, T.up + 0.55)), hop = t > T.up + 0.8 ? Math.abs(Math.sin((t - T.up - 0.8) * 6)) * 13 * (t < LEN - 1.4 ? 1 : 0.3) : 0, raise = ease(part(t, T.up + 0.5, T.up + 0.9));
-    return { x, y: top + hop, angle: Math.PI * (1 - turn) + 0.12, cup: n <= 0 ? raise : 0, front: 1, o: { legs: hop > 3 ? [0.4, -0.4] : [0.15, -0.15], hands: raise > 0 ? [[mix(14, 13, raise), mix(-46, -119, raise)], [mix(-14, -9, raise), mix(-46, -119, raise)]] : [[14, -46], [-14, -46]] } };
+    const turn = ease(part(t, T.up, T.up + 0.55)), hop = t > T.up + 1.7 ? Math.abs(Math.sin((t - T.up - 1.7) * 6)) * 13 * (t < LEN - 1.4 ? 1 : 0.3) : 0, ask = ease(part(t, T.up + 0.3, T.up + 0.7)), raise = ease(part(t, T.up + 1.35, T.up + 1.65));
+    return { x, y: top + hop, angle: Math.PI * (1 - turn) + 0.12, cup: n <= 0 && t >= CATCH ? Math.max(0.001, raise) : 0, front: 1, o: { legs: hop > 3 ? [0.4, -0.4] : [0.15, -0.15], hands: ask > 0 ? [[mix(14, mix(24, 13, raise), ask), mix(-46, mix(-74, -119, raise), ask)], [mix(-14, mix(-20, -9, raise), ask), mix(-46, mix(-74, -119, raise), ask)]] : [[14, -46], [-14, -46]] } };
   }
 
   function back(c, w, h, k, cx, ground, t, heat) { // el pabellón: luces, público y suelo
@@ -51,23 +51,28 @@
     if (window.Light) Light.shine = 0; // sin reflejo: aquí no hay parqué
     const cv = L.cv, dpr = Math.min(1.5, window.devicePixelRatio || 1), W = innerWidth, H = innerHeight; if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
     const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); const k = Math.min(W / 470, H / 480, 2.1), cheer = part(t, T.up, T.up + 0.6), near = ease(part(t, T.crouch, T.hang)) * (1 - ease(part(t, T.up + 0.2, T.up + 1)));
-    c.save(); if (near) { const z = 1 + near * 0.32, fx = W / 2, fy = H * 0.9 - 130 * k; c.translate(fx, fy); c.scale(z, z); c.translate(-fx, -fy); } if (t > T.up + 0.8 && t < T.up + 1.1 && R.opts.shake) c.translate((Math.random() - 0.5) * 7, (Math.random() - 0.5) * 7);
+    c.save(); if (near) { const z = 1 + near * 0.32, fx = W / 2, fy = H * 0.9 - 130 * k; c.translate(fx, fy); c.scale(z, z); c.translate(-fx, -fy); } if (t > T.up + 1.7 && t < T.up + 2 && R.opts.shake) c.translate((Math.random() - 0.5) * 7, (Math.random() - 0.5) * 7);
     const cx = W / 2, ground = H * 0.9, put = (p, look) => { if (!p) return; const h = TALL * k; R.drawFigure(c, cx + p.x * k, ground - p.y * k, h, p.angle, look, t, Object.assign({ flip: p.flip, air: p.y > 3 && !STEP.some((s) => Math.abs(p.y - s) < 3) }, p.o)); if (p.cup > 0) R.drawCup(c, cx + p.x * k + 3 * k, ground - (p.y + mix(60, 116, p.cup)) * k, 78 * k, t); };
     back(c, W, H, k, cx, ground, t, Math.max(cheer, t > T.pull && t < T.up ? 0.55 : 0.15));
     for (const place of [2, 1, 0]) if (L.top[place]) box(c, k, cx, ground, place, L.names[place]);
     const at = { 2: 0.3, 1: 2.1 }; for (const place of [2, 1]) if (L.top[place] && t > at[place]) L.top[place].forEach((look, i, all) => put(walkOn(t, place, at[place], all.length > 1 ? i - 0.5 : 0), look));
     if (t > T.walk) L.top[0].forEach((look, i, all) => put(climb(t - i * 0.12, all.length > 1 ? i - 0.5 : 0), look));
+    if (t > T.up && t < LEN - 0.4) { // focos que se juntan en la copa mientras baja despacio
+      const u = 1 - (1 - part(t, T.up + 0.1, CATCH)) ** 2, y = mix(ground - H * 0.98, ground - (STEP[0] + 60) * k, u), a = part(t, T.up, T.up + 0.3) * (1 - part(t, CATCH + 0.6, CATCH + 1.4)), dx = L.top[0].length > 1 ? -19 * k : 3 * k;
+      if (a > 0) { c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = a; for (const s of [-1, 0, 1]) { const x0 = cx + s * 300 * k, x1 = cx + dx, b = c.createLinearGradient(x0, 0, x1, ground); b.addColorStop(0, 'rgba(255,236,170,.5)'); b.addColorStop(1, 'rgba(255,220,120,.04)'); c.fillStyle = b; c.beginPath(); c.moveTo(x0 - 10 * k, 0); c.lineTo(x0 + 10 * k, 0); c.lineTo(x1 + 62 * k, ground - STEP[0] * k); c.lineTo(x1 - 62 * k, ground - STEP[0] * k); c.fill(); } c.restore(); }
+      if (t < CATCH) R.drawCup(c, cx + dx + Math.sin(t * 3) * 4 * k * (1 - u), y, 78 * k, t);
+    }
     if (t > T.pull && t < T.chest) { c.fillStyle = '#9fe8ff'; for (let i = 0; i < 3; i++) { const q = (t * 1.6 + i / 3) % 1; c.globalAlpha = 1 - q; c.beginPath(); c.ellipse(cx + (i - 1) * 26 * k + q * (i - 1) * 12 * k, ground - (climb(t, 0).y + 104) * k - Math.sin(q * 3) * 14 * k + q * 20 * k, 2.4 * k, 4 * k, 0, 0, TAU); c.fill(); } c.globalAlpha = 1; }
     c.restore();
     if (cheer) { // confeti y cohetes de luz
       for (let i = 0; i < 110; i++) { const a = t - T.up - (i % 11) * 0.12; if (a < 0) continue; const s = i % 2 ? 1 : -1, x = (s > 0 ? 0 : W) + s * (90 + (i * 53) % (W * 0.62)) * Math.min(1, a * 1.3), y = H * 0.95 - (260 + (i * 71) % (H * 0.7)) * Math.min(1, a * 1.7) + 60 * a * a + ((i * 29) % 40); if (y > H + 20) continue; c.save(); c.translate(x + Math.sin(t * 3 + i) * 12, y); c.rotate(t * 4 + i); c.fillStyle = COLORS[i % 6]; c.fillRect(-5, -2.5 * Math.abs(Math.cos(t * 5 + i)) - 1, 10, 6); c.restore(); }
     }
     const HF = 'px "Barlow Condensed",Arial', text = (s, y, size, col, a) => { if (a <= 0) return; c.save(); c.globalAlpha = a; c.textAlign = 'center'; c.font = 'italic 900 ' + size + HF; c.lineJoin = 'round'; c.lineWidth = size * 0.16; c.strokeStyle = '#150c33'; c.strokeText(s, W / 2, y, W * 0.94); c.fillStyle = col; c.fillText(s, W / 2, y, W * 0.94); c.restore(); }, u = Math.min(W / 420, H / 440, 1.9);
-    if (cheer) { text('¡CAMPEÓN!', 58 * u, 54 * u * (1 + (1 - cheer) * 1.2), '#ffd34d', cheer); text(L.names[0].toUpperCase(), 96 * u, 34 * u, '#fff', ease(part(t, T.up + 0.5, T.up + 0.9))); }
+    if (cheer) { text('¡CAMPEÓN!', 58 * u, 54 * u * (1 + (1 - cheer) * 1.2), '#ffd34d', cheer); text(L.names[0].toUpperCase(), H * 0.975, Math.min(34 * u, H * 0.085), '#fff', ease(part(t, T.up + 0.5, T.up + 0.9))); }
     else { text('ENTREGA DE PREMIOS', 44 * u, 30 * u, '#fff', 1); const p = t > T.walk ? 0 : t > 2.1 && L.top[1] ? 1 : 2; if (L.top[p]) text((p + 1) + '.º · ' + L.names[p], 74 * u, 24 * u, ['#ffd34d', '#dfe6f5', '#f0b27e'][p], 1); }
     const dark = Math.max(1 - part(t, 0, 0.5), part(t, LEN - 0.5, LEN)); if (dark) { c.fillStyle = 'rgba(5,5,18,' + dark + ')'; c.fillRect(0, 0, W, H); }
   }
-  const CUES = [[1.7, 'jump'], [2.25, 'score', 0.6], [3.5, 'jump'], [4.05, 'score', 0.7], [T.jump, 'jump'], [T.hang, 'smack', 0.7], [T.slip, 'fake'], [T.pull, 'whoosh', 0.6], [T.chest, 'heart'], [T.push, 'heart'], [T.up, 'slam'], [T.up + 0.3, 'win'], [T.up + 0.9, 'boom', 0.6]];
+  const CUES = [[1.7, 'jump'], [2.25, 'score', 0.6], [3.5, 'jump'], [4.05, 'score', 0.7], [T.jump, 'jump'], [T.hang, 'smack', 0.7], [T.slip, 'fake'], [T.pull, 'whoosh', 0.6], [T.chest, 'heart'], [T.push, 'heart'], [T.up, 'slam'], [T.up + 0.3, 'win'], [CATCH, 'smack', 0.9], [T.up + 1.7, 'boom', 0.6]];
   function stop() { const L = live; if (!L) return; live = null; L.el.remove(); if (L.done) L.done(); }
   // `top`: aspectos del 1.º, 2.º y 3.º (cada uno, una lista de una o dos personas); `names`: sus nombres.
   function play(o) {

@@ -86,7 +86,7 @@
     win: (k, t, F) => { run(k, t, [523, 659, 784, 1047], 0.12, { wave: 'sawtooth', v: 0.06 * F, d: 0.34, type: 'lowpass', cut: 2800, room: 0.5 }); for (const f of [523, 659, 784, 1047]) k.tone(t + 0.5, { f, wave: 'triangle', v: 0.065 * F, a: 0.01, hold: 0.35, d: 1, room: 0.5 }); },
     lose: (k, t, F) => run(k, t, [392, 349, 311, 262], 0.17, { wave: 'triangle', v: 0.12 * F, d: 0.36, room: 0.5 }),
     level: (k, t, F) => run(k, t, [523, 659, 784, 1047, 1319], 0.065, { wave: 'triangle', v: 0.11 * F, d: 0.26, room: 0.5 }),
-    coin: (k, t, F) => { k.tone(t, { f: 988, wave: 'square', v: 0.045 * F, d: 0.08, type: 'lowpass', cut: 5000 }); k.tone(t + 0.07, { f: 1319, wave: 'square', v: 0.045 * F, d: 0.26, type: 'lowpass', cut: 5000, room: 0.3 }); },
+    coin: (k, t, F, o) => { const up = 2 ** (Math.min(14, (o && o.step) || 0) / 12); k.tone(t, { f: 988 * up, wave: 'square', v: 0.045 * F, d: 0.08, type: 'lowpass', cut: 5000 }); k.tone(t + 0.07, { f: 1319 * up, wave: 'square', v: 0.045 * F, d: 0.26, type: 'lowpass', cut: 5000, room: 0.3 }); },
     heart: (k, t, F) => { k.tone(t, { f: 72, to: 40, v: 0.5 * F, d: 0.17 }); k.tone(t + 0.15, { f: 60, to: 34, v: 0.38 * F, d: 0.2 }); },
     door: (k, t, F) => { k.noise(t, { type: 'lowpass', cut: 200, cutTo: 900, v: 0.2 * F, a: 0.2, d: 0.7 }); k.tone(t, { f: 70, to: 50, wave: 'sawtooth', v: 0.08 * F, d: 0.6, type: 'lowpass', cut: 400 }); },
     emote: (k, t, F) => k.tone(t, { f: 660, to: 1050, v: 0.1 * F, d: 0.09 }),
@@ -100,6 +100,7 @@
     wrong_way: (k, t, F) => { for (const g of [0, 0.24]) k.tone(t + g, { f: 494, wave: 'triangle', v: 0.13 * F, a: 0.01, hold: 0.1, d: 0.2 }); },
     // ---- menús
     ui_click: (k, t, F) => { k.tone(t, { f: 880, to: 560, wave: 'triangle', v: 0.085 * F, d: 0.05 }); k.noise(t, { type: 'highpass', cut: 3200, v: 0.045 * F, d: 0.014 }); },
+    switch: (k, t, F, o) => { const [a, b] = o.up ? [520, 820] : [620, 400]; k.tone(t, { f: a, wave: 'triangle', v: 0.09 * F, d: 0.045 }); k.tone(t + 0.055, { f: b, wave: 'triangle', v: 0.1 * F, d: 0.08 }); },
     ui_hover: (k, t, F) => k.tone(t, { f: 1250, v: 0.014 * F, d: 0.035 }),
     open: (k, t, F) => { k.tone(t, { f: 440, to: 740, wave: 'triangle', v: 0.075 * F, d: 0.1 }); k.noise(t, { type: 'bandpass', cut: 1600, cutTo: 4000, v: 0.05 * F, a: 0.02, d: 0.13 }); },
   };

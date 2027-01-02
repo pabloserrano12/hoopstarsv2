@@ -492,7 +492,8 @@
   const SKINS = ['#f1c9a5', '#e0ac82', '#c98b5e', '#a8693f', '#7a4a2c', '#f6dcc2'], isMascot = (c) => (c.style === 'mascots' && c.index % 10 === 0) || (c.style === 'packed' && c.index % 7 === 0) || (c.style === 'superfans' && c.index % 8 === 0);
   function fanMove(c, t) {
     const cheer = c.stands ? c.stands.cheer : 'normal', hype = R.fx.hype;
-    return [Math.sin(t * (cheer === 'wild' ? 7.5 : 5) + c.a) * (cheer === 'calm' ? 2 : cheer === 'wild' ? 6.5 : 4) - Math.abs(Math.sin(t * 8.5 + c.a * 2)) * hype * 9, (Math.sin(t * 3 + c.a * 3) > 0.55 || hype > 0.35) && !isMascot(c)];
+    const ola = R.fx.wave && window.Show ? Show.wave(c.x) : 0;
+    return [ola + Math.sin(t * (cheer === 'wild' ? 7.5 : 5) + c.a) * (cheer === 'calm' ? 2 : cheer === 'wild' ? 6.5 : 4) - Math.abs(Math.sin(t * 8.5 + c.a * 2)) * hype * 9, (ola < -10 || Math.sin(t * 3 + c.a * 3) > 0.55 || hype > 0.35) && !isMascot(c)];
   }
   function fanArm(ctx, c, t, bob) { const skin = SKINS[(c.index * 7 + (c.a * 10 | 0)) % 6]; ctx.strokeStyle = skin; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(c.x + 5, c.y + 9 + bob); ctx.lineTo(c.x + 10, c.y - 6 + bob - Math.sin(t * 9 + c.a) * 2); ctx.stroke(); ctx.fillStyle = skin; ctx.beginPath(); ctx.arc(c.x + 10, c.y - 8 + bob, 2.2, 0, TAU); ctx.fill(); }
   function drawFan(ctx, c, t, still) {
@@ -1486,7 +1487,7 @@
   R.drawHUD = function (ctx, s, info, opt) {
     if (window.Tutorial && Tutorial.touring()) return; // en el tutorial del principio ahí está Boti
     const main = ctx.canvas; if (main.id !== 'cv' || !view.px) return paintHUD(ctx, s, info, opt);
-    const beats = (!s.tr && !s.ot && s.t <= 10 && s.t > 0) || s.ot || s.p.some((p) => p.m >= 100), h = Math.min(main.height, Math.ceil(main.width * (view.VW < 760 ? 0.36 : 0.13)));
+    const beats = (!s.tr && !s.ot && s.t <= 10 && s.t > 0) || s.ot || s.p.some((p) => p.m >= 100) || (window.Show && (Show.pop(0) || Show.pop(1))), h = Math.min(main.height, Math.ceil(main.width * (view.VW < 760 ? 0.36 : 0.13)));
     const key = [main.width, main.height, view.VW, s.sc, Math.ceil(s.t), s.pc, s.ps, s.ot, s.ph, s.tr, opt && opt.gold, s.p.map((p) => Math.round(p.m))].join('|') + info.map((i) => i.name).join(); board.n++;
     if (!board.c) board.c = document.createElement('canvas'); const c = board.c;
     if (board.key !== key || board.info !== info || board.n > (beats ? 1 : 12)) {
@@ -1522,6 +1523,7 @@
       if (opt.nobar) continue;
       // barra de supertirada bajo la placa
       const mine = info.length > 4 && opt.you >= 0 && (opt.you >= second ? 1 : 0) === side ? opt.you : side * second, m = (s.p[mine] || {}).m || 0, full = m >= 100, bw = compact ? 160 : 180, bx = compact ? (side ? HW - bw - 26 : 26) : (side ? HW - 206 : 74), fw = Math.max(0, (bw - 6) * Math.min(1, m / 100));
+      if (full && window.Show) Show.flames(ctx, bx + 2, bw - 4, by + 4, opt.t || 0);
       ctx.fillStyle = 'rgba(8,24,60,.62)'; para(bx, by, bw, 12, 5); ctx.fill();
       const mg = ctx.createLinearGradient(0, by + 2, 0, by + 10);
       if (full) { const on = Math.floor((opt.t || 0) * 6) % 2; mg.addColorStop(0, on ? '#fff3a0' : '#ffd34d'); mg.addColorStop(1, on ? '#ffb02e' : '#ff8a1a'); }
@@ -1535,12 +1537,13 @@
     ctx.save(); ctx.translate(mid, 33); ctx.scale(1 + beat * 0.07, 1 + beat * 0.07); ctx.translate(-mid, -33);
     ctx.save(); ctx.shadowColor = tense ? 'rgba(255,30,60,.95)' : gold ? 'rgba(255,200,40,.95)' : 'rgba(0,30,90,.4)'; ctx.shadowBlur = tense ? 14 + beat * 26 : gold ? 26 : 16; ctx.shadowOffsetY = tense || gold ? 0 : 4;
     const cg = ctx.createLinearGradient(0, 4, 0, 62); cg.addColorStop(0, gold ? '#fff6cf' : '#ffffff'); cg.addColorStop(1, gold ? '#ffcf4a' : tense ? '#ffd0d6' : '#cfe3fb');
-    ctx.fillStyle = cg; para(mid - 112, 4, 224, 58, 14); ctx.fill(); ctx.restore();
+    ctx.fillStyle = cg; para(mid - 112, 4, 224, 58, 14); ctx.fill(); ctx.restore(); const pops = window.Show ? [Show.pop(0), Show.pop(1)] : [];
+    for (let side = 0; side < 2; side++) if (pops[side]) { ctx.save(); ctx.globalAlpha = pops[side].a; ctx.fillStyle = teams[side].c1; para(mid - 118, 0, 236, 66, 15); ctx.fill(); ctx.restore(); } // la placa coge el color de quien anota
     for (let side = 0; side < 2; side++) {
       const x = side ? mid + 30 : mid - 104, col = teams[side].c1, g = ctx.createLinearGradient(0, 8, 0, 58); g.addColorStop(0, col); g.addColorStop(1, shade(col, 0.66));
       ctx.fillStyle = g; para(x, 8, 74, 50, 11); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,.2)'; para(x, 8, 74, 16, 11); ctx.fill();
       ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.font = 'italic 800 40px ' + HF; ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 4;
-      ctx.fillText(String(s.sc[side]), side ? mid + 67 : mid - 67, 50); ctx.shadowBlur = 0;
+      { const px = side ? mid + 67 : mid - 67, q = pops[side]; ctx.save(); if (q) { ctx.translate(px, 36); ctx.scale(q.k, q.k); ctx.translate(-px, -36); } ctx.fillText(String(s.sc[side]), px, 50); ctx.restore(); } ctx.shadowBlur = 0;
     }
     const sec = Math.max(0, Math.ceil(s.t)), label = s.tr ? '∞' : gold ? 'ORO' : Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
     ctx.textAlign = 'center'; ctx.fillStyle = tense ? '#e0243d' : gold ? '#8a5200' : '#0a2a5c'; ctx.font = 'italic 800 ' + (tense ? 33 : 30) + 'px ' + HF; ctx.fillText(label, mid, 46);
@@ -1726,7 +1729,7 @@
       const show = !st.entering && i === who && st.pan > 0.68;
       const p = { x: 0, y: FLOOR, vx: moving ? (side ? 170 : -170) : 0, vy: 0, f: moving ? (side ? 1 : -1) : (side ? -1 : 1), b: 0, sh: 0, st: 0, du: 0, fk: 0, dh: 0, sl: 0, sn: 0, sa: 0, m: 0 };
       ctx.save(); ctx.translate(x, y); ctx.scale(sc, sc); ctx.translate(0, -FLOOR);
-      R.drawPlayer(ctx, p, info[i], t, { noTag: true, pose: introPoses[i] || (introPoses[i] = {}), mood: show ? 'flex' : '', head: v.head });
+      R.drawPlayer(ctx, p, info[i], t, Object.assign({ noTag: true, pose: introPoses[i] || (introPoses[i] = {}), mood: show ? 'flex' : '', head: v.head }, show && STANDS[(info[i].char || 0) % STANDS.length]));
       ctx.restore();
     }
     // Humo: la nube de la puerta, los dos cañones al salir y el que queda a ras de suelo
@@ -1748,7 +1751,7 @@
       ctx.fillStyle = '#fff'; ctx.textAlign = side ? 'right' : 'left'; const tx = side ? x + w - 22 * k : x + 24 * k; void dir;
       ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = 4;
       ctx.font = HF + 38 * k + 'px "Barlow Condensed",Arial'; ctx.fillText(String(p.name).replace(/\s*\(CPU\)/, '').toUpperCase(), tx, y + 38 * k, w - 46 * k);
-      ctx.font = '700 ' + 16 * k + 'px "Barlow Condensed",Arial'; const hot = p.customization && p.customization.streak > 1 ? p.customization.streak + ' victorias seguidas' : ''; ctx.fillText((p.tagline || hot || String(tm.name)).toUpperCase(), tx, y + 69 * k, w - 46 * k); ctx.shadowBlur = 0;
+      ctx.font = '700 ' + 16 * k + 'px "Barlow Condensed",Arial'; const hot = p.customization && p.customization.streak > 1 ? p.customization.streak + ' victorias seguidas' : ''; const title = window.Shop && p.customization && p.customization.title ? I18n.t(Shop.titleName(p.customization.title)) : ''; ctx.fillText((p.tagline || title || hot || String(tm.name)).toUpperCase(), tx, y + 69 * k, w - 46 * k); ctx.shadowBlur = 0;
     }
     const tags = [], duel = v.h2h && info.length === 2, first = duel && v.h2h.a + v.h2h.b === 0; if (first) tags.push('PRIMER DUELO');
     let ty = (port ? 90 : 26) * k;
@@ -2402,7 +2405,8 @@
       const guard = carrier >= 0 && sideOf(carrier) !== sideOf(i) && Math.abs(s.p[carrier].x - me.x) < 190 && me.y >= FLOOR - 1;
       const Mv = window.Moves; if (Mv) Mv.hotBack(ctx, me, v.info[i], v.t);
       const C = window.Cosmetics, moved = C && C.celebrationBefore(ctx, i, s.p[i].x, s.p[i].y, 1);
-      R.drawPlayer(ctx, s.p[i], v.info[i], v.t, { you: v.replay || v.demo ? 0 : v.you === i ? 1 : v.two === i ? 2 : 0, ball: s.b, out: handOut, noTag: !!moved || !!(v.info[i] && v.info[i].boss) || !!v.replay || !!v.demo || !!v.clean, tagUp: tagUp(s, i, v.you, v.info), pose: poseOf(i), mood, guard, head: v.head, dust: true });
+      const fin = window.Show && s.ph === 'over' && s.w != null && !s.cn && !moved && me.y >= FLOOR - 1 ? Show.after(s.w === sideOf(i), i, v.info[i], v.t) : null; if (fin && fin.dy) { ctx.save(); ctx.translate(0, fin.dy); }
+      R.drawPlayer(ctx, s.p[i], v.info[i], v.t, Object.assign({ you: v.replay || v.demo ? 0 : v.you === i ? 1 : v.two === i ? 2 : 0, ball: s.b, out: handOut, noTag: !!moved || !!(v.info[i] && v.info[i].boss) || !!v.replay || !!v.demo || !!v.clean, tagUp: tagUp(s, i, v.you, v.info), pose: poseOf(i), mood, guard, head: v.head, dust: true }, fin)); if (fin && fin.dy) ctx.restore();
       if (Mv) Mv.hotFront(ctx, me, v.info[i], v.t);
       if (C) C.celebrationAfter(ctx, i, s.p[i].x, s.p[i].y, 1, moved);
       if (!v.replay && !v.demo && !v.clean) drawShotMeter(ctx, s.p[i]);
@@ -2434,7 +2438,7 @@
     R.drawCine(ctx, v);
     R.stageFlashLayer(ctx, dt || 0.016);
     if (s.ph === 'countdown') {
-      if (s.tp && s.pt > 0.01) R.bigText(ctx, String(Math.max(1, Math.ceil(s.pt))), v.cdSub || '¡Prepárate!', '#ffd34d');
+      if (s.tp && s.pt > 0.01) { const say = () => R.bigText(ctx, String(Math.max(1, Math.ceil(s.pt))), v.cdSub || '¡Prepárate!', '#ffd34d'); if (window.Show) Show.drop(ctx, W / 2, 225, s.pt, say); else say(); }
       else if (!s.tr && !s.tp && s.pt < 0.6 && s.pt > 0) R.bigText(ctx, '¡YA!', '', '#7be3a1');
     } else if (s.ph === 'over' && !s.cn) {
       const wn = v.info[s.w];
@@ -2442,6 +2446,8 @@
     }
   };
 
+  // Cada personaje se presenta con su postura.
+  const STANDS = [null, { apose: true, mood: '', hands: [[30, -104], [-24, -44]], armsBack: true, legs: [0.4, -0.3] }, { apose: true, mood: '', hands: [[13, -66], [-7, -64]], legs: [0.35, -0.35] }, { apose: true, mood: '', hands: [[34, -76], [-34, -76]], legs: [0.45, -0.45] }, { apose: true, mood: '', hands: [[21, -48], [-21, -48]], legs: [0.38, -0.38] }, { apose: true, mood: 'joy', hands: [[24, -110], [-24, -110]], armsBack: true, legs: [0.5, -0.5] }];
   R.replayTag = function (ctx, t) {
     ctx.save(); viewIn(ctx); const x = 20, y = view.portrait ? 60 : 20;
     ctx.fillStyle = 'rgba(6,9,30,.8)'; rr(ctx, x, y, 158, 34, 8); ctx.fill();
@@ -2484,7 +2490,7 @@
   // Un jugador de pie en (x, y) con `h` píxeles de alto, girado `angle`. Se usa en la sala de la portada.
   // Con `o.flip` mira hacia la izquierda.
   R.drawFigure = function (ctx, x, y, h, angle, info, t, o) {
-    o = o || {}; const k = h / 112, g = o.flip ? -1 : 1, orb = () => { if (!o.ball || Math.cos(angle) < 0) return; const [bx, by] = o.ball; if (o.kind === 'soccer' && window.Venue) { ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(bx, FLOOR - 1, 9, 2.6, 0, 0, TAU); ctx.fill(); Venue.orb(ctx, bx, FLOOR + by, 10.5, 'soccer', o.turn || 0); } else R.drawBall(ctx, { x: bx, y: FLOOR + by }, (o.turn || 0) / 3, o.skin); }; let c = Math.cos(angle); const rear = c < 0; if (Math.abs(c) < 0.3) c = rear ? -0.3 : 0.3;
+    o = o || {}; const k = h / 112, g = o.flip ? -1 : 1, orb = () => { if (!o.ball || Math.cos(angle) < 0) return; const [bx, by] = o.ball; if (o.kind === 'soccer' && window.Venue) { ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(bx, FLOOR - 1, 9, 2.6, 0, 0, TAU); ctx.fill(); Venue.orb(ctx, bx, FLOOR + by, 10.5, 'soccer', o.turn || 0); } else if (o.kind === 'volley' && window.Venue) Venue.orb(ctx, bx, FLOOR + by, 11, 'beach', o.turn || 0); else R.drawBall(ctx, { x: bx, y: FLOOR + by }, (o.turn || 0) / 3, o.skin); }; let c = Math.cos(angle); const rear = c < 0; if (Math.abs(c) < 0.3) c = rear ? -0.3 : 0.3;
     ctx.save(); ctx.translate(x, y); ctx.scale(k * c * g, k); ctx.fillStyle = 'rgba(4,10,40,.36)'; if (!o.air) { ctx.beginPath(); ctx.ellipse(0, -1, 27, 5, 0, 0, TAU); ctx.fill(); } if (o.bob) ctx.translate(0, o.bob); if (o.lean) ctx.rotate(o.lean); ctx.translate(0, -FLOOR); if (o.under) orb();
     R.drawPlayer(ctx, { x: 0, y: FLOOR, vx: 0, vy: 0, f: 1, b: 0, sh: 0, st: 0, du: 0, fk: 0, dh: 0, sl: 0, sn: 0, sa: 0, m: 0 }, info, t, { noTag: true, noShadow: true, apose: !o.joy, rear, mirror: c * g < 0, art: o.art, football: !!o.football, mood: o.joy ? 'joy' : '', hands: o.hands, armsBack: o.armsBack, legs: o.legs, squat: o.squat, expression: o.expression, gaze: o.gaze && [o.gaze[0] * (c * g < 0 ? -1 : 1), o.gaze[1]], blink: o.blink, yawn: o.yawn, ik: o.ik });
     if (!o.under) orb();

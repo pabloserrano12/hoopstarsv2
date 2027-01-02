@@ -692,7 +692,7 @@
       ctx.translate(0, -FLOOR_Y);
       if (Li && Li.level && !many) for (const [d, al] of [[-1, 0.17], [1, 0.17], [-0.45, 0.13]]) { ctx.save(); ctx.translate(0, FLOOR_Y + 2); ctx.transform(1, 0, d * 2.2, 0.3, 0, 0); ctx.fillStyle = 'rgba(0,16,20,' + al + ')'; ctx.beginPath(); ctx.ellipse(d * 4, 30, 13, 44, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); } // una sombra por foco
       if (ges.rot || ges.up) { const v = ges.pivot || 0; ctx.translate(0, FLOOR_Y - ges.up - v); ctx.rotate(ges.rot); ctx.translate(0, v - FLOOR_Y); }
-      if (RR && RR.drawPlayer) RR.drawPlayer(ctx, sprite, pinfo, tNow, { noTag: true, football: true, pose: RR.poseOf(e.kind === 'keeper' ? 'k' + e.side : e.i), mood: s.ph === 'over' && e.kind === 'player' && s.w != null ? (s.w === e.p.side ? 'joy' : 'sad') : '', ...ges.opt });
+      if (RR && RR.drawPlayer) RR.drawPlayer(ctx, sprite, pinfo, tNow, { noTag: true, football: true, pose: RR.poseOf(e.kind === 'keeper' ? 'k' + e.side : e.i), mood: s.ph === 'over' && e.kind === 'player' && s.w != null ? (s.w === e.p.side ? 'joy' : 'sad') : '', ...ges.opt, ...((window.Show && s.ph === 'over' && e.kind === 'player' && s.w != null && Show.after(s.w === e.p.side, e.i, pinfo, tNow)) || {}) });
       else { ctx.fillStyle = '#fff'; ctx.fillRect(-10, FLOOR_Y - 90, 20, 90); }
       ctx.restore();
       if (e.kind === 'player' && !view.clean && (!named || named.has(e.i))) {
@@ -768,7 +768,7 @@
     if (s.ph === 'countdown') {
       ctx.fillStyle = 'rgba(0,0,0,.38)'; ctx.fillRect(0, 0, VW, VH);
       ctx.textAlign = 'center'; ctx.font = '900 62px Arial Black, Arial'; ctx.fillStyle = '#fff';
-      ctx.fillText(Math.max(1, Math.ceil(s.pt)), VW / 2, VH / 2 + 20);
+      { const say = () => ctx.fillText(Math.max(1, Math.ceil(s.pt)), VW / 2, VH / 2 + 20); if (window.Show) Show.drop(ctx, VW / 2, VH / 2, s.pt, say); else say(); }
       if (MOD.name) { ctx.font = 'italic 800 ' + Math.min(27, VW / 21) + 'px "Barlow Condensed",Arial'; ctx.fillStyle = '#ffd34d'; ctx.fillText(MOD.text, VW / 2, VH / 2 + (many ? 122 : 66), VW - 30); }
       if (many) {
         ctx.font = '900 30px Arial Black, Arial'; ctx.fillStyle = '#ffd34d'; ctx.fillText(count / 2 + ' CONTRA ' + count / 2, VW / 2, VH / 2 - 62);

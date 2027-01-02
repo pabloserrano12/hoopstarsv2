@@ -141,6 +141,7 @@
     app.rewardGuard = key;
     if (app.tracker) { app.progress.style = League.learn(app.progress.style, app.tracker); app.tracker = null; }
     const titles = Shop.earned({ shop: app.shop, pass: app.pass, progress: app.progress });
+    const rate0 = Cards.mine ? Cards.mine() : 0, xp0 = app.pass.xp;
     app.shop.stats.matches++;
     if (won) app.shop.stats.wins++;
     app.progress.form = Cards.played(app.progress.form, app.sport !== 'race' && activeSport() === 'basketball', won, app.matchStats);
@@ -152,7 +153,7 @@
     rollSeason();
     const gained = Pass.applyMatch(app.pass, { win: won, sport: app.sport === 'race' ? 'race' : ballSport(activeSport()), stats: app.matchStats, crazy: !!(L ? L.opts.mode : app.match && app.match.mode), career: !!L && L.kind === 'career', online: app.mode === 'online' }, today());
     if (gained.bonus) { app.shop.coins += gained.bonus.coins; setTimeout(() => toast('🎯 ¡Las 3 misiones de hoy completadas! +' + gained.bonus.coins + ' monedas y +' + gained.bonus.xp + ' XP'), 3400); }
-    if (perk.xp) { const plus = Math.round(gained.xp * perk.xp); app.pass.xp += plus; gained.xp += plus; } app.matchStats = Pass.emptyStats(); app.lastXp = gained.xp;
+    if (perk.xp) { const plus = Math.round(gained.xp * perk.xp); app.pass.xp += plus; gained.xp += plus; } app.matchStats = Pass.emptyStats(); app.lastXp = gained.xp; app.xpMove = { from: xp0, to: app.pass.xp }; app.rateMove = rate0 ? { from: rate0, to: Cards.mine() } : null;
     if (gained.done.length || gained.firstWin) toast((gained.firstWin ? '¡Primera victoria del día: XP doble! ' : '') + (gained.done.length ? '✅ Misión: ' + gained.done.join(' · ') : ''));
     const news = Shop.earned(mine).filter((id) => !titles.includes(id));
     if (news.length) setTimeout(() => toast('👑 Título nuevo: ' + news.map(Shop.titleName).join(' · ') + '. Póntelo en la Tienda.'), 4600);
@@ -463,7 +464,7 @@
   function hidePanel() {
     if (Game.shop) Game.shop.home();
     $('#overlay').classList.add('hidden'); $('#overlay').innerHTML = '';
-    $('#modal').classList.add('hidden'); $('#modal').innerHTML = '';
+    if (window.Juice) Juice.shut($('#modal')); $('#modal').classList.add('hidden'); $('#modal').innerHTML = '';
     $('#overlay').classList.remove('replaying');
   }
 
@@ -740,14 +741,14 @@
       const ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host);
       let opened = false; const slow = setTimeout(() => { if (!opened) ws.close(); }, 12000);
       ws.onopen = () => {
-        clearTimeout(slow); opened = true; app.ws = ws; connP = null; tries = 0; heard = performance.now();
+        clearTimeout(slow); opened = true; app.ws = ws; app.lost = false; connP = null; tries = 0; heard = performance.now();
         if (app.back && app.seat) send({ t: 'resume', id: app.seat.id, key: app.seat.key }); else hello();
         clearInterval(pingT); pingT = setInterval(alive, 2000);
         res();
       };
       ws.onmessage = (e) => { if (app.ws !== ws) return; heard = performance.now(); try { onMsg(JSON.parse(e.data)); } catch (err) { console.error(err); } };
       ws.onclose = () => {
-        clearTimeout(slow); if (!opened) { connP = null; setStatus('No se pudo conectar con el servidor.'); rej(new Error('ws')); } else dropped(ws);
+        if (!opened || app.ws === ws) app.lost = true; clearTimeout(slow); if (!opened) { connP = null; setStatus('No se pudo conectar con el servidor.'); rej(new Error('ws')); } else dropped(ws);
       };
       ws.onerror = () => { /* onclose se encarga */ };
     });
@@ -1040,6 +1041,7 @@
   }
   // Tarjeta de resultado: resultado, estadísticas y botones, con las repeticiones de fondo.
   function showEnd(o) {
+    if (o.you >= 0 && !(app.local && app.local.training)) app.lastEnd = { win: !!o.win };
     endRun(o.win ? 'w' : 'l');
     Object.assign(o, { names: [0, 1].map((k) => esc(teamName(o.info, k).replace(/ \(CPU\)/g, ''))), sideOf: (i) => sideOfInfo(o.info, i), clean: cleanName, rows: STAT_ROWS[o.sport], mvp: -1 });
     app.endInfo = o; $('#emoteWheel').classList.add('hidden'); R.onSubtitle('');
@@ -1048,12 +1050,12 @@
       '<div class="end-banner"><span class="end-kicker">' + (o.kicker ? esc(o.kicker) : mode ? mode.icon + ' ' + mode.name.toUpperCase() : Sports.LIST[o.sport].name.toUpperCase()) + (o.kicker ? '' : ' · FINAL') + '</span><h2>' + title + '</h2></div>' +
       '<div class="end-score"><div class="end-team' + (o.you >= 0 && sideOfInfo(o.info, o.you) === 0 ? ' me' : '') + '"><span>' + esc(teamName(o.info, 0).replace(/ \(CPU\)/g, '')) + '</span><b>' + o.sc[0] + '</b></div><div class="end-vs">' + Icons.svg({ football: 'soccer', volley: 'volley', turbo: 'buggy' }[o.sport] || 'ball') + '</div><div class="end-team' + (o.you >= 0 && sideOfInfo(o.info, o.you) === 1 ? ' me' : '') + '"><span>' + esc(teamName(o.info, 1).replace(/ \(CPU\)/g, '')) + '</span><b>' + o.sc[1] + '</b></div></div>' +
       (o.ask || '') + (o.note ? '<p class="end-note">' + o.note + '</p>' : '') + (o.quote ? '<blockquote class="end-quote">«' + o.quote[1] + '» <small>— ' + esc(o.quote[0]) + '</small></blockquote>' : '') +
-      (o.reward ? '<div class="end-reward">' + Icons.svg('coin') + '<b>+' + o.reward + '</b> monedas' + (app.lastXp ? ' · <b>+' + app.lastXp + '</b> XP' : '') + '</div>' : '') + (o.reward && o.win && app.progress.streak > 1 ? '<p class="end-streak">🔥 <b>' + app.progress.streak + '</b> victorias seguidas</p>' : '') + (o.extra || '') +
+      (o.reward ? '<div class="end-reward">' + Icons.svg('coin') + '<b>+' + o.reward + '</b> monedas' + (app.lastXp ? ' · <b>+' + app.lastXp + '</b> XP' : '') + '</div>' : '') + (o.reward && o.win && app.progress.streak > 1 ? '<p class="end-streak">' + (window.Juice ? Juice.flame(app.progress.streak) : '🔥 ') + '<b>' + app.progress.streak + '</b> victorias seguidas</p>' : '') + (window.Show ? Show.extras(o, app) : '') + (o.extra || '') +
       '<p id="endH2h" class="end-h2h">' + historyHTML(o.info, o.h2h) + '</p>' + (o.stats && o.stats.length ? statsHTML(o) : '') + (app.party ? '' : Ending.graph(o)) +
       '<p id="rmInfo" class="end-note"></p><div class="end-actions">' + o.actions + (o.stats && o.stats.length ? '<button class="btn ghost" data-act="share-card">📸 Compartir</button>' : '') + '</div>' + (app.mode === 'online' && o.you >= 0 ? Social.flags(o.info, o.you) : '') + '</div>');
     app.replay = Replay.player(Replay.finish(app.rec));
     if (app.replay) { R.resetFx(); $('#overlay').classList.add('replaying'); }
-    Ending.play(o); Detail.card($('.end-card'));
+    Ending.play(o); Detail.card($('.end-card')); if (window.Show) Show.end($('.end-card'), o, app);
   }
   async function shareCard(el) {
     const o = app.endInfo; if (!o) return;
@@ -1195,7 +1197,7 @@
     app.matchStats = Pass.emptyStats(); app.mode = 'local'; app.match = null; app.you = 0; app.paused = false; app.ended = false; app.lastCd = null;
     if (o.duo) Duo.start(app.local);
     showScreen('game'); updateGameControls(); updateTouch();
-    R.resetFx(); resetInputs();
+    R.resetFx(); resetInputs(); if (window.Show) Show.reset();
     startLoop();
   }
 
@@ -1203,7 +1205,7 @@
     const L = app.local;
     if (!L || app.paused || L.endShown) return;
     if (R.fx.stop > 0) return; // congelado por un golpe: el tiempo tampoco se acumula
-    L.acc = Math.min(0.1, L.acc + dt);
+    L.acc = Math.min(0.1, L.acc + (window.Show ? Show.pace(dt) : dt));
     const fc = fxCtx();
     while (L.acc > 1e-6 && !(R.fx.stop > 0)) { // se va siempre un paso por delante y se dibuja el punto intermedio
       L.was = Smooth.mark(L.g);
@@ -1216,6 +1218,7 @@
         if (app.tracker) app.tracker.event(e, L.g.players[0].x, 0, (p) => p === 0);
         if (L.duo !== 'vs') recordShopEvent(e); playEvent(e, L.sport, fc); Sim.tally(app.tally, e, L.info);
         if (e.e === 'score' && !L.training && L.duo !== 'vs') aiReact(e.scorer);
+        if (e.e === 'score' && !L.training && !L.opts.onStep && window.Show) { const q = L.engine.snapshot(L.g); if (Show.decides({ sc: L.g.scores, t: q.t, tm: q.tm, gold: !!(q.ot || q.overtime) }, L.sport)) Show.winner(); }
       }
       if (L.opts.onStep) L.opts.onStep(L, DT, ev);
       if (L.g.phase !== 'countdown') { let now; const snap = () => now || (now = L.engine.snapshot(L.g)); if (!L.training) Replay.record(app.rec, DT, ev, snap); ClipsUI.tap(DT, ev, snap); }
@@ -1741,7 +1744,7 @@
       .catch(() => { toast('Sin conexión: juegas contra la CPU.'); searchToCpu(); });
   }
   function stopSearch() { clearTimeout(searchT); searchT = null; app.looking = false; $('#lobbyCall').classList.add('hidden'); }
-  function showSearch() { showPanel('<div class="panel search-panel"><div class="radar"><i></i><i></i><b>🏀</b></div><h2>Buscando rival…</h2><p>' + 'Juegas contra la primera persona que esté libre.</p><p id="searchOnline" class="acc-note">' + onlineText() + '</p><div class="end-actions"><button class="btn primary" data-act="search-cpu">Jugar contra la CPU</button><button class="btn" data-act="queue-cancel">Cancelar</button></div></div>'); }
+  function showSearch() { showPanel('<div class="panel search-panel"><div class="radar"><i></i><i></i>' + (window.Show ? '<canvas id="warmCv" width="300" height="300" aria-hidden="true"></canvas>' : '<b>🏀</b>') + '</div><h2>Buscando rival…</h2><p>' + 'Juegas contra la primera persona que esté libre.</p><p id="searchOnline" class="acc-note">' + onlineText() + '</p><div class="end-actions"><button class="btn primary" data-act="search-cpu">Jugar contra la CPU</button><button class="btn" data-act="queue-cancel">Cancelar</button></div></div>'); if (window.Show) Show.warm($('#warmCv'), myInfo(), app.sport); }
   function searchToCpu() { stopSearch(); send({ t: 'unqueue' }); send({ t: 'alone' }); if (app.sport === 'race') return Race.local({ map: 'random', rivals: 7, diff: 2, laps: 3, sky: 'random' }); startLocal({ kind: 'quick', diff: 2, size: 1, sport: pickedSport(), venue: 'random' }); }
   function showOnline() { for (const id of ['onlineNow', 'searchOnline']) { const el = $('#' + id); if (el) el.textContent = onlineText(); } }
   function onLobby(m) {
@@ -1939,6 +1942,7 @@
     });
     app.menuPage = page;
     if (page === 'play') setMenuSubpage('home');
+    if (window.Juice) Juice.page(page);
     if (page === 'pass') { if (Game.pass) Game.pass.open(); renderPass(); }
     if (page === 'friends') { renderRank(); refreshRanking(); }
     if (page === 'options') renderAccount();
@@ -1984,13 +1988,14 @@
       const v = getView(t);
       if (v) {
         if (v.s.ph === 'play') app.flowT += dt; const fl = app.flow && app.flow[app.flow.length - 1]; if (fl && v.s.sc && (v.s.sc[0] !== fl[1] || v.s.sc[1] !== fl[2]) && app.flow.length < 200) app.flow.push([app.flowT, v.s.sc[0], v.s.sc[1]]); // para la gráfica del final
+        if (window.Show) Show.tick(v, app);
         $('#touch').classList.toggle('intro-active', !!v.s.intro);
         (v.sport === 'basketball' ? R : ENGINES[v.sport]).drawScene(ctx, v, dt);
         if (app.local && app.mode === 'local' && app.local.opts.drawWorld && !v.s.sp) { R.worldIn(ctx); app.local.opts.drawWorld(ctx, t); }
         if (v.sport === 'basketball') { touchLabels(v); footSounds(v, dt); } else { lastView = v; if (v.sport === 'volley') volleyLabels(v); else if (v.sport === 'turbo') turboLabel(v); else footLabels(v); referee(v.s); }
         const s = v.s, W = R.view.VW, H = R.view.VH; if (v.two) Duo.tick(s);
         Detail.final(s, v.sport, dt, app.paused || app.ended); if (!v.two && !app.paused && !app.ended && !(app.local && app.mode === 'local' && app.local.opts.onStep)) Tips.tick(v.sport, s, v.you, curInput(), dt); heartbeat(s, dt); controlsHint(s, dt); R.viewIn(ctx);
-        if (s.intro && !app.introSeen) { app.introSeen = true; R.sfx('door'); }
+        if (s.intro && !app.introSeen) { app.introSeen = true; R.sfx('door'); if (window.Show) Show.vs(v.info, v.sport, v.you); }
         if (!s.intro && app.introSeen === true) { app.introSeen = 1; if (app.local && app.local.opts.says) R.emote(1, app.local.opts.says[0]); }
         if (s.ph === 'countdown' && s.tp && !s.intro) {
           const n = Math.ceil(s.pt);

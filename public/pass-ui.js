@@ -83,7 +83,7 @@
     const gift = Pass.CALENDAR[pass.streak % 7], today1 = ready ? '<div class="jr-today">' + ico(gift) + '<div><b>Tu regalo de hoy</b><span>' + (gift.chest ? 'Cofre del día 7' : text(gift)) + '</span></div><button type="button" class="btn primary" data-pass="daily">🎁 Recoger</button></div>' : '';
     const world = '<section class="jr w-' + s.world + '" style="--c:' + LOOK[s.world][0] + ';--a:' + LOOK[s.world][1] + ';--road:' + LOOK[s.world][2] + '">' + head(s, r, day) + journey(s, r) + detail(s, r) + '</section>';
     const days = Pass.CALENDAR.map((q, i) => '<div class="day' + (i < pos || (!ready && i === pos) ? ' done' : '') + (ready && i === pos ? ' today' : '') + (q.chest ? ' chest' : '') + '"><small>DÍA ' + (i + 1) + '</small>' + ico(q) + '<b>' + (q.chest ? 'Cofre' : q.coins ? q.coins : q.xp + ' XP') + '</b></div>').join('');
-    const daily = '<div class="hub-panel"><h3>Recompensa diaria</h3><div class="days">' + days + '</div><button type="button" class="btn primary" data-pass="daily"' + (ready ? '' : ' disabled') + '>' + (ready ? '🎁 Reclamar' : '✓ Vuelve mañana') + '</button><p class="hint">Si fallas un día no pierdes el progreso. El cofre del día 7 trae un objeto que solo sale ahí.</p></div>';
+    const daily = '<div class="hub-panel"><h3>Recompensa diaria</h3>' + (pass.streak && window.Juice ? '<p class="jr-streak">' + Juice.flame(pass.streak) + '<b>' + pass.streak + '</b><span>' + (pass.streak === 1 ? 'día recogido' : 'días recogidos') + '</span></p>' : '') + '<div class="days">' + days + '</div><button type="button" class="btn primary" data-pass="daily"' + (ready ? '' : ' disabled') + '>' + (ready ? '🎁 Reclamar' : '✓ Vuelve mañana') + '</button><p class="hint">Si fallas un día no pierdes el progreso. El cofre del día 7 trae un objeto que solo sale ahí.</p></div>';
     const missions = '<div class="hub-panel"><h3>Misiones de hoy</h3>' + Pass.missionState(pass, day).map((m) => '<div class="mission' + (m.value >= m.goal ? ' done' : '') + '">' + Scenes.badge(m.stat) + '<div><b>' + m.text + '</b><span>' + (m.value >= m.goal ? '✓ Completada' : m.value + '/' + m.goal + ' · +' + Pass.MISSION_XP + ' XP') + '</span></div>' + bar(m.value, m.goal) + '</div>').join('') + '<p class="hint">Primera victoria del día: XP doble en ese partido. El entrenamiento no da XP.</p></div>';
     const mine = Object.entries(Pass.SLOTS).map(([slot, label]) => {
       const list = Pass.ITEMS.filter((it) => it.slot === slot && pass.owned.includes(it.key));
@@ -161,11 +161,13 @@
     if (a === 'scroll') { const sc = $('#passBody .jr-scroll'); sc.scrollBy({ left: +el.dataset.d * sc.clientWidth * 0.7, behavior: calm ? 'auto' : 'smooth' }); return; }
     if (a === 'spin') return spin();
     if (a === 'news') { app.passNews = null; render(); return; }
+    // Al recoger, la casilla se rompe y el premio vuela: las monedas al contador y lo demás a tu personaje.
+    const prize = (k) => { const J = window.Juice, d = J && J.on && $('#passBody .jr-node[data-n="' + k + '"] .jr-disc'), b = d && d.getBoundingClientRect(); if (!b || !b.width || b.right < 0 || b.left > innerWidth) return; const r = reward(Pass.seasonAt(today()), k); J.burst(b, r.coins ? ['#ffd34d', '#ff9d1a', '#fff'] : ['#7fd0ff', '#fff', '#ffd34d'], 14); R.sfx('smack', 0.7); if (!r.box) J.fly(d.querySelector('canvas'), b, r.coins ? $('#pgCoins') : $('#passBody .jr-me'), () => J.pop(r.coins ? $('#pgCoins') : $('#passBody .jr-me'), 1.25)); };
     // Tocar un premio listo lo recoge; cualquier otro se prueba.
-    if (a === 'pick') { pick = n; if (!Pass.claimable(pass).includes(n)) { R.sfx('ui'); render(); return; } take(Pass.claimLevel(pass, n)); }
-    else if (a === 'level') take(Pass.claimLevel(pass, n));
+    if (a === 'pick') { pick = n; if (!Pass.claimable(pass).includes(n)) { R.sfx('ui'); render(); return; } prize(n); take(Pass.claimLevel(pass, n)); }
+    else if (a === 'level') { prize(n); take(Pass.claimLevel(pass, n)); }
     else if (a === 'daily') take(Pass.claimDaily(pass, today()), true);
-    else if (a === 'all') { const list = Pass.claimable(pass); for (const q of list) { const w = Pass.claimLevel(pass, q), g = open(w); if (g.from) show(g, w); } toast('🎁 ' + list.length + ' premios recogidos.'); R.sfx('win'); pick = 0; jump = true; }
+    else if (a === 'all') { const list = Pass.claimable(pass); for (const q of list.slice(0, 4)) prize(q); for (const q of list) { const w = Pass.claimLevel(pass, q), g = open(w); if (g.from) show(g, w); } toast('🎁 ' + list.length + ' premios recogidos.'); R.sfx('win'); pick = 0; jump = true; }
     else if (a === 'equip') { const it = Pass.BY_KEY[el.dataset.key]; if (it.slot === 'characters') app.char = wearing(it) ? 0 : +it.id.slice(5); else { const c = app.customization, k = Shop.CATS[it.slot].slot, base = Sim.normalizeCustomization(); c[k] = wearing(it) ? base[k] : it.slot === 'haircolor' ? it.accent : it.id; } R.sfx('ui'); }
     Game.saveProfile(); Game.renderMenu();
   });

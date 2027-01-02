@@ -30,9 +30,10 @@
     else if (it.cat === 'specials') c.special = isOn(it) ? 'none' : it.id;
     else c[k.slot] = k.off && isOn(it) ? '' : valueOf(it);
   }
+  let bare = null, bareT = 0, mirror = false;
   // Cómo se ve el jugador con una lista de objetos puestos, sin guardar nada.
   function lookWith(list) {
-    const c = JSON.parse(JSON.stringify(look())); let char = app.char, pack = app.animations.pack;
+    const old = mirror && bare, c = JSON.parse(JSON.stringify(old ? old.cust : look())); let char = old ? old.char : app.char, pack = app.animations.pack;
     if (app.standsDraft) c.stands = Sim.normalizeStands(app.standsDraft);
     for (const it of list) { if (it.cat === 'characters') char = +it.id.slice(5); else if (it.cat === 'effects') pack = it.id; else if (!['builds', 'calls', 'specials'].includes(it.cat)) c[Shop.CATS[it.cat].slot] = valueOf(it); }
     if (list.length === 1 && list[0].cat === 'hair') c.hat = ''; // al probar un peinado se quita el gorro, para verlo entero
@@ -181,7 +182,7 @@
   function barHTML() {
     if (!tryOn) return '';
     if (tryOn.back) { const b = canBack(); if (!b) return ''; return '<div><small>Recién comprado</small><b>' + esc(b.name) + '</b></div><button type="button" class="btn ghost" data-back>Devolver · +' + coins(b.paid) + '</button><button type="button" class="sh-x" data-cancel aria-label="Quedármelo">✕</button>'; }
-    const d = day(), c = app.shop.coins, X = '<button type="button" class="sh-x" data-cancel aria-label="Dejar de probar">✕</button>', buy = (p, full) => '<button type="button" class="btn primary" data-buy' + (c < p ? ' disabled' : '') + '>' + (c < p ? 'Te faltan ' + coins(p - c) : 'Comprar · ' + (p < full ? '<s>' + full + '</s> ' : '') + coins(p)) + '</button>';
+    const d = day(), c = app.shop.coins, X = '<button type="button" class="sh-x" data-cancel aria-label="Dejar de probar">✕</button>', buy = (p, full) => '<button type="button" class="btn primary" data-buy' + (c < p ? ' aria-disabled="true"' : '') + '>' + (c < p ? 'Te faltan ' + coins(p - c) : 'Comprar · ' + (p < full ? '<s>' + full + '</s> ' : '') + coins(p)) + '</button>';
     if (tryOn.bundle) { const x = Shop.bundle(me(), tryOn.bundle, d); return '<div><small>Conjunto</small><b>' + tryOn.bundle.name + '</b></div>' + (x.miss.length ? buy(x.price, x.full) : '<button type="button" class="btn primary" data-wearset>Ponérmelo entero</button>') + X; }
     const it = tryOn.it, wish = Shop.wishes(app.shop).includes(it.key), name = '<div><small>' + Shop.CATS[it.cat].one + '</small><b>' + esc(it.name) + '</b></div>';
     if (it.only) return name + '<span class="sh-how">' + (it.only === 'Hoop Pass' ? 'Sale en el Hoop Pass' : it.only === 'Cofre del día 7' ? 'Sale en el cofre del día 7' : 'Se gana con jefes, logros o carrera') + '</span>' + X;
@@ -205,10 +206,14 @@
     const chip = $('.sh-chips .on', body); if (chip) chip.parentNode.scrollLeft = chip.offsetLeft - chip.parentNode.offsetLeft - 60;
     if (hub.offsetParent) paintAll();
   }
-  function paintAll() {
+  // Los coches en 3D son lo que más cuesta: uno por fotograma, para que la tienda se abra sin pararse.
+  let slow = [], busy = false;
+  function oneCar() { const q = slow.shift(); if (!q) { busy = false; return; } if (q[0].isConnected) q[1](); requestAnimationFrame(oneCar); }
+  const later = (cv, f) => { slow.push([cv, f]); if (!busy) { busy = true; requestAnimationFrame(oneCar); } };
+  function paintAll() { slow = [];
     if (window.Scenes) Scenes.refresh(hub);
-    Game.slots.draw(); $$('canvas[data-art]', hub).forEach(paint);
-    $$('canvas[data-setart]', hub).forEach((cv) => { const set = Shop.BUNDLES.find((b) => b.id === cv.dataset.setart).keys.map((k) => Shop.BY_KEY[k]); if (set.every(isCar)) return Race.studio(cv, Shop.carLook(lookWith(set).cust), 0.75); const L = lookWith(Shop.BUNDLES.find((b) => b.id === cv.dataset.setart).keys.map((k) => Shop.BY_KEY[k])); R.drawPreview(cv, L.char, app.team, 1, app.animations, L.cust, { angle: 0, k: 0.78 }); extras(cv, L.cust, 1, true); });
+    Game.slots.draw(); $$('canvas[data-art]', hub).forEach((cv) => { const it = Shop.BY_KEY[cv.dataset.art]; if (it && isCar(it) && it.cat !== 'carBoom') later(cv, () => paint(cv)); else paint(cv); });
+    $$('canvas[data-setart]', hub).forEach((cv) => { const set = Shop.BUNDLES.find((b) => b.id === cv.dataset.setart).keys.map((k) => Shop.BY_KEY[k]); if (set.every(isCar)) return later(cv, () => Race.studio(cv, Shop.carLook(lookWith(set).cust), 0.75)); const L = lookWith(Shop.BUNDLES.find((b) => b.id === cv.dataset.setart).keys.map((k) => Shop.BY_KEY[k])); R.drawPreview(cv, L.char, app.team, 1, app.animations, L.cust, { angle: 0, k: 0.78 }); extras(cv, L.cust, 1, true); });
   }
   document.addEventListener('race-ready', () => { if (hub.offsetParent) paintAll(); }); // ya se pueden pintar los coches en 3D
   // Lo que no va pegado al cuerpo: nombre, mascota, balón con estela.
@@ -229,11 +234,18 @@
     else R.drawPreview(cv, L.char, app.team, t, app.animations, c, Object.assign({}, pv, { k: 0.9 }));
     extras(cv, c, t); return L;
   }
-  function draw(t) {
-    if (!hub.offsetParent) return;
+  // Los bailes de las tarjetas se mueven: unos pocos en cada fotograma, por turnos, y solo los que se ven.
+  let turn = 0, freshT = 0;
+  // Al entrar, las ofertas están tapadas y se destapan de una en una en cuanto la pantalla ya está pintada.
+  function uncover() { const J = window.Juice; if (!J || !J.on) return; body.classList.remove('fresh'); body.classList.add('shut'); clearTimeout(freshT); let was = 0, n = 0; const look = (now) => { if (!body.classList.contains('shut')) return; if (n++ < 2 || (now - was > 70 && n < 40)) { was = now; return requestAnimationFrame(look); } body.classList.add('fresh'); clearTimeout(freshT); freshT = setTimeout(() => body.classList.remove('fresh', 'shut'), 1700); }; requestAnimationFrame(look); freshT = setTimeout(() => body.classList.remove('fresh', 'shut'), 6000); }
+  function moving(t) {
+    const J = window.Juice; if (!J || !J.rich) return; const all = $$('canvas[data-art^="dance:"]', body).filter((cv) => { const b = cv.getBoundingClientRect(); return b.bottom > 0 && b.top < innerHeight; }); for (let i = 0; i < Math.min(2, all.length); i++) { const cv = all[turn++ % all.length]; danceArt(cv, cv.dataset.art.slice(6), t % 24); }
+  }
+  function draw(t) { if (hub.offsetParent) { mirror = true; try { reflect(t); } finally { mirror = false; } } }
+  function reflect(t) {
     const pc = $('#prevCv'), car = sec === 'garage' || (trying().length > 0 && trying().every(isCar)); if (hub.classList.contains('car') !== car) { hub.classList.toggle('car', car); pc.width = car ? 580 : 360; pc.height = car ? 1000 : 500; $('.player-preview-label', hub).textContent = car ? 'TU COCHE' : 'TU JUGADOR'; }
     if (car && cat === 'carBoom') return boomArt(pc, previewLook().cust.carBoom, (t % 2.8) - 0.55);
-    if (cat === 'dance' && previewLook().cust.dance) return danceArt(pc, previewLook().cust.dance, t % 24, trying());
+    if (cat === 'dance') moving(t); if (cat === 'dance' && previewLook().cust.dance) return danceArt(pc, previewLook().cust.dance, t % 24, trying());
     if (car) return Race.studio(pc, Shop.carLook(previewLook().cust), pv.angle + 0.4);
     const L = show(pc, trying(), t), c = L.cust;
     const st = $('#standsPv'); if (st) R.drawStandsPreview(st, { team: app.team, name: app.name, customization: c }, t);
@@ -248,13 +260,19 @@
     if (!(tryOn && tryOn.back) && canBack(it) && isOn(it)) { tryOn = { back: true }; R.sfx('ui'); render(); return; }
     tryOn = null; const c = look(), was = Shop.CATS[it.cat].off && isOn(it); wear(it); done(was ? 'ui' : 'coin'); void c;
   }
+  // Lo comprado vuela desde su tarjeta hasta el personaje: mientras llega, en el espejo sigue con lo de antes.
+  function flyHome(from, old) {
+    const J = window.Juice, pc = $('#prevCv'), b = pc.getBoundingClientRect(), a = from && from.getBoundingClientRect(); if (!J || !J.on || !a || !a.width || !b.width || b.bottom < 0 || b.top > innerHeight) return; bare = old; clearTimeout(bareT); const land = () => { if (!bare) return; bare = null; J.pop(pc, 1.07); J.burst(pc, ['#ffd34d', '#1b86ff', '#fff'], 16); R.sfx('smack', 0.8); }; bareT = setTimeout(land, 1000); J.fly(from, a, { left: b.left + b.width * 0.25, top: b.top + b.height * 0.25, width: b.width / 2, height: b.height / 2 }, land);
+  }
   function buyNow() {
+    const need = tryOn.bundle ? Shop.bundle(me(), tryOn.bundle, day()).price : Shop.price(tryOn.it, day()); if (app.shop.coins < need) { const J = window.Juice, el = $('#shopBar [data-buy]'); if (J) J.nope(el); return toast('Te faltan ' + coins(need - app.shop.coins)); }
+    const src = tryOn.bundle ? $('canvas[data-setart="' + tryOn.bundle.id + '"]', body) : $('canvas[data-art="' + tryOn.it.key + '"]', body), before = { cust: JSON.parse(JSON.stringify(look())), char: app.char };
     const c = me(), d = day(), was = { coins: app.shop.coins, owned: app.shop.owned.slice(), look: JSON.stringify(look()), char: app.char, animations: app.animations, buildMode: app.buildMode }; let e;
     if (tryOn.bundle) { e = Shop.buyBundle(c, tryOn.bundle, d); if (!e) tryOn.bundle.keys.map((k) => Shop.BY_KEY[k]).forEach((it) => { if (!isOn(it)) wear(it); }); }
     else { e = Shop.buy(c, tryOn.it, d); if (!e && !isOn(tryOn.it)) wear(tryOn.it); }
     if (e) return toast(e);
     toast('¡Tuyo! Ya llevas: ' + (tryOn.bundle ? 'conjunto ' + tryOn.bundle.name : Shop.CATS[tryOn.it.cat].one.toLowerCase() + ' «' + tryOn.it.name + '»'));
-    last = { until: Date.now() + BACK, paid: was.coins - app.shop.coins, list: app.shop.owned.filter((k) => !was.owned.includes(k)).map((k) => Shop.BY_KEY[k]), name: (tryOn.bundle || tryOn.it).name, was, now: JSON.stringify(look()) }; tryOn = { back: true }; done('win');
+    last = { until: Date.now() + BACK, paid: was.coins - app.shop.coins, list: app.shop.owned.filter((k) => !was.owned.includes(k)).map((k) => Shop.BY_KEY[k]), name: (tryOn.bundle || tryOn.it).name, was, now: JSON.stringify(look()) }; tryOn = { back: true }; flyHome(src, before); done('win');
     Game.send({ t: 'bought', i: last.list.map((x) => x.key), c: last.paid });
   }
   function giveBack() {
@@ -271,6 +289,7 @@
     tryOn = null; done('win');
   }
   hub.addEventListener('click', (e) => {
+    body.classList.remove('fresh', 'shut');
     const q = (s) => e.target.closest(s), c = look(); let el;
     if ((el = q('[data-slot]'))) { if (el.dataset.slot === 'save-current') Game.slots.store(app.slot); else Game.slots.action(el.dataset.slot, +el.dataset.i); return; }
     if ((el = q('[data-sec]'))) return go(el.dataset.sec);
@@ -309,7 +328,7 @@
     Game.saveProfile();
   });
   function home() { if (hub.parentNode !== place) place.appendChild(hub); }
-  Game.shop = { thumb: paint, wear: (it) => { if (!isOn(it)) wear(it); Game.saveProfile(); Game.renderMenu(); }, dress: (cv, key, t) => show(cv, [Shop.BY_KEY[key]], t), render, draw, home, previewLook, go, shown: () => { tryOn = null; render(); } };
+  Game.shop = { thumb: paint, wear: (it) => { if (!isOn(it)) wear(it); Game.saveProfile(); Game.renderMenu(); }, dress: (cv, key, t) => show(cv, [Shop.BY_KEY[key]], t), render, draw, home, previewLook, go, shown: () => { tryOn = null; render(); uncover(); } };
   Game.acts['home-title'] = () => { Game.setMenuPage('player'); go('name', 'title'); };
   render();
 })();

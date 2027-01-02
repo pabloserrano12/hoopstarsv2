@@ -62,7 +62,7 @@
   function closeSports() { if (!openSport()) return; sheet.classList.add('hidden'); sheet.classList.remove('picked'); if (window.Scenes) Scenes.all = null; if (app.screen === 'menu') $('#lbSport').focus({ preventScroll: true }); }
   Game.acts['sport-open'] = () => { if (group()) return; sheet.classList.remove('hidden'); if (window.Scenes) { Scenes.all = sheet; Scenes.refresh(sheet); } const on = sheet.querySelector('.on') || sheet.querySelector('[data-sport]'); on.focus({ preventScroll: true }); };
   Game.acts['sport-close'] = closeSports;
-  $('#sportPick').addEventListener('click', (e) => { if (!e.target.closest('button') || !openSport()) return; sheet.classList.add('picked'); setTimeout(closeSports, calm ? 0 : 380); }); // se ve cuál has elegido y se cierra
+  $('#sportPick').addEventListener('click', (e) => { if (!e.target.closest('button') || !openSport()) return; const was = app.sport; sheet.classList.add('picked'); setTimeout(() => { closeSports(); if (app.sport !== was && window.Juice) Juice.sport(app.sport); }, calm ? 0 : 380); }); // se ve cuál has elegido y se cierra
   document.addEventListener('keydown', (e) => {
     if (!openSport()) return; const all = [...sheet.querySelectorAll('button')], i = all.indexOf(document.activeElement), step = e.key === 'Tab' ? (e.shiftKey ? -1 : 1) : { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
     if (e.key === 'Escape') closeSports(); else if (step) all[(i + step + all.length) % all.length].focus(); else return; e.preventDefault(); e.stopPropagation();
@@ -224,7 +224,7 @@
     if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } const x = c.getContext('2d'), fresh = sky.court !== key + k;
     if (fresh) { court.width = W; court.height = H; const v = court.getContext('2d'); v.setTransform(k, 0, 0, k, 0, 0); Venue.paint(v, o); if (window.Light) Light.stage(v, o, k); sky.court = key + k; }
     sky.key = key; sky.at = t; const land = horizon * 1.06, z = land / 400; x.setTransform(k * z, 0, 0, k * z, 0, 0); Worlds.paint(x, w / z, 400, s, Pass.level(app.pass) / Pass.LEVELS, calm ? 1 : t); if (window.Light) { x.setTransform(k, 0, 0, k, 0, 0); Light.sky(x, w, horizon, s, calm ? 1 : t); }
-    x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(court, 0, 0); x.setTransform(k, 0, 0, k, 0, 0); Venue.lights(x, o, calm ? 1 : t);
+    x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(court, 0, 0); x.setTransform(k, 0, 0, k, 0, 0); daylight(x, w, h, horizon, calm ? 1 : t); Venue.lights(x, o, calm ? 1 : t);
   }
   const state = (id) => { let s = people.get(id); if (!s) people.set(id, s = { yaw: HOME, spin: 0, idle: 9, at: -9, came: app.party ? performance.now() / 1000 : -9, key: '', cv: null }); return s; };
   // Yo siempre primero; el anfitrión, a mi lado.
@@ -256,6 +256,20 @@
     const w = q.h * 0.36, h = q.h * 0.8, y = q.y - h; x.save(); x.globalAlpha = 0.8 + (calm ? 0 : Math.sin(t * 2.4) * 0.12); x.fillStyle = 'rgba(6,14,52,.56)'; x.strokeStyle = 'rgba(255,255,255,.85)'; x.lineWidth = 2.5; x.setLineDash([9, 7]); x.beginPath(); x.roundRect(q.x - w / 2, y, w, h, 18); x.fill(); x.stroke(); x.setLineDash([]);
     x.lineWidth = 5; x.lineCap = 'round'; const r = Math.min(13, w * 0.2), m = y + h * 0.46; x.strokeStyle = '#fff'; x.beginPath(); x.moveTo(q.x - r, m); x.lineTo(q.x + r, m); x.moveTo(q.x, m - r); x.lineTo(q.x, m + r); x.stroke();
     if (w > 46) { x.fillStyle = '#fff'; x.font = '700 14px Barlow, Arial, sans-serif'; x.textAlign = 'center'; x.fillText('Invitar', q.x, m + r + 20, w - 8); } x.restore();
+  }
+  // Al volver a la portada tu personaje sabe qué ha pasado: entra corriendo la primera vez, estrena la ropa nueva, celebra o se sacude el polvo.
+  let entered = false, dress = '', seenAt = 0;
+  function greet(m) {
+    const n = performance.now(), back = n - seenAt > 400; seenAt = n; if (app.introOpen || $('#boot') || !$('#modal').classList.contains('hidden')) return; const first = !entered; if (!first && !back) return;
+    const c = Object.assign({}, m.customization, { streak: 0, title: '', frame: '', ink: '', dance: '' }), now = [m.char, m.team, JSON.stringify(c)].join(), end = app.lastEnd; app.lastEnd = null; entered = true; const changed = dress && dress !== now; dress = now;
+    if (first) Detail.do('runin'); else if (end) { Detail.do(end.win ? 'party' : 'dust'); R.sfx(end.win ? 'level' : 'sneaker_squeak', 0.7); } else if (changed) Detail.do('admire');
+  }
+  const dust = (x, q, u) => { x.fillStyle = 'rgba(255,255,255,' + 0.6 * (1 - u) + ')'; for (let i = 0; i < 8; i++) { const d = i < 4 ? -1 : 1; x.beginPath(); x.arc(q.x + d * q.h * (0.12 + u * (0.16 + (i % 4) * 0.07)), q.y - u * q.h * 0.05 * (i % 3), q.h * (0.02 + u * 0.03), 0, TAU); x.fill(); } };
+  // La luz de la pista según la hora: mañana clara, tarde naranja y noche azul con luna y estrellas. ?hora=22 la fuerza.
+  const forced = new URLSearchParams(location.search).get('hora'), hour = () => (forced ? +forced : new Date().getHours() + new Date().getMinutes() / 60);
+  function daylight(x, w, h, y0, t) {
+    const n = hour(), part = n < 6 || n >= 21 ? 'night' : n < 10 ? 'dawn' : n >= 18 ? 'dusk' : ''; if (!part) return; const g = x.createLinearGradient(0, 0, 0, h), C = { night: ['rgba(4,6,46,.62)', 'rgba(8,10,60,.3)'], dusk: ['rgba(120,20,90,.34)', 'rgba(255,120,30,.26)'], dawn: ['rgba(255,214,150,.3)', 'rgba(255,240,200,.1)'] }[part]; g.addColorStop(0, C[0]); g.addColorStop(1, C[1]); x.fillStyle = g; x.fillRect(0, 0, w, h); if (part !== 'night') return;
+    x.fillStyle = '#fff'; for (let i = 0; i < 34; i++) { x.globalAlpha = 0.35 + 0.35 * Math.sin(t * 1.6 + i * 2.1); x.fillRect((i * 137.5) % w, (i * 53.7) % (y0 * 0.62), 1.6 + i % 2, 1.6 + i % 2); } x.globalAlpha = 1; const mx = w * 0.79, my = y0 * 0.3, r = Math.min(30, y0 * 0.1); const halo = x.createRadialGradient(mx, my, r * 0.6, mx, my, r * 3.2); halo.addColorStop(0, 'rgba(255,246,206,.4)'); halo.addColorStop(1, 'rgba(255,246,206,0)'); x.fillStyle = halo; x.fillRect(mx - r * 3.2, my - r * 3.2, r * 6.4, r * 6.4); x.fillStyle = '#fff3c4'; x.beginPath(); x.arc(mx, my, r, 0, TAU); x.fill(); x.fillStyle = 'rgba(196,176,120,.4)'; for (const [a, b, c] of [[-0.3, -0.2, 0.2], [0.25, 0.3, 0.26], [0.3, -0.4, 0.13]]) { x.beginPath(); x.arc(mx + a * r, my + b * r, c * r, 0, TAU); x.fill(); }
   }
   // Los demás se guardan ya dibujados y se refrescan por turnos: 32 personas cuestan casi lo mismo que cuatro.
   function sprite(m, s, q, t, dpr, up) { // up: chocando la mano contigo
@@ -290,11 +304,11 @@
     for (let i = 1; i < n; i++) { const j = 1 + (i + cursor) % (n - 1 || 1); sprite(list[j], state(list[j].id), place[j], now, dpr, meet && j === mate ? meet.on : 0); }
     for (let i = n - 1; i >= 0; i--) {
       const m = list[i], q = place[i], s = state(m.id); if (!i && window.Light && !racing()) Light.shine = 0.3; if (!i) {
-        const r = cv.getBoundingClientRect(), base = { football: football(), skin: m.customization && m.customization.ball }, idle = Detail.life(t, dt, { x: r.left + q.x, y: r.top + q.y - q.h * 0.75 }, { ball: sport() === 'basketball', soccer: football(), busy: !!meet || Dances.dancing(m.id) || (held && held.s === s) || Math.abs(s.spin) > 0.05 || Math.cos(s.yaw) < 0.4 });
-        const o = meet ? { flip: meet.side < 0, hands: [[27 + 6 * meet.on, -40 - 52 * meet.on], [-27, -42]], armsBack: meet.on > 0.25 } : Object.assign({}, idle, Dances.at(m.id)), small = Dances.dancing(m.id) ? 0.88 : 1, ox = (meet ? meet.me : 0) + (o.dx || 0) * q.h / 112; R.drawFigure(x, q.x + ox, q.y, q.h * small, s.yaw + (o.yaw || 0), m, calm ? 1 : t, Object.assign(base, o)); Detail.over(x, q, o); Toys.hand(cv.offsetLeft - cv.offsetWidth / 2 + q.x, cv.offsetTop + q.y - q.h * 0.72);
+        greet(m); const r = cv.getBoundingClientRect(), base = { football: football(), skin: m.customization && m.customization.ball }, idle = Detail.life(t, dt, { x: r.left + q.x, y: r.top + q.y - q.h * 0.75 }, { ball: sport() === 'basketball', soccer: football(), sport: sport(), lost: !!app.lost, busy: !!meet || Dances.dancing(m.id) || (held && held.s === s) || Math.abs(s.spin) > 0.05 || Math.cos(s.yaw) < 0.4 });
+        const o = meet ? { flip: meet.side < 0, hands: [[27 + 6 * meet.on, -40 - 52 * meet.on], [-27, -42]], armsBack: meet.on > 0.25 } : Object.assign({}, idle, Dances.at(m.id)), small = Dances.dancing(m.id) ? 0.88 : 1, ox = (meet ? meet.me : 0) + (o.dx || 0) * q.h / 112; R.drawFigure(x, q.x + ox, q.y, q.h * small, s.yaw + (o.yaw || 0), m, calm ? 1 : t, Object.assign(base, o)); Detail.over(x, q, o); if (o.dx && o.legs && Math.abs(o.dx) > 60 && window.R && Math.random() < 0.06) R.sfx('bounce', 0.5); Toys.hand(cv.offsetLeft - cv.offsetWidth / 2 + q.x, cv.offsetTop + q.y - q.h * 0.72);
         if (meet && meet.flash >= 0) Toys.flash(x, q.x + ox + meet.side * q.h * 0.3, q.y - q.h * 0.84, q.h * 0.13, meet.flash); if (Math.abs(s.spin) > 0.05) Detail.whirl(s.spin * dt, dt); else Detail.whirl(0, dt);
       }
-      else if (s.cv) { x.globalAlpha = m.busy ? 0.5 : 1; x.drawImage(s.cv, Math.round((q.x + (meet && i === mate ? meet.you : 0)) * dpr - s.cv.width / 2) / dpr, Math.round((q.y - q.h * 1.32) * dpr) / dpr, s.cv.width / dpr, s.cv.height / dpr); // a píxel entero: nítido
+      else if (s.cv) { x.globalAlpha = m.busy ? 0.5 : 1; const fall = calm ? 1 : Math.min(1, (now - s.came) / 0.5), high = fall < 1 ? (1 - fall * fall) * (q.y + 40) : 0; if (fall < 1) s.fell = true; else if (s.fell) { s.fell = false; s.land = now; R.sfx('bounce'); } if (s.land && now - s.land < 0.5) dust(x, q, (now - s.land) / 0.5); x.drawImage(s.cv, Math.round((q.x + (meet && i === mate ? meet.you : 0)) * dpr - s.cv.width / 2) / dpr, Math.round((q.y - high - q.h * 1.32) * dpr) / dpr, s.cv.width / dpr, s.cv.height / dpr); // a píxel entero: nítido
       x.globalAlpha = 1; }
       spots.push({ q, m, s });
     }

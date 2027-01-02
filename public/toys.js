@@ -49,7 +49,7 @@
   let code = null, seen = new Set(), five = null;
   function arrivals(party, ids) { // ids: yo primero
     const c = party ? party.code : null; let who = null; if (c && c === code) who = ids.slice(1).find((id) => !seen.has(id)); else if (c && ids.length > 1) who = ids[1]; code = c; seen = new Set(ids);
-    if (who != null && ids.length < 6 && !calm) five = { id: who, t0: now() + 0.35, hit: false }; if (five && (!c || !seen.has(five.id) || now() - five.t0 > 1.6)) five = null; return five;
+    if (who != null && ids.length < 6 && !calm) five = { id: who, t0: now() + 0.6, hit: false }; if (five && (!c || !seen.has(five.id) || now() - five.t0 > 1.6)) five = null; return five;
   }
   function meet(a, b) { // cuánto se acercan los dos y hacia dónde mira cada uno
     const t = now() - five.t0; if (t < 0) return null; const on = ease(clamp(min(t, 1.6 - t) / 0.35, 0, 1)), side = b.x > a.x ? 1 : -1, gap = max(0, abs(b.x - a.x) - (a.h + b.h) * 0.31) * side; if (t > 0.42 && !five.hit) { five.hit = true; R.sfx('smack'); }

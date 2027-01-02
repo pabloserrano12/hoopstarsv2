@@ -13,16 +13,30 @@
   function dot(ctx, x, y, r, color) { ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); }
 
   // Copos sin estado: su posición depende solo del tiempo. Cada uno es un círculo suelto: medido, cuesta la quinta parte que estampar una imagen.
-  function snow(ctx, t, w, h, n, alpha) {
+  // `push`: lo que el ratón o el dedo ha apartado cada copo (solo en la portada).
+  function snow(ctx, t, w, h, n, alpha, push) {
     ctx.save(); ctx.fillStyle = '#fff';
     for (let depth = 1; depth <= 3; depth++) {
       const speed = 14 + depth * 11, r = 0.7 + depth * 0.7; ctx.globalAlpha = alpha * (0.45 + depth * 0.18);
       for (let i = depth - 1; i < n; i += 3) {
-        const x = ((i * 137.508 + Math.sin(t * 0.7 + i) * 14 * depth) % w + w) % w, y = (i * 71.3 + t * speed) % (h + 12) - 6;
+        let x = ((i * 137.508 + Math.sin(t * 0.7 + i) * 14 * depth) % w + w) % w, y = (i * 71.3 + t * speed) % (h + 12) - 6;
+        if (push) { const o = push.move(i, x, y, depth); x = ((x + o.x) % w + w) % w; y += o.y; }
         ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
       }
     }
     ctx.restore();
+  }
+
+  // La mano que aparta la nieve: los copos cercanos se abren y se van con el movimiento; al soltarlos vuelven despacio a su caída.
+  function hand() {
+    const bits = [], p = { x: -999, y: -999, vx: 0, vy: 0, hit: 0 }, REACH = 130; let dt = 0;
+    const move = (i, x, y, depth) => {
+      const o = bits[i] || (bits[i] = { x: 0, y: 0, vx: 0, vy: 0 }), dx = x + o.x - p.x, dy = y + o.y - p.y, d = Math.hypot(dx, dy) || 1, reach = p.hit > 0 ? REACH * 1.7 : REACH;
+      if (d < reach) { const k = (1 - d / reach) * (0.6 + depth * 0.25) * dt, out = p.hit > 0 ? 5200 : 420 + Math.min(900, Math.hypot(p.vx, p.vy)); o.vx += (dx / d * out + p.vx * 4.2) * k; o.vy += (dy / d * out + p.vy * 4.2) * k; }
+      const drag = Math.exp(-dt * 2.1), back = Math.exp(-dt * 0.32); o.vx *= drag; o.vy *= drag; o.x = (o.x + o.vx * dt) * back; o.y = (o.y + o.vy * dt) * back; return o;
+    };
+    return { p, bits, move, step(d) { dt = Math.max(0, Math.min(0.05, d)); p.vx *= Math.exp(-dt * 9); p.vy *= Math.exp(-dt * 9); p.hit = Math.max(0, p.hit - dt); },
+      to(x, y, ms) { const s = Math.max(8, ms) / 1000; if (p.x > -900 && ms < 200) { const lim = (v) => Math.max(-1600, Math.min(1600, v)); p.vx += (lim((x - p.x) / s) - p.vx) * 0.5; p.vy += (lim((y - p.y) / s) - p.vy) * 0.5; } p.x = x; p.y = y; }, tap() { p.hit = 0.12; }, off() { p.x = p.y = -999; } };
   }
 
   // Guirnalda de abeto con bombillas que parpadean y lazos en cada enganche.
@@ -148,14 +162,18 @@
     const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const game = document.getElementById('game');
     const size = (cv) => { if (cv.width !== cv.clientWidth || cv.height !== cv.clientHeight) { cv.width = cv.clientWidth; cv.height = cv.clientHeight; } };
-    let shown = null;
+    let shown = null, was = 0, at = 0; const blow = hand();
+    if (!calm) {
+      const go = (e) => { if (!shown) return; const n = performance.now(); blow.to(e.clientX, e.clientY, n - at); at = n; }; document.addEventListener('pointermove', go, { passive: true }); document.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse') at = 0; go(e); blow.tap(); }, { passive: true });
+      for (const n of ['pointerup', 'pointercancel']) document.addEventListener(n, (e) => { if (e.pointerType !== 'mouse') blow.off(); }, { passive: true }); document.documentElement.addEventListener('pointerleave', () => blow.off());
+    }
     const frame = (ms) => {
       const t = calm ? 0 : ms / 1000, home = document.body.classList.contains('live-home') && !(game && !game.classList.contains('hidden')); // la nieve, solo en la portada
       if (home !== shown) { shown = home; sky.style.display = home ? '' : 'none'; }
       if (home) {
         size(sky);
         const ctx = sky.getContext('2d'); ctx.clearRect(0, 0, sky.width, sky.height);
-        if (!calm) snow(ctx, t, sky.width, sky.height, Math.min(90, Math.round(sky.width / 12)), 0.9);
+        if (!calm) { blow.step(t - was); snow(ctx, t, sky.width, sky.height, Math.min(130, Math.round(sky.width / 9)), 0.9, blow); } was = t;
       }
       requestAnimationFrame(frame);
     };
@@ -163,5 +181,5 @@
   }
   if (typeof document !== 'undefined') initPage();
 
-  return { inSeason, active, snow, garland, tree, gift, santaHat, drift, court, pine, wreath };
+  return { inSeason, active, snow, hand, garland, tree, gift, santaHat, drift, court, pine, wreath };
 });

@@ -21,7 +21,7 @@ test('los detalles están enganchados', () => {
   const html = pub('index.html'); assert.ok(html.indexOf('"detail.js') > html.indexOf('"render.js') && html.indexOf('"detail.js') < html.indexOf('"client.js')); for (const [f, w] of [['client.js', 'Detail.final('], ['client.js', 'Detail.card('], ['lobby.js', 'Detail.life('], ['lobby.js', 'Detail.coins('], ['render.js', 'Detail.bench('], ['foot-art.js', 'goalPush('], ['football.js', 'FootArt'], ['volley.js', 'SandArt'], ['volley-maps.js', 'SandArt.court(']]) assert.ok(pub(f).includes(w), f + ' ' + w);
 });
 test('portada: todos los gestos se pueden pedir, acaban solos y no dan números raros', () => {
-  const { D } = load(), at = { x: 0, y: 0 }; assert.equal(D.ACTS.length, 11); assert.ok(!D.ACTS.includes("dance"), "los bailes se compran");
+  const { D } = load(), at = { x: 0, y: 0 }; assert.equal(D.ACTS.length, 18); assert.ok(!D.ACTS.includes("dance"), "los bailes se compran");
   for (const act of D.ACTS) { D.do(act); let seen = 0, t = 1000; for (let i = 0; i < 700; i++, t += 1 / 60) { const o = D.life(t, 1 / 60, at, { ball: true, soccer: true }); if (o.hands) seen++; for (const v of [...(o.hands || []).flat(), ...(o.legs || []), ...(o.ball || []), o.bob || 0, o.lean || 0, o.squat || 0]) assert.ok(Number.isFinite(v), act); } assert.ok(seen > 30, act); }
 });
 test('portada: si le tocas mucho se enfada y luego se marea', () => {
