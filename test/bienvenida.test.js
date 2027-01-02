@@ -36,3 +36,11 @@ test('se puede jugar con amigos desde el principio y las aventuras llegan a los 
   const css = read('home.css'), client = read('client.js'), hidden = css.split('\n').filter((l) => /^\.lobby.*data-stage.*display: none/.test(l)).join('\n');
   assert.ok(/:not\(\[data-stage="4"\]\) \.c-adv/.test(hidden)); assert.ok(!/c-friends|lbGroup|lb-under|accountBar/.test(hidden)); assert.ok(client.includes('matches >= 5 ? 4'));
 });
+
+test('Boti explica todas las pantallas del menú, se puede saltar y todo está en inglés', () => {
+  const guide = read('guide.js'), html = read('index.html'), box = {}; vm.runInNewContext(guide.slice(guide.indexOf('const acc ='), guide.indexOf('const PAGES')) + ';out.NEWS = NEWS; out.TOURS = TOURS;', { out: box });
+  for (const page of Object.keys(box.TOURS)) assert.ok(html.includes('data-menu-section="' + page + '"'), page);
+  for (const page of ['player', 'friends', 'modes', 'pass', 'clips', 'adventures', 'options']) assert.ok(box.TOURS[page], page);
+  for (const s of [...box.NEWS, ...Object.values(box.TOURS)].flat()) for (const x of [s.title, s.text]) assert.ok(t(x) !== x || ['Clips'].includes(x), 'sin inglés: ' + x);
+  assert.ok(guide.includes('data-act="boti-skip"')); assert.ok(box.NEWS[0].some((s) => s.acc), 'recomienda la cuenta desde el principio');
+});

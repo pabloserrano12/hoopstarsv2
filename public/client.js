@@ -321,14 +321,14 @@
   }
   // Recomendar una cuenta: solo cuando viene a cuento, diciendo para qué sirve, y siempre se puede decir que no.
   function askAccount(why, title) {
-    showPanel('<div class="panel ask-acc"><h2>' + (title || 'Hazte una cuenta') + '</h2><p>' + why + '</p><ul><li>Tus monedas, tu nivel y tu ropa no se pierden</li><li>Sigues donde lo dejaste en otro móvil u ordenador</li><li>Puedes tener amigos y mandarles clips</li></ul>' +
+    showPanel('<div class="panel ask-acc">' + (window.Guide ? Guide.face(true) : '') + '<h2>' + (title || 'Hazte una cuenta') + '</h2><p>' + why + '</p><ul><li>Tus monedas, tu nivel y tu ropa no se pierden</li><li>Sigues donde lo dejaste en otro móvil u ordenador</li><li>Puedes tener amigos y mandarles clips</li></ul>' +
       '<div class="end-actions"><button class="btn primary" data-act="account-register">Crear cuenta</button><button class="btn" data-act="account-login">Ya tengo una</button><button class="btn ghost" data-act="close-modal">Ahora no</button></div><p class="hint">Es gratis y no pide correo.</p></div>');
   }
-  // Al volver a la portada con algo que perder: a los 3 partidos y, si dice que no, cada vez menos.
+  // Al volver a la portada con algo que perder: a los 3 partidos y, si dice que no, cada 4, diez veces como mucho.
   function nudge() {
     if (app.account || app.accountToken || app.screen !== 'menu' || app.party || app.introOpen || !$('#modal').classList.contains('hidden')) return;
     const n = app.shop.stats.matches || 0; let s; try { s = JSON.parse(localStorage.getItem('hoopstars.cuenta')) || { n: 0, at: 0, m: 0 }; } catch (_) { return; }
-    if (s.n >= 5 || n < 3 || n - s.m < 3 * (s.n + 1) || Date.now() - s.at < 20 * 3600e3) return;
+    if (s.n >= 10 || n < 3 || (s.n && n - s.m < 4)) return;
     try { localStorage.setItem('hoopstars.cuenta', JSON.stringify({ n: s.n + 1, at: Date.now(), m: n })); } catch (_) { return; }
     askAccount('Llevas ' + n + ' partidos y ' + app.shop.coins + ' monedas, y solo están guardados en este aparato. Si se borra, se pierden.', 'No pierdas lo que has ganado');
   }
@@ -1816,7 +1816,8 @@
     endRun('q');
     const wasOnline = app.mode === 'online'; Game.onLeave.forEach((f) => f()); hidePanel(); app.mode = null; app.local = null; app.match = null; app.paused = false;
     showScreen('menu'); renderMenu(); // con lo que se acaba de ganar ya sumado
-    setTimeout(() => { nudge(); if (window.Review) Review.ask(); if (window.Bring) Bring.ask(); }, 900);
+    setTimeout(() => { if (window.Guide) { Guide.check(); if (Guide.busy()) return; } nudge(); // si Boti está hablando, lo demás espera
+      if (window.Review) Review.ask(); if (window.Bring) Bring.ask(); }, 900);
     if (app.party) { if (wasOnline) setMenuPage('play'); renderParty(); }
   }
 
@@ -1946,8 +1947,8 @@
     if (window.Scenes) Scenes.refresh($('#menu'));
     const menu = $('#menu');
     if (menu) menu.scrollTop = 0;
+    if (window.Guide) Guide.check();
   }
-
 
 
   // ------------------------------------------------------------ bucle principal
