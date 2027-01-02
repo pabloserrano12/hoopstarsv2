@@ -53,6 +53,11 @@ async function scenario(remote) {
   let token = reg.token;
   assert.strictEqual((await call('account/profile', { profile: { name: 'Q' } }, token, 'PUT')).http, 200);
   assert.strictEqual((await call('account/profile', null, token)).profile.name, 'Q');
+  // La media del cromo: ni una página antigua ni un aparato atrasado la borran.
+  const perfil = (n, form) => ({ profile: { name: 'Q', shop: { stats: { matches: n, wins: 2, threes: n * 3, dunks: 1, blocks: 1 } }, progress: form ? { form } : {} } }), leido = async () => (await call('account/profile', null, token)).profile, ten = { h: [[4, 2, 1], [5, 1, 0]], g: '11' };
+  await call('account/profile', perfil(12, ten), token, 'PUT'); await call('account/profile', perfil(12), token, 'PUT'); assert.deepStrictEqual((await leido()).progress.form, ten);
+  await call('account/profile', perfil(3, { h: [], g: '' }), token, 'PUT'); assert.deepStrictEqual((await leido()).progress.form, ten); assert.strictEqual((await leido()).shop.stats.threes, 36);
+  const more = { h: ten.h.concat([[9, 0, 0]]), g: '111' }; await call('account/profile', perfil(13, more), token, 'PUT'); assert.deepStrictEqual((await leido()).progress.form, more);
 
   const changed = await call('account/password', { current: 'secreto1', password: 'secreto2' }, token);
   assert.strictEqual((await call('account/me', null, token)).http, 401, 'la sesión antigua se cierra');

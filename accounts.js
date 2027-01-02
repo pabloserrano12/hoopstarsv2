@@ -145,6 +145,12 @@ function createAccounts({ dataDir, leagueMinMatch, notify, tellId }) {
     return user && user.sv === s.v ? user : null;
   }
   const saveUser = (user) => store.set('user:' + user.username, user);
+  // La nota del cromo sale de los partidos contados y de los 10 últimos. Una página antigua, o un aparato que se quedó atrás, no los puede borrar.
+  function keepForm(old, now) {
+    const a = old.shop && old.shop.stats, b = now.shop && now.shop.stats, behind = a && b && (Number(a.matches) || 0) > (Number(b.matches) || 0); if (!now.progress || typeof now.progress !== 'object') return;
+    if (old.progress && old.progress.form && (behind || !now.progress.form)) now.progress.form = old.progress.form;
+    if (behind) for (const k of ['matches', 'wins', 'threes', 'dunks', 'blocks']) b[k] = Math.max(Number(a[k]) || 0, Number(b[k]) || 0);
+  }
   const profileOf = async (user) => (await store.get('profile:' + user.username)) || {};
   const info = (user) => ({ username: user.username, createdAt: user.createdAt });
 
@@ -240,9 +246,9 @@ function createAccounts({ dataDir, leagueMinMatch, notify, tellId }) {
     'GET profile': async ({ user }) => Object.assign({ profile: await profileOf(user) }, info(user)),
     'PUT profile': async ({ body, user }) => {
       need(body.profile && typeof body.profile === 'object', 400, 'Perfil inválido.');
-      const had = (await profileOf(user)).progress, now = body.profile.progress; // una pestaña antigua no puede borrar la carrera con historia
+      const old = await profileOf(user), had = old.progress, now = body.profile.progress; // una pestaña antigua no puede borrar la carrera con historia
       if (had && had.career && had.career.v === 2 && now && typeof now === 'object' && !(now.career && now.career.v === 2)) now.career = had.career;
-      await store.set('profile:' + user.username, body.profile);
+      keepForm(old, body.profile); await store.set('profile:' + user.username, body.profile);
       return { ok: true };
     },
     'POST ranking-prize': async ({ user }) => {

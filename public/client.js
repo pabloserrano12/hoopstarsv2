@@ -206,7 +206,7 @@
       shop: app.shop, customization: app.customization, saved: app.saved, slot: app.slot, pass: app.pass, progress: app.progress,
     };
   }
-  let accountSyncT = null;
+  let accountSyncT = null; const again = () => { clearTimeout(accountSyncT); accountSyncT = setTimeout(syncAccountProfile, 8000); }; // servidor reiniciándose: se insiste hasta que lo guarde
   function syncAccountProfile() {
     if (!app.accountToken) return;
     clearTimeout(accountSyncT);
@@ -217,8 +217,8 @@
           headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + app.accountToken },
           body: JSON.stringify({ profile: accountProfileData() }),
         });
-        if (response.status === 401) logoutAccount(false);
-      } catch (e) { /* The server profile may sync when connection is restored. */ }
+        if (response.status === 401) logoutAccount(false); else if (response.status >= 500) again();
+      } catch (e) { again(); }
     }, 1000);
   }
   function applyAccountProfile(profile) {
