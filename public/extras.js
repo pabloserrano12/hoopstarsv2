@@ -58,6 +58,12 @@
   // ------------------------------------------------ fin de la pantalla de carga
 // Dura entre 3,6 y 5 segundos. Mientras, se adelanta trabajo: las letras, el motor de las carreras, los dibujos de los menús y el pabellón.
   // Lo que no llegue a tiempo sigue cargando por detrás.
+  // Una muestra de cada material, casi invisible bajo la pantalla de carga: la gráfica tarda la primera vez que pinta cada tipo de brillo, y así no se nota al abrir los menús.
+  function swatches() {
+    const el = document.createElement('div'); el.inert = true; el.style.cssText = 'position:absolute;left:0;top:0;width:900px;opacity:.011;pointer-events:none;display:flex;flex-wrap:wrap;gap:6px';
+    el.innerHTML = '<div class="panel"><h2>·</h2><button class="btn primary">·</button><button class="btn">·</button><button class="btn ghost">·</button><button class="btn danger">·</button><input></div><div class="hub-panel">·</div><div class="md-tile" style="width:200px;min-height:190px"><canvas width="40" height="40"></canvas></div><div class="md-tile on" style="width:200px;min-height:190px"></div><div class="sh-card"><div class="sh-art" style="width:90px"></div></div><div class="hub-tabs"><button class="hub-tab active">·</button><button class="hub-tab"><svg class="ico" viewBox="0 0 24 24" width="20" height="20"><path d="M5 8h14l-1 12H6z"/></svg></button></div><div class="jr-today">·</div><div class="pass-bar" style="width:90px"><i style="width:50%"></i></div><div class="lg-card">·</div><div class="jr-num">·</div>';
+    boot.appendChild(el); return new Promise((ok) => setTimeout(() => { el.remove(); ok(); }, 700));
+  }
   const boot = $('#boot'), q = new URLSearchParams(location.search), MIN = q.has('e2e') && !q.has('carga') ? 0 : 3600, MAX = MIN ? 5000 : 0;
   if (boot) {
     const net = navigator.connection || {}, thrifty = net.saveData || /2g/.test(net.effectiveType || ''), born = window.Boot ? Boot.at : 0, set = (v) => window.Boot && Boot.set(v), cv = document.createElement('canvas'); cv.width = 300; cv.height = 200;
@@ -66,6 +72,7 @@
       ...(thrifty ? [] : document.querySelector('meta[name="race-src"]').content.split(' ').map((u) => () => fetch(u).then((r) => r.arrayBuffer()))),
       ...['t-online', 't-cpu', 't-duo', 't-event', 't-free', 't-local', 't-courts', 't-tutorial', 't-career', 't-bosses', 't-league', 't-club', 't-survival', 't-clans', 't-create'].map((id) => paint((x) => Scenes.one(x, id, 300, 1))),
       paint((x) => Scenes.kit.court(x, 300, 'arena', 150, 170, 0.4, 480, 1))] : [];
+    if (MIN) jobs.unshift(swatches);
     let done = 0, over = false; const total = jobs.length || 1;
     (async () => { for (const job of jobs) { try { await Promise.race([job(), new Promise((ok) => setTimeout(ok, 2500))]); } catch (e) { /* ya se cargará cuando haga falta */ } done++; await new Promise((ok) => setTimeout(ok, 16)); } })();
     const end = () => { over = true; set(1); setTimeout(() => { boot.classList.add('off'); document.dispatchEvent(new Event('boot-fin')); setTimeout(() => boot.remove(), 600); }, MIN ? 260 : 0); };

@@ -1511,10 +1511,14 @@
       const tm = teams[side], nm = info.length > 4 ? 'Equipo de ' + clean(info[side * second]) : info.length === 4 ? clean(info[side * 2]) + ' / ' + clean(info[side * 2 + 1]) : clean(info[side]);
       const x = compact ? (side ? HW - pw - 16 : 16) : (side ? HW - 14 - pw : 62);
       ctx.save(); ctx.shadowColor = 'rgba(0,20,70,.35)'; ctx.shadowBlur = 12; ctx.shadowOffsetY = 3;
-      const g = ctx.createLinearGradient(0, py, 0, py + 44); g.addColorStop(0, tm.c1); g.addColorStop(1, shade(tm.c1, 0.62));
-      ctx.fillStyle = g; para(x, py, pw, 44, 12); ctx.fill(); ctx.restore();
-      ctx.fillStyle = 'rgba(255,255,255,.22)'; para(x, py, pw, 14, 12); ctx.fill();
-      ctx.fillStyle = tm.c2 || '#fff'; para(side ? x + pw - 18 : x - 8, py, 14, 44, 12); ctx.fill();
+      ctx.fillStyle = '#0a0f17'; para(x - 2, py - 2, pw + 4, 48, 12.5); ctx.fill(); ctx.restore();
+      const g = ctx.createLinearGradient(0, py, 0, py + 44); g.addColorStop(0, tm.c1); g.addColorStop(0.5, shade(tm.c1, 0.86)); g.addColorStop(1, shade(tm.c1, 0.55));
+      ctx.fillStyle = g; para(x, py, pw, 44, 12); ctx.fill(); ctx.save(); ctx.clip();
+      const fade = ctx.createLinearGradient(side ? x : x + pw, 0, side ? x + pw * 0.6 : x + pw * 0.4, 0); fade.addColorStop(0, 'rgba(6,10,16,.62)'); fade.addColorStop(1, 'rgba(6,10,16,0)'); ctx.fillStyle = fade; ctx.fillRect(x - 14, py, pw + 28, 44); // se apaga hacia el centro
+      ctx.strokeStyle = 'rgba(255,255,255,.07)'; ctx.lineWidth = 3; for (let i = 0; i < 12; i++) { const lx = side ? x + 8 + i * 9 : x + pw - 8 - i * 9; ctx.beginPath(); ctx.moveTo(lx + 12, py); ctx.lineTo(lx - 12, py + 44); ctx.stroke(); }
+      const gl = ctx.createLinearGradient(0, py, 0, py + 20); gl.addColorStop(0, 'rgba(255,255,255,.34)'); gl.addColorStop(1, 'rgba(255,255,255,.04)'); ctx.fillStyle = gl; ctx.fillRect(x - 14, py, pw + 28, 20);
+      ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.fillRect(x - 14, py, pw + 28, 1.2); ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(x - 14, py + 42, pw + 28, 2); ctx.restore();
+      const g2 = ctx.createLinearGradient(0, py, 0, py + 44); g2.addColorStop(0, tm.c2 || '#fff'); g2.addColorStop(1, shade(tm.c2 || '#ffffff', 0.72)); ctx.fillStyle = g2; para(side ? x + pw - 18 : x - 8, py, 14, 44, 12); ctx.fill();
       ctx.textAlign = side ? 'right' : 'left'; ctx.fillStyle = '#fff'; ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 3;
       const tx = side ? x + pw - 24 : x + 22;
       ctx.font = 'italic 800 21px ' + HF; ctx.fillText(nm.toUpperCase(), tx, py + 23, pw - 50);
@@ -1524,11 +1528,12 @@
       // barra de supertirada bajo la placa
       const mine = info.length > 4 && opt.you >= 0 && (opt.you >= second ? 1 : 0) === side ? opt.you : side * second, m = (s.p[mine] || {}).m || 0, full = m >= 100, bw = compact ? 160 : 180, bx = compact ? (side ? HW - bw - 26 : 26) : (side ? HW - 206 : 74), fw = Math.max(0, (bw - 6) * Math.min(1, m / 100));
       if (full && window.Show) Show.flames(ctx, bx + 2, bw - 4, by + 4, opt.t || 0);
-      ctx.fillStyle = 'rgba(8,24,60,.62)'; para(bx, by, bw, 12, 5); ctx.fill();
+      ctx.fillStyle = 'rgba(130,165,210,.55)'; para(bx - 1, by - 1, bw + 2, 14, 5); ctx.fill(); ctx.fillStyle = '#070b12'; para(bx, by, bw, 12, 5); ctx.fill();
       const mg = ctx.createLinearGradient(0, by + 2, 0, by + 10);
       if (full) { const on = Math.floor((opt.t || 0) * 6) % 2; mg.addColorStop(0, on ? '#fff3a0' : '#ffd34d'); mg.addColorStop(1, on ? '#ffb02e' : '#ff8a1a'); }
-      else { mg.addColorStop(0, '#6fd0ff'); mg.addColorStop(1, '#1b86ff'); }
+      else { mg.addColorStop(0, '#a4e2ff'); mg.addColorStop(0.5, '#19a9ff'); mg.addColorStop(1, '#0a78c4'); }
       ctx.fillStyle = mg; para(side ? bx + bw - 3 - fw : bx + 3, by + 2, fw, 8, 4); ctx.fill();
+      ctx.fillStyle = 'rgba(4,8,14,.5)'; for (let i = 1; i < 5; i++) { para(bx + bw * i / 5 - 1, by + 1, 2, 10, 4); ctx.fill(); }
       ctx.font = '800 10px ' + HF; ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 2;
       ctx.fillText(full ? 'SUPER LISTA' : 'SUPER', bx + bw / 2, by + 10); ctx.shadowBlur = 0;
     }
@@ -1536,20 +1541,22 @@
     const beat = tense ? Math.pow(1 - (s.t % 1 === 0 ? 1 : 1 - s.t % 1), 2) : 0;
     ctx.save(); ctx.translate(mid, 33); ctx.scale(1 + beat * 0.07, 1 + beat * 0.07); ctx.translate(-mid, -33);
     ctx.save(); ctx.shadowColor = tense ? 'rgba(255,30,60,.95)' : gold ? 'rgba(255,200,40,.95)' : 'rgba(0,30,90,.4)'; ctx.shadowBlur = tense ? 14 + beat * 26 : gold ? 26 : 16; ctx.shadowOffsetY = tense || gold ? 0 : 4;
-    const cg = ctx.createLinearGradient(0, 4, 0, 62); cg.addColorStop(0, gold ? '#fff6cf' : '#ffffff'); cg.addColorStop(1, gold ? '#ffcf4a' : tense ? '#ffd0d6' : '#cfe3fb');
-    ctx.fillStyle = cg; para(mid - 112, 4, 224, 58, 14); ctx.fill(); ctx.restore(); const pops = window.Show ? [Show.pop(0), Show.pop(1)] : [];
+    const edge = ctx.createLinearGradient(0, 2, 0, 64), E = gold ? ['#fff6cf', '#e2a92f', '#ffe48a'] : tense ? ['#ffc2c9', '#e0243d', '#ff8c9a'] : ['#e6f1ff', '#4a5f80', '#9db4d4']; E.forEach((c, i) => edge.addColorStop(i / 2, c));
+    ctx.fillStyle = edge; para(mid - 114, 2, 228, 62, 14.9); ctx.fill(); ctx.restore(); // canto de metal
+    const cg = ctx.createLinearGradient(0, 4, 0, 62); for (const [q, c] of gold ? [[0, '#fff3c0'], [0.5, '#ffd968'], [1, '#e9a92c']] : tense ? [[0, '#4a1620'], [0.5, '#2a0c13'], [1, '#17070b']] : [[0, '#33445f'], [0.48, '#1b2535'], [0.52, '#121a27'], [1, '#0a0f17']]) cg.addColorStop(q, c);
+    ctx.fillStyle = cg; para(mid - 112, 4, 224, 58, 14); ctx.fill(); const pops = window.Show ? [Show.pop(0), Show.pop(1)] : [];
     for (let side = 0; side < 2; side++) if (pops[side]) { ctx.save(); ctx.globalAlpha = pops[side].a; ctx.fillStyle = teams[side].c1; para(mid - 118, 0, 236, 66, 15); ctx.fill(); ctx.restore(); } // la placa coge el color de quien anota
     for (let side = 0; side < 2; side++) {
       const x = side ? mid + 30 : mid - 104, col = teams[side].c1, g = ctx.createLinearGradient(0, 8, 0, 58); g.addColorStop(0, col); g.addColorStop(1, shade(col, 0.66));
-      ctx.fillStyle = g; para(x, 8, 74, 50, 11); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,.2)'; para(x, 8, 74, 16, 11); ctx.fill();
+      ctx.fillStyle = 'rgba(0,0,0,.55)'; para(x - 1.5, 6.500, 77, 53, 12); ctx.fill(); ctx.fillStyle = g; para(x, 8, 74, 50, 11); ctx.fill(); const gl = ctx.createLinearGradient(0, 8, 0, 32); gl.addColorStop(0, 'rgba(255,255,255,.36)'); gl.addColorStop(1, 'rgba(255,255,255,.05)'); ctx.fillStyle = gl; para(x + 5.300, 8, 74, 24, 5.300); ctx.fill();
       ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.font = 'italic 800 40px ' + HF; ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 4;
       { const px = side ? mid + 67 : mid - 67, q = pops[side]; ctx.save(); if (q) { ctx.translate(px, 36); ctx.scale(q.k, q.k); ctx.translate(-px, -36); } ctx.fillText(String(s.sc[side]), px, 50); ctx.restore(); } ctx.shadowBlur = 0;
     }
     const sec = Math.max(0, Math.ceil(s.t)), label = s.tr ? '∞' : gold ? 'ORO' : Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
-    ctx.textAlign = 'center'; ctx.fillStyle = tense ? '#e0243d' : gold ? '#8a5200' : '#0a2a5c'; ctx.font = 'italic 800 ' + (tense ? 33 : 30) + 'px ' + HF; ctx.fillText(label, mid, 46);
+    ctx.textAlign = 'center'; ctx.fillStyle = tense ? '#ff5d70' : gold ? '#4d2c00' : '#fff'; ctx.font = 'italic 800 ' + (tense ? 33 : 30) + 'px ' + HF; ctx.fillText(label, mid, 46);
     ctx.restore();
     if (s.pc) { // posesión: lo que le queda al ataque para tirar
-      const y = gold ? (compact ? 160 : 102) : compact ? 132 : 70, hot = s.pc <= 4; ctx.fillStyle = hot ? '#e0243d' : 'rgba(6,14,44,.86)'; para(mid - 27, y, 54, 26, 7); ctx.fill(); ctx.strokeStyle = teams[s.ps].c1; ctx.lineWidth = 2.5; ctx.stroke();
+      const y = gold ? (compact ? 160 : 102) : compact ? 132 : 70, hot = s.pc <= 4; ctx.fillStyle = hot ? '#e0243d' : 'rgba(10,15,23,.94)'; para(mid - 27, y, 54, 26, 7); ctx.fill(); ctx.strokeStyle = teams[s.ps].c1; ctx.lineWidth = 2.5; ctx.stroke();
       ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.font = 'italic 800 ' + (hot ? 23 : 20) + 'px ' + HF; ctx.fillText(String(s.pc), mid, y + 20);
     }
     if (gold && s.ph !== 'over') {

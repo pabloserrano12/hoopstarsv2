@@ -115,21 +115,22 @@
 
   // Marcador de jefe: su vida arriba y tus corazones a la izquierda.
   let shown = 1, last = '';
+  const steel = (c, y, h, edge) => { const g = c.createLinearGradient(0, y, 0, y + h); (edge ? ['#e6f1ff', '#4a5f80', '#9db4d4'] : ['#33445f', '#161f2d', '#0a0f17']).forEach((k, i) => g.addColorStop(i / 2, k)); return g; };
   function hud(ctx, s, info, t) {
     const v = R.view, B = s.wd.boss, def = Bosses.BY_ID[B.id], narrow = v.VW < 760, k = narrow ? v.VW / 520 : 1, w = narrow ? 460 : 540, mid = v.VW / 2 / k, y0 = narrow ? 58 : 12, real = B.hp / B.max;
     if (last !== B.id) { shown = 1; last = B.id; } shown += (real - shown) * 0.08;
     ctx.save(); R.viewIn(ctx); ctx.scale(k, k); ctx.textBaseline = 'alphabetic';
-    const x = mid - w / 2; ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 14; box(ctx, x - 6, y0, w + 12, 50, 9, 'rgba(8,16,44,.88)'); ctx.shadowBlur = 0;
+    const x = mid - w / 2; ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 14; box(ctx, x - 8, y0 - 2, w + 16, 54, 11, steel(ctx, y0 - 2, 54, 1)); ctx.shadowBlur = 0; box(ctx, x - 6, y0, w + 12, 50, 9, steel(ctx, y0, 50));
     ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.font = 'italic 800 23px ' + F; ctx.fillText(def.name.toUpperCase(), x + 8, y0 + 22);
     ctx.textAlign = 'right'; ctx.font = '700 15px ' + F; ctx.fillStyle = '#ffd9a0'; ctx.fillText('FASE ' + (B.ph + 1) + ' DE ' + B.n, x + w - 8, y0 + 20);
-    box(ctx, x + 6, y0 + 28, w - 12, 15, 5, '#2a1020'); const bw = w - 16; box(ctx, x + 8, y0 + 30, Math.max(0, bw * shown), 11, 3, '#fff'); if (real > 0) { const g = ctx.createLinearGradient(0, y0 + 30, 0, y0 + 41); g.addColorStop(0, B.hurt > 0 ? '#fff' : '#ff7a6b'); g.addColorStop(1, B.hurt > 0 ? '#ffd0d0' : '#d3172f'); box(ctx, x + 8, y0 + 30, bw * real, 11, 3, g); }
+    box(ctx, x + 6, y0 + 28, w - 12, 15, 5, '#12060a'); const bw = w - 16; box(ctx, x + 8, y0 + 30, Math.max(0, bw * shown), 11, 3, '#fff'); if (real > 0) { const g = ctx.createLinearGradient(0, y0 + 30, 0, y0 + 41); g.addColorStop(0, B.hurt > 0 ? '#fff' : '#ff7a6b'); g.addColorStop(1, B.hurt > 0 ? '#ffd0d0' : '#d3172f'); box(ctx, x + 8, y0 + 30, bw * real, 11, 3, g); }
     ctx.fillStyle = 'rgba(8,16,44,.95)'; for (let i = 1; i < B.n; i++) ctx.fillRect(x + 8 + bw * i / B.n - 1.5, y0 + 29, 3, 13);
     // reloj
-    const sec = Math.max(0, Math.ceil(s.t)), hot = sec <= 15; box(ctx, mid - 42, y0 + 54, 84, 27, 8, hot ? '#d3172f' : 'rgba(8,16,44,.82)'); ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.font = 'italic 800 21px ' + F; ctx.fillText(Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'), mid, y0 + 75);
+    const sec = Math.max(0, Math.ceil(s.t)), hot = sec <= 15; box(ctx, mid - 42, y0 + 54, 84, 27, 8, hot ? '#d3172f' : steel(ctx, y0 + 54, 27)); ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.font = 'italic 800 21px ' + F; ctx.fillText(Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'), mid, y0 + 75);
     // tus corazones: cada uno son dos puntos del jefe
     const n = Math.ceil(B.mh / 2), tight = !narrow && x < 104 + n * 26, hx = narrow ? mid - n * 13 + 13 : 104, hy = narrow ? y0 + 100 : tight ? 88 : 34; for (let i = 0; i < n; i++) { const full = B.hearts - i * 2, beat = B.hearts <= 4 && full > 0 ? 1 + Math.sin(t * 10) * 0.12 : 1; heart(ctx, hx + i * 26, hy, 11 * beat, full >= 2 ? 1 : full === 1 ? 0.5 : 0); }
     // tu barra de SUPER
-    const m = s.p[0].m, sy = narrow ? y0 + 118 : hy + 20, sx = narrow ? mid - 85 : 92, on = m >= 100; box(ctx, sx, sy, 170, 14, 7, 'rgba(8,16,44,.8)'); box(ctx, sx + 2, sy + 2, 166 * Math.min(1, m / 100), 10, 5, on ? (Math.floor(t * 6) % 2 ? '#fff3a0' : '#ffb02e') : '#1b86ff'); ctx.fillStyle = '#fff'; ctx.font = '800 11px ' + F; ctx.textAlign = 'center'; ctx.fillText(on ? 'SUPER LISTA' : 'SUPER', sx + 85, sy + 11);
+    const m = s.p[0].m, sy = narrow ? y0 + 118 : hy + 20, sx = narrow ? mid - 85 : 92, on = m >= 100; box(ctx, sx - 1, sy - 1, 172, 16, 8, 'rgba(130,165,210,.55)'); box(ctx, sx, sy, 170, 14, 7, '#070b12'); box(ctx, sx + 2, sy + 2, 166 * Math.min(1, m / 100), 10, 5, on ? (Math.floor(t * 6) % 2 ? '#fff3a0' : '#ffb02e') : '#1b86ff'); ctx.fillStyle = '#fff'; ctx.font = '800 11px ' + F; ctx.textAlign = 'center'; ctx.fillText(on ? 'SUPER LISTA' : 'SUPER', sx + 85, sy + 11);
     if (s.wd.cast && s.ph === 'play') { const c = s.wd.cast, a = Math.min(1, c.t * 7) * Math.min(1, (1.5 - c.t) * 4), yy = narrow ? y0 + 172 : 128; ctx.globalAlpha = Math.max(0, a); ctx.font = 'italic 800 34px ' + F; const tw = ctx.measureText(c.name.toUpperCase()).width + 56; poly(ctx, [[mid - tw / 2 - 12, yy - 32], [mid + tw / 2, yy - 32], [mid + tw / 2 + 12, yy + 12], [mid - tw / 2, yy + 12]], def.color); ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.lineWidth = 5; ctx.lineJoin = 'round'; ctx.strokeText(c.name.toUpperCase(), mid, yy); ctx.fillText(c.name.toUpperCase(), mid, yy); }
     ctx.restore();
   }

@@ -21,13 +21,14 @@
   function engine(soon) { if (G) return soon || checked() ? G : null; if (!window.RaceGL) { load(); return null; } if (!can()) return null; try { G = RaceGL.create(glCv); if (!soon) G.check(); } catch (e) { console.error(e); G = null; } if (!G) { ok = false; return null; } G.quality(level()); return G; }
   const checked = () => { try { G.check(); return true; } catch (e) { console.error(e); G = null; ok = false; return false; } };
   // Coche en el garaje: `cv` es un lienzo normal al que se copia. Mientras llega el motor se ve el coche de perfil (y devuelve false).
-  let shot = '', poll = 0;
+  let shot = '', poll = 0, hot = false;
   // La primera vez la gráfica tarda en prepararse: se le deja hacerlo sin parar la pantalla y se avisa al acabar.
   function calmly() { const g = engine(true); if (!g || g.ready()) return engine(); if (!poll) { const t0 = performance.now(); poll = setInterval(() => { if (G && !G.ready() && performance.now() - t0 < 15000) return; clearInterval(poll); poll = 0; if (G) document.dispatchEvent(new Event('race-ready')); }, 120); } return null; }
-  function studio(cv, look, yaw, thumb) {
-    const g = calmly(), x = cv.getContext('2d'); x.clearRect(0, 0, cv.width, cv.height); if (!g || S) { const k = cv.width / 300; x.save(); x.translate(cv.width / 2, cv.height / 2); x.scale(k, k); side(x, look, 0); x.restore(); return false; }
+  // `easy`: si el motor aún no ha dibujado nada, se queda el coche plano. Arrancarlo para una tarjeta congela la pantalla varios segundos.
+  function studio(cv, look, yaw, thumb, easy) {
+    const g = easy && !hot ? null : calmly(), x = cv.getContext('2d'); x.clearRect(0, 0, cv.width, cv.height); if (!g || S) { const k = cv.width / 300; x.save(); x.translate(cv.width / 2, cv.height / 2); x.scale(k, k); side(x, look, 0); x.restore(); return false; }
     if (shot !== 'studio') { g.quality(auto < 0 ? 0 : isTouch ? 1 : 2); g.world('studio', false); shot = 'studio'; } g.size(cv.width, cv.height); const far = thumb ? 7.4 : 8.1, me = { x: 0, y: 0, z: 0, h: yaw, look, steer: 0.25 };
-    g.render({ cam: { p: [0, thumb ? 2.3 : 2.4, far], t: [0, thumb ? 0.55 : 0.75, 0], fov: thumb ? 0.62 : 0.8 * Math.max(1, cv.height / cv.width / 1.39) }, cars: [me], me, t: performance.now() / 1000, dt: 0, plane: 0 }); x.drawImage(glCv, 0, 0, cv.width, cv.height); return true;
+    g.render({ cam: { p: [0, thumb ? 2.3 : 2.4, far], t: [0, thumb ? 0.55 : 0.75, 0], fov: thumb ? 0.62 : 0.8 * Math.max(1, cv.height / cv.width / 1.39) }, cars: [me], me, t: performance.now() / 1000, dt: 0, plane: 0 }); x.drawImage(glCv, 0, 0, cv.width, cv.height); hot = true; return true;
   }
 
   // El coche de perfil, para la portada y las tarjetas: centro en (0,0), 240 de ancho, ruedas apoyadas en y = 51.

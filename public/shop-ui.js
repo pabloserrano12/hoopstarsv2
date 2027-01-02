@@ -59,7 +59,7 @@
   function paint(cv) {
     const it = Shop.BY_KEY[cv.dataset.art]; if (!it) return; if (it.cat === 'carBoom') return boomArt(cv, it.id, it.id === 'nova' ? 0.75 : 0.5);
     if (it.cat === 'dance') return danceArt(cv, it.id, { palmas: 0.25, pasito: 0.25, ola: 0.3, robot: 0.9, molino: 0.35, disco: 0.2, rana: 0.25, peonza: 0.2, marea: 0.5, estrella: 2.5 }[it.id]);
-    if (isCar(it)) { const c = Shop.carLook(lookWith([it]).cust), k = JSON.stringify(c); let im = thumbs.get(k); if (!im) { im = document.createElement('canvas'); im.width = im.height = 260; if (Race.studio(im, c, it.cat === 'carWing' ? 2.5 : it.cat === 'carWheels' || it.cat === 'carRim' ? 1.35 : 0.75, true)) thumbs.set(k, im); } const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height); g.drawImage(im, 0, 0, cv.width, cv.height); return; }
+    if (isCar(it)) { const c = Shop.carLook(lookWith([it]).cust), k = JSON.stringify(c); let im = thumbs.get(k); if (!im) { im = document.createElement('canvas'); im.width = im.height = 260; if (Race.studio(im, c, it.cat === 'carWing' ? 2.5 : it.cat === 'carWheels' || it.cat === 'carRim' ? 1.35 : 0.75, true, sec !== 'garage')) thumbs.set(k, im); } const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height); g.drawImage(im, 0, 0, cv.width, cv.height); return; }
     const x = cv.getContext('2d'), S = cv.width, crop = CROP[it.cat], base = JSON.parse(JSON.stringify(look())), t = 1;
     delete base[Shop.CATS[it.cat].slot]; delete base.calls; delete base.stands;
     const key = it.key + (crop || it.cat === 'celebration' ? JSON.stringify(base) + app.char + app.team : it.cat === 'ink' || it.cat === 'frame' ? app.name : '');
@@ -213,7 +213,7 @@
   function paintAll() { slow = [];
     if (window.Scenes) Scenes.refresh(hub);
     Game.slots.draw(); $$('canvas[data-art]', hub).forEach((cv) => { const it = Shop.BY_KEY[cv.dataset.art]; if (it && isCar(it) && it.cat !== 'carBoom') later(cv, () => paint(cv)); else paint(cv); });
-    $$('canvas[data-setart]', hub).forEach((cv) => { const set = Shop.BUNDLES.find((b) => b.id === cv.dataset.setart).keys.map((k) => Shop.BY_KEY[k]); if (set.every(isCar)) return later(cv, () => Race.studio(cv, Shop.carLook(lookWith(set).cust), 0.75)); const L = lookWith(Shop.BUNDLES.find((b) => b.id === cv.dataset.setart).keys.map((k) => Shop.BY_KEY[k])); R.drawPreview(cv, L.char, app.team, 1, app.animations, L.cust, { angle: 0, k: 0.78 }); extras(cv, L.cust, 1, true); });
+    $$('canvas[data-setart]', hub).forEach((cv) => { const set = Shop.BUNDLES.find((b) => b.id === cv.dataset.setart).keys.map((k) => Shop.BY_KEY[k]); if (set.every(isCar)) return later(cv, () => Race.studio(cv, Shop.carLook(lookWith(set).cust), 0.75, false, sec !== 'garage')); const L = lookWith(Shop.BUNDLES.find((b) => b.id === cv.dataset.setart).keys.map((k) => Shop.BY_KEY[k])); R.drawPreview(cv, L.char, app.team, 1, app.animations, L.cust, { angle: 0, k: 0.78 }); extras(cv, L.cust, 1, true); });
   }
   document.addEventListener('race-ready', () => { if (hub.offsetParent) paintAll(); }); // ya se pueden pintar los coches en 3D
   // Lo que no va pegado al cuerpo: nombre, mascota, balón con estela.

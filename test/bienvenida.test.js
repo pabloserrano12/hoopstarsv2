@@ -60,3 +60,12 @@ test('la pantalla de carga: mismas frases en los dos idiomas, dibujos ligeros y 
   assert.ok(art.reduce((n, a) => n + fs.statSync(path.join(__dirname, '../public', a)).size, 0) < 250000);
   const ex = read('extras.js'), min = +/'carga'\) \? 0 : (\d+)/.exec(ex)[1], max = +/MAX = MIN \? (\d+)/.exec(ex)[1]; assert.ok(min >= 3000 && max <= 5000 && min < max);
 });
+
+test('el acabado de la interfaz no pesa: sin desenfoques ni animaciones sin fin, y la portada de la tienda no arranca el motor de coches', () => {
+  const css = read('finish.css'); assert.ok(css.length < 32000, 'finish.css: ' + css.length);
+  assert.ok(!/backdrop-filter\s*:/.test(css)); assert.ok(!/infinite/.test(css)); assert.ok(!/url\((?!data:|#)/.test(css), 'texturas dentro del propio archivo');
+  const html = read('index.html'); assert.ok(html.indexOf('finish.css') > html.indexOf('theme.css'));
+  for (const [, id] of html.matchAll(/class="gi"[^>]*><use href="#(\w+)"/g)) assert.ok(html.includes('<symbol id="' + id + '"'), id);
+  for (const [, id] of (css + html.match(/<defs><linearGradient id="gSt"[\s\S]*?<\/svg>/)[0]).matchAll(/url\(#(g\w+)\)/g)) assert.ok(html.includes('id="' + id + '"'), id);
+  const shop = read('shop-ui.js'); assert.equal((shop.match(/sec !== 'garage'\)/g) || []).length, 2); assert.match(read('race-ui.js'), /easy && !hot \? null : calmly\(\)/);
+});

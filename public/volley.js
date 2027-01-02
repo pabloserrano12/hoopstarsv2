@@ -231,7 +231,7 @@
   }
   // Marcador del entrenamiento: puntos de esta tanda, récord y la barra de la súper.
   function wallHud(x, w, m, mid, top) {
-    x.save(); x.fillStyle = 'rgba(8,24,60,.82)'; x.beginPath(); x.roundRect(mid - 118, top, 236, 66, 16); x.fill(); x.textAlign = 'center'; x.textBaseline = 'alphabetic';
+    x.save(); for (const [d, cs] of [[2, ['#e6f1ff', '#4a5f80', '#9db4d4']], [0, ['#33445f', '#161f2d', '#0a0f17']]]) { const g = x.createLinearGradient(0, top, 0, top + 66); cs.forEach((c, i) => g.addColorStop(i / 2, c)); x.fillStyle = g; x.beginPath(); x.roundRect(mid - 118 - d, top - d, 236 + d * 2, 66 + d * 2, 14 + d); x.fill(); } x.textAlign = 'center'; x.textBaseline = 'alphabetic';
     const put = (a, label, n, c) => { x.font = '700 13px ' + HF; x.fillStyle = '#b9cdf5'; x.fillText(label, a, top + 19); x.font = 'italic 800 32px ' + HF; x.fillStyle = c; x.fillText(String(n), a, top + 48); }; put(mid - 58, 'PUNTOS', w.n, '#fff'); put(mid + 58, 'RÉCORD', w.best, '#ffd34d');
     x.fillStyle = 'rgba(255,255,255,.18)'; x.beginPath(); x.roundRect(mid - 104, top + 54, 208, 6, 3); x.fill(); if (m > 2) { x.fillStyle = m >= 100 ? '#ffd34d' : '#4db4ff'; x.beginPath(); x.roundRect(mid - 104, top + 54, 2.08 * m, 6, 3); x.fill(); } x.restore();
   }
