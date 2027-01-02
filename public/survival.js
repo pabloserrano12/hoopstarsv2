@@ -44,8 +44,8 @@
   function draw(t) {
     const cv = $('#suCv'); if (!cv || !cv.offsetParent) return; if (!line.length) for (let i = 0; i < 6; i++) line.push(Game.randOpp(app.team));
     const x = cv.getContext('2d'), W = 620, H = 420, calm = matchMedia('(prefers-reduced-motion: reduce)').matches, s = calm ? 1 : t; if (calm && made && t - made < 1) return; made = t;
-    const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#22061a'); g.addColorStop(0.7, '#8e1530'); g.addColorStop(1, '#2a0716'); x.fillStyle = g; x.fillRect(0, 0, W, H);
-    for (let i = 5; i >= 0; i--) { const k = 0.92 - i * 0.12, px = 400 + i * 26 + (i % 2 ? 58 : -34) * k, py = 372 - i * 21, h = 250 * k; x.save(); x.globalAlpha = 1; R.drawFigure(x, px, py, h, -0.5, line[i], s + i * 1.3, {}); x.restore(); const d = x.createLinearGradient(230, 0, 400, 0), a = Math.min(0.2, 0.05 + i * 0.03); d.addColorStop(0, 'rgba(34,6,26,0)'); d.addColorStop(1, 'rgba(34,6,26,' + a + ')'); x.fillStyle = d; x.fillRect(230, 0, W, H); }
+    const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#071c52'); g.addColorStop(0.7, '#1a5fd0'); g.addColorStop(1, '#061540'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+    for (let i = 5; i >= 0; i--) { const k = 0.92 - i * 0.12, px = 400 + i * 26 + (i % 2 ? 58 : -34) * k, py = 372 - i * 21, h = 250 * k; x.save(); x.globalAlpha = 1; R.drawFigure(x, px, py, h, -0.5, line[i], s + i * 1.3, {}); x.restore(); const d = x.createLinearGradient(230, 0, 400, 0), a = Math.min(0.2, 0.05 + i * 0.03); d.addColorStop(0, 'rgba(7,28,82,0)'); d.addColorStop(1, 'rgba(7,28,82,' + a + ')'); x.fillStyle = d; x.fillRect(230, 0, W, H); }
     const r = x.createRadialGradient(170, 392, 5, 170, 392, 150); r.addColorStop(0, 'rgba(255,211,77,.75)'); r.addColorStop(1, 'rgba(255,211,77,0)'); x.save(); x.translate(0, 300); x.scale(1, 0.24); x.fillStyle = r; x.fillRect(0, 200, 400, 420); x.restore();
     R.drawFigure(x, 170, 396, 320, 0.45, Game.myInfo(), s, {});
   }

@@ -116,7 +116,7 @@
     ctx.globalCompositeOperation = 'source-over'; corners(ctx, w, h, L.vig); ctx.restore();
   }
   // Portada. Detrás de la pista: resplandor del horizonte, rayos y luces desenfocadas del color de la temporada.
-  const DAWN = { winter: ['255,140,84', '110,180,255'], neon: ['255,61,206', '37,244,255'], jungle: ['255,206,96', '120,255,170'], ocean: ['255,176,150', '127,240,224'], space: ['255,150,80', '150,170,255'], haunted: ['255,140,60', '185,120,255'] };
+  const DAWN = { winter: ['150,215,255', '110,180,255'], neon: ['255,61,206', '37,244,255'], jungle: ['255,206,96', '120,255,170'], ocean: ['255,176,150', '127,240,224'], space: ['255,150,80', '150,170,255'], haunted: ['255,140,60', '185,120,255'] };
   let dome = null;
   function sky(x, w, y0, world, t) {
     if (!api.level) return; if (!weak() || x.canvas === (dome && dome.a) || x.canvas === (dome && dome.b)) return paintSky(x, w, y0, world, t, 3);
@@ -127,8 +127,8 @@
     x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(dome.a, 0, 0); x.globalCompositeOperation = 'screen'; x.drawImage(dome.b, 0, 0, w * q, y0 * q, 0, 0, W1, H1); x.restore();
   }
   function paintSky(x, w, y0, world, t, part) { // part: 1 el resplandor, 2 los rayos y las luces, 3 todo
-    const [a, b] = DAWN[world] || DAWN.winter, R1 = Math.max(w, 700) * 0.62; x.save(); let g; if (part & 1) { g = x.createLinearGradient(0, 0, 0, y0); g.addColorStop(0, 'rgba(24,14,120,.62)'); g.addColorStop(0.5, 'rgba(70,40,170,.2)'); g.addColorStop(1, 'rgba(' + a + ',.3)'); x.fillStyle = g; x.fillRect(0, 0, w, y0);
-    x.save(); x.translate(w / 2, y0); x.scale(1, 0.62); g = x.createRadialGradient(0, 0, 10, 0, 0, R1); g.addColorStop(0, 'rgba(255,232,190,.9)'); g.addColorStop(0.16, 'rgba(' + a + ',.66)'); g.addColorStop(0.5, 'rgba(' + a + ',.26)'); g.addColorStop(1, 'rgba(' + a + ',0)'); x.fillStyle = g; x.fillRect(-w, -R1, w * 2, R1); x.restore(); } if (!(part & 2)) { x.restore(); return; } x.globalCompositeOperation = 'screen';
+    const [a, b] = DAWN[world] || DAWN.winter, R1 = Math.max(w, 700) * 0.62; x.save(); let g; if (part & 1) { g = x.createLinearGradient(0, 0, 0, y0); g.addColorStop(0, 'rgba(6,34,120,.62)'); g.addColorStop(0.5, 'rgba(24,96,220,.2)'); g.addColorStop(1, 'rgba(' + a + ',.3)'); x.fillStyle = g; x.fillRect(0, 0, w, y0);
+    x.save(); x.translate(w / 2, y0); x.scale(1, 0.62); g = x.createRadialGradient(0, 0, 10, 0, 0, R1); g.addColorStop(0, 'rgba(240,250,255,.9)'); g.addColorStop(0.16, 'rgba(' + a + ',.66)'); g.addColorStop(0.5, 'rgba(' + a + ',.26)'); g.addColorStop(1, 'rgba(' + a + ',0)'); x.fillStyle = g; x.fillRect(-w, -R1, w * 2, R1); x.restore(); } if (!(part & 2)) { x.restore(); return; } x.globalCompositeOperation = 'screen';
     for (let i = 0; i < 7; i++) { const an = -Math.PI / 2 + (i - 3) * 0.34 + Math.sin(t * 0.16 + i * 2) * 0.05, l = R1 * 1.1, k = 0.045 + 0.02 * (i % 2); g = x.createRadialGradient(w / 2, y0, 20, w / 2, y0, l); g.addColorStop(0, 'rgba(' + a + ',.34)'); g.addColorStop(1, 'rgba(' + a + ',0)'); x.fillStyle = g; x.beginPath(); x.moveTo(w / 2, y0); x.lineTo(w / 2 + Math.cos(an - k) * l, y0 + Math.sin(an - k) * l); x.lineTo(w / 2 + Math.cos(an + k) * l, y0 + Math.sin(an + k) * l); x.fill(); }
     for (let i = 0; i < 16; i++) { const px = ((hash(i) + t * 0.004 * (1 + i % 3)) % 1.1) * w * 1.05 - w * 0.03, py = y0 * (0.2 + hash(i * 5) * 0.74), r = 5 + hash(i * 9) * 17; x.globalAlpha = 0.09 + 0.09 * Math.sin(t * 0.7 + i * 2.1); x.fillStyle = 'rgb(' + (i % 3 ? b : a) + ')'; x.beginPath(); x.arc(px, py, r, 0, TAU); x.fill(); } x.restore();
   }

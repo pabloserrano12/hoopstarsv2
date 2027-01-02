@@ -20,15 +20,15 @@
   };
   // Secciones de la tienda. «form» son pantallas propias que no son una lista de objetos.
   const SECTIONS = [
-    { id: 'home', name: 'Portada', color: '#a81d50', text: 'Ofertas de hoy, conjuntos y tu colección', icon: '🛍', cats: [] },
-    { id: 'look', name: 'Aspecto', color: '#0a666d', text: 'Cambia de piel, pelo, cara y gorro', icon: '👤', cats: ['skin', 'hair', 'haircolor', 'faces', 'hat'] },
+    { id: 'home', name: 'Portada', color: '#0d4fc0', text: 'Ofertas de hoy, conjuntos y tu colección', icon: '🛍', cats: [] },
+    { id: 'look', name: 'Aspecto', color: '#1261cf', text: 'Cambia de piel, pelo, cara y gorro', icon: '👤', cats: ['skin', 'hair', 'haircolor', 'faces', 'hat'] },
     { id: 'wear', name: 'Ropa', color: '#1a4fb0', text: 'Camisetas, pantalones y zapatillas', icon: '👕', cats: ['uniforms', 'shorts', 'shoes', 'socks', 'arm', 'back', 'colors'] },
-    { id: 'name', name: 'Título y nombre', color: '#5a2bb0', text: 'Que todo el mundo sepa quién eres', icon: '👑', cats: ['title', 'ink', 'frame', 'form:team'] },
-    { id: 'ball', name: 'Balón y bailes', color: '#a83c0a', text: 'Balones, estelas, celebraciones y bailes', icon: '🏀', cats: ['ball', 'trail', 'effects', 'celebration', 'dance'] },
-    { id: 'court', name: 'Pista y grada', color: '#1c6b35', text: 'Tu mascota, tu público y tu grada', icon: '🏟', cats: ['pet', 'crowd', 'form:stands', 'calls'] },
+    { id: 'name', name: 'Título y nombre', color: '#0a3f9e', text: 'Que todo el mundo sepa quién eres', icon: '👑', cats: ['title', 'ink', 'frame', 'form:team'] },
+    { id: 'ball', name: 'Balón y bailes', color: '#0d4fc0', text: 'Balones, estelas, celebraciones y bailes', icon: '🏀', cats: ['ball', 'trail', 'effects', 'celebration', 'dance'] },
+    { id: 'court', name: 'Pista y grada', color: '#1261cf', text: 'Tu mascota, tu público y tu grada', icon: '🏟', cats: ['pet', 'crowd', 'form:stands', 'calls'] },
     { id: 'garage', name: 'Garaje', color: '#1f2f6b', text: 'Tu coche para las carreras. Todos corren igual', icon: '🏎️', cats: Object.keys(CATS).filter((k) => k.startsWith('car')) },
-    { id: 'skills', name: 'Habilidades', color: '#8f1d1d', text: 'Elige con quién juegas y tu poder', icon: '⚡', cats: ['characters', 'specials', 'builds'] },
-    { id: 'saved', name: 'Mis jugadores', color: '#3a4a6b', text: 'Guarda tus looks y cambia con un toque', icon: '💾', cats: ['form:saved'] },
+    { id: 'skills', name: 'Habilidades', color: '#0a2f86', text: 'Elige con quién juegas y tu poder', icon: '⚡', cats: ['characters', 'specials', 'builds'] },
+    { id: 'saved', name: 'Mis jugadores', color: '#1261cf', text: 'Guarda tus looks y cambia con un toque', icon: '💾', cats: ['form:saved'] },
   ];
   const FORMS = { 'form:team': 'Mi equipo', 'form:stands': 'Mi grada', 'form:saved': 'Mis jugadores' };
 

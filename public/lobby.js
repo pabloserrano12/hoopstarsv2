@@ -68,7 +68,8 @@
     if (e.key === 'Escape') closeSports(); else if (step) all[(i + step + all.length) % all.length].focus(); else return; e.preventDefault(); e.stopPropagation();
   }, true);
 
-  const card = (attr, icon, color, name, sub, on) => '<button type="button" class="md-tile' + (on ? ' on' : '') + '" style="--c:' + color + '" ' + attr + '><i>' + icon + '</i><b>' + esc(name) + '</b><small>' + esc(sub) + '</small></button>';
+  const ART = (attr) => { const m = attr.match(/data-(?:id|menu-page|menu-subpage|act)="([\w-]+)"(?!.*data-id)/); return 't-' + (m[1] === 'tuto-start' ? 'tutorial' : m[1]); };
+  const card = (attr, icon, color, name, sub, on) => '<button type="button" class="md-tile' + (on ? ' on' : '') + '" style="--c:' + color + '" ' + attr + '>' + Scenes.scene(ART(attr)) + '<b>' + esc(name) + '</b><small>' + esc(sub) + '</small></button>';
   Game.pages.modes = { render() {
     const p = group(), box = $('#modesBody'); if (!box) return;
     const list = (all, now) => Object.entries(all).map(([id, m]) => card('data-act="lobby-mode" data-id="' + id + '" aria-pressed="' + (id === now) + '"', m.icon, m.color, m.name, m.sub(), id === now)).join('');
@@ -253,7 +254,7 @@
     x.font = '700 14px Barlow, Arial, sans-serif'; const b = Math.min(230, x.measureText(s.text).width + 22), by = Math.max(18, y - size - 18), bx = Math.max(b / 2 + 4, Math.min(cv.clientWidth - b / 2 - 4, q.x)); x.fillStyle = '#fff'; x.beginPath(); x.roundRect(bx - b / 2, by - 14, b, 28, 12); x.fill(); x.beginPath(); x.moveTo(q.x - 6, by + 13); x.lineTo(q.x + 6, by + 13); x.lineTo(q.x, by + 21); x.fill(); x.fillStyle = '#0a2a5c'; x.fillText(s.text, bx, by + 0.5, 210);
   }
   function ghost(x, q, t) { // hueco para otra persona
-    const w = q.h * 0.36, h = q.h * 0.8, y = q.y - h; x.save(); x.globalAlpha = 0.8 + (calm ? 0 : Math.sin(t * 2.4) * 0.12); x.fillStyle = 'rgba(6,14,52,.56)'; x.strokeStyle = 'rgba(255,255,255,.85)'; x.lineWidth = 2.5; x.setLineDash([9, 7]); x.beginPath(); x.roundRect(q.x - w / 2, y, w, h, 18); x.fill(); x.stroke(); x.setLineDash([]);
+    const w = q.h * 0.36, h = q.h * 0.8, y = q.y - h; x.save(); x.globalAlpha = 0.8 + (calm ? 0 : Math.sin(t * 2.4) * 0.12); x.fillStyle = 'rgba(18,86,204,.6)'; x.strokeStyle = 'rgba(255,255,255,.95)'; x.lineWidth = 2.5; x.setLineDash([9, 7]); x.beginPath(); x.roundRect(q.x - w / 2, y, w, h, 18); x.fill(); x.stroke(); x.setLineDash([]);
     x.lineWidth = 5; x.lineCap = 'round'; const r = Math.min(13, w * 0.2), m = y + h * 0.46; x.strokeStyle = '#fff'; x.beginPath(); x.moveTo(q.x - r, m); x.lineTo(q.x + r, m); x.moveTo(q.x, m - r); x.lineTo(q.x, m + r); x.stroke();
     if (w > 46) { x.fillStyle = '#fff'; x.font = '700 14px Barlow, Arial, sans-serif'; x.textAlign = 'center'; x.fillText('Invitar', q.x, m + r + 20, w - 8); } x.restore();
   }
@@ -268,7 +269,7 @@
   // La luz de la pista según la hora: mañana clara, tarde naranja y noche azul con luna y estrellas. ?hora=22 la fuerza.
   const forced = new URLSearchParams(location.search).get('hora'), hour = () => (forced ? +forced : new Date().getHours() + new Date().getMinutes() / 60);
   function daylight(x, w, h, y0, t) {
-    const n = hour(), part = n < 6 || n >= 21 ? 'night' : n < 10 ? 'dawn' : n >= 18 ? 'dusk' : ''; if (!part) return; const g = x.createLinearGradient(0, 0, 0, h), C = { night: ['rgba(4,6,46,.62)', 'rgba(8,10,60,.3)'], dusk: ['rgba(120,20,90,.34)', 'rgba(255,120,30,.26)'], dawn: ['rgba(255,214,150,.3)', 'rgba(255,240,200,.1)'] }[part]; g.addColorStop(0, C[0]); g.addColorStop(1, C[1]); x.fillStyle = g; x.fillRect(0, 0, w, h); if (part !== 'night') return;
+    const n = hour(), part = n < 6 || n >= 21 ? 'night' : n < 10 ? 'dawn' : n >= 18 ? 'dusk' : ''; if (!part) return; const g = x.createLinearGradient(0, 0, 0, h), C = { night: ['rgba(4,6,46,.62)', 'rgba(8,10,60,.3)'], dusk: ['rgba(10,40,140,.5)', 'rgba(40,130,255,0)'], dawn: ['rgba(150,210,255,.3)', 'rgba(220,240,255,.1)'] }[part]; g.addColorStop(0, C[0]); g.addColorStop(1, C[1]); x.fillStyle = g; x.fillRect(0, 0, w, h); if (part !== 'night') return;
     x.fillStyle = '#fff'; for (let i = 0; i < 34; i++) { x.globalAlpha = 0.35 + 0.35 * Math.sin(t * 1.6 + i * 2.1); x.fillRect((i * 137.5) % w, (i * 53.7) % (y0 * 0.62), 1.6 + i % 2, 1.6 + i % 2); } x.globalAlpha = 1; const mx = w * 0.79, my = y0 * 0.3, r = Math.min(30, y0 * 0.1); const halo = x.createRadialGradient(mx, my, r * 0.6, mx, my, r * 3.2); halo.addColorStop(0, 'rgba(255,246,206,.4)'); halo.addColorStop(1, 'rgba(255,246,206,0)'); x.fillStyle = halo; x.fillRect(mx - r * 3.2, my - r * 3.2, r * 6.4, r * 6.4); x.fillStyle = '#fff3c4'; x.beginPath(); x.arc(mx, my, r, 0, TAU); x.fill(); x.fillStyle = 'rgba(196,176,120,.4)'; for (const [a, b, c] of [[-0.3, -0.2, 0.2], [0.25, 0.3, 0.26], [0.3, -0.4, 0.13]]) { x.beginPath(); x.arc(mx + a * r, my + b * r, c * r, 0, TAU); x.fill(); }
   }
   // Los demás se guardan ya dibujados y se refrescan por turnos: 32 personas cuestan casi lo mismo que cuatro.
